@@ -489,11 +489,7 @@ export function parseCleanCatalogNotes(rawNotes: string | undefined): {
             .trim();
         if (!cleanedSeg) continue;
 
-        if (/(?:ngừng kinh doanh|bỏ mã|làm lưu hành|dự kiến|vật tư cho máy)/i.test(cleanedSeg)) {
-            remarkParts.push(cleanedSeg);
-        } else {
-            techParts.push(cleanedSeg);
-        }
+        techParts.push(cleanedSeg);
     }
 
     return {
@@ -502,7 +498,7 @@ export function parseCleanCatalogNotes(rawNotes: string | undefined): {
         extractedCfsNo,
         extractedPurification,
         techSummary: techParts.join(" • "),
-        extraRemark: remarkParts.join(" • "),
+        extraRemark: "",
     };
 }
 

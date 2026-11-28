@@ -27887,10 +27887,14 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     const displayRegNo = p.registrationNo || cleanedNotes.extractedRegNo;
                                                     const displayCfsNo = p.cfsNo || cleanedNotes.extractedCfsNo;
                                                     const displayPurification = p.purification || cleanedNotes.extractedPurification;
-                                                    const displayTechSummary =
-                                                        (p.techSpecs && p.techSpecs !== p.specification ? p.techSpecs : "") ||
-                                                        cleanedNotes.techSummary;
-                                                    const displayExtraRemark = cleanedNotes.extraRemark;
+                                                    const displayTechSummary = [
+                                                        p.techSpecs && p.techSpecs !== p.specification ? p.techSpecs : "",
+                                                        cleanedNotes.techSummary,
+                                                        cleanedNotes.extraRemark,
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .filter((v, idx, arr) => arr.indexOf(v) === idx)
+                                                        .join(" • ");
 
                                                     const actualCat = resolveActualProductCategory(p);
                                                     const subGrp = resolveDetailedProductSubGroup(p);
@@ -28083,7 +28087,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     </div>
                                                                 </td>
 
-                                                                {/* CỘT 2 (24%): HỒ SƠ PHÁP LÝ (SỐ ĐKLH / GIẤY CFS) & GHI CHÚ LƯU HÀNH */}
+                                                                {/* CỘT 2 (24%): HỒ SƠ PHÁP LÝ (SỐ ĐKLH / GIẤY CFS) */}
                                                                 <td className="py-2.5 px-3 align-middle">
                                                                     {displayRegNo || displayCfsNo ? (
                                                                         <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
@@ -28100,11 +28104,6 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                         </div>
                                                                     ) : (
                                                                         <span className="text-[10px] text-slate-500 italic">Chưa cập nhật ĐKLH / CFS</span>
-                                                                    )}
-                                                                    {displayExtraRemark && (
-                                                                        <div className="mt-1 text-[10px] text-amber-300 font-medium line-clamp-1" title={displayExtraRemark}>
-                                                                            📌 {displayExtraRemark}
-                                                                        </div>
                                                                     )}
                                                                 </td>
 
