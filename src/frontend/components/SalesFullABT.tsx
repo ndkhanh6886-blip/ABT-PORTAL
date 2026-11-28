@@ -27455,9 +27455,9 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                         </div>
 
                         {/* Action buttons */}
-                        <div className="flex flex-wrap items-center gap-2">
-                            <label className="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors border border-slate-700 cursor-pointer shadow">
-                                <Upload className="w-3.5 h-3.5 text-indigo-400" />
+                        <div className="flex items-center gap-1.5 shrink-0">
+                            <label className="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors border border-slate-700 cursor-pointer shadow-sm whitespace-nowrap">
+                                <Upload className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
                                 Nhập Excel
                                 <input
                                     type="file"
@@ -27467,28 +27467,21 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 />
                             </label>
                             <button
-                                onClick={handleExportCommercialProducts}
-                                className="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors shadow cursor-pointer"
-                            >
-                                <Download className="w-3.5 h-3.5" />
-                                Xuất Excel
-                            </button>
-                            <button
-                                onClick={openAddCommercialModal}
-                                className="bg-orange-600 hover:bg-orange-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors shadow cursor-pointer"
-                            >
-                                <Plus className="w-3.5 h-3.5" />
-                                Thêm sản phẩm mới
-                            </button>
-                            <button
                                 onClick={() => {
                                     window.dispatchEvent(new CustomEvent('tbr-navigate', { detail: { tab: 'warehouse', subTab: 'reservations' } }));
                                 }}
-                                className="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors shadow cursor-pointer"
+                                className="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors border border-slate-700 shadow-sm cursor-pointer whitespace-nowrap"
                                 title="Xem và cài đặt giữ chỗ trực tiếp theo Số Lô (LOT) & Hạn Dùng (EXP) tại Tab Quản Lý Kho"
                             >
-                                <Package className="w-3.5 h-3.5" />
-                                <span>📦 Giữ Chỗ Theo Lô (Tại Kho)</span>
+                                <Package className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                                <span>Giữ chỗ theo lô</span>
+                            </button>
+                            <button
+                                onClick={openAddCommercialModal}
+                                className="bg-orange-600 hover:bg-orange-500 text-white px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
+                            >
+                                <Plus className="w-3.5 h-3.5 shrink-0" />
+                                Thêm sản phẩm
                             </button>
                         </div>
                     </div>
