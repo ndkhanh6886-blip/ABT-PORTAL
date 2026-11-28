@@ -24,6 +24,19 @@ import {
 import { packagingFormOfLot, normalizePackagingForm, normalizeIcForm, normalizeTubeType, withPackagingNote, isPcrKitProduct, PACKAGING_LABEL, IC_LABEL, PCR_TUBE_CODES, kitSpecOf, kitSpecLabel, lotKitSpec, lotMatchesKitSpec, kitSpecMismatches, missingKitSpec, hasKitSpec, type KitSpec } from "@/frontend/utils/packagingForm";
 import { accessorySetsForProduct, findAccessorySet, isAccessorySetValidForProduct, isExtractionAccessoryProduct } from "@/frontend/utils/extractionAccessories";
 import { DEFAULT_ABT_KIT_BOM_COMPONENTS } from "@/shared/defaultKitBomComponents";
+import { CatalogVersionControlSection } from "@/frontend/components/CatalogVersionModals";
+import {
+    CatalogStandardSheet,
+    CATALOG_STANDARD_SHEETS,
+    CatalogReleaseStatus,
+    CatalogVersionState,
+    CatalogChangelogEntry,
+    DEFAULT_CATALOG_VERSION_STATE,
+    enrichProductWithCatalogVersionMeta,
+    resolveCatalogSheet,
+    resolveCatalogReleaseStatus,
+    resolveTuPhaSubType,
+} from "@/frontend/utils/catalogVersionManager";
 
 function mergeDbWithDefaultKitBom(apiRows: any[] | undefined): any[] {
     const rows = Array.isArray(apiRows) ? [...apiRows] : [];
@@ -188,6 +201,13 @@ export interface CommercialProduct {
     name: string;
     category: "Thiết bị TM" | "Thiết bị cơ bản" | "Thiết bị chuyên sâu" | "Chuyển đổi số" | "Thiết bị" | "Dụng cụ" | "Hóa chất" | "Vật tư tiêu hao" | "Dịch vụ" | "Khác" | string;
     subCategory?: string;
+    catalogSheet?: CatalogStandardSheet | string;
+    catalogStatus?: CatalogReleaseStatus | string;
+    registrationNo?: string;
+    cfsNo?: string;
+    purification?: string;
+    shelfLife?: string;
+    appTag?: string;
     brand?: string;
     origin?: string;
     unit?: string;
@@ -3856,7 +3876,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     if (Array.isArray(parsed) && parsed.length > 0) {
                         const filtered = parsed
                             .filter((item: any) => item && !DEMO_COMMERCIAL_CODES.has(item.code))
-                            .map((item: any) => ({ ...item, category: resolveActualProductCategory(item) }));
+                            .map((item: any) => enrichProductWithCatalogVersionMeta({ ...item, category: resolveActualProductCategory(item) }));
                         if (filtered.length > 0) {
                             const existingCodes = new Set(filtered.map((p: any) => p.code));
                             const missingDefaults = DEFAULT_COMMERCIAL_PRODUCTS.filter(d => !existingCodes.has(d.code));
@@ -3888,7 +3908,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             sc = "2-8°C (Mát - Hóa chất, Mẫu test)";
                         }
                     }
-                    return { ...p, category: resolvedCat, storageCondition: sc || "15-25°C (Nhiệt độ phòng)" };
+                    return enrichProductWithCatalogVersionMeta({ ...p, category: resolvedCat, storageCondition: sc || "15-25°C (Nhiệt độ phòng)" });
                 });
             };
 
@@ -3965,7 +3985,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         next.priceDealer1 = Math.round(dbStdPrice * 0.9);
                                         next.priceDealer2 = Math.round(dbStdPrice * 0.85);
                                     }
-                                    return next;
+                                    return enrichProductWithCatalogVersionMeta(next);
                                 });
                                 const existingCodes = new Set(updatedExisting.map(p => String(p.code || "").trim().toUpperCase()));
                                 const missingFromDb: CommercialProduct[] = overview.products
@@ -3976,7 +3996,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             name: p.name,
                                             category: p.category,
                                         });
-                                        return {
+                                        return enrichProductWithCatalogVersionMeta({
                                             code: String(p.code).trim(),
                                             name: p.name,
                                             category: resolvedCategory,
@@ -3998,7 +4018,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             techSpecs: "",
                                             isEquipment: getCommercialCategoryGroup({ code: p.code, name: p.name, category: resolvedCategory }) === "EQUIPMENT",
                                             configurations: []
-                                        };
+                                        });
                                     });
                                 return [...updatedExisting, ...missingFromDb];
                             });
@@ -4130,6 +4150,89 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
     const [commercialComponentFilter, setCommercialComponentFilter] = useState<"all" | "has_components" | "single">("all");
     const [commercialStorageFilter, setCommercialStorageFilter] = useState<string>("all");
     const [commercialPriceFilter, setCommercialPriceFilter] = useState<"all" | "unpriced" | "priced">("all");
+    const [catalogSheetFilter, setCatalogSheetFilter] = useState<"all" | CatalogStandardSheet>("all");
+    const [catalogTuPhaSubFilter, setCatalogTuPhaSubFilter] = useState<"" | "PIP" | "POP" | "AMP" | "OTHER">("");
+    const [catalogReleaseStatusFilter, setCatalogReleaseStatusFilter] = useState<"all" | "Available" | "available_no_price" | "Coming soon" | "Ngừng kinh doanh">("all");
+    const [catalogVersionState, setCatalogVersionState] = useState<CatalogVersionState>(() => {
+        if (typeof window !== "undefined") {
+            const raw = localStorage.getItem("sales_catalog_version_state");
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === "object" && parsed.currentVersion) {
+                        return {
+                            ...DEFAULT_CATALOG_VERSION_STATE,
+                            ...parsed,
+                            changelog: Array.isArray(parsed.changelog) && parsed.changelog.length > 0 ? parsed.changelog : DEFAULT_CATALOG_VERSION_STATE.changelog,
+                            versions: Array.isArray(parsed.versions) && parsed.versions.length > 0 ? parsed.versions : DEFAULT_CATALOG_VERSION_STATE.versions,
+                            sessionChanges: Array.isArray(parsed.sessionChanges) ? parsed.sessionChanges : [],
+                        };
+                    }
+                } catch {}
+            }
+        }
+        return DEFAULT_CATALOG_VERSION_STATE;
+    });
+    const [isCatalogVersionLoaded, setIsCatalogVersionLoaded] = useState(false);
+
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+        fetch("/api/storage?key=sales_catalog_version_state", { headers: { "x-no-cache": "1" } })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+                if (d?.data && typeof d.data === "object" && d.data.currentVersion) {
+                    setCatalogVersionState((prev) => ({
+                        ...DEFAULT_CATALOG_VERSION_STATE,
+                        ...prev,
+                        ...d.data,
+                        changelog:
+                            Array.isArray(d.data.changelog) && d.data.changelog.length > 0
+                                ? d.data.changelog
+                                : prev.changelog,
+                        versions:
+                            Array.isArray(d.data.versions) && d.data.versions.length > 0
+                                ? d.data.versions
+                                : prev.versions,
+                        sessionChanges: Array.isArray(d.data.sessionChanges) ? d.data.sessionChanges : prev.sessionChanges,
+                    }));
+                }
+                setIsCatalogVersionLoaded(true);
+            })
+            .catch(() => setIsCatalogVersionLoaded(true));
+    }, []);
+
+    useEffect(() => {
+        if (!isCatalogVersionLoaded || typeof window === "undefined") return;
+        try {
+            localStorage.setItem("sales_catalog_version_state", JSON.stringify(catalogVersionState));
+            fetch("/api/storage", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ key: "sales_catalog_version_state", data: catalogVersionState }),
+            }).catch(() => {});
+        } catch {}
+    }, [catalogVersionState, isCatalogVersionLoaded]);
+
+    const appendCatalogChangelogEntry = (entry: Omit<CatalogChangelogEntry, "id" | "version" | "date" | "user">) => {
+        const todayStr = new Date().toLocaleDateString("vi-VN");
+        const nowStr = new Date().toLocaleString("vi-VN");
+        const actorName = user?.name || (user as any)?.full_name || "Quản trị hệ thống";
+        setCatalogVersionState((prev) => {
+            const fullEntry: CatalogChangelogEntry = {
+                id: `chg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                version: prev.currentVersion || "Ver 04_2026",
+                date: todayStr,
+                user: actorName,
+                ...entry,
+            };
+            return {
+                ...prev,
+                lastModified: nowStr,
+                changelog: [fullEntry, ...(prev.changelog || [])].slice(0, 500),
+                sessionChanges: [fullEntry, ...(prev.sessionChanges || [])].slice(0, 200),
+            };
+        });
+    };
     const unpricedProducts = useMemo(() => {
         return commercialProducts.filter(
             p => (!p.price || Number(p.price) === 0) &&
@@ -4243,6 +4346,13 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
     const [commTechSpecs, setCommTechSpecs] = useState("");
     const [commIsEquipment, setCommIsEquipment] = useState(false);
     const [commConfigurations, setCommConfigurations] = useState<any[]>([]);
+    const [commCatalogSheet, setCommCatalogSheet] = useState<CatalogStandardSheet>("Kit test");
+    const [commCatalogStatus, setCommCatalogStatus] = useState<CatalogReleaseStatus>("Available");
+    const [commRegistrationNo, setCommRegistrationNo] = useState("");
+    const [commCfsNo, setCommCfsNo] = useState("");
+    const [commPurification, setCommPurification] = useState("");
+    const [commShelfLife, setCommShelfLife] = useState("12 tháng");
+    const [commChangeReason, setCommChangeReason] = useState("Bổ sung mã mới cho kỳ cập nhật");
 
     const allSalesProducts = useMemo(() => {
         const commCodes = new Set(commercialProducts.map(p => p.code));
@@ -10999,6 +11109,13 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
         setCommName("");
         setCommCategory("Thiết bị Phòng Lab");
         setCommSubCategory("Thiết bị SHPT");
+        setCommCatalogSheet(catalogSheetFilter !== "all" ? catalogSheetFilter : "Kit test");
+        setCommCatalogStatus("Available");
+        setCommRegistrationNo("");
+        setCommCfsNo("");
+        setCommPurification("");
+        setCommShelfLife("12 tháng");
+        setCommChangeReason("Bổ sung mã mới cho kỳ cập nhật");
         setCommBrand("");
         setCommOrigin("");
         setCommUnit("Hệ thống");
@@ -11020,28 +11137,36 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
     };
 
     const openEditCommercialModal = (item: CommercialProduct) => {
-        setEditingCommercialProduct(item);
-        setCommCode(item.code);
-        setCommName(item.name);
-        setCommCategory(resolveActualProductCategory(item));
-        setCommSubCategory(resolveDetailedProductSubGroup(item));
-        setCommBrand(item.brand || "");
-        setCommOrigin(item.origin || "");
-        setCommUnit(item.unit || "Cái");
-        setCommSpecification(item.specification || "");
-        setCommCostPrice(item.costPrice ?? "");
-        setCommPrice(item.price ?? "");
-        setCommPriceDealer1(item.priceDealer1 ?? "");
-        setCommPriceDealer2(item.priceDealer2 ?? "");
-        setCommWarranty(item.warranty || "12 tháng");
-        setCommLeadTime(item.leadTime || "Có sẵn kho");
-        setCommStorageCondition(item.storageCondition || "15-25°C (Nhiệt độ phòng)");
-        setCommSupplier(item.supplier || "");
-        setCommNotes(item.notes || "");
-        setCommImageUrl(item.imageUrl || "");
-        setCommTechSpecs(item.techSpecs || item.specification || "");
-        setCommIsEquipment(item.isEquipment ?? (item.category?.includes("Thiết bị") || false));
-        setCommConfigurations(item.configurations || []);
+        const enriched = enrichProductWithCatalogVersionMeta(item);
+        setEditingCommercialProduct(enriched);
+        setCommCode(enriched.code);
+        setCommName(enriched.name);
+        setCommCategory(resolveActualProductCategory(enriched));
+        setCommSubCategory(resolveDetailedProductSubGroup(enriched));
+        setCommCatalogSheet(resolveCatalogSheet(enriched));
+        setCommCatalogStatus(resolveCatalogReleaseStatus(enriched));
+        setCommRegistrationNo(enriched.registrationNo || "");
+        setCommCfsNo(enriched.cfsNo || "");
+        setCommPurification(enriched.purification || "");
+        setCommShelfLife(enriched.shelfLife || "12 tháng");
+        setCommChangeReason(`Điều chỉnh thông tin/giá mã ${enriched.code}`);
+        setCommBrand(enriched.brand || "");
+        setCommOrigin(enriched.origin || "");
+        setCommUnit(enriched.unit || "Cái");
+        setCommSpecification(enriched.specification || "");
+        setCommCostPrice(enriched.costPrice ?? "");
+        setCommPrice(enriched.price ?? "");
+        setCommPriceDealer1(enriched.priceDealer1 ?? "");
+        setCommPriceDealer2(enriched.priceDealer2 ?? "");
+        setCommWarranty(enriched.warranty || "12 tháng");
+        setCommLeadTime(enriched.leadTime || "Có sẵn kho");
+        setCommStorageCondition(enriched.storageCondition || "15-25°C (Nhiệt độ phòng)");
+        setCommSupplier(enriched.supplier || "");
+        setCommNotes(enriched.notes || "");
+        setCommImageUrl(enriched.imageUrl || "");
+        setCommTechSpecs(enriched.techSpecs || enriched.specification || "");
+        setCommIsEquipment(enriched.isEquipment ?? (enriched.category?.includes("Thiết bị") || false));
+        setCommConfigurations(enriched.configurations || []);
         setIsCommercialModalOpen(true);
     };
 
@@ -11086,11 +11211,17 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
         const d1Num = commPriceDealer1 !== "" ? Number(commPriceDealer1) : Math.round(priceNum * 0.9);
         const d2Num = commPriceDealer2 !== "" ? Number(commPriceDealer2) : Math.round(priceNum * 0.85);
 
-        const newProd: CommercialProduct = {
+        const newProd: CommercialProduct = enrichProductWithCatalogVersionMeta({
             code: commCode.trim(),
             name: commName.trim(),
             category: commCategory,
             subCategory: commSubCategory.trim() || undefined,
+            catalogSheet: commCatalogSheet,
+            catalogStatus: commCatalogStatus,
+            registrationNo: commRegistrationNo.trim() || undefined,
+            cfsNo: commCfsNo.trim() || undefined,
+            purification: commPurification.trim() || undefined,
+            shelfLife: commShelfLife.trim() || undefined,
             brand: commBrand.trim() || undefined,
             origin: commOrigin.trim() || undefined,
             unit: commUnit.trim() || "Cái",
@@ -11100,7 +11231,12 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             priceDealer1: d1Num,
             priceDealer2: d2Num,
             warranty: commWarranty.trim() || undefined,
-            leadTime: commLeadTime.trim() || undefined,
+            leadTime:
+                commCatalogStatus === "Coming soon"
+                    ? "Coming soon"
+                    : commCatalogStatus === "Ngừng kinh doanh"
+                    ? "Tạm ngưng"
+                    : commLeadTime.trim() || "Có sẵn kho",
             storageCondition: commStorageCondition.trim() || undefined,
             supplier: commSupplier.trim() || undefined,
             notes: commNotes.trim() || undefined,
@@ -11108,7 +11244,35 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             techSpecs: commTechSpecs.trim() || undefined,
             isEquipment: commIsEquipment || commCategory.includes("Thiết bị"),
             configurations: commConfigurations.length > 0 ? commConfigurations : undefined
-        };
+        });
+
+        const sheetForLog = resolveCatalogSheet(newProd);
+        if (editingCommercialProduct) {
+            const oldPrice = Number(editingCommercialProduct.price) || 0;
+            const codeDiffTxt =
+                editingCommercialProduct.code.toUpperCase() !== newProd.code.toUpperCase()
+                    ? ` (Đổi mã: ${editingCommercialProduct.code} ➔ ${newProd.code})`
+                    : "";
+            const priceDiffTxt =
+                oldPrice !== priceNum
+                    ? ` (Giá cũ: ${oldPrice.toLocaleString("vi-VN")} đ ➔ Giá mới: ${priceNum.toLocaleString("vi-VN")} đ)`
+                    : ` (Giá: ${priceNum.toLocaleString("vi-VN")} đ)`;
+            appendCatalogChangelogEntry({
+                sheet: sheetForLog,
+                action: commCatalogStatus === "Ngừng kinh doanh" ? "delete" : "update",
+                code: newProd.code,
+                content: `Sheet ${sheetForLog}: Cập nhật mã ${newProd.code} (${newProd.name})${codeDiffTxt}${priceDiffTxt}. ${commChangeReason.trim() || ""}`.trim(),
+                note: commChangeReason.trim() || `Cập nhật từ Danh mục sản phẩm (${catalogVersionState.currentVersion})`,
+            });
+        } else {
+            appendCatalogChangelogEntry({
+                sheet: sheetForLog,
+                action: "add",
+                code: newProd.code,
+                content: `Sheet ${sheetForLog}: Bổ sung mã mới ${newProd.code} - ${newProd.name} (${newProd.specification || newProd.unit || ""}) | Giá: ${priceNum.toLocaleString("vi-VN")} đ. ${commChangeReason.trim() || ""}`.trim(),
+                note: commChangeReason.trim() || `Thêm mới vào ${catalogVersionState.currentVersion}`,
+            });
+        }
 
         setCommercialProducts(prev => {
             const filtered = prev.filter(p => p.code !== (editingCommercialProduct ? editingCommercialProduct.code : newProd.code));
@@ -11144,9 +11308,46 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
     };
 
     const handleDeleteCommercialProduct = (code: string) => {
-        if (!confirm(`Bạn có chắc chắn muốn xóa mặt hàng thương mại "${code}"?`)) return;
+        const targetProd = commercialProducts.find((p) => p.code === code);
+        const sheetName = targetProd ? resolveCatalogSheet(targetProd) : "Chung";
+        const curStatus = targetProd ? resolveCatalogReleaseStatus(targetProd) : "Available";
+
+        if (curStatus !== "Ngừng kinh doanh") {
+            const softStop = confirm(
+                `Xử lý mặt hàng "${code}" (${targetProd?.name || ""}):\n\n` +
+                `• Bấm OK: Chuyển trạng thái sang "Ngừng kinh doanh" (An toàn, tự động ghi vào Nhật ký phiên bản ${catalogVersionState.currentVersion}).\n` +
+                `• Bấm Cancel: Nếu muốn xóa hẳn khỏi danh mục hoặc hủy thao tác.`
+            );
+            if (softStop) {
+                setCommercialProducts((prev) =>
+                    prev.map((p) =>
+                        p.code === code
+                            ? { ...p, catalogStatus: "Ngừng kinh doanh", leadTime: "Tạm ngưng" }
+                            : p
+                    )
+                );
+                appendCatalogChangelogEntry({
+                    sheet: sheetName,
+                    action: "delete",
+                    code,
+                    content: `Sheet ${sheetName}: Chuyển mã ${code} (${targetProd?.name || ""}) sang trạng thái Ngừng kinh doanh`,
+                    note: `Hủy / Ngừng kinh doanh mã (${catalogVersionState.currentVersion})`,
+                });
+                showToast(`Đã chuyển mã "${code}" sang trạng thái Ngừng kinh doanh và ghi vào Nhật ký phiên bản!`, "info");
+                return;
+            }
+        }
+
+        if (!confirm(`Bạn có muốn XÓA HẲN mặt hàng "${code}" khỏi danh mục sản phẩm không?`)) return;
         setCommercialProducts(prev => prev.filter(p => p.code !== code));
-        showToast(`Đã xóa mặt hàng "${code}" khỏi danh mục!`, "info");
+        appendCatalogChangelogEntry({
+            sheet: sheetName,
+            action: "delete",
+            code,
+            content: `Sheet ${sheetName}: Xóa hẳn mã ${code} (${targetProd?.name || ""}) khỏi danh mục`,
+            note: `Xóa mã (${catalogVersionState.currentVersion})`,
+        });
+        showToast(`Đã xóa mặt hàng "${code}" khỏi danh mục và ghi vào Nhật ký!`, "info");
     };
 
     const handleUpdateCommercialProductInline = (code: string, field: keyof CommercialProduct, value: any) => {
@@ -11192,6 +11393,25 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             const cost = field === "costPrice" ? value : prod?.costPrice;
             const d1 = field === "priceDealer1" ? value : (field === "price" && (!prod?.priceDealer1 || Number(prod.priceDealer1) === 0) ? Math.round(Number(value) * 0.85) : prod?.priceDealer1);
             const d2 = field === "priceDealer2" ? value : (field === "price" && (!prod?.priceDealer2 || Number(prod.priceDealer2) === 0) ? Math.round(Number(value) * 0.8) : prod?.priceDealer2);
+
+            if (prod && Number(prod[field] || 0) !== Number(value || 0)) {
+                const sheetName = resolveCatalogSheet(prod);
+                const fieldLabel =
+                    field === "price"
+                        ? "Giá bán lẻ End User"
+                        : field === "priceDealer1"
+                        ? "Giá Dealer 1"
+                        : field === "priceDealer2"
+                        ? "Giá Dealer 2"
+                        : "Giá vốn";
+                appendCatalogChangelogEntry({
+                    sheet: sheetName,
+                    action: "update",
+                    code,
+                    content: `Sheet ${sheetName}: Cập nhật ${fieldLabel} mã ${code} (${prod.name}): ${Number(prod[field] || 0).toLocaleString("vi-VN")} đ ➔ ${Number(value || 0).toLocaleString("vi-VN")} đ`,
+                    note: `Cập nhật trực tiếp trên bảng giá (${catalogVersionState.currentVersion})`,
+                });
+            }
 
             fetch("/api/sales?action=update_product_price", {
                 method: "POST",
@@ -11550,17 +11770,31 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     const unit = String(getColVal(row, ["Đơn vị tính", "Đơn Vị Tính", "ĐVT"], ["đơn vị tính", "đvt"]) || (isHeaderlessRow ? row["__EMPTY_4"] : "") || "Hộp").trim();
                     const specification = String(getColVal(row, ["Quy cách đóng gói", "Quy Cách / Model", "Quy Cách / Thông Số", "Thông số", "Model"], ["quy cách", "thông số"]) || (isHeaderlessRow ? row["__EMPTY_5"] : "") || "").trim() || undefined;
                     const warranty = String(getColVal(row, ["Bảo Hành"], ["bảo hành"]) || "").trim() || undefined;
-                    const leadTime = String(getColVal(row, ["Tình Trạng Hàng", "Tình trạng"], ["tình trạng"]) || "Available").trim();
+                    const leadTime = String(getColVal(row, ["Tình Trạng Hàng", "Tình trạng", "Status"], ["tình trạng"]) || "Available").trim();
                     const supplier = String(getColVal(row, ["Nhà Cung Cấp"], ["nhà cung cấp"]) || sheetMeta.supplier || "").trim() || undefined;
-                    const purif = String(getColVal(row, ["Tinh Sạch Mặc Định"], ["tinh sạch"]) || "").trim();
+                    const purif = String(getColVal(row, ["Tinh Sạch Mặc Định", "Tinh sạch"], ["tinh sạch"]) || "").trim();
+                    const regNo = String(getColVal(row, ["Số ĐKLH", "Số Đăng Ký Lưu Hành", "Số ĐKLH / CFS"], ["đklh", "lưu hành"]) || "").trim();
+                    const cfsNo = String(getColVal(row, ["Giấy CFS", "CFS", "Giấy Chứng Nhận CFS"], ["cfs"]) || "").trim();
+                    const shelfLife = String(getColVal(row, ["Hạn dùng", "Hạn sử dụng", "HSD", "Hạn dùng (HSD)"], ["hạn dùng", "hạn sử dụng", "hsd"]) || "").trim();
                     const rawNote = String(getColVal(row, ["Ghi Chú", "Ghi chú"], ["ghi chú"]) || "").trim();
                     const notes = [purif ? `Tinh sạch mặc định: ${purif}` : "", rawNote].filter(Boolean).join(" | ") || undefined;
 
-                    const product: CommercialProduct = {
+                    const product: CommercialProduct = enrichProductWithCatalogVersionMeta({
                         code,
                         name,
                         category,
                         subCategory: subCat || undefined,
+                        catalogSheet: CATALOG_STANDARD_SHEETS.includes(sheetName as any) ? (sheetName as CatalogStandardSheet) : undefined,
+                        catalogStatus:
+                            leadTime.toLowerCase().includes("coming")
+                                ? "Coming soon"
+                                : leadTime.toLowerCase().includes("ngừng") || leadTime.toLowerCase().includes("hủy")
+                                ? "Ngừng kinh doanh"
+                                : "Available",
+                        registrationNo: regNo || undefined,
+                        cfsNo: cfsNo || undefined,
+                        purification: purif || undefined,
+                        shelfLife: shelfLife || undefined,
                         brand,
                         origin,
                         unit,
@@ -11574,7 +11808,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                         storageCondition,
                         supplier,
                         notes,
-                    };
+                    });
 
                     const apiRow: Record<string, any> = {
                         ...row,
@@ -20046,7 +20280,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
     // Commercial Products Filtering & Pagination
     useEffect(() => {
         setCommercialPage(1);
-    }, [commercialSearchQuery, commercialCategoryFilter, commercialBrandFilter, commercialAvailabilityFilter, commercialComponentFilter, commercialStorageFilter, commercialPriceFilter]);
+    }, [commercialSearchQuery, commercialCategoryFilter, commercialBrandFilter, commercialAvailabilityFilter, commercialComponentFilter, commercialStorageFilter, commercialPriceFilter, catalogSheetFilter, catalogTuPhaSubFilter, catalogReleaseStatusFilter]);
 
     // Commercial Products Category Statistics & Dynamic Category List
     const commercialCategoryStats = useMemo(() => {
@@ -20096,8 +20330,30 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 (p.name || "").toLowerCase().includes(q) ||
                 (p.brand || "").toLowerCase().includes(q) ||
                 (p.specification || "").toLowerCase().includes(q) ||
-                (p.subCategory || "").toLowerCase().includes(q)
+                (p.subCategory || "").toLowerCase().includes(q) ||
+                (p.registrationNo || "").toLowerCase().includes(q) ||
+                (p.cfsNo || "").toLowerCase().includes(q) ||
+                (p.purification || "").toLowerCase().includes(q) ||
+                (p.techSpecs || "").toLowerCase().includes(q) ||
+                (p.notes || "").toLowerCase().includes(q)
             );
+            // Filter by 6 Standard Catalog Sheets (Thiết bị, Kit test, Hóa chất, Vật tư, Oligo, Giải pháp tự pha)
+            if (catalogSheetFilter !== "all") {
+                const pSheet = resolveCatalogSheet(p);
+                if (pSheet !== catalogSheetFilter) return false;
+                if (catalogSheetFilter === "Giải pháp tự pha" && catalogTuPhaSubFilter) {
+                    if (resolveTuPhaSubType(p.code) !== catalogTuPhaSubFilter) return false;
+                }
+            }
+            // Filter by Catalog Release Status (Available / available_no_price / Coming soon / Ngừng kinh doanh)
+            if (catalogReleaseStatusFilter !== "all") {
+                const relSt = resolveCatalogReleaseStatus(p);
+                if (catalogReleaseStatusFilter === "available_no_price") {
+                    if (relSt !== "Available" || (p.price && Number(p.price) > 0)) return false;
+                } else if (relSt !== catalogReleaseStatusFilter) {
+                    return false;
+                }
+            }
             const actualCat = resolveActualProductCategory(p);
             const subGrp = resolveDetailedProductSubGroup(p);
             const normActualCat = normalizeVnCategoryText(actualCat).toLowerCase();
@@ -20156,7 +20412,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
             return true;
         });
-    }, [commercialProducts, commercialSearchDebounced, commercialCategoryFilter, commercialBrandFilter, commercialAvailabilityFilter, commercialComponentFilter, commercialStorageFilter, commercialPriceFilter, dbProductComponents]);
+    }, [commercialProducts, commercialSearchDebounced, commercialCategoryFilter, commercialBrandFilter, commercialAvailabilityFilter, commercialComponentFilter, commercialStorageFilter, commercialPriceFilter, dbProductComponents, catalogSheetFilter, catalogTuPhaSubFilter, catalogReleaseStatusFilter]);
 
     const commercialTotalPages = useMemo(() => {
         if (commercialPageSize === "all") return 1;
@@ -27182,14 +27438,17 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     {/* Header with Title and Actions */}
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-850">
                         <div>
-                            <div className="flex items-center gap-2.5">
+                            <div className="flex items-center gap-2.5 flex-wrap">
                                 <h2 className="text-sm font-bold text-slate-200 font-mono tracking-wider">DANH MỤC SẢN PHẨM & HÀNG HÓA KINH DOANH</h2>
+                                <span className="text-[10px] bg-blue-950/90 text-blue-300 px-2.5 py-0.5 rounded-full border border-blue-700/70 font-extrabold font-mono">
+                                    {catalogVersionState.currentVersion}
+                                </span>
                                 <span className="text-[10px] bg-orange-950/80 text-orange-400 px-2 py-0.5 rounded-full border border-orange-800/60 font-bold font-mono">
                                     {commercialProducts.length} mặt hàng
                                 </span>
                             </div>
                             <p className="text-[10px] text-slate-500 mt-0.5">
-                                Danh mục thống nhất toàn bộ sản phẩm, hóa chất sinh phẩm và thiết bị phân phối của Công ty ABT.
+                                Danh mục thống nhất toàn bộ sản phẩm, hóa chất sinh phẩm và thiết bị phân phối của Công ty ABT • Quản lý phiên bản bảng giá &amp; phát hành theo bộ phận trực tiếp trên hệ thống.
                             </p>
                         </div>
 
@@ -27231,6 +27490,33 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             </button>
                         </div>
                     </div>
+
+                    {/* BẢNG ĐIỀU KHIỂN QUẢN LÝ PHIÊN BẢN DANH MỤC & BẢNG GIÁ (TÍCH HỢP TỪ ABT PRICE & CATALOG MANAGER) */}
+                    <CatalogVersionControlSection
+                        products={commercialProducts}
+                        versionState={catalogVersionState}
+                        onUpdateVersionState={setCatalogVersionState}
+                        activeSheetFilter={catalogSheetFilter}
+                        onSelectSheetFilter={setCatalogSheetFilter}
+                        activeTuPhaSubFilter={catalogTuPhaSubFilter}
+                        onSelectTuPhaSubFilter={setCatalogTuPhaSubFilter}
+                        activeReleaseStatusFilter={catalogReleaseStatusFilter}
+                        onSelectReleaseStatusFilter={setCatalogReleaseStatusFilter}
+                        currentUserName={user?.name || (user as any)?.full_name || "Quản trị hệ thống"}
+                        onShowToast={showToast}
+                        onBroadcastReleaseNotification={({ version, subject, summary, fileName }) => {
+                            notifyActivity({
+                                title: subject,
+                                message: `Ban hành chính thức Danh mục sản phẩm & Bảng giá ${version} (${fileName}). ${String(summary || "").slice(0, 180)}`,
+                                type: "success",
+                                category: "order",
+                                sender: { name: user?.name || "Phòng Danh mục & Giá" },
+                                targetDept: "all",
+                                link: { tab: "sales", subTab: "products" },
+                            });
+                            showToast(`📢 Đã gửi thông báo ban hành Bảng giá ${version} tới toàn bộ các bộ phận trên ABT Portal!`, "success");
+                        }}
+                    />
 
                     <div className="space-y-4">
                         {/* CẢNH BÁO MẶT HÀNG NHẬP KHO CHƯA THIẾT LẬP GIÁ BÁN */}
@@ -27526,37 +27812,35 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     </div>
                                 </div>
 
-                                {/* Commercial Products Table */}
+                                {/* Commercial Products Table — Bố cục 2 dòng rộng rãi: Dòng 1 riêng cho Tên Sản Phẩm & Phân loại, Dòng 2 cho Thông số, ĐKLH/CFS & 4 cột Giá */}
                                 <div className="overflow-x-auto select-none">
                                     <table className="w-full text-left text-xs border-collapse">
                                         <thead>
-                                            <tr className="border-b border-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[11px] bg-slate-900/20">
-                                                <th className="py-2.5 px-2 text-left w-24">Mã SKU</th>
-                                                <th className="py-2.5 px-2 min-w-[180px]">Tên Hàng Hóa & Model / Hãng SX</th>
-                                                <th className="py-2.5 px-2 w-32 text-center">Phân loại & Tình trạng</th>
-                                                <th className="py-2.5 px-2 w-28 text-center">ĐVT & Bảo quản</th>
-                                                <th className="py-2.5 px-2 w-28 text-right">Giá Vốn (VNĐ)</th>
-                                                <th className="py-2.5 px-2 w-32 text-right">Giá End User * & Margin</th>
-                                                <th className="py-2.5 px-2 w-28 text-right">Giá Dealer 1</th>
-                                                <th className="py-2.5 px-2 w-28 text-right">Giá Dealer 2</th>
-                                                <th className="py-2.5 px-2 w-16 text-center">Thao tác</th>
+                                            <tr className="border-b border-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[11px] bg-slate-900/40">
+                                                <th className="py-2.5 px-3 min-w-[260px]">Quy Cách, Hãng SX &amp; Thông Số Kỹ Thuật / Ứng Dụng</th>
+                                                <th className="py-2.5 px-3 min-w-[230px]">ĐVT, Bảo Quản, Số ĐKLH / CFS &amp; Ghi Chú</th>
+                                                <th className="py-2.5 px-2.5 w-36 text-right">Giá Vốn (VNĐ)</th>
+                                                <th className="py-2.5 px-2.5 w-40 text-right">Giá End User * &amp; Margin</th>
+                                                <th className="py-2.5 px-2.5 w-36 text-right">Giá Dealer 1</th>
+                                                <th className="py-2.5 px-2.5 w-36 text-right">Giá Dealer 2</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-slate-850 text-slate-300">
+                                        <tbody className="text-slate-300">
                                             {paginatedCommercialProducts.length === 0 ? (
                                                 <tr>
-                                                    <td colSpan={9} className="py-8 text-center text-slate-500 italic">
+                                                    <td colSpan={6} className="py-10 text-center text-slate-500 italic">
                                                         Không tìm thấy mặt hàng nào phù hợp với bộ lọc tìm kiếm.
                                                     </td>
                                                 </tr>
                                             ) : (
-                                                paginatedCommercialProducts.map(p => {
+                                                paginatedCommercialProducts.map((p, rowIdx) => {
                                                     const isSvc = isServiceProduct(p);
                                                     const isUnpriced = (!p.price || Number(p.price) === 0) && !isSvc;
                                                     const margin = p.price && p.costPrice ? Math.round(((p.price - p.costPrice) / p.price) * 100) : 0;
                                                     const comps = getProductComponentsList(p);
                                                     const hasComps = comps.length > 0;
-                                                    
+                                                    const stt = commercialPageSize === "all" ? rowIdx + 1 : (commercialPage - 1) * Number(commercialPageSize) + rowIdx + 1;
+
                                                     // Determine multi-temp status
                                                     const compTemps = new Set<string>();
                                                     if (p.storageCondition) compTemps.add(p.storageCondition);
@@ -27566,217 +27850,308 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     });
                                                     const isMultiTemp = compTemps.size > 1;
 
+                                                    const actualCat = resolveActualProductCategory(p);
+                                                    const subGrp = resolveDetailedProductSubGroup(p);
+                                                    const grp = getCommercialCategoryGroup(p);
+                                                    const stdSheet = resolveCatalogSheet(p);
+                                                    const relStatus = resolveCatalogReleaseStatus(p);
+                                                    const badgeClass =
+                                                        actualCat === "Thiết bị chuyên sâu" ? "bg-purple-100 text-purple-900 border-purple-300 dark:bg-purple-900/80 dark:text-purple-100 dark:border-purple-400/80" :
+                                                        actualCat === "Thiết bị cơ bản" ? "bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-900/80 dark:text-blue-100 dark:border-blue-400/80" :
+                                                        actualCat === "Thiết bị TM" ? "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-900/80 dark:text-amber-100 dark:border-amber-400/80" :
+                                                        grp === "PCR_EXTRACT" ? "bg-indigo-100 text-indigo-900 border-indigo-300 dark:bg-indigo-900/80 dark:text-indigo-100 dark:border-indigo-400/80" :
+                                                        grp === "CHEMICAL" ? "bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-900/80 dark:text-emerald-100 dark:border-emerald-400/80" :
+                                                        grp === "EQUIPMENT" ? "bg-purple-100 text-purple-900 border-purple-300 dark:bg-purple-900/80 dark:text-purple-100 dark:border-purple-400/80" :
+                                                        "bg-cyan-100 text-cyan-900 border-cyan-300 dark:bg-cyan-900/80 dark:text-cyan-100 dark:border-cyan-400/80";
+
                                                     return (
-                                                        <tr key={p.code} className={cn("transition-colors text-[11px]", isUnpriced ? "bg-amber-950/20 hover:bg-amber-950/30" : "hover:bg-slate-900/40")}>
-                                                            <td className="py-2 px-2 font-mono font-bold text-sky-600 dark:text-sky-400 text-left select-all">
-                                                                <div>{p.code}</div>
-                                                                {isSvc && (!p.price || Number(p.price) === 0) ? (
-                                                                    <span className="inline-block mt-0.5 px-1 py-0.2 rounded text-[11px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-bold whitespace-nowrap" title="Dịch vụ sửa chữa / kỹ thuật định giá theo từng lần phát sinh thực tế trên Báo giá / Đơn hàng">
-                                                                        🛠️ Giá theo phát sinh
-                                                                    </span>
-                                                                ) : isUnpriced ? (
-                                                                    <span className="inline-block mt-0.5 px-1 py-0.2 rounded text-[11px] bg-amber-500/25 text-amber-300 border border-amber-500/40 font-bold whitespace-nowrap">
-                                                                        ⚠️ Chưa có giá
-                                                                    </span>
-                                                                ) : null}
-                                                            </td>
-                                                            <td className="py-2 px-2">
-                                                                <div className="font-bold text-slate-900 dark:text-slate-200" title={p.name}>{p.name}</div>
-                                                                {(p.brand || p.origin) && (
-                                                                    <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[360px]" title={[p.brand, p.origin].filter(Boolean).join(" — ")}>
-                                                                        🏭 <span className="font-semibold text-slate-700 dark:text-slate-300">{shortMakerName(p.brand) || "—"}</span>
-                                                                        {p.origin ? <span> · {p.origin}</span> : null}
-                                                                    </div>
+                                                        <React.Fragment key={p.code}>
+                                                            {/* DÒNG 1 (TRÊN CÙNG): MÃ SKU + TÊN SẢN PHẨM ĐẦY ĐỦ RỘNG RÃI + PHÂN LOẠI / TÌNH TRẠNG + THAO TÁC */}
+                                                            <tr
+                                                                className={cn(
+                                                                    "border-t-2 border-slate-800/90 transition-colors",
+                                                                    isUnpriced ? "bg-amber-950/30" : "bg-slate-900/75"
                                                                 )}
-                                                                <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                                                                    <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[180px]">{p.specification || "—"}</span>
-                                                                    {hasComps && (
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => setViewingProductComponents({ product: p, components: comps })}
-                                                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-600/70 dark:hover:bg-amber-900 text-[10px] font-bold transition-all shadow-sm shrink-0 cursor-pointer"
-                                                                            title={`Xem chi tiết ${comps.length} phụ kiện/thành phần BOM và điều kiện bảo quản`}
-                                                                        >
-                                                                            <Package className="w-3 h-3 text-amber-800 dark:text-amber-300" />
-                                                                            <span>{comps.length} Phụ kiện</span>
-                                                                        </button>
-                                                                    )}
-                                                                </div>
-                                                            </td>
-                                                            <td className="py-2 px-2 text-center">
-                                                                {(() => {
-                                                                    const actualCat = resolveActualProductCategory(p);
-                                                                    const subGrp = resolveDetailedProductSubGroup(p);
-                                                                    const grp = getCommercialCategoryGroup(p);
-                                                                    const badgeClass =
-                                                                        actualCat === "Thiết bị chuyên sâu" ? "bg-purple-100 text-purple-900 border-purple-300 dark:bg-purple-900/80 dark:text-purple-100 dark:border-purple-400/80 shadow-sm" :
-                                                                        actualCat === "Thiết bị cơ bản" ? "bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-900/80 dark:text-blue-100 dark:border-blue-400/80 shadow-sm" :
-                                                                        actualCat === "Thiết bị TM" ? "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-900/80 dark:text-amber-100 dark:border-amber-400/80 shadow-sm" :
-                                                                        grp === "PCR_EXTRACT" ? "bg-indigo-100 text-indigo-900 border-indigo-300 dark:bg-indigo-900/80 dark:text-indigo-100 dark:border-indigo-400/80 shadow-sm" :
-                                                                        grp === "CHEMICAL" ? "bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-900/80 dark:text-emerald-100 dark:border-emerald-400/80 shadow-sm" :
-                                                                        grp === "EQUIPMENT" ? "bg-purple-100 text-purple-900 border-purple-300 dark:bg-purple-900/80 dark:text-purple-100 dark:border-purple-400/80 shadow-sm" :
-                                                                        "bg-cyan-100 text-cyan-900 border-cyan-300 dark:bg-cyan-900/80 dark:text-cyan-100 dark:border-cyan-400/80 shadow-sm";
-                                                                    return (
-                                                                        <div className="flex flex-col items-center gap-0.5">
-                                                                            <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-bold border tracking-wide inline-block whitespace-nowrap", badgeClass)}>
+                                                            >
+                                                                <td colSpan={6} className="pt-2.5 pb-1.5 px-3">
+                                                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                        {/* Left: STT + SKU + Full Product Name */}
+                                                                        <div className="flex items-center gap-2.5 flex-wrap min-w-0 flex-1">
+                                                                            <span className="text-[11px] font-mono text-slate-500 font-bold">
+                                                                                #{stt}
+                                                                            </span>
+                                                                            <span className="px-2.5 py-0.5 rounded-md bg-sky-950/90 border border-sky-700/70 font-mono font-extrabold text-sky-300 text-xs select-all shrink-0">
+                                                                                {p.code}
+                                                                            </span>
+                                                                            <span
+                                                                                onClick={() => openEditCommercialModal(p)}
+                                                                                className="text-xs sm:text-sm font-extrabold text-white hover:text-sky-300 cursor-pointer tracking-tight leading-snug"
+                                                                                title="Bấm để xem hoặc chỉnh sửa chi tiết sản phẩm"
+                                                                            >
+                                                                                {p.name}
+                                                                            </span>
+                                                                            {isSvc && (!p.price || Number(p.price) === 0) ? (
+                                                                                <span className="px-2 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-bold whitespace-nowrap">
+                                                                                    🛠️ Giá theo phát sinh
+                                                                                </span>
+                                                                            ) : isUnpriced ? (
+                                                                                <span className="px-2 py-0.5 rounded text-[10px] bg-amber-500/25 text-amber-300 border border-amber-500/40 font-bold whitespace-nowrap">
+                                                                                    ⚠️ Chưa có giá
+                                                                                </span>
+                                                                            ) : null}
+                                                                        </div>
+
+                                                                        {/* Right: Sheet Badge + Category Badge + Release Status Badge + Edit / Delete */}
+                                                                        <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                                                                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-blue-300 border border-slate-700 whitespace-nowrap">
+                                                                                Sheet: {stdSheet}
+                                                                            </span>
+                                                                            <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap", badgeClass)}>
                                                                                 {actualCat}
                                                                             </span>
                                                                             {subGrp && normalizeVnCategoryText(subGrp).toLowerCase() !== normalizeVnCategoryText(actualCat).toLowerCase() && (
-                                                                                <span className="px-1.5 py-0.2 rounded text-[9.5px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
-                                                                                    ↳ {subGrp}
+                                                                                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800/80 text-slate-300 border border-slate-700 whitespace-nowrap">
+                                                                                    {subGrp}
                                                                                 </span>
                                                                             )}
-                                                                            <span className="text-[9.5px] text-slate-400 font-medium truncate max-w-[120px]" title={p.leadTime}>
-                                                                                {p.leadTime || "Có sẵn kho"}
+                                                                            <span
+                                                                                className={cn(
+                                                                                    "px-2.5 py-0.5 rounded-md text-[10px] font-extrabold border whitespace-nowrap",
+                                                                                    relStatus === "Coming soon"
+                                                                                        ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                                                                                        : relStatus === "Ngừng kinh doanh"
+                                                                                        ? "bg-rose-500/20 text-rose-300 border-rose-500/40 line-through"
+                                                                                        : "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                                                                                )}
+                                                                            >
+                                                                                {relStatus}
                                                                             </span>
-                                                                            {p.warranty && <span className="text-[11px] text-indigo-400">BH: {p.warranty}</span>}
+                                                                            <div className="flex items-center gap-1 pl-2 ml-1 border-l border-slate-800">
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={() => openEditCommercialModal(p)}
+                                                                                    className="px-2 py-1 hover:bg-slate-800 text-slate-300 hover:text-indigo-300 rounded-md transition-colors flex items-center gap-1 text-[10px] font-bold cursor-pointer border border-slate-800"
+                                                                                    title="Chỉnh sửa sản phẩm"
+                                                                                >
+                                                                                    <Edit className="w-3 h-3" />
+                                                                                    <span>Sửa</span>
+                                                                                </button>
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={() => handleDeleteCommercialProduct(p.code)}
+                                                                                    className="p-1 hover:bg-slate-800 text-slate-400 hover:text-rose-400 rounded-md transition-colors cursor-pointer"
+                                                                                    title="Ngừng kinh doanh hoặc Xóa mặt hàng"
+                                                                                >
+                                                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                                                </button>
+                                                                            </div>
                                                                         </div>
-                                                                    );
-                                                                })()}
-                                                            </td>
-                                                            <td className="py-2 px-2 text-center">
-                                                                <div className="font-mono text-slate-900 dark:text-slate-200 font-bold text-[10px] mb-1">
-                                                                    ĐVT: {p.unit || "Cái"}
-                                                                </div>
-                                                                {isMultiTemp ? (
-                                                                    <div className="inline-flex flex-col items-center gap-1">
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => setViewingProductComponents({ product: p, components: comps })}
-                                                                            className="px-2.5 py-0.5 rounded text-[10px] font-bold border inline-flex items-center gap-1 bg-amber-100 text-amber-900 border-amber-400 hover:bg-amber-200 dark:bg-amber-950/90 dark:text-amber-300 dark:border-amber-500 dark:hover:bg-amber-900 transition-colors shadow-sm cursor-pointer"
-                                                                            title="Sản phẩm gồm các thành phần có yêu cầu nhiệt độ bảo quản khác nhau. Nhấp để xem chi tiết từng thành phần!"
-                                                                        >
-                                                                            <span>⚠️ Đa nhiệt độ</span>
-                                                                        </button>
-                                                                        <span className="text-[10px] font-mono font-bold text-amber-900 dark:text-amber-400 whitespace-nowrap">
-                                                                            {Array.from(compTemps).join(" / ")}
-                                                                        </span>
                                                                     </div>
-                                                                ) : (
-                                                                    <div className="inline-flex flex-col items-center gap-0.5">
-                                                                        <span className={cn(
-                                                                            "px-2 py-0.5 rounded text-[10px] font-bold border inline-block whitespace-nowrap",
-                                                                            (p.storageCondition || "").includes("-20") || (p.storageCondition || "").includes("-80")
-                                                                                ? "bg-cyan-100 text-cyan-900 border-cyan-300 dark:bg-cyan-950/70 dark:text-cyan-300 dark:border-cyan-800/60"
-                                                                                : (p.storageCondition || "").includes("2-8")
-                                                                                ? "bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-950/70 dark:text-blue-300 dark:border-blue-800/60"
-                                                                                : "bg-slate-100 text-slate-800 border-slate-300 dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700"
-                                                                        )} title={p.storageCondition}>
-                                                                            {p.storageCondition || "15-25°C"}
+                                                                </td>
+                                                            </tr>
+
+                                                            {/* DÒNG 2 (BÊN DƯỚI): THÔNG SỐ, QUY CÁCH, BẢO QUẢN, SỐ ĐKLH / CFS, GHI CHÚ & 4 CỘT GIÁ RỘNG RÃI */}
+                                                            <tr
+                                                                className={cn(
+                                                                    "border-b border-slate-850 transition-colors text-[11px]",
+                                                                    isUnpriced ? "bg-amber-950/15 hover:bg-amber-950/25" : "bg-slate-950/35 hover:bg-slate-900/40"
+                                                                )}
+                                                            >
+                                                                {/* Cột 1: Quy cách, Hãng SX, Thông số kỹ thuật / Ứng dụng / Tinh sạch & Phụ kiện BOM */}
+                                                                <td className="py-2.5 px-3 align-top">
+                                                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                                                        <span className="text-[11px] text-slate-200 font-semibold">
+                                                                            📦 Quy cách: <strong className="text-white">{p.specification || p.unit || "—"}</strong>
                                                                         </span>
+                                                                        {(p.brand || p.origin) && (
+                                                                            <span className="text-[11px] text-slate-400">
+                                                                                🏭 <strong className="text-slate-200">{shortMakerName(p.brand) || "ABT"}</strong>
+                                                                                {p.origin ? ` · ${p.origin}` : ""}
+                                                                            </span>
+                                                                        )}
+                                                                        {p.warranty && (
+                                                                            <span className="text-[10px] font-semibold text-indigo-400">
+                                                                                🛡️ BH: {p.warranty}
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                    <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                                                        {p.appTag && (
+                                                                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-300 border border-blue-500/30">
+                                                                                🏷️ Ứng dụng: {p.appTag}
+                                                                            </span>
+                                                                        )}
+                                                                        {p.purification && (
+                                                                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                                                                                🧬 Tinh sạch: {p.purification}
+                                                                            </span>
+                                                                        )}
+                                                                        {p.techSpecs && p.techSpecs !== p.specification && (
+                                                                            <span className="text-[10px] text-slate-400 line-clamp-1 max-w-[360px]" title={p.techSpecs}>
+                                                                                🔬 {p.techSpecs}
+                                                                            </span>
+                                                                        )}
                                                                         {hasComps && (
                                                                             <button
                                                                                 type="button"
                                                                                 onClick={() => setViewingProductComponents({ product: p, components: comps })}
-                                                                                className="text-[11px] text-indigo-700 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-300 underline mt-0.5 cursor-pointer font-bold"
-                                                                                title="Xem điều kiện bảo quản của từng phụ kiện"
+                                                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-600/70 dark:hover:bg-amber-900 text-[10px] font-bold transition-all shadow-sm shrink-0 cursor-pointer"
+                                                                                title={`Xem chi tiết ${comps.length} phụ kiện/thành phần BOM và điều kiện bảo quản`}
                                                                             >
-                                                                                Xem {comps.length} PK
+                                                                                <Package className="w-3 h-3 text-amber-800 dark:text-amber-300" />
+                                                                                <span>{comps.length} Phụ kiện BOM</span>
                                                                             </button>
                                                                         )}
                                                                     </div>
-                                                                )}
-                                                            </td>
-                                                            <td className="py-2 px-2">
-                                                                <FormattedNumberInput
-                                                                    value={p.costPrice}
-                                                                    onChangeValue={(val) => handleUpdateCommercialProductInline(p.code, 'costPrice', val)}
-                                                                    className="bg-slate-900 border border-slate-750 rounded px-1.5 py-1 text-[11px] text-slate-200 font-mono font-medium w-full text-right focus:border-indigo-400 focus:outline-none"
-                                                                    placeholder="Theo lô nhập..."
-                                                                />
-                                                                {(p as any).previousCostPrice > 0 && Number((p as any).previousCostPrice) !== Number(p.costPrice) && (
-                                                                    <span className="block text-[11px] text-sky-400 font-medium text-right mt-0.5" title="Giá vốn đã tự động cập nhật theo lô nhập kho mới nhất">
-                                                                        🔄 Cũ: {Number((p as any).previousCostPrice).toLocaleString("vi-VN", { maximumFractionDigits: 0 })}đ
-                                                                    </span>
-                                                                )}
-                                                            </td>
-                                                            <td className="py-2 px-2">
-                                                                <div className="relative">
-                                                                    <FormattedNumberInput
-                                                                        value={p.price}
-                                                                        onChangeValue={(val) => handleUpdateCommercialProductInline(p.code, 'price', val)}
-                                                                        className={cn(
-                                                                            "rounded px-1.5 py-1 text-[11px] font-mono font-bold w-full text-right focus:outline-none transition-all",
-                                                                            isUnpriced
-                                                                                ? "bg-amber-950/60 border border-amber-500 text-amber-300 placeholder:text-amber-500/70 focus:border-amber-400 ring-1 ring-amber-500/40"
-                                                                                : (Number(p.costPrice) > 0 && Number(p.price) <= Number(p.costPrice))
-                                                                                ? "bg-rose-950/60 border border-rose-500 text-rose-300 focus:border-rose-400 ring-1 ring-rose-500/40"
-                                                                                : "bg-slate-900 border border-slate-750 text-emerald-300 focus:border-emerald-400"
+                                                                </td>
+
+                                                                {/* Cột 2: ĐVT, HSD, Bảo quản, Số ĐKLH / CFS & Ghi chú */}
+                                                                <td className="py-2.5 px-3 align-top">
+                                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                                        <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 font-mono text-slate-200 font-bold text-[10px]">
+                                                                            ĐVT: {p.unit || "Cái"}
+                                                                        </span>
+                                                                        {p.shelfLife && (
+                                                                            <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10px] font-semibold">
+                                                                                ⏳ HSD: {p.shelfLife}
+                                                                            </span>
                                                                         )}
-                                                                        placeholder={isSvc && (!p.price || Number(p.price) === 0) ? "Theo phát sinh..." : isUnpriced ? "Giá theo đợt..." : "Giá End User..."}
-                                                                    />
-                                                                    <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5 mt-1">
-                                                                        {isSvc && (!p.price || Number(p.price) === 0) ? (
-                                                                            <span className="px-1 py-0.2 rounded text-[11px] font-mono font-bold text-indigo-300 bg-indigo-950/60 border border-indigo-500/40 whitespace-nowrap">
-                                                                                Nhập khi báo giá / SO
-                                                                            </span>
-                                                                        ) : isUnpriced ? (
-                                                                            <span className="px-1 py-0.2 rounded text-[11px] font-mono font-bold text-amber-400 bg-amber-950/50 border border-amber-500/30 whitespace-nowrap">
-                                                                                Chờ giá
-                                                                            </span>
+                                                                        {isMultiTemp ? (
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => setViewingProductComponents({ product: p, components: comps })}
+                                                                                className="px-2 py-0.5 rounded text-[10px] font-bold border inline-flex items-center gap-1 bg-amber-950/90 text-amber-300 border-amber-500 hover:bg-amber-900 transition-colors cursor-pointer"
+                                                                                title="Sản phẩm gồm các thành phần có yêu cầu nhiệt độ bảo quản khác nhau. Nhấp để xem chi tiết!"
+                                                                            >
+                                                                                <span>⚠️ Đa nhiệt độ ({Array.from(compTemps).join(" / ")})</span>
+                                                                            </button>
                                                                         ) : (
-                                                                            <span className={cn(
-                                                                                "px-1.5 py-0.2 rounded text-[9.5px] font-mono font-bold",
-                                                                                margin >= 25 ? "text-emerald-400 bg-emerald-950/40" :
-                                                                                margin >= 15 ? "text-amber-400 bg-amber-950/40" :
-                                                                                "text-rose-400 bg-rose-950/40"
-                                                                            )}>
-                                                                                LN: {margin}%
+                                                                            <span
+                                                                                className={cn(
+                                                                                    "px-2 py-0.5 rounded text-[10px] font-bold border inline-block whitespace-nowrap",
+                                                                                    (p.storageCondition || "").includes("-20") || (p.storageCondition || "").includes("-80")
+                                                                                        ? "bg-cyan-950/70 text-cyan-300 border-cyan-800/60"
+                                                                                        : (p.storageCondition || "").includes("2-8")
+                                                                                        ? "bg-blue-950/70 text-blue-300 border-blue-800/60"
+                                                                                        : "bg-slate-800/80 text-slate-300 border-slate-700"
+                                                                                )}
+                                                                                title={p.storageCondition}
+                                                                            >
+                                                                                ❄️ {p.storageCondition || "15-25°C"}
                                                                             </span>
                                                                         )}
-                                                                        {isUnpriced ? (
-                                                                            <span className="text-[11px] text-amber-400/90 font-medium text-right whitespace-nowrap">
-                                                                                Báo theo đợt
-                                                                            </span>
-                                                                        ) : (Number(p.costPrice) > 0 && Number(p.price) <= Number(p.costPrice)) ? (
-                                                                            <span className="text-[11px] text-rose-400 font-bold text-right">
-                                                                                ⚠️ ≤ Giá vốn!
-                                                                            </span>
-                                                                        ) : ((p as any).previousCostPrice > 0 && Number((p as any).previousCostPrice) !== Number(p.costPrice)) ? (
-                                                                            <span className="text-[11px] text-amber-300 font-semibold text-right">
-                                                                                ⚠️ Vốn đổi
-                                                                            </span>
-                                                                        ) : null}
                                                                     </div>
-                                                                </div>
-                                                            </td>
-                                                            <td className="py-2 px-2">
-                                                                <FormattedNumberInput
-                                                                    value={p.priceDealer1}
-                                                                    onChangeValue={(val) => handleUpdateCommercialProductInline(p.code, 'priceDealer1', val)}
-                                                                    className="bg-slate-900 border border-slate-750 rounded px-1.5 py-1 text-[11px] text-amber-300 font-mono font-bold w-full text-right focus:border-amber-400 focus:outline-none"
-                                                                    placeholder="Dealer 1..."
-                                                                />
-                                                            </td>
-                                                            <td className="py-2 px-2">
-                                                                <FormattedNumberInput
-                                                                    value={p.priceDealer2}
-                                                                    onChangeValue={(val) => handleUpdateCommercialProductInline(p.code, 'priceDealer2', val)}
-                                                                    className="bg-slate-900 border border-slate-750 rounded px-1.5 py-1 text-[11px] text-cyan-300 font-mono font-bold w-full text-right focus:border-cyan-400 focus:outline-none"
-                                                                    placeholder="Dealer 2..."
-                                                                />
-                                                            </td>
-                                                            <td className="py-2 px-2 text-center">
-                                                                <div className="flex items-center justify-center gap-1.5">
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => openEditCommercialModal(p)}
-                                                                        className="p-1 hover:bg-slate-800 text-slate-400 hover:text-indigo-400 rounded transition-colors"
-                                                                        title="Chỉnh sửa"
-                                                                    >
-                                                                        <Edit className="w-3.5 h-3.5" />
-                                                                    </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => handleDeleteCommercialProduct(p.code)}
-                                                                        className="p-1 hover:bg-slate-800 text-slate-400 hover:text-rose-400 rounded transition-colors"
-                                                                        title="Xóa mặt hàng"
-                                                                    >
-                                                                        <Trash2 className="w-3.5 h-3.5" />
-                                                                    </button>
-                                                                </div>
-                                                            </td>
-                                                        </tr>
+
+                                                                    {(p.registrationNo || p.cfsNo) && (
+                                                                        <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[10px] font-mono">
+                                                                            {p.registrationNo && (
+                                                                                <span className="px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-700/50 text-emerald-300 font-bold" title={`Số Đăng Ký Lưu Hành: ${p.registrationNo}`}>
+                                                                                    📜 ĐKLH: {p.registrationNo}
+                                                                                </span>
+                                                                            )}
+                                                                            {p.cfsNo && (
+                                                                                <span className="px-2 py-0.5 rounded bg-sky-950/60 border border-sky-700/50 text-sky-300 font-semibold" title={`Giấy Chứng Nhận CFS: ${p.cfsNo}`}>
+                                                                                    🏛️ CFS: {p.cfsNo}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                    )}
+
+                                                                    {p.notes && (
+                                                                        <div className="mt-1.5 text-[10px] text-amber-200 bg-amber-950/35 border border-amber-700/40 rounded-md px-2 py-1 leading-relaxed">
+                                                                            📝 {p.notes}
+                                                                        </div>
+                                                                    )}
+                                                                </td>
+
+                                                                {/* Cột 3: Giá Vốn (VNĐ) */}
+                                                                <td className="py-2.5 px-2.5 align-top">
+                                                                    <FormattedNumberInput
+                                                                        value={p.costPrice}
+                                                                        onChangeValue={(val) => handleUpdateCommercialProductInline(p.code, 'costPrice', val)}
+                                                                        className="bg-slate-900 border border-slate-750 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono font-medium w-full text-right focus:border-indigo-400 focus:outline-none"
+                                                                        placeholder="Theo lô nhập..."
+                                                                    />
+                                                                    {(p as any).previousCostPrice > 0 && Number((p as any).previousCostPrice) !== Number(p.costPrice) && (
+                                                                        <span className="block text-[10px] text-sky-400 font-medium text-right mt-0.5" title="Giá vốn đã tự động cập nhật theo lô nhập kho mới nhất">
+                                                                            🔄 Cũ: {Number((p as any).previousCostPrice).toLocaleString("vi-VN", { maximumFractionDigits: 0 })}đ
+                                                                        </span>
+                                                                    )}
+                                                                </td>
+
+                                                                {/* Cột 4: Giá End User (VNĐ) & Margin */}
+                                                                <td className="py-2.5 px-2.5 align-top">
+                                                                    <div className="relative">
+                                                                        <FormattedNumberInput
+                                                                            value={p.price}
+                                                                            onChangeValue={(val) => handleUpdateCommercialProductInline(p.code, 'price', val)}
+                                                                            className={cn(
+                                                                                "rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold w-full text-right focus:outline-none transition-all",
+                                                                                isUnpriced
+                                                                                    ? "bg-amber-950/60 border border-amber-500 text-amber-300 placeholder:text-amber-500/70 focus:border-amber-400 ring-1 ring-amber-500/40"
+                                                                                    : (Number(p.costPrice) > 0 && Number(p.price) <= Number(p.costPrice))
+                                                                                    ? "bg-rose-950/60 border border-rose-500 text-rose-300 focus:border-rose-400 ring-1 ring-rose-500/40"
+                                                                                    : "bg-slate-900 border border-slate-750 text-emerald-300 focus:border-emerald-400"
+                                                                            )}
+                                                                            placeholder={isSvc && (!p.price || Number(p.price) === 0) ? "Theo phát sinh..." : isUnpriced ? "Giá theo đợt..." : "Giá End User..."}
+                                                                        />
+                                                                        <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5 mt-1">
+                                                                            {isSvc && (!p.price || Number(p.price) === 0) ? (
+                                                                                <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold text-indigo-300 bg-indigo-950/60 border border-indigo-500/40 whitespace-nowrap">
+                                                                                    Nhập khi báo giá / SO
+                                                                                </span>
+                                                                            ) : isUnpriced ? (
+                                                                                <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold text-amber-400 bg-amber-950/50 border border-amber-500/30 whitespace-nowrap">
+                                                                                    Chờ giá
+                                                                                </span>
+                                                                            ) : (
+                                                                                <span className={cn(
+                                                                                    "px-1.5 py-0.2 rounded text-[10px] font-mono font-bold",
+                                                                                    margin >= 25 ? "text-emerald-400 bg-emerald-950/40" :
+                                                                                    margin >= 15 ? "text-amber-400 bg-amber-950/40" :
+                                                                                    "text-rose-400 bg-rose-950/40"
+                                                                                )}>
+                                                                                    LN: {margin}%
+                                                                                </span>
+                                                                            )}
+                                                                            {isUnpriced ? (
+                                                                                <span className="text-[10px] text-amber-400/90 font-medium text-right whitespace-nowrap">
+                                                                                    Báo theo đợt
+                                                                                </span>
+                                                                            ) : (Number(p.costPrice) > 0 && Number(p.price) <= Number(p.costPrice)) ? (
+                                                                                <span className="text-[10px] text-rose-400 font-bold text-right">
+                                                                                    ⚠️ ≤ Giá vốn!
+                                                                                </span>
+                                                                            ) : ((p as any).previousCostPrice > 0 && Number((p as any).previousCostPrice) !== Number(p.costPrice)) ? (
+                                                                                <span className="text-[10px] text-amber-300 font-semibold text-right">
+                                                                                    ⚠️ Vốn đổi
+                                                                                </span>
+                                                                            ) : null}
+                                                                        </div>
+                                                                    </div>
+                                                                </td>
+
+                                                                {/* Cột 5: Giá Dealer 1 */}
+                                                                <td className="py-2.5 px-2.5 align-top">
+                                                                    <FormattedNumberInput
+                                                                        value={p.priceDealer1}
+                                                                        onChangeValue={(val) => handleUpdateCommercialProductInline(p.code, 'priceDealer1', val)}
+                                                                        className="bg-slate-900 border border-slate-750 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold w-full text-right focus:border-amber-400 focus:outline-none"
+                                                                        placeholder="Dealer 1..."
+                                                                    />
+                                                                </td>
+
+                                                                {/* Cột 6: Giá Dealer 2 */}
+                                                                <td className="py-2.5 px-2.5 align-top">
+                                                                    <FormattedNumberInput
+                                                                        value={p.priceDealer2}
+                                                                        onChangeValue={(val) => handleUpdateCommercialProductInline(p.code, 'priceDealer2', val)}
+                                                                        className="bg-slate-900 border border-slate-750 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-bold w-full text-right focus:border-cyan-400 focus:outline-none"
+                                                                        placeholder="Dealer 2..."
+                                                                    />
+                                                                </td>
+                                                            </tr>
+                                                        </React.Fragment>
                                                     );
                                                  })
                                             )}
@@ -29352,9 +29727,45 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                     {/* Pricing Grid */}
                     <div className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 space-y-3">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400 block font-mono">
-                            CẤU HÌNH BẢNG GIÁ THƯƠNG MẠI
-                        </span>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400 block font-mono">
+                                CẤU HÌNH BẢNG GIÁ &amp; CHIẾT KHẤU ĐẠI LÝ
+                            </span>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const retail = Number(commPrice) || 0;
+                                        if (retail <= 0) {
+                                            showToast("Vui lòng nhập Giá End User (Giá bán lẻ niêm yết) trước!", "warning");
+                                            return;
+                                        }
+                                        setCommPriceDealer1(Math.round(retail * 0.5));
+                                        setCommPriceDealer2(Math.round(retail * 0.75));
+                                    }}
+                                    className="px-2 py-0.5 rounded bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/40 text-[10px] font-bold cursor-pointer"
+                                    title="Tính tự động theo cơ chế Kit/Sinh phẩm: Dealer 1 chiết khấu 50%, Dealer 2 chiết khấu 25%"
+                                >
+                                    ⚡ Tính nhanh: Dealer 1 (-50%) | Dealer 2 (-25%)
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const retail = Number(commPrice) || 0;
+                                        if (retail <= 0) {
+                                            showToast("Vui lòng nhập Giá End User (Giá bán lẻ niêm yết) trước!", "warning");
+                                            return;
+                                        }
+                                        setCommPriceDealer1(Math.round(retail * 0.85));
+                                        setCommPriceDealer2(Math.round(retail * 0.8));
+                                    }}
+                                    className="px-2 py-0.5 rounded bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-[10px] font-bold cursor-pointer"
+                                    title="Tính tự động theo cơ chế Thiết bị thương mại: Dealer 1 (-15%), Dealer 2 (-20%)"
+                                >
+                                    ⚡ Thiết bị TM (-15% / -20%)
+                                </button>
+                            </div>
+                        </div>
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                             <div>
                                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Giá Vốn / Giá Nhập</label>
@@ -29751,6 +30162,128 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 </div>
                             </div>
                         )}
+                    </div>
+
+                    {/* QUẢN LÝ PHIÊN BẢN BẢNG GIÁ, PHÁP LÝ (ĐKLH / CFS) & NHẬT KÝ CẬP NHẬT */}
+                    <div className="bg-blue-950/30 p-3.5 rounded-xl border border-blue-700/50 space-y-3">
+                        <div className="flex items-center justify-between flex-wrap gap-2">
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-300 font-mono">
+                                🏷️ THÔNG TIN BẢNG GIÁ PHIÊN BẢN ({catalogVersionState.currentVersion}), PHÁP LÝ (ĐKLH / CFS) &amp; NHẬT KÝ
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                                Đồng bộ tự động vào Sheet tương ứng &amp; Sheet &ldquo;Cập nhật 2026&rdquo;
+                            </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <div>
+                                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                                    Nhóm Sheet Bảng Giá Chuẩn *
+                                </label>
+                                <select
+                                    value={commCatalogSheet}
+                                    onChange={(e) => setCommCatalogSheet(e.target.value as CatalogStandardSheet)}
+                                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-blue-300 font-bold outline-none focus:border-blue-500"
+                                >
+                                    {CATALOG_STANDARD_SHEETS.map((s) => (
+                                        <option key={s} value={s}>
+                                            Sheet: {s}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                                    Tình trạng ban hành *
+                                </label>
+                                <select
+                                    value={commCatalogStatus}
+                                    onChange={(e) => setCommCatalogStatus(e.target.value as CatalogReleaseStatus)}
+                                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-emerald-300 font-bold outline-none focus:border-blue-500"
+                                >
+                                    <option value="Available">Available (Sẵn sàng xuất hàng)</option>
+                                    <option value="Coming soon">Coming soon (Đang làm hồ sơ / thử nghiệm)</option>
+                                    <option value="Ngừng kinh doanh">Ngừng kinh doanh (Hủy mã)</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                                    Hạn sử dụng (HSD)
+                                </label>
+                                <FastInput
+                                    type="text"
+                                    value={commShelfLife}
+                                    onChange={(e) => setCommShelfLife(e.target.value)}
+                                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white outline-none"
+                                    placeholder="VD: 12 tháng, 24 tháng..."
+                                />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <div>
+                                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                                    Số Đăng Ký Lưu Hành (ĐKLH)
+                                </label>
+                                <FastInput
+                                    type="text"
+                                    value={commRegistrationNo}
+                                    onChange={(e) => setCommRegistrationNo(e.target.value)}
+                                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-emerald-300 font-mono outline-none"
+                                    placeholder="VD: 240000002/PCBB-LA hoặc RUO"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                                    Giấy Chứng Nhận CFS
+                                </label>
+                                <FastInput
+                                    type="text"
+                                    value={commCfsNo}
+                                    onChange={(e) => setCommCfsNo(e.target.value)}
+                                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-sky-300 font-mono outline-none"
+                                    placeholder="VD: 24001278CFS/BYT-TB-CT"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                                    Tinh sạch mặc định (Dành cho Oligo)
+                                </label>
+                                <FastInput
+                                    type="text"
+                                    list="oligoPurificationPresets"
+                                    value={commPurification}
+                                    onChange={(e) => setCommPurification(e.target.value)}
+                                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-purple-300 outline-none"
+                                    placeholder="VD: Loại muối (Desalt), Cartridge, HPLC..."
+                                />
+                                <datalist id="oligoPurificationPresets">
+                                    <option value="Loại muối (Desalt)" />
+                                    <option value="Loại muối" />
+                                    <option value="Cartridge" />
+                                    <option value="HPLC" />
+                                    <option value="PAGE" />
+                                    <option value="Tinh sạch HPLC, đông khô" />
+                                </datalist>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="block text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+                                📝 Lý do điều chỉnh (Tự động ghi vào Nhật ký phiên bản {catalogVersionState.currentVersion})
+                            </label>
+                            <FastInput
+                                type="text"
+                                value={commChangeReason}
+                                onChange={(e) => setCommChangeReason(e.target.value)}
+                                className="w-full bg-amber-950/30 border border-amber-600/50 rounded-lg px-3 py-2 text-xs text-amber-200 outline-none focus:border-amber-400"
+                                placeholder="VD: Bổ sung mã mới cho phòng khám / Điều chỉnh giá bán lẻ theo chính sách mới..."
+                            />
+                        </div>
                     </div>
 
                     <div>

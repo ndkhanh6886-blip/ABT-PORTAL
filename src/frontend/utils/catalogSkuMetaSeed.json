@@ -1,0 +1,4625 @@
+{
+  "EZ32": {
+    "sheet": "Thiết bị",
+    "regNo": "230000049/PCBA-LA",
+    "cfsNo": "24001278CFS/BYT-TB-CT",
+    "appTag": "Máy tách chiết"
+  },
+  "STERI 200": {
+    "sheet": "Thiết bị",
+    "appTag": "Máy tiệt trùng"
+  },
+  "PCR W10": {
+    "sheet": "Thiết bị",
+    "regNo": "220000042/PCBA-LA",
+    "cfsNo": "24001278CFS/BYT-TB-CT",
+    "appTag": "Tủ PCR"
+  },
+  "PCR-WD8": {
+    "sheet": "Thiết bị",
+    "regNo": "220000042/PCBA-LA",
+    "cfsNo": "24001278CFS/BYT-TB-CT",
+    "appTag": "Tủ PCR"
+  },
+  "PCR W8": {
+    "sheet": "Thiết bị",
+    "regNo": "220000042/PCBA-LA",
+    "cfsNo": "24001278CFS/BYT-TB-CT",
+    "appTag": "Tủ PCR"
+  },
+  "BSC-W1200": {
+    "sheet": "Thiết bị",
+    "regNo": "220000047/PCBA-LA",
+    "cfsNo": "24001278CFS/BYT-TB-CT",
+    "appTag": "Tủ ATSH"
+  },
+  "BSC-W1000": {
+    "sheet": "Thiết bị",
+    "regNo": "220000047/PCBA-LA",
+    "cfsNo": "24001278CFS/BYT-TB-CT",
+    "appTag": "Tủ ATSH"
+  },
+  "STERI 250": {
+    "sheet": "Thiết bị",
+    "appTag": "Máy tiệt trùng"
+  },
+  "AF-200 Plus": {
+    "sheet": "Thiết bị",
+    "appTag": "Máy lọc khí"
+  },
+  "EZ01": {
+    "sheet": "Thiết bị",
+    "regNo": "RUO",
+    "appTag": "POCT"
+  },
+  "EZ16": {
+    "sheet": "Thiết bị",
+    "regNo": "240000081/PCBA-LA",
+    "appTag": "Máy tách chiết"
+  },
+  "RDB-A15": {
+    "sheet": "Thiết bị",
+    "regNo": "RUO",
+    "appTag": "Máy thao tác tự động"
+  },
+  "IMS-24": {
+    "sheet": "Thiết bị",
+    "regNo": "260000006/PCBA-TN",
+    "cfsNo": "Đang chờ duyệt",
+    "appTag": "Máy Nhuộm tế bào cổ tử cung"
+  },
+  "ICP-D2": {
+    "sheet": "Thiết bị",
+    "regNo": "260000005/PCBA-TN",
+    "cfsNo": "Đang chờ duyệt",
+    "appTag": "Máy Phết tế bào"
+  },
+  "IPS-4": {
+    "sheet": "Thiết bị",
+    "regNo": "260000015/PCBA-TN",
+    "cfsNo": "Đang chờ duyệt"
+  },
+  "IPS-120": {
+    "sheet": "Thiết bị",
+    "regNo": "260000015/PCBA-TN",
+    "cfsNo": "Đang chờ duyệt"
+  },
+  "IMS-01": {
+    "sheet": "Thiết bị",
+    "status": "Coming soon",
+    "regNo": "Đăng ký lưu hành"
+  },
+  "DPIS": {
+    "sheet": "Thiết bị",
+    "regNo": "260000009/PCBA-TN"
+  },
+  "ISA2-1000": {
+    "sheet": "Thiết bị",
+    "regNo": "Đăng ký lưu hành",
+    "appTag": "Tủ ATSH"
+  },
+  "ISA2-1200": {
+    "sheet": "Thiết bị",
+    "regNo": "Đăng ký lưu hành",
+    "appTag": "Tủ ATSH"
+  },
+  "PGS-01": {
+    "sheet": "Thiết bị",
+    "regNo": "Đăng ký lưu hành",
+    "appTag": "Bàn thí nghiệm"
+  },
+  "PGS-02": {
+    "sheet": "Thiết bị",
+    "regNo": "Đăng ký lưu hành",
+    "appTag": "Bàn thí nghiệm"
+  },
+  "LCM-16": {
+    "sheet": "Thiết bị",
+    "status": "Coming soon",
+    "appTag": "Hệ thống LBC và nhuộm tự động"
+  },
+  "FQS-16": {
+    "sheet": "Thiết bị",
+    "status": "Coming soon",
+    "appTag": "Máy realtime PCR"
+  },
+  "POC-01": {
+    "sheet": "Thiết bị",
+    "appTag": "POCT xét nghiệm tại chổ"
+  },
+  "EZ16P": {
+    "sheet": "Thiết bị"
+  },
+  "EZ32P": {
+    "sheet": "Thiết bị"
+  },
+  "PCR-V08P": {
+    "sheet": "Thiết bị"
+  },
+  "SQH-001": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-002": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-003": {
+    "sheet": "Kit test",
+    "regNo": "230000015/PCBB-LA",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-004": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-005": {
+    "sheet": "Kit test",
+    "regNo": "250000008/PCBB-LA",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-006": {
+    "sheet": "Kit test",
+    "regNo": "240000002/PCBB-LA",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-007": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-013": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-014": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-012": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-015": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-105": {
+    "sheet": "Kit test",
+    "regNo": "230000018/PCBB-LA",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-017": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-019": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-020": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-021": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-123": {
+    "sheet": "Kit test",
+    "regNo": "220000002/PCBB-LA",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-106": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-107": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-108": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-109": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-110": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-111": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-112": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-114": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-124": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-140": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-141": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-142": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-143": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-144": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-145": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-146": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-147": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-148": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-149": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-022": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-024": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-008": {
+    "sheet": "Kit test",
+    "status": "Coming soon",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-009": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-010": {
+    "sheet": "Kit test",
+    "status": "Coming soon",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-016": {
+    "sheet": "Kit test",
+    "status": "Coming soon",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-023": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "qPCR người"
+  },
+  "SQH-137": {
+    "sheet": "Kit test",
+    "regNo": "230000006/PCBB-LA",
+    "hsd": "6 tháng",
+    "appTag": "Sinh hóa (người)"
+  },
+  "SQH-139": {
+    "sheet": "Kit test",
+    "regNo": "230000006/PCBB-LA",
+    "hsd": "6 tháng",
+    "appTag": "Sinh hóa (người)"
+  },
+  "SQH-011": {
+    "sheet": "Kit test",
+    "regNo": "250000006/PCBB-LA",
+    "hsd": "6 tháng",
+    "appTag": "Sinh hóa (người)"
+  },
+  "SQH-018": {
+    "sheet": "Kit test",
+    "regNo": "250000019/PCBB-TN",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "6 tháng",
+    "appTag": "Sinh hóa (người)"
+  },
+  "SPS-306": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "PCR tôm"
+  },
+  "SPS-001": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "PCR tôm"
+  },
+  "SPS-002": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "PCR tôm"
+  },
+  "SPS-003": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "PCR tôm"
+  },
+  "SQS-112": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-212": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-122": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-123": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-132": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-142": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-152": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-252": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-282": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-272": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-162": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-172": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-232": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-242": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-262": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "MQS-312": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "MQS-362": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "MQS-342": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-192": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "MQS-612": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR VSTP"
+  },
+  "MQS-372": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "MQS-382": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "MQS-392": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-101.STA": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-101.EHP": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-101": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-102": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-103": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-104": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-105": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-106": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-018": {
+    "sheet": "Kit test",
+    "status": "Coming soon",
+    "hsd": "12 tháng",
+    "appTag": "qPCR thủy sản"
+  },
+  "MQS-322": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "MQS-332": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "MQS-352": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "MQS-201": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "MQS-205": {
+    "sheet": "Kit test",
+    "status": "Coming soon",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "MQS-206": {
+    "sheet": "Kit test",
+    "status": "Coming soon",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQF-101": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR cá"
+  },
+  "SQF-102": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR cá"
+  },
+  "SQF-103": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR cá"
+  },
+  "SQF-104": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR cá"
+  },
+  "SQF-105": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR cá"
+  },
+  "SQF-212": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR cá"
+  },
+  "SQS-107": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "MQS-202": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "MQS-203": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "MQS-204": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQV-101": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-102": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú cưng"
+  },
+  "SQV-103": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú cưng"
+  },
+  "SQV-104": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú cưng"
+  },
+  "SQV-105": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-106": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-107": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-108": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-109": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-112": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-113": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-115": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-116": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "MQV-117": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-118": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-119": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-120": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-111": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-110": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-114": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "MQV-122": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "MQV-121": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "MQV-123": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "MQV-124": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "MQV-125": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú cưng"
+  },
+  "MQV-129": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-001": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú cưng"
+  },
+  "SQV-002": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú cưng"
+  },
+  "SQV-003": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú cưng"
+  },
+  "SQV-004": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú cưng"
+  },
+  "SQV-005": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú cưng"
+  },
+  "SQV-007": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-008": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-009": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-010": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-011": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-012": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-013": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-014": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-015": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-016": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-017": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQV-018": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "MQV-126": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "MQV-127": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "MQV-128": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Thú y"
+  },
+  "SQB-101": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR VSTP"
+  },
+  "SQB-102": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR VSTP"
+  },
+  "SQB-103": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR VSTP"
+  },
+  "SQB-105": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR VSTP"
+  },
+  "SQB-106": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR VSTP"
+  },
+  "SQB-107": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR VSTP"
+  },
+  "SQB-108": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR VSTP"
+  },
+  "SQB-109": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR VSTP"
+  },
+  "SQB-110": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR VSTP"
+  },
+  "SQB-111": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR VSTP"
+  },
+  "SQM-101": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Định loài"
+  },
+  "SQM-102": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Định loài"
+  },
+  "SQM-103": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Định loài"
+  },
+  "SQM-104": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Định loài"
+  },
+  "SQM-105": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Định loài"
+  },
+  "SQM-106": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Định loài"
+  },
+  "SQM-107": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Định loài"
+  },
+  "LAK-101": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "MIC"
+  },
+  "LAK-102": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "MIC"
+  },
+  "LAK-103": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "MIC"
+  },
+  "LAK-104": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "MIC"
+  },
+  "LAK-105": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "MIC"
+  },
+  "LAK-106": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "MIC"
+  },
+  "LAK-107": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "MIC"
+  },
+  "LAK-108": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "MIC"
+  },
+  "MIC-101": {
+    "sheet": "Kit test",
+    "hsd": "3 tháng",
+    "appTag": "MIC"
+  },
+  "MIC-102": {
+    "sheet": "Kit test",
+    "hsd": "3 tháng",
+    "appTag": "MIC"
+  },
+  "SQA-001": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Dị ứng"
+  },
+  "SQA-002": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Dị ứng"
+  },
+  "SQA-003": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR Dị ứng"
+  },
+  "SQB-112": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR VSTP"
+  },
+  "SQG-101": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR GMO"
+  },
+  "SQG-102": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR GMO"
+  },
+  "SQG-103": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR GMO"
+  },
+  "SQG-104": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR GMO"
+  },
+  "SQG-105": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR GMO"
+  },
+  "SQG-106": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR GMO"
+  },
+  "SQG-107": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR GMO"
+  },
+  "SQG-108": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR GMO"
+  },
+  "SQG-109": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR GMO"
+  },
+  "SQG-110": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR GMO"
+  },
+  "SQG-111": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR GMO"
+  },
+  "AES-001": {
+    "sheet": "Kit test",
+    "regNo": "240000084/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "POCT Tách chiết"
+  },
+  "ADS-101": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "POCT thủy sản"
+  },
+  "ADS-102": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "POCT thủy sản"
+  },
+  "ADS-103": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "POCT thủy sản"
+  },
+  "ADS-104": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "POCT thủy sản"
+  },
+  "ADS-105": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "POCT thủy sản"
+  },
+  "ADS-106": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "POCT thủy sản"
+  },
+  "HI-212": {
+    "sheet": "Kit test",
+    "regNo": "230000001/PCBA-LA",
+    "hsd": "12 tháng",
+    "appTag": "Tách cột"
+  },
+  "HI-001": {
+    "sheet": "Kit test",
+    "regNo": "230000076/PCBA-LA",
+    "cfsNo": "24001295/BYT-HTTB",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HI-002": {
+    "sheet": "Kit test",
+    "regNo": "230000077/PCBA-LA",
+    "cfsNo": "24001295CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-002.A": {
+    "sheet": "Kit test",
+    "regNo": "230000077/PCBA-LA",
+    "cfsNo": "24001295CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-002.B": {
+    "sheet": "Kit test",
+    "regNo": "230000077/PCBA-LA",
+    "cfsNo": "24001295CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-003": {
+    "sheet": "Kit test",
+    "regNo": "230000089/PCBA-LA",
+    "cfsNo": "24001295CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-003.A": {
+    "sheet": "Kit test",
+    "regNo": "230000089/PCBA-LA",
+    "cfsNo": "24001295CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-003.B": {
+    "sheet": "Kit test",
+    "regNo": "230000089/PCBA-LA",
+    "cfsNo": "24001295CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-102": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "Tách thô"
+  },
+  "HI-132": {
+    "sheet": "Kit test",
+    "regNo": "220000025/PCBA-LA",
+    "cfsNo": "24001189CFS/BYT-TB-CT",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HI-182": {
+    "sheet": "Kit test",
+    "regNo": "220000045/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HI-192": {
+    "sheet": "Kit test",
+    "regNo": "220000041/PCBA-LA",
+    "cfsNo": "24001189CFS/BYT-TB-CT",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HI-412": {
+    "sheet": "Kit test",
+    "regNo": "220000053/PCBA-LA",
+    "cfsNo": "24001191CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Tách cột"
+  },
+  "HI-612": {
+    "sheet": "Kit test",
+    "regNo": "230000055/PCBA-LA",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-612.A": {
+    "sheet": "Kit test",
+    "regNo": "230000055/PCBA-LA",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-612.B": {
+    "sheet": "Kit test",
+    "regNo": "230000055/PCBA-LA",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-612.C": {
+    "sheet": "Kit test",
+    "regNo": "230000055/PCBA-LA",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-812.A": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-812.B": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-612.N": {
+    "sheet": "Kit test",
+    "regNo": "230000054/PCBA-LA",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-612.NB": {
+    "sheet": "Kit test",
+    "regNo": "230000054/PCBA-LA",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-004": {
+    "sheet": "Kit test",
+    "regNo": "240000070/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HI-006.A": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "24 tháng",
+    "appTag": "Tách từ TC"
+  },
+  "HI-006.B": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "24 tháng",
+    "appTag": "Tách từ TC"
+  },
+  "HI-006.C": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "24 tháng",
+    "appTag": "Tách từ TC"
+  },
+  "HI-007": {
+    "sheet": "Kit test",
+    "regNo": "240000069/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-007.A": {
+    "sheet": "Kit test",
+    "regNo": "240000069/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-007.B": {
+    "sheet": "Kit test",
+    "regNo": "240000069/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-008": {
+    "sheet": "Kit test",
+    "regNo": "250000021/PCBA-LA",
+    "hsd": "12 tháng",
+    "appTag": "Tách tay"
+  },
+  "HM-002": {
+    "sheet": "Kit test",
+    "regNo": "250000039/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-002.A": {
+    "sheet": "Kit test",
+    "regNo": "250000039/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-002.B": {
+    "sheet": "Kit test",
+    "regNo": "250000039/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-003": {
+    "sheet": "Kit test",
+    "regNo": "250000038/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-003.A": {
+    "sheet": "Kit test",
+    "regNo": "250000038/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-003.B": {
+    "sheet": "Kit test",
+    "regNo": "250000038/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HI-009.A": {
+    "sheet": "Kit test",
+    "hsd": "24 tháng",
+    "appTag": "Tách từ TC"
+  },
+  "HI-009.B": {
+    "sheet": "Kit test",
+    "hsd": "24 tháng",
+    "appTag": "Tách từ TC"
+  },
+  "HI-009.C": {
+    "sheet": "Kit test",
+    "hsd": "24 tháng",
+    "appTag": "Tách từ TC"
+  },
+  "HM-001.C": {
+    "sheet": "Kit test",
+    "regNo": "250000012/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-001.A": {
+    "sheet": "Kit test",
+    "regNo": "250000012/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-001.B": {
+    "sheet": "Kit test",
+    "regNo": "250000012/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-004.C": {
+    "sheet": "Kit test",
+    "status": "Coming soon",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-004.A": {
+    "sheet": "Kit test",
+    "status": "Coming soon",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-004.B": {
+    "sheet": "Kit test",
+    "status": "Coming soon",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-005.C": {
+    "sheet": "Kit test",
+    "regNo": "Làm lưu Hành",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-005.A": {
+    "sheet": "Kit test",
+    "regNo": "Làm lưu Hành",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-005.B": {
+    "sheet": "Kit test",
+    "regNo": "Làm lưu Hành",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-006.C": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-006.A": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-006.B": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "24 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-007": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HM-008": {
+    "sheet": "Kit test",
+    "regNo": "Làm Lưu Hành",
+    "hsd": "12 tháng",
+    "appTag": "Tách máy"
+  },
+  "HE-001": {
+    "sheet": "Kit test",
+    "regNo": "250000014/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HE-002": {
+    "sheet": "Kit test",
+    "regNo": "250000015/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HE-003": {
+    "sheet": "Kit test",
+    "regNo": "250000027/PCBA-TN",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HE-004": {
+    "sheet": "Kit test",
+    "regNo": "250000026/PCBA-TN",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HE-005": {
+    "sheet": "Kit test",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HE-006": {
+    "sheet": "Kit test",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HE-007": {
+    "sheet": "Kit test",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HE-008": {
+    "sheet": "Kit test",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HE-009": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HE-010": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HE-011": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HE-012": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HE-013": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HK-001": {
+    "sheet": "Kit test",
+    "regNo": "260000019/PCBA-TN",
+    "cfsNo": "Chuẩn bị nộp hồ sơ",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HK-002": {
+    "sheet": "Kit test",
+    "regNo": "260000020/PCBA-TN",
+    "cfsNo": "Chuẩn bị nộp hồ sơ",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HK-003": {
+    "sheet": "Kit test",
+    "regNo": "260000055/PCBA-TN",
+    "cfsNo": "Chuẩn bị nộp hồ sơ",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HK-004": {
+    "sheet": "Kit test",
+    "regNo": "260000056/PCBA-TN",
+    "cfsNo": "Chuẩn bị nộp hồ sơ",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HK-005": {
+    "sheet": "Kit test",
+    "regNo": "260000059/PCBA-TN",
+    "cfsNo": "Chuẩn bị nộp hồ sơ",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HK-006": {
+    "sheet": "Kit test",
+    "regNo": "260000058/PCBA-TN",
+    "cfsNo": "Chuẩn bị nộp hồ sơ",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HK-007": {
+    "sheet": "Kit test",
+    "regNo": "260000070/PCBA-TN",
+    "cfsNo": "Chuẩn bị nộp hồ sơ",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HK-008": {
+    "sheet": "Kit test",
+    "regNo": "260000071/PCBA-TN",
+    "cfsNo": "Chuẩn bị nộp hồ sơ",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HK-009": {
+    "sheet": "Kit test",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HK-010": {
+    "sheet": "Kit test",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HK-011": {
+    "sheet": "Kit test",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HK-012": {
+    "sheet": "Kit test",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HK-013": {
+    "sheet": "Kit test",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "EXS-011": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "Tách thô"
+  },
+  "EXS-012": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "12 tháng",
+    "appTag": "Tách thô"
+  },
+  "EXS-021": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "EXS-022": {
+    "sheet": "Kit test",
+    "regNo": "RUO",
+    "hsd": "24 tháng",
+    "appTag": "Tách cột"
+  },
+  "HI-016": {
+    "sheet": "Kit test",
+    "regNo": "230000075/PCBA-LA",
+    "cfsNo": "24001296CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "HI-017": {
+    "sheet": "Kit test",
+    "regNo": "240000027/PCBA-LA",
+    "cfsNo": "24001296CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "DD-081": {
+    "sheet": "Kit test",
+    "regNo": "230000082/PCBA-LA",
+    "cfsNo": "24001296CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "DD-082": {
+    "sheet": "Kit test",
+    "regNo": "230000087/PCBA-LA",
+    "cfsNo": "24001296CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "DD-083": {
+    "sheet": "Kit test",
+    "regNo": "240000014/PCBA-LA",
+    "cfsNo": "24001296CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "DD-084": {
+    "sheet": "Kit test",
+    "regNo": "240000014/PCBA-LA",
+    "cfsNo": "24001296CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "DD-092": {
+    "sheet": "Kit test",
+    "regNo": "240000111/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "DD-094": {
+    "sheet": "Kit test",
+    "regNo": "250000001/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "DD-095": {
+    "sheet": "Kit test",
+    "regNo": "250000002/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "DD-096": {
+    "sheet": "Kit test",
+    "regNo": "250000003/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "DD-103": {
+    "sheet": "Kit test",
+    "regNo": "240000103/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "DD-104": {
+    "sheet": "Kit test",
+    "regNo": "240000104/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "HI-012": {
+    "sheet": "Kit test",
+    "regNo": "220000062/PCBA-LA",
+    "cfsNo": "24001191CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Xử lý mẫu"
+  },
+  "HI-013": {
+    "sheet": "Kit test",
+    "regNo": "220000052/PCBA-LA",
+    "cfsNo": "24001191CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Lấy mẫu"
+  },
+  "HI-014": {
+    "sheet": "Kit test",
+    "regNo": "240000013/PCBA-LA",
+    "cfsNo": "24001296CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Lấy mẫu"
+  },
+  "HI-018": {
+    "sheet": "Kit test",
+    "regNo": "240000025/PCBA-LA",
+    "cfsNo": "24001296CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Lấy mẫu"
+  },
+  "MT-001": {
+    "sheet": "Kit test",
+    "regNo": "230000067/PCBA-LA",
+    "cfsNo": "24001190CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "MTVC"
+  },
+  "MT-002": {
+    "sheet": "Kit test",
+    "regNo": "230000067/PCBA-LA",
+    "cfsNo": "24001190CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "MTVC"
+  },
+  "MT-003": {
+    "sheet": "Kit test",
+    "regNo": "230000067/PCBA-LA",
+    "cfsNo": "24001190CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "MTVC"
+  },
+  "MT-0021": {
+    "sheet": "Kit test",
+    "regNo": "220000038/PCBA-LA",
+    "cfsNo": "23001093CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "MTVC"
+  },
+  "MT-0023": {
+    "sheet": "Kit test",
+    "regNo": "220000038/PCBA-LA",
+    "cfsNo": "23001093CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "MTVC"
+  },
+  "MT-0024": {
+    "sheet": "Kit test",
+    "regNo": "220000038/PCBA-LA",
+    "cfsNo": "23001093CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "MTVC"
+  },
+  "MT-0025": {
+    "sheet": "Kit test",
+    "regNo": "220000038/PCBA-LA",
+    "cfsNo": "23001093CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "MTVC"
+  },
+  "MT-0026": {
+    "sheet": "Kit test",
+    "regNo": "220000038/PCBA-LA",
+    "cfsNo": "23001093CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "MTVC"
+  },
+  "MT-0027": {
+    "sheet": "Kit test",
+    "regNo": "220000038/PCBA-LA",
+    "cfsNo": "23001093CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "MTVC"
+  },
+  "MT-0011": {
+    "sheet": "Kit test",
+    "regNo": "220000040/PCBA-LA",
+    "cfsNo": "23001097CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "MTVC"
+  },
+  "HI-010.100": {
+    "sheet": "Kit test",
+    "regNo": "240000112/PCBA-LA",
+    "hsd": "12 tháng",
+    "appTag": "Xử lý mẫu"
+  },
+  "HI-010.250": {
+    "sheet": "Kit test",
+    "regNo": "240000112/PCBA-LA",
+    "hsd": "12 tháng",
+    "appTag": "Xử lý mẫu"
+  },
+  "HI-010.500": {
+    "sheet": "Kit test",
+    "regNo": "240000112/PCBA-LA",
+    "hsd": "12 tháng",
+    "appTag": "Xử lý mẫu"
+  },
+  "LBC-001": {
+    "sheet": "Kit test",
+    "regNo": "Đang đánh giá lưu hành",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-002": {
+    "sheet": "Kit test",
+    "regNo": "Đang đánh giá lưu hành",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-003": {
+    "sheet": "Kit test",
+    "regNo": "Đang đánh giá lưu hành",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-004": {
+    "sheet": "Kit test",
+    "regNo": "Đang đánh giá lưu hành",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-005": {
+    "sheet": "Kit test",
+    "regNo": "Đang đánh giá lưu hành",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-006": {
+    "sheet": "Kit test",
+    "regNo": "Đang đánh giá lưu hành",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-007": {
+    "sheet": "Kit test",
+    "regNo": "Đang đánh giá lưu hành",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-008": {
+    "sheet": "Kit test",
+    "regNo": "Đang đánh giá lưu hành",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-009": {
+    "sheet": "Kit test",
+    "regNo": "Đang đánh giá lưu hành",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-011": {
+    "sheet": "Kit test",
+    "regNo": "Đang đánh giá lưu hành",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-012": {
+    "sheet": "Kit test",
+    "regNo": "Đang đánh giá lưu hành",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-013": {
+    "sheet": "Kit test",
+    "regNo": "260000048/PCBA-TN",
+    "cfsNo": "Chuẩn bị nộp hồ sơ",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-014": {
+    "sheet": "Kit test",
+    "regNo": "260000049/PCBA-TN",
+    "cfsNo": "Chuẩn bị nộp hồ sơ",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-015": {
+    "sheet": "Kit test",
+    "regNo": "260000062/PCBA-TN",
+    "cfsNo": "Chuẩn bị nộp hồ sơ",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-016": {
+    "sheet": "Kit test",
+    "regNo": "260000003/PCBA-TN",
+    "cfsNo": "Chuẩn bị nộp hồ sơ",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-017": {
+    "sheet": "Kit test",
+    "regNo": "260000002/PCBA-TN",
+    "cfsNo": "Chuẩn bị nộp hồ sơ",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-018": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-019": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-020": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-021": {
+    "sheet": "Kit test",
+    "regNo": "260000004/PCBA-TN",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-022": {
+    "sheet": "Kit test",
+    "regNo": "260000026/PCBA-TN",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-023": {
+    "sheet": "Kit test",
+    "status": "Đang chuyển giao",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-024": {
+    "sheet": "Kit test",
+    "status": "Đang chuyển giao",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-025": {
+    "sheet": "Kit test",
+    "status": "Đang chuyển giao",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-026": {
+    "sheet": "Kit test",
+    "status": "Đang chuyển giao",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-027": {
+    "sheet": "Kit test",
+    "status": "Đang chuyển giao",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-028": {
+    "sheet": "Kit test",
+    "status": "Đang chuyển giao",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-029": {
+    "sheet": "Kit test",
+    "status": "Đang chuyển giao",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-030": {
+    "sheet": "Kit test",
+    "status": "Đang chuyển giao",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-031": {
+    "sheet": "Kit test",
+    "status": "Đang nghiên cứu",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-032": {
+    "sheet": "Kit test",
+    "status": "Đang nghiên cứu",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-033": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-034": {
+    "sheet": "Kit test",
+    "status": "Đang nghiên cứu",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-035": {
+    "sheet": "Kit test",
+    "status": "Đang nghiên cứu",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-036": {
+    "sheet": "Kit test",
+    "status": "Đang nghiên cứu",
+    "hsd": "12 tháng",
+    "appTag": "Tế bào học"
+  },
+  "LBC-010": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng"
+  },
+  "BCT-001": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng"
+  },
+  "RC-002": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng"
+  },
+  "RC-003": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng"
+  },
+  "RC-004": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng"
+  },
+  "AEP-01": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DD-007": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-011": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DD-015": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-016": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-032": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DD-033": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DD-034": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DD-035": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DD-038": {
+    "sheet": "Hóa chất",
+    "regNo": "240000079/PCBA-LA",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-039": {
+    "sheet": "Hóa chất",
+    "regNo": "240000079/PCBA-LA",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-052": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Nước"
+  },
+  "DD-053": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Nước"
+  },
+  "DD-059": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DD-067": {
+    "sheet": "Hóa chất",
+    "regNo": "220000022/PCBA-LA",
+    "cfsNo": "23001070CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Khử nhiễm"
+  },
+  "DD-073": {
+    "sheet": "Hóa chất",
+    "regNo": "220000022/PCBA-LA",
+    "cfsNo": "23001070CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Khử nhiễm"
+  },
+  "DD-071": {
+    "sheet": "Hóa chất",
+    "regNo": "220000022/PCBA-LA",
+    "cfsNo": "23001070CFS/BYT-TB-CT",
+    "hsd": "12 tháng",
+    "appTag": "Khử nhiễm"
+  },
+  "DD-068": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Enzyme"
+  },
+  "DD-070": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Enzyme"
+  },
+  "MB-01": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Hạt từ"
+  },
+  "MB-02": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Hạt từ"
+  },
+  "DD-003": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-008": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-017": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-009": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-012": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DD-012.5": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DD-013.100": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DD-013.500": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DD-014": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DD-019": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-019-250": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-020": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-021": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-022": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-023": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-024-100": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-024-500": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-029": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-060": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-030": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-035-100": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DD-035.1": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DD-036": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-040": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-041": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-042": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-050": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DD-074": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Wash buffer"
+  },
+  "DD-075": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Wash buffer"
+  },
+  "DD-076": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-077": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-078": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-079": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "HCCB"
+  },
+  "DD-080": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-085": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-086": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-069": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-072": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "QMP-03": {
+    "sheet": "Hóa chất",
+    "hsd": "> 12 tháng",
+    "appTag": "Master mix"
+  },
+  "QMP-04": {
+    "sheet": "Hóa chất",
+    "hsd": "> 12 tháng",
+    "appTag": "Master mix"
+  },
+  "QMP-05": {
+    "sheet": "Hóa chất",
+    "hsd": "> 12 tháng",
+    "appTag": "Master mix"
+  },
+  "QMP-06": {
+    "sheet": "Hóa chất",
+    "hsd": "> 12 tháng",
+    "appTag": "Master mix"
+  },
+  "QMP-07": {
+    "sheet": "Hóa chất",
+    "hsd": "> 12 tháng",
+    "appTag": "Master mix"
+  },
+  "QMP-08": {
+    "sheet": "Hóa chất",
+    "hsd": "> 12 tháng",
+    "appTag": "Master mix"
+  },
+  "QMP-09": {
+    "sheet": "Hóa chất",
+    "hsd": "> 12 tháng",
+    "appTag": "Master mix"
+  },
+  "QMP-10": {
+    "sheet": "Hóa chất",
+    "hsd": "> 12 tháng",
+    "appTag": "Master mix"
+  },
+  "QMP-11": {
+    "sheet": "Hóa chất",
+    "hsd": "> 12 tháng",
+    "appTag": "Master mix"
+  },
+  "QMP-12": {
+    "sheet": "Hóa chất",
+    "hsd": "> 12 tháng",
+    "appTag": "Master mix"
+  },
+  "HC-01": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "HC-02": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "HC-03": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "QMP-01": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Master mix"
+  },
+  "QMP-02": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Master mix"
+  },
+  "DD-087": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Nước"
+  },
+  "DD-088": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-089": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-090": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-091": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-098": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Lysis buffer"
+  },
+  "DD-099": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Buffer"
+  },
+  "DD-101": {
+    "sheet": "Hóa chất",
+    "regNo": "250000037/PCBA-LA",
+    "cfsNo": "Đang chờ duyệt",
+    "hsd": "12 tháng",
+    "appTag": "Đo DNA"
+  },
+  "DD-107": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Tách chiết"
+  },
+  "DD-111": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Tách chiết"
+  },
+  "PC-01": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Tạo dòng"
+  },
+  "PC-02": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Tạo dòng"
+  },
+  "DM050-01": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DM050-02": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DM100-01": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DM100-02": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DM5KB-01": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "DM5KB-02": {
+    "sheet": "Hóa chất",
+    "hsd": "12 tháng",
+    "appTag": "Điện di"
+  },
+  "HI-100": {
+    "sheet": "Vật tư",
+    "appTag": "Silica column"
+  },
+  "HI-101": {
+    "sheet": "Vật tư",
+    "appTag": "Silica column"
+  },
+  "HI-011": {
+    "sheet": "Vật tư",
+    "appTag": "Chày nhựa"
+  },
+  "ACW-001": {
+    "sheet": "Vật tư",
+    "appTag": "Swab"
+  },
+  "ACW-002": {
+    "sheet": "Vật tư",
+    "appTag": "Swab"
+  },
+  "NLD8303": {
+    "sheet": "Vật tư",
+    "regNo": "220000050/PCBA-LA",
+    "cfsNo": "24001251CFS/BYT-TB-CT",
+    "appTag": "Swab"
+  },
+  "ATC-001": {
+    "sheet": "Vật tư",
+    "regNo": "230000063/PCBA-LA",
+    "cfsNo": "24001278CFS/BYT-TB-CT",
+    "appTag": "Tipcom"
+  },
+  "ATC-002": {
+    "sheet": "Vật tư",
+    "regNo": "230000063/PCBA-LA",
+    "cfsNo": "24001278CFS/BYT-TB-CT",
+    "appTag": "Tipcom"
+  },
+  "ADP-001": {
+    "sheet": "Vật tư",
+    "regNo": "230000064/PCBA-LA",
+    "cfsNo": "24001181CFS/BYT-TB-CT",
+    "appTag": "Deep plate"
+  },
+  "ART-001": {
+    "sheet": "Vật tư",
+    "appTag": "Rack"
+  },
+  "ADP-002": {
+    "sheet": "Vật tư",
+    "regNo": "230000064/PCBA-LA",
+    "cfsNo": "24001181CFS/BYT-TB-CT",
+    "appTag": "Strips tube"
+  },
+  "ADP-003": {
+    "sheet": "Vật tư",
+    "regNo": "230000064/PCBA-LA",
+    "cfsNo": "24001181CFS/BYT-TB-CT",
+    "appTag": "Deep plate"
+  },
+  "ADP-004": {
+    "sheet": "Vật tư",
+    "regNo": "230000064/PCBA-LA",
+    "cfsNo": "24001181CFS/BYT-TB-CT",
+    "appTag": "Deep plate"
+  },
+  "ATC-003": {
+    "sheet": "Vật tư",
+    "regNo": "230000063/PCBA-LA",
+    "cfsNo": "24001278CFS/BYT-TB-CT",
+    "appTag": "Tipcom"
+  },
+  "ADP-005": {
+    "sheet": "Vật tư",
+    "regNo": "230000064/PCBA-LA",
+    "cfsNo": "24001181CFS/BYT-TB-CT",
+    "appTag": "Deep plate"
+  },
+  "ADP-006": {
+    "sheet": "Vật tư",
+    "regNo": "230000064/PCBA-LA",
+    "cfsNo": "24001181CFS/BYT-TB-CT",
+    "appTag": "Deep plate"
+  },
+  "ADP-007": {
+    "sheet": "Vật tư",
+    "regNo": "230000064/PCBA-LA",
+    "cfsNo": "24001181CFS/BYT-TB-CT",
+    "appTag": "Deep plate"
+  },
+  "ART-004": {
+    "sheet": "Vật tư",
+    "appTag": "Rack"
+  },
+  "ADP-008": {
+    "sheet": "Vật tư",
+    "regNo": "230000064/PCBA-LA",
+    "cfsNo": "24001181CFS/BYT-TB-CT",
+    "appTag": "Deep plate"
+  },
+  "ATC-004": {
+    "sheet": "Vật tư",
+    "regNo": "230000063/PCBA-LA",
+    "cfsNo": "24001278CFS/BYT-TB-CT",
+    "appTag": "Tipcom"
+  },
+  "ADP-009": {
+    "sheet": "Vật tư",
+    "regNo": "230000064/PCBA-LA",
+    "cfsNo": "24001181CFS/BYT-TB-CT",
+    "appTag": "Strips tube"
+  },
+  "ART-002": {
+    "sheet": "Vật tư",
+    "appTag": "Rack"
+  },
+  "ATC-005": {
+    "sheet": "Vật tư",
+    "regNo": "230000063/PCBA-LA",
+    "cfsNo": "24001278CFS/BYT-TB-CT",
+    "appTag": "Tipcom"
+  },
+  "ATC-006": {
+    "sheet": "Vật tư",
+    "regNo": "230000063/PCBA-LA",
+    "cfsNo": "24001278CFS/BYT-TB-CT",
+    "appTag": "Tipcom"
+  },
+  "ART-003": {
+    "sheet": "Vật tư",
+    "appTag": "Rack"
+  },
+  "AHQT-003": {
+    "sheet": "Vật tư",
+    "appTag": "Tube"
+  },
+  "AHQT-002": {
+    "sheet": "Vật tư",
+    "appTag": "Tube"
+  },
+  "AHQT-001": {
+    "sheet": "Vật tư",
+    "regNo": "230000062/PCBA-LA",
+    "cfsNo": "24001181CFS/BYT-TB-CT",
+    "appTag": "Tube"
+  },
+  "AHQT-004": {
+    "sheet": "Vật tư",
+    "appTag": "Tube"
+  },
+  "PL001": {
+    "sheet": "Vật tư",
+    "appTag": "Chày nhựa"
+  },
+  "NLD615-C": {
+    "sheet": "Vật tư",
+    "regNo": "RUO",
+    "appTag": "Swab"
+  },
+  "NLD615-A.B": {
+    "sheet": "Vật tư",
+    "regNo": "RUO",
+    "appTag": "Swab"
+  },
+  "NLD615-A": {
+    "sheet": "Vật tư",
+    "regNo": "RUO",
+    "appTag": "Swab"
+  },
+  "PLD246": {
+    "sheet": "Vật tư",
+    "regNo": "RUO",
+    "appTag": "Tube"
+  },
+  "PLD247": {
+    "sheet": "Vật tư",
+    "regNo": "RUO",
+    "appTag": "Tube"
+  },
+  "NLD059": {
+    "sheet": "Vật tư",
+    "regNo": "RUO",
+    "appTag": "Tip pipet"
+  },
+  "NLD058B": {
+    "sheet": "Vật tư",
+    "regNo": "RUO",
+    "appTag": "Tip pipet"
+  },
+  "NLD057B": {
+    "sheet": "Vật tư",
+    "regNo": "RUO",
+    "appTag": "Tip pipet"
+  },
+  "NLD057": {
+    "sheet": "Vật tư",
+    "regNo": "RUO",
+    "appTag": "Tip pipet"
+  },
+  "NLD055": {
+    "sheet": "Vật tư",
+    "regNo": "RUO",
+    "appTag": "Tip pipet"
+  },
+  "NLD055B": {
+    "sheet": "Vật tư",
+    "regNo": "RUO",
+    "appTag": "Tip pipet"
+  },
+  "ART-005": {
+    "sheet": "Vật tư",
+    "regNo": "RUO",
+    "appTag": "Rack"
+  },
+  "AMR-001": {
+    "sheet": "Vật tư",
+    "regNo": "RUO",
+    "appTag": "Thanh từ"
+  },
+  "ASM-001": {
+    "sheet": "Vật tư",
+    "regNo": "RUO",
+    "appTag": "Seal"
+  },
+  "AVT-001": {
+    "sheet": "Vật tư",
+    "regNo": "250000013/PCBA-TN",
+    "cfsNo": "Đang chờ duyệt",
+    "appTag": "Tip pipet"
+  },
+  "AVT-002": {
+    "sheet": "Vật tư",
+    "regNo": "250000013/PCBA-TN",
+    "cfsNo": "Đang chờ duyệt",
+    "appTag": "Tip pipet"
+  },
+  "AVT-003": {
+    "sheet": "Vật tư",
+    "regNo": "250000013/PCBA-TN",
+    "cfsNo": "Đang chờ duyệt",
+    "appTag": "Tip pipet"
+  },
+  "AVT-004": {
+    "sheet": "Vật tư",
+    "regNo": "250000013/PCBA-TN",
+    "cfsNo": "Đang chờ duyệt",
+    "appTag": "Tip pipet"
+  },
+  "AVT-005": {
+    "sheet": "Vật tư",
+    "regNo": "250000013/PCBA-TN",
+    "cfsNo": "Đang chờ duyệt",
+    "appTag": "Tip pipet"
+  },
+  "AVT-006": {
+    "sheet": "Vật tư",
+    "regNo": "250000013/PCBA-TN",
+    "cfsNo": "Đang chờ duyệt",
+    "appTag": "Tip pipet"
+  },
+  "LBCR-01": {
+    "sheet": "Vật tư",
+    "appTag": "LBC Rack"
+  },
+  "PRI-01.50": {
+    "sheet": "Oligo",
+    "purification": "Loại muối (Desalt)",
+    "appTag": "Primer"
+  },
+  "PRI-01.100": {
+    "sheet": "Oligo",
+    "purification": "Loại muối (Desalt)",
+    "appTag": "Primer"
+  },
+  "PRI-01.200": {
+    "sheet": "Oligo",
+    "purification": "Loại muối (Desalt)",
+    "appTag": "Primer"
+  },
+  "PRI-01.250": {
+    "sheet": "Oligo",
+    "purification": "Loại muối (Desalt)",
+    "appTag": "Primer"
+  },
+  "PRI-01.500": {
+    "sheet": "Oligo",
+    "purification": "Loại muối (Desalt)",
+    "appTag": "Primer"
+  },
+  "PRI-01.1000": {
+    "sheet": "Oligo",
+    "purification": "Loại muối (Desalt)",
+    "appTag": "Primer"
+  },
+  "PRI-02.50": {
+    "sheet": "Oligo",
+    "purification": "Loại muối (Desalt)",
+    "appTag": "Primer"
+  },
+  "PRI-02.100": {
+    "sheet": "Oligo",
+    "purification": "Loại muối (Desalt)",
+    "appTag": "Primer"
+  },
+  "PRI-02.200": {
+    "sheet": "Oligo",
+    "purification": "Loại muối (Desalt)",
+    "appTag": "Primer"
+  },
+  "PRI-02.250": {
+    "sheet": "Oligo",
+    "purification": "Loại muối (Desalt)",
+    "appTag": "Primer"
+  },
+  "PRI-02.500": {
+    "sheet": "Oligo",
+    "purification": "Loại muối (Desalt)",
+    "appTag": "Primer"
+  },
+  "PRI-02.1000": {
+    "sheet": "Oligo",
+    "purification": "Loại muối (Desalt)",
+    "appTag": "Primer"
+  },
+  "PRI-03.50": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Primer"
+  },
+  "PRI-03.100": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Primer"
+  },
+  "PRI-03.200": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Primer"
+  },
+  "PRI-03.250": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Primer"
+  },
+  "PRI-03.500": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Primer"
+  },
+  "PRI-03.1000": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Primer"
+  },
+  "PRI-04.50": {
+    "sheet": "Oligo",
+    "status": "Coming soon",
+    "purification": "PAGE",
+    "appTag": "Primer"
+  },
+  "PRI-04.100": {
+    "sheet": "Oligo",
+    "status": "Coming soon",
+    "purification": "PAGE",
+    "appTag": "Primer"
+  },
+  "PRI-04.200": {
+    "sheet": "Oligo",
+    "status": "Coming soon",
+    "purification": "PAGE",
+    "appTag": "Primer"
+  },
+  "PRI-04.250": {
+    "sheet": "Oligo",
+    "status": "Coming soon",
+    "purification": "PAGE",
+    "appTag": "Primer"
+  },
+  "PRI-04.500": {
+    "sheet": "Oligo",
+    "status": "Coming soon",
+    "purification": "PAGE",
+    "appTag": "Primer"
+  },
+  "PRI-04.1000": {
+    "sheet": "Oligo",
+    "status": "Coming soon",
+    "purification": "PAGE",
+    "appTag": "Primer"
+  },
+  "PRI-05.50": {
+    "sheet": "Oligo",
+    "purification": "HPLC",
+    "appTag": "Primer"
+  },
+  "PRI-05.100": {
+    "sheet": "Oligo",
+    "purification": "HPLC",
+    "appTag": "Primer"
+  },
+  "PRI-05.200": {
+    "sheet": "Oligo",
+    "purification": "HPLC",
+    "appTag": "Primer"
+  },
+  "PRI-05.250": {
+    "sheet": "Oligo",
+    "purification": "HPLC",
+    "appTag": "Primer"
+  },
+  "PRI-05.500": {
+    "sheet": "Oligo",
+    "purification": "HPLC",
+    "appTag": "Primer"
+  },
+  "PRI-05.1000": {
+    "sheet": "Oligo",
+    "purification": "HPLC",
+    "appTag": "Primer"
+  },
+  "PUR-01": {
+    "sheet": "Oligo",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "PUR-02": {
+    "sheet": "Oligo",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "PUR-03": {
+    "sheet": "Oligo",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "PRE-01": {
+    "sheet": "Oligo",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "LNA.100": {
+    "sheet": "Oligo",
+    "purification": "Loại muối",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "LNA.200": {
+    "sheet": "Oligo",
+    "purification": "Loại muối",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "LNA.250": {
+    "sheet": "Oligo",
+    "purification": "Loại muối",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "LNA.500": {
+    "sheet": "Oligo",
+    "purification": "Loại muối",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "LNA.1000": {
+    "sheet": "Oligo",
+    "purification": "Loại muối",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "BIOTIN.50": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "BIOTIN.100": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "BIOTIN.200": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "BIOTIN.250": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "BIOTIN.500": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "BIOTIN.1000": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "FAM.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "HEX.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "TEX.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "CY5.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Cy3-BHQ2.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "ROX-BHQ2.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "VIC-BHQ1.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "AF568-BHQ2.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "AF647-BHQ2.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "FAM-TAMRA.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "HEX-TAMRA.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "VIC-TAMRA.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "FAM-Primer.50": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "FAM-Primer.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "FAM-Primer.200": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "FAM-Primer.250": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "FAM-Primer.500": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "FAM-Primer.1000": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "HEX-Primer.50": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "HEX-Primer.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "HEX-Primer.200": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "HEX-Primer.250": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "HEX-Primer.500": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "HEX-Primer.1000": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Texasred-Primer.50": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Texasred-Primer.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Texasred-Primer.200": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Texasred-Primer.250": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Texasred-Primer.500": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Texasred-Primer.1000": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Cy5-Primer.50": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Cy5-Primer.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Cy5-Primer.200": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Cy5-Primer.250": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Cy5-Primer.500": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Cy5-Primer.1000": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Cy3-Primer.50": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Cy3-Primer.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Cy3-Primer.200": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Cy3-Primer.250": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Cy3-Primer.500": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Cy3-Primer.1000": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "ROX-Primer.50": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "ROX-Primer.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "ROX-Primer.200": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "ROX-Primer.250": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "ROX-Primer.500": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "ROX-Primer.1000": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "VIC-Primer.50": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "VIC-Primer.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "VIC-Primer.200": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "VIC-Primer.250": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "VIC-Primer.500": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "VIC-Primer.1000": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "AF568-Primer.50": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "AF568-Primer.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "AF568-Primer.200": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "AF568-Primer.250": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "AF568-Primer.500": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "AF568-Primer.1000": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "AF647-Primer.50": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "AF647-Primer.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "AF647-Primer.200": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "AF647-Primer.250": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "AF647-Primer.500": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "AF647-Primer.1000": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "FAM-MGB.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "HEX-MGB.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "VIC-MGB.100": {
+    "sheet": "Oligo",
+    "purification": "Tinh sạch HPLC, đông khô",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "NH2.50": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "NH2.100": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "NH2.200": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "NH2.250": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "NH2.500": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "NH2.1000": {
+    "sheet": "Oligo",
+    "purification": "Cartridge",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Inosine.50": {
+    "sheet": "Oligo",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Inosine.100": {
+    "sheet": "Oligo",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Inosine.200": {
+    "sheet": "Oligo",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Inosine.250": {
+    "sheet": "Oligo",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Inosine.500": {
+    "sheet": "Oligo",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Inosine.1000": {
+    "sheet": "Oligo",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "LinearDNA": {
+    "sheet": "Oligo",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "CircleDNA": {
+    "sheet": "Oligo",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Plasmid.1": {
+    "sheet": "Oligo",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "Plasmid.2": {
+    "sheet": "Oligo",
+    "appTag": "Dịch Vụ Bổ Sung"
+  },
+  "PIP-01": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-02": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-03": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-04": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-05": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-06": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-07": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-08": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-09": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-10": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-11": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-12": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-13": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-14": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-15": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-16": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-17": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-18": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-19": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-20": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-21": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-22": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-23": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-24": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-25": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-26": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-27": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-28": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-29": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-30": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-31": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-32": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-33": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-34": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-35": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-36": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-37": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-38": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-39": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-40": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-41": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-42": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-43": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-44": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-45": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-46": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-47": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-48": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-49": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-50": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-51": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-52": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-53": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-54": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-55": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-56": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-57": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-58": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-59": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-60": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-61": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-62": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-63": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-64": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-65": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-66": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-67": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-68": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-69": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-70": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-71": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-72": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-73": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "PIP-74": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer"
+  },
+  "POP-01": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-02": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-03": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-04": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-05": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-06": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-07": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-08": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-09": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-11": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-12": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-13": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-14": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-15": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-16": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-17": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-18": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-19": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-20": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-21": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-22": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-23": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-24": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-25": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-26": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-27": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-28": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-29": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-30": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-31": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-32": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-33": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-34": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-35": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-36": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-37": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-38": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-39": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-40": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-41": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-42": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-43": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-44": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-45": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-46": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-47": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-48": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-49": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-50": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-51": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-52": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-53": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-54": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-55": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-56": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-57": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-58": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-59": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-60": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-61": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-62": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-63": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-64": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-65": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-66": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-67": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-68": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-69": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-70": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-71": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-72": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-73": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "POP-74": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Probe"
+  },
+  "AMP-01": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-02": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-03": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-04": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-06": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-07": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-08": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-09": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-10": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-11": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-12": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-13": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-14": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-15": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-16": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-17": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-18": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-19": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-20": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-21": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-22": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-23": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-24": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-25": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-26": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-27": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-28": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-29": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-30": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-31": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-32": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-33": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-34": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-35": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-36": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-37": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-38": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-39": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-40": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-41": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-42": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-43": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-44": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-45": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-46": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-47": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-48": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-49": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-50": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-51": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-52": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-53": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-54": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-55": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-56": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-57": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-58": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-59": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-60": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-61": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-62": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-63": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-64": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-65": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-66": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-67": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-68": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-69": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-70": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-71": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-72": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-73": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-05": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "AMP-008": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Amplicon"
+  },
+  "PPP-01": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer&Probe"
+  },
+  "PPP-02": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer&Probe"
+  },
+  "PPP-04": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer&Probe"
+  },
+  "OL-001": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng",
+    "appTag": "Primer&Probe, \nIC, Mix, Chứng dương/chứng  Âm"
+  },
+  "PIP-75": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng"
+  },
+  "POP-75": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng"
+  },
+  "AMP-75": {
+    "sheet": "Giải pháp tự pha",
+    "hsd": "12 tháng"
+  }
+}
