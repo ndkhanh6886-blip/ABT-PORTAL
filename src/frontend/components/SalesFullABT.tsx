@@ -27807,14 +27807,13 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     </div>
                                 </div>
 
-                                {/* Commercial Products Table — Bố cục 2 dòng cân đối: Dòng 1 riêng cho Tên Sản Phẩm & Phân loại; Dòng 2 chia đều 3 cột thông tin + 4 cột Giá */}
+                                {/* Commercial Products Table — Bố cục 2 dòng cân đối: Dòng 1 gồm Tên SP + Quy cách / ĐVT / Hãng SX / HSD / Bảo quản; Dòng 2 mở rộng không gian cho Ghi chú / Thông số kỹ thuật + Hồ sơ pháp lý + 4 cột Giá */}
                                 <div className="overflow-x-auto select-none">
                                     <table className="w-full text-left text-xs border-collapse">
                                         <thead>
                                             <tr className="border-b border-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[11px] bg-slate-900/40">
-                                                <th className="py-2.5 px-3 w-[22%] min-w-[210px]">1. Quy Cách, ĐVT &amp; Bảo Quản</th>
-                                                <th className="py-2.5 px-3 w-[26%] min-w-[240px]">2. Ứng Dụng &amp; Thông Số Kỹ Thuật</th>
-                                                <th className="py-2.5 px-3 w-[20%] min-w-[195px]">3. Hồ Sơ Pháp Lý (ĐKLH / CFS)</th>
+                                                <th className="py-2.5 px-3 w-[44%] min-w-[360px]">Ứng Dụng, Thông Số Kỹ Thuật &amp; Ghi Chú</th>
+                                                <th className="py-2.5 px-3 w-[24%] min-w-[215px]">Hồ Sơ Pháp Lý (ĐKLH / CFS)</th>
                                                 <th className="py-2.5 px-2 w-[8%] min-w-[112px] text-right">Giá Vốn (VNĐ)</th>
                                                 <th className="py-2.5 px-2 w-[8%] min-w-[122px] text-right">Giá End User *</th>
                                                 <th className="py-2.5 px-2 w-[8%] min-w-[112px] text-right">Giá Dealer 1</th>
@@ -27824,7 +27823,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         <tbody className="text-slate-300">
                                             {paginatedCommercialProducts.length === 0 ? (
                                                 <tr>
-                                                    <td colSpan={7} className="py-10 text-center text-slate-500 italic">
+                                                    <td colSpan={6} className="py-10 text-center text-slate-500 italic">
                                                         Không tìm thấy mặt hàng nào phù hợp với bộ lọc tìm kiếm.
                                                     </td>
                                                 </tr>
@@ -27874,17 +27873,17 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                                                     return (
                                                         <React.Fragment key={p.code}>
-                                                            {/* DÒNG 1 (TRÊN CÙNG): MÃ SKU + TÊN SẢN PHẨM ĐẦY ĐỦ RỘNG RÃI + PHÂN LOẠI / TÌNH TRẠNG + THAO TÁC */}
+                                                            {/* DÒNG 1 (TRÊN CÙNG): MÃ SKU + TÊN SẢN PHẨM + QUY CÁCH / ĐVT / HÃNG SX / HSD / BẢO QUẢN + PHÂN LOẠI / THAO TÁC */}
                                                             <tr
                                                                 className={cn(
                                                                     "border-t-2 border-slate-800/90 transition-colors",
                                                                     isUnpriced ? "bg-amber-950/30" : "bg-slate-900/75"
                                                                 )}
                                                             >
-                                                                <td colSpan={7} className="pt-2.5 pb-1.5 px-3">
+                                                                <td colSpan={6} className="pt-2.5 pb-1.5 px-3">
                                                                     <div className="flex flex-wrap items-center justify-between gap-2">
-                                                                        {/* Left: STT + SKU + Full Product Name */}
-                                                                        <div className="flex items-center gap-2.5 flex-wrap min-w-0 flex-1">
+                                                                        {/* Left: STT + SKU + Full Product Name + Quy cách / ĐVT / Hãng SX / HSD / Bảo quản thẳng hàng */}
+                                                                        <div className="flex items-center gap-2 flex-wrap min-w-0 flex-1">
                                                                             <span className="text-[11px] font-mono text-slate-500 font-bold">
                                                                                 #{stt}
                                                                             </span>
@@ -27893,11 +27892,61 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                             </span>
                                                                             <span
                                                                                 onClick={() => openEditCommercialModal(p)}
-                                                                                className="text-xs sm:text-sm font-extrabold text-white hover:text-sky-300 cursor-pointer tracking-tight leading-snug"
+                                                                                className="text-xs sm:text-sm font-extrabold text-white hover:text-sky-300 cursor-pointer tracking-tight leading-snug mr-1"
                                                                                 title="Bấm để xem hoặc chỉnh sửa chi tiết sản phẩm"
                                                                             >
                                                                                 {p.name}
                                                                             </span>
+
+                                                                            {/* Cụm Quy cách · ĐVT · Hãng SX · HSD · Bảo quản thẳng hàng ngay sau Tên sản phẩm */}
+                                                                            <span className="text-slate-700 hidden sm:inline">|</span>
+                                                                            <span className="text-[11px] text-slate-300 font-semibold whitespace-nowrap">
+                                                                                📦 Quy cách: <strong className="text-white">{p.specification || p.unit || "—"}</strong>
+                                                                            </span>
+                                                                            <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 font-mono text-slate-200 font-bold text-[10px] whitespace-nowrap">
+                                                                                ĐVT: {p.unit || "Cái"}
+                                                                            </span>
+                                                                            {(p.brand || p.origin) && (
+                                                                                <span className="text-[10px] text-slate-400 whitespace-nowrap">
+                                                                                    🏭 <strong className="text-slate-200">{shortMakerName(p.brand) || "ABT"}</strong>
+                                                                                    {p.origin ? ` · ${p.origin}` : ""}
+                                                                                </span>
+                                                                            )}
+                                                                            {displayShelfLife && (
+                                                                                <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10px] font-semibold whitespace-nowrap">
+                                                                                    ⏳ HSD: {displayShelfLife}
+                                                                                </span>
+                                                                            )}
+                                                                            {p.warranty && (
+                                                                                <span className="px-2 py-0.5 rounded bg-indigo-950/60 border border-indigo-700/50 text-indigo-300 text-[10px] font-semibold whitespace-nowrap">
+                                                                                    🛡️ BH: {p.warranty}
+                                                                                </span>
+                                                                            )}
+                                                                            {isMultiTemp ? (
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={() => setViewingProductComponents({ product: p, components: comps })}
+                                                                                    className="px-2 py-0.5 rounded text-[10px] font-bold border inline-flex items-center gap-1 bg-amber-950/80 text-amber-300 border-amber-500/70 hover:bg-amber-900 transition-colors cursor-pointer whitespace-nowrap"
+                                                                                    title="Sản phẩm gồm các thành phần có yêu cầu nhiệt độ bảo quản khác nhau. Nhấp để xem chi tiết!"
+                                                                                >
+                                                                                    <span>⚠️ Đa nhiệt độ ({Array.from(normalizedCompCodes).join(" + ")})</span>
+                                                                                </button>
+                                                                            ) : (
+                                                                                <span
+                                                                                    className={cn(
+                                                                                        "px-2 py-0.5 rounded text-[10px] font-bold border inline-block whitespace-nowrap",
+                                                                                        mainStorage.code === "-20°C" || mainStorage.code === "-80°C"
+                                                                                            ? "bg-cyan-950/70 text-cyan-300 border-cyan-800/60"
+                                                                                            : mainStorage.code === "2–8°C"
+                                                                                            ? "bg-blue-950/70 text-blue-300 border-blue-800/60"
+                                                                                            : "bg-slate-800/80 text-slate-300 border-slate-700"
+                                                                                    )}
+                                                                                    title={p.storageCondition}
+                                                                                >
+                                                                                    ❄️ {mainStorage.shortLabel}
+                                                                                </span>
+                                                                            )}
+
                                                                             {isSvc && (!p.price || Number(p.price) === 0) ? (
                                                                                 <span className="px-2 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-bold whitespace-nowrap">
                                                                                     🛠️ Giá theo phát sinh
@@ -27958,77 +28007,23 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                 </td>
                                                             </tr>
 
-                                                            {/* DÒNG 2 (BÊN DƯỚI): CHIA CÂN ĐỐI 3 CỘT THÔNG TIN THOÁNG ĐÃNG + 4 CỘT GIÁ */}
+                                                            {/* DÒNG 2 (BÊN DƯỚI): MỞ RỘNG CỘT 1 CHO ỨNG DỤNG / THÔNG SỐ KỸ THUẬT / GHI CHÚ + CỘT 2 HỒ SƠ PHÁP LÝ + 4 CỘT GIÁ */}
                                                             <tr
                                                                 className={cn(
                                                                     "border-b border-slate-850 transition-colors text-[11px]",
                                                                     isUnpriced ? "bg-amber-950/15 hover:bg-amber-950/25" : "bg-slate-950/35 hover:bg-slate-900/40"
                                                                 )}
                                                             >
-                                                                {/* CỘT 1: QUY CÁCH, ĐVT, HÃNG SX, HSD & ĐIỀU KIỆN BẢO QUẢN */}
-                                                                <td className="py-2.5 px-3 align-middle">
-                                                                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                                                                        <span className="text-[11px] text-slate-300 font-semibold">
-                                                                            📦 Quy cách: <strong className="text-white">{p.specification || p.unit || "—"}</strong>
-                                                                        </span>
-                                                                        <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 font-mono text-slate-200 font-bold text-[10px]">
-                                                                            ĐVT: {p.unit || "Cái"}
-                                                                        </span>
-                                                                        {(p.brand || p.origin) && (
-                                                                            <span className="text-[10px] text-slate-400">
-                                                                                🏭 <strong className="text-slate-200">{shortMakerName(p.brand) || "ABT"}</strong>
-                                                                                {p.origin ? ` · ${p.origin}` : ""}
-                                                                            </span>
-                                                                        )}
-                                                                    </div>
-                                                                    <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                                                                        {displayShelfLife && (
-                                                                            <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10px] font-semibold whitespace-nowrap">
-                                                                                ⏳ HSD: {displayShelfLife}
-                                                                            </span>
-                                                                        )}
-                                                                        {p.warranty && (
-                                                                            <span className="px-2 py-0.5 rounded bg-indigo-950/60 border border-indigo-700/50 text-indigo-300 text-[10px] font-semibold whitespace-nowrap">
-                                                                                🛡️ BH: {p.warranty}
-                                                                            </span>
-                                                                        )}
-                                                                        {isMultiTemp ? (
-                                                                            <button
-                                                                                type="button"
-                                                                                onClick={() => setViewingProductComponents({ product: p, components: comps })}
-                                                                                className="px-2 py-0.5 rounded text-[10px] font-bold border inline-flex items-center gap-1 bg-amber-950/80 text-amber-300 border-amber-500/70 hover:bg-amber-900 transition-colors cursor-pointer whitespace-nowrap"
-                                                                                title="Sản phẩm gồm các thành phần có yêu cầu nhiệt độ bảo quản khác nhau. Nhấp để xem chi tiết!"
-                                                                            >
-                                                                                <span>⚠️ Đa nhiệt độ ({Array.from(normalizedCompCodes).join(" + ")})</span>
-                                                                            </button>
-                                                                        ) : (
-                                                                            <span
-                                                                                className={cn(
-                                                                                    "px-2 py-0.5 rounded text-[10px] font-bold border inline-block whitespace-nowrap",
-                                                                                    mainStorage.code === "-20°C" || mainStorage.code === "-80°C"
-                                                                                        ? "bg-cyan-950/70 text-cyan-300 border-cyan-800/60"
-                                                                                        : mainStorage.code === "2–8°C"
-                                                                                        ? "bg-blue-950/70 text-blue-300 border-blue-800/60"
-                                                                                        : "bg-slate-800/80 text-slate-300 border-slate-700"
-                                                                                )}
-                                                                                title={p.storageCondition}
-                                                                            >
-                                                                                ❄️ {mainStorage.shortLabel}
-                                                                            </span>
-                                                                        )}
-                                                                    </div>
-                                                                </td>
-
-                                                                {/* CỘT 2: ỨNG DỤNG, THÔNG SỐ KỸ THUẬT / TINH SẠCH & CẤU HÌNH BOM */}
+                                                                {/* CỘT 1 (MỞ RỘNG 44%): ỨNG DỤNG, THÔNG SỐ KỸ THUẬT / TINH SẠCH, BOM & GHI CHÚ */}
                                                                 <td className="py-2.5 px-3 align-middle">
                                                                     <div className="flex flex-wrap items-center gap-1.5">
                                                                         {p.appTag && (
-                                                                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-300 border border-blue-500/30">
+                                                                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-300 border border-blue-500/30 whitespace-nowrap">
                                                                                 🏷️ Ứng dụng: {p.appTag}
                                                                             </span>
                                                                         )}
                                                                         {displayPurification && (
-                                                                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                                                                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30 whitespace-nowrap">
                                                                                 🧬 Tinh sạch: {displayPurification}
                                                                             </span>
                                                                         )}
@@ -28043,17 +28038,18 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                 <span>{comps.length} Phụ kiện BOM</span>
                                                                             </button>
                                                                         )}
+                                                                        {displayTechSummary && (
+                                                                            <span className="text-[11px] text-slate-300 leading-relaxed" title={displayTechSummary}>
+                                                                                📝 {displayTechSummary}
+                                                                            </span>
+                                                                        )}
+                                                                        {!p.appTag && !displayPurification && !hasComps && !displayTechSummary && (
+                                                                            <span className="text-[11px] text-slate-500 italic">Chưa có ghi chú / thông số kỹ thuật</span>
+                                                                        )}
                                                                     </div>
-                                                                    {displayTechSummary ? (
-                                                                        <div className="mt-1 text-[11px] text-slate-300 leading-snug line-clamp-2" title={displayTechSummary}>
-                                                                            {displayTechSummary}
-                                                                        </div>
-                                                                    ) : !p.appTag && !displayPurification && !hasComps ? (
-                                                                        <span className="text-[11px] text-slate-500 italic">—</span>
-                                                                    ) : null}
                                                                 </td>
 
-                                                                {/* CỘT 3: HỒ SƠ PHÁP LÝ (SỐ ĐKLH / GIẤY CFS) & GHI CHÚ LƯU HÀNH */}
+                                                                {/* CỘT 2 (24%): HỒ SƠ PHÁP LÝ (SỐ ĐKLH / GIẤY CFS) & GHI CHÚ LƯU HÀNH */}
                                                                 <td className="py-2.5 px-3 align-middle">
                                                                     {displayRegNo || displayCfsNo ? (
                                                                         <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
