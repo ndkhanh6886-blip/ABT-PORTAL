@@ -27997,10 +27997,6 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                 <span className="px-2 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-bold whitespace-nowrap">
                                                                                     🛠️ Giá theo phát sinh
                                                                                 </span>
-                                                                            ) : isUnpriced ? (
-                                                                                <span className="px-2 py-0.5 rounded text-[10px] bg-amber-500/25 text-amber-300 border border-amber-500/40 font-bold whitespace-nowrap">
-                                                                                    ⚠️ Chưa có giá
-                                                                                </span>
                                                                             ) : null}
                                                                         </div>
 
