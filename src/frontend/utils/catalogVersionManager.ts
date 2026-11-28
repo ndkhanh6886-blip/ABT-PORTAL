@@ -403,18 +403,113 @@ export function resolveCatalogReleaseStatus(p: any): CatalogReleaseStatus {
 }
 
 /**
+ * Rút gọn chuẩn hóa chuỗi điều kiện bảo quản để hiển thị gọn đẹp trên bảng
+ */
+export function formatShortStorageTemp(raw: string | undefined): {
+    code: "-80°C" | "-20°C" | "2–8°C" | "15–25°C";
+    shortLabel: string;
+} {
+    const s = String(raw || "").toLowerCase();
+    if (s.includes("-80")) {
+        return { code: "-80°C", shortLabel: "-80°C (Âm sâu)" };
+    }
+    if (s.includes("-20")) {
+        return { code: "-20°C", shortLabel: "-20°C (Đông lạnh)" };
+    }
+    if (s.includes("2-8") || s.includes("2–8") || s.includes("kho mát") || s.includes("lạnh mát")) {
+        return { code: "2–8°C", shortLabel: "2–8°C (Kho mát)" };
+    }
+    return { code: "15–25°C", shortLabel: "15–25°C (Nhiệt độ phòng)" };
+}
+
+/**
+ * Tách và làm sạch chuỗi `notes` bị ghép trùng `| HSD: ... | ĐKLH: ... | CFS: ... | Tinh sạch mặc định: ...`
+ * giúp bảng hiển thị thoáng đãng, không bị lặp lại thông tin đã có thẻ riêng.
+ */
+export function parseCleanCatalogNotes(rawNotes: string | undefined): {
+    extractedHsd: string;
+    extractedRegNo: string;
+    extractedCfsNo: string;
+    extractedPurification: string;
+    techSummary: string;
+    extraRemark: string;
+} {
+    let extractedHsd = "";
+    let extractedRegNo = "";
+    let extractedCfsNo = "";
+    let extractedPurification = "";
+    const techParts: string[] = [];
+    const remarkParts: string[] = [];
+
+    const raw = String(rawNotes || "").trim();
+    if (!raw) {
+        return { extractedHsd, extractedRegNo, extractedCfsNo, extractedPurification, techSummary: "", extraRemark: "" };
+    }
+
+    const segments = raw
+        .split(/\s*\|\s*/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+    for (const seg of segments) {
+        const hsdMatch = seg.match(/^(?:HSD|Hạn\s*sử\s*dụng|Hạn\s*dùng)\s*[:\-]\s*(.+)$/i);
+        if (hsdMatch) {
+            if (!extractedHsd) extractedHsd = hsdMatch[1].trim();
+            continue;
+        }
+        const regMatch = seg.match(/^(?:Số\s*ĐKLH|ĐKLH|Số\s*đăng\s*ký\s*lưu\s*hành)\s*[:\-]\s*(.+)$/i);
+        if (regMatch) {
+            if (!extractedRegNo) extractedRegNo = regMatch[1].trim();
+            continue;
+        }
+        const cfsMatch = seg.match(/^(?:Giấy\s*CFS|CFS)\s*[:\-]\s*(.+)$/i);
+        if (cfsMatch) {
+            if (!extractedCfsNo) extractedCfsNo = cfsMatch[1].trim();
+            continue;
+        }
+        const purMatch = seg.match(/^(?:Tinh\s*sạch\s*mặc\s*định|Tinh\s*sạch)\s*[:\-]\s*(.+)$/i);
+        if (purMatch) {
+            if (!extractedPurification) extractedPurification = purMatch[1].trim();
+            continue;
+        }
+
+        // Bỏ phần câu lặp "Hạn sử dụng 24 tháng" ở cuối nếu đã có HSD
+        const cleanedSeg = seg
+            .replace(/[.,;]\s*Hạn\s*sử\s*dụng\s*\d+\s*tháng\.?$/i, "")
+            .trim();
+        if (!cleanedSeg) continue;
+
+        if (/(?:ngừng kinh doanh|bỏ mã|làm lưu hành|chưa có giá|dự kiến|vật tư cho máy)/i.test(cleanedSeg)) {
+            remarkParts.push(cleanedSeg);
+        } else {
+            techParts.push(cleanedSeg);
+        }
+    }
+
+    return {
+        extractedHsd,
+        extractedRegNo,
+        extractedCfsNo,
+        extractedPurification,
+        techSummary: techParts.join(" • "),
+        extraRemark: remarkParts.join(" • "),
+    };
+}
+
+/**
  * Bổ sung tự động các trường Quản lý Phiên bản Bảng giá (Sheet chuẩn, Tình trạng, Số ĐKLH, Giấy CFS, Tinh sạch mặc định, HSD)
  * cho mỗi mặt hàng trong Danh mục sản phẩm Kinh doanh.
  */
 export function enrichProductWithCatalogVersionMeta<T extends Record<string, any>>(p: T): T {
     if (!p || !p.code) return p;
     const seed = lookupSeedCatalogMeta(p.code);
+    const parsedNote = parseCleanCatalogNotes(p.notes);
     const catalogSheet = p.catalogSheet || seed?.sheet || resolveCatalogSheet(p);
     const catalogStatus = p.catalogStatus || resolveCatalogReleaseStatus({ ...p, leadTime: p.leadTime || seed?.status });
-    const registrationNo = p.registrationNo !== undefined ? p.registrationNo : (seed?.regNo || "");
-    const cfsNo = p.cfsNo !== undefined ? p.cfsNo : (seed?.cfsNo || "");
-    const purification = p.purification !== undefined ? p.purification : (seed?.purification || "");
-    const shelfLife = p.shelfLife !== undefined ? p.shelfLife : (seed?.hsd || (catalogSheet === "Thiết bị" ? "" : "12 tháng"));
+    const registrationNo = (p.registrationNo || seed?.regNo || parsedNote.extractedRegNo || "").trim();
+    const cfsNo = (p.cfsNo || seed?.cfsNo || parsedNote.extractedCfsNo || "").trim();
+    const purification = (p.purification || seed?.purification || parsedNote.extractedPurification || "").trim();
+    const shelfLife = (p.shelfLife || seed?.hsd || parsedNote.extractedHsd || (catalogSheet === "Thiết bị" ? "" : "12 tháng")).trim();
     const appTag = p.appTag !== undefined ? p.appTag : (seed?.appTag || "");
 
     return {
