@@ -3633,61 +3633,71 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
         return s.replace(/\s+/g, " ");
     };
 
-    // 20 Phân loại Nhóm sản phẩm chuẩn theo Báo cáo Doanh thu (Hình 4)
+    // 20 Phân loại Nhóm sản phẩm chuẩn theo Báo cáo Doanh thu (Phân loại cấp 2) + Nhóm ngành hàng cấp 1 tương ứng
     const ABT_REVENUE_PRODUCT_GROUPS_20: Array<{
         name: string;
         macroGroup: "PCR_EXTRACT" | "CHEMICAL" | "EQUIPMENT" | "CONSUMABLE_OTHER";
+        parentCategory: string;
     }> = [
-        { name: "Kit tách chiết", macroGroup: "PCR_EXTRACT" },
-        { name: "Kit trên người", macroGroup: "PCR_EXTRACT" },
-        { name: "Kit thú y", macroGroup: "PCR_EXTRACT" },
-        { name: "Kit thủy sản", macroGroup: "PCR_EXTRACT" },
-        { name: "Vật tư tiêu hao SHPT", macroGroup: "CONSUMABLE_OTHER" },
-        { name: "Tự pha", macroGroup: "CHEMICAL" },
-        { name: "Reagent", macroGroup: "CHEMICAL" },
-        { name: "Hóa chất SHPT", macroGroup: "CHEMICAL" },
-        { name: "Thiết bị SHPT", macroGroup: "EQUIPMENT" },
-        { name: "Oligo", macroGroup: "CHEMICAL" },
-        { name: "PCR", macroGroup: "PCR_EXTRACT" },
-        { name: "Hóa chất cơ bản", macroGroup: "CHEMICAL" },
-        { name: "Thiết bị cơ bản ABT", macroGroup: "EQUIPMENT" },
-        { name: "Thiết bị cơ bản", macroGroup: "EQUIPMENT" },
-        { name: "Kits vi sinh", macroGroup: "PCR_EXTRACT" },
-        { name: "Kits định danh loài", macroGroup: "PCR_EXTRACT" },
-        { name: "Tế bào học", macroGroup: "CHEMICAL" },
-        { name: "Linh kiện KT", macroGroup: "EQUIPMENT" },
-        { name: "Nội thất PTN ABT", macroGroup: "EQUIPMENT" },
-        { name: "Nhóm Sản Phẩm PAP-GPB", macroGroup: "CHEMICAL" },
+        { name: "Kit tách chiết", macroGroup: "PCR_EXTRACT", parentCategory: "Kit Tách chiết" },
+        { name: "Kit trên người", macroGroup: "PCR_EXTRACT", parentCategory: "PCR Kit" },
+        { name: "Kit thú y", macroGroup: "PCR_EXTRACT", parentCategory: "PCR Kit" },
+        { name: "Kit thủy sản", macroGroup: "PCR_EXTRACT", parentCategory: "PCR Kit" },
+        { name: "Vật tư tiêu hao SHPT", macroGroup: "CONSUMABLE_OTHER", parentCategory: "Vật tư tiêu hao" },
+        { name: "Tự pha", macroGroup: "CHEMICAL", parentCategory: "Giải pháp tự pha" },
+        { name: "Reagent", macroGroup: "CHEMICAL", parentCategory: "Hóa chất & Sinh phẩm" },
+        { name: "Hóa chất SHPT", macroGroup: "CHEMICAL", parentCategory: "Hóa chất & Sinh phẩm" },
+        { name: "Thiết bị SHPT", macroGroup: "EQUIPMENT", parentCategory: "Thiết bị Phòng Lab" },
+        { name: "Oligo", macroGroup: "CHEMICAL", parentCategory: "Oligo" },
+        { name: "PCR", macroGroup: "PCR_EXTRACT", parentCategory: "PCR Kit" },
+        { name: "Hóa chất cơ bản", macroGroup: "CHEMICAL", parentCategory: "Hóa chất & Sinh phẩm" },
+        { name: "Thiết bị cơ bản ABT", macroGroup: "EQUIPMENT", parentCategory: "Thiết bị Phòng Lab" },
+        { name: "Thiết bị cơ bản", macroGroup: "EQUIPMENT", parentCategory: "Thiết bị Phòng Lab" },
+        { name: "Kits vi sinh", macroGroup: "PCR_EXTRACT", parentCategory: "Kit Xét nghiệm" },
+        { name: "Kits định danh loài", macroGroup: "PCR_EXTRACT", parentCategory: "PCR Kit" },
+        { name: "Tế bào học", macroGroup: "CHEMICAL", parentCategory: "Hóa chất & Sinh phẩm" },
+        { name: "Linh kiện KT", macroGroup: "EQUIPMENT", parentCategory: "Thiết bị Phòng Lab" },
+        { name: "Nội thất PTN ABT", macroGroup: "EQUIPMENT", parentCategory: "Thiết bị Phòng Lab" },
+        { name: "Nhóm Sản Phẩm PAP-GPB", macroGroup: "CHEMICAL", parentCategory: "Hóa chất & Sinh phẩm" },
     ];
 
     const OFFICIAL_20_LOWER_MAP = new Map<string, string>(
         ABT_REVENUE_PRODUCT_GROUPS_20.map(g => [normalizeVnCategoryText(g.name).toLowerCase(), g.name])
     );
+    const OFFICIAL_20_PARENT_MAP = new Map<string, string>(
+        ABT_REVENUE_PRODUCT_GROUPS_20.map(g => [normalizeVnCategoryText(g.name).toLowerCase(), g.parentCategory])
+    );
 
-    const resolveDetailedProductSubGroup = (item: { code?: string; name?: string; category?: string; subCategory?: string }): string => {
+    const resolveDetailedProductSubGroup = (item: { code?: string; name?: string; category?: string; subCategory?: string; appTag?: string }): string => {
         const rawSub = normalizeVnCategoryText(item?.subCategory);
         const rawCat = normalizeVnCategoryText(item?.category);
+        const rawApp = normalizeVnCategoryText(item?.appTag);
         const subLow = rawSub.toLowerCase();
         const catLow = rawCat.toLowerCase();
+        const appLow = rawApp.toLowerCase();
         const cUp = String(item?.code || "").trim().toUpperCase();
-        const nLow = normalizeVnCategoryText(`${item?.name || ""} ${rawSub}`).toLowerCase();
+        const nLow = normalizeVnCategoryText(`${item?.name || ""} ${rawSub} ${rawApp}`).toLowerCase();
 
-        // 1. Khớp trực tiếp với 1 trong 20 phân loại chuẩn
-        if (OFFICIAL_20_LOWER_MAP.has(subLow)) return OFFICIAL_20_LOWER_MAP.get(subLow)!;
-        if (OFFICIAL_20_LOWER_MAP.has(catLow)) return OFFICIAL_20_LOWER_MAP.get(catLow)!;
+        // 1. Ưu tiên khớp phân loại cấp 2 cụ thể (không lấy "PCR" hoặc "PCR Kit" chung chung đè lên nhóm Thủy sản / Thú y / Trên người)
+        if (OFFICIAL_20_LOWER_MAP.has(subLow) && subLow !== "pcr") {
+            return OFFICIAL_20_LOWER_MAP.get(subLow)!;
+        }
+        if (OFFICIAL_20_LOWER_MAP.has(catLow) && catLow !== "pcr" && catLow !== "kit tách chiết") {
+            return OFFICIAL_20_LOWER_MAP.get(catLow)!;
+        }
 
         // 2. Khớp các biến thể tên thường gặp trong dữ liệu
         if (subLow.includes("tự pha") || catLow.includes("tự pha") || /^(PIP|POP|AMP|PPP)-\d+/i.test(cUp)) return "Tự pha";
         if (subLow.includes("oligo") || catLow === "oligo" || catLow.startsWith("oligo ") || cUp.startsWith("OLG-") || cUp.startsWith("PRI-") || cUp.startsWith("PRB-") || isDetailedOligoSkuCode(cUp)) return "Oligo";
         if (subLow.includes("pap-gpb") || subLow.includes("pap") || catLow.includes("pap-gpb") || nLow.includes("pap ") || nLow.includes("papanicolaou")) return "Nhóm Sản Phẩm PAP-GPB";
-        if (subLow.includes("tế bào học") || catLow.includes("tế bào học") || cUp.startsWith("LBC-") || nLow.includes("cytology") || nLow.includes("tế bào")) return "Tế bào học";
+        if (subLow.includes("tế bào học") || catLow.includes("tế bào học") || cUp.startsWith("LBC-") || cUp.startsWith("CT-") || nLow.includes("cytology") || nLow.includes("tế bào")) return "Tế bào học";
         if (subLow.includes("nội thất") || catLow.includes("nội thất")) return "Nội thất PTN ABT";
         if (subLow.includes("linh kiện") || catLow.includes("linh kiện")) return "Linh kiện KT";
         if (subLow.includes("thiết bị cơ bản abt") || catLow.includes("thiết bị cơ bản abt")) return "Thiết bị cơ bản ABT";
         if (subLow.includes("thiết bị shpt") || catLow.includes("thiết bị shpt") || catLow === "thiết bị chuyên sâu") return "Thiết bị SHPT";
         if (subLow.includes("thiết bị cơ bản") || catLow === "thiết bị cơ bản") return "Thiết bị cơ bản";
 
-        // 3. Phân nhóm Kit theo mã SKU chuẩn ABT & tên sản phẩm
+        // 3. Phân nhóm Kit theo mã SKU chuẩn ABT, appTag & tên sản phẩm
         if (
             catLow === "kit tách chiết" ||
             subLow.includes("tách chiết") ||
@@ -3696,19 +3706,39 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
         ) {
             return "Kit tách chiết";
         }
-        if (cUp.startsWith("SQH-") || cUp.startsWith("SDH-") || subLow.includes("trên người") || nLow.includes("hpv") || nLow.includes("human")) {
+        if (
+            cUp.startsWith("SQH-") || cUp.startsWith("SDH-") || cUp.startsWith("HQH-") ||
+            subLow.includes("trên người") || appLow.includes("người") || nLow.includes("human")
+        ) {
             return "Kit trên người";
         }
-        if (cUp.startsWith("SDS-") || cUp.startsWith("SDF-") || subLow.includes("thủy sản") || nLow.includes("shrimp") || nLow.includes("tôm") || nLow.includes("cá ")) {
+        if (
+            cUp.startsWith("SDS-") || cUp.startsWith("SDF-") || cUp.startsWith("SQS-") || cUp.startsWith("SQF-") || cUp.startsWith("MQS-") ||
+            subLow.includes("thủy sản") || appLow.includes("tôm") || appLow.includes("cá") || appLow.includes("thủy sản") ||
+            nLow.includes("shrimp") || nLow.includes("tôm") || nLow.includes("cá ")
+        ) {
             return "Kit thủy sản";
         }
-        if (cUp.startsWith("SDV-") || cUp.startsWith("SDB-") || cUp.startsWith("SDP-") || cUp.startsWith("SDA-") || subLow.includes("thú y") || nLow.includes("swine") || nLow.includes("avian") || nLow.includes("porcine") || nLow.includes("bovine")) {
+        if (
+            cUp.startsWith("SDV-") || cUp.startsWith("SDB-") || cUp.startsWith("SDP-") || cUp.startsWith("SDA-") ||
+            cUp.startsWith("SQV-") || cUp.startsWith("SQB-") || cUp.startsWith("SQP-") || cUp.startsWith("SQA-") || cUp.startsWith("MQV-") ||
+            subLow.includes("thú y") || appLow.includes("thú y") || appLow.includes("heo") || appLow.includes("gia cầm") || appLow.includes("bò") || appLow.includes("chó") ||
+            nLow.includes("swine") || nLow.includes("avian") || nLow.includes("porcine") || nLow.includes("bovine")
+        ) {
             return "Kit thú y";
         }
-        if (cUp.startsWith("SDG-") || cUp.startsWith("SDT-") || subLow.includes("định danh") || nLow.includes("định danh") || nLow.includes("identification")) {
+        if (
+            cUp.startsWith("SDG-") || cUp.startsWith("SDT-") || cUp.startsWith("SQG-") ||
+            subLow.includes("định danh") || appLow.includes("định danh") || appLow.includes("gmo") ||
+            nLow.includes("định danh") || nLow.includes("identification")
+        ) {
             return "Kits định danh loài";
         }
-        if (cUp.startsWith("SDM-") || cUp.startsWith("SDC-") || subLow.includes("vi sinh") || catLow === "kit xét nghiệm" || nLow.includes("vi sinh") || nLow.includes("agar") || nLow.includes("môi trường")) {
+        if (
+            cUp.startsWith("SDM-") || cUp.startsWith("SDC-") ||
+            subLow.includes("vi sinh") || catLow === "kit xét nghiệm" || appLow.includes("vi sinh") ||
+            nLow.includes("vi sinh") || nLow.includes("agar") || nLow.includes("môi trường")
+        ) {
             return "Kits vi sinh";
         }
         if (catLow === "pcr kit" || catLow === "pcr" || subLow.includes("pcr") || cUp.startsWith("TOPK") || cUp.startsWith("KIT-") || nLow.includes("topsensi") || nLow.includes("qpcr") || nLow.includes("pcr")) {
@@ -3735,18 +3765,21 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
         return rawSub || rawCat || "Vật tư tiêu hao SHPT";
     };
 
-    const resolveActualProductCategory = (item: { code?: string; name?: string; category?: string; subCategory?: string }): string => {
+    const resolveActualProductCategory = (item: { code?: string; name?: string; category?: string; subCategory?: string; appTag?: string }): string => {
         const cat = normalizeVnCategoryText(item?.category);
         const cUp = String(item?.code || "").trim().toUpperCase();
-        const nLow = normalizeVnCategoryText(`${item?.name || ""} ${item?.subCategory || ""}`).toLowerCase();
+        const nLow = normalizeVnCategoryText(`${item?.name || ""} ${item?.subCategory || ""} ${item?.appTag || ""}`).toLowerCase();
         const catLow = cat.toLowerCase();
 
-        // Giữ nguyên nếu người dùng đã chọn 1 trong 20 phân loại chuẩn theo Báo cáo Doanh thu (Hình 4)
-        if (OFFICIAL_20_LOWER_MAP.has(catLow)) {
-            return OFFICIAL_20_LOWER_MAP.get(catLow)!;
+        // Nếu category đang bị lưu thành tên của Phân loại cấp 2 (20 nhóm doanh thu) hoặc "PCR" -> quy chuẩn về Phân loại cấp 1 (Nhóm ngành hàng chính)
+        if (catLow === "pcr" || catLow === "pcr kit") {
+            return "PCR Kit";
         }
-        if (catLow === "giải pháp tự pha") {
-            return "Tự pha";
+        if (catLow === "giải pháp tự pha" || catLow === "tự pha") {
+            return "Giải pháp tự pha";
+        }
+        if (OFFICIAL_20_PARENT_MAP.has(catLow)) {
+            return OFFICIAL_20_PARENT_MAP.get(catLow)!;
         }
 
         const isGeneric =
@@ -3756,7 +3789,8 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             catLow === "vật tư y tế" ||
             catLow === "sinh phẩm & nguyên liệu" ||
             catLow === "vật tư & sinh phẩm" ||
-            catLow === "hàng hóa";
+            catLow === "hàng hóa" ||
+            catLow === "kit test";
         const isSuspectEquipmentFallback = catLow === "thiết bị";
 
         if (isGeneric || isSuspectEquipmentFallback) {
@@ -3764,7 +3798,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 return "Oligo";
             }
             if (/^(PIP|POP|AMP|PPP)-\d+/i.test(cUp)) {
-                return "Tự pha";
+                return "Giải pháp tự pha";
             }
             if (
                 cUp.startsWith("EXS-") || cUp.startsWith("EXM-") || cUp.startsWith("HE-") || cUp.startsWith("HI-") || cUp.startsWith("HM-") ||
@@ -3775,8 +3809,9 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             if (
                 cUp.startsWith("SQH-") || cUp.startsWith("SDS-") || cUp.startsWith("SDB-") || cUp.startsWith("SDV-") ||
                 cUp.startsWith("SDP-") || cUp.startsWith("SDA-") || cUp.startsWith("SDC-") || cUp.startsWith("SDG-") ||
-                cUp.startsWith("SDT-") || cUp.startsWith("TOPK") || cUp.startsWith("KIT-") ||
-                ["topsensi", "qpcr", "real-time pcr", "realtime pcr", "pcr kit", "pcr-rdb", "genotype kit", "rt-pcr", "one-step", "master mix", "mastermix", "khuếch đại", "nucleic acid detection kit", "quantitative fluorescence diagnostic kit", "quantitative test kit"].some(k => nLow.includes(k))
+                cUp.startsWith("SDT-") || cUp.startsWith("SQS-") || cUp.startsWith("SQF-") || cUp.startsWith("SQV-") ||
+                cUp.startsWith("MQS-") || cUp.startsWith("MQV-") || cUp.startsWith("TOPK") || cUp.startsWith("KIT-") ||
+                ["topsensi", "topspec", "qpcr", "real-time pcr", "realtime pcr", "pcr kit", "pcr-rdb", "genotype kit", "rt-pcr", "one-step", "master mix", "mastermix", "khuếch đại", "nucleic acid detection kit", "quantitative fluorescence diagnostic kit", "quantitative test kit"].some(k => nLow.includes(k))
             ) {
                 return "PCR Kit";
             }
@@ -3803,7 +3838,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             if (
                 ["máy ", "tủ ", "hệ thống ", "khúc xạ kế", "quang phổ", "ly tâm", "vortex", "nồi hấp", "bể điều nhiệt", "kính hiển vi", "cân ", "đầu đọc", "reader", "tester", "penetrometer", "thiết bị", "phụ kiện của máy", "rotor", "bộ lưu điện", "ups "].some(k => nLow.includes(k))
             ) {
-                return isSuspectEquipmentFallback ? "Thiết bị" : "Thiết bị cơ bản";
+                return "Thiết bị Phòng Lab";
             }
         }
 
@@ -27922,16 +27957,17 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                     {p.origin ? ` · ${p.origin}` : ""}
                                                                                 </span>
                                                                             )}
-                                                                            {displayShelfLife && (
+                                                                            {grp === "EQUIPMENT" ? (
+                                                                                (p.warranty || displayShelfLife) ? (
+                                                                                    <span className="px-2 py-0.5 rounded bg-indigo-950/60 border border-indigo-700/50 text-indigo-300 text-[10px] font-semibold whitespace-nowrap">
+                                                                                        🛡️ BH: {p.warranty || displayShelfLife}
+                                                                                    </span>
+                                                                                ) : null
+                                                                            ) : (displayShelfLife || p.warranty) ? (
                                                                                 <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10px] font-semibold whitespace-nowrap">
-                                                                                    ⏳ HSD: {displayShelfLife}
+                                                                                    ⏳ HSD: {displayShelfLife || p.warranty}
                                                                                 </span>
-                                                                            )}
-                                                                            {p.warranty && (
-                                                                                <span className="px-2 py-0.5 rounded bg-indigo-950/60 border border-indigo-700/50 text-indigo-300 text-[10px] font-semibold whitespace-nowrap">
-                                                                                    🛡️ BH: {p.warranty}
-                                                                                </span>
-                                                                            )}
+                                                                            ) : null}
                                                                             {isMultiTemp ? (
                                                                                 <button
                                                                                     type="button"
@@ -29581,78 +29617,80 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
-                            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Phân loại cấp 1 (Nhóm ngành hàng) *</label>
+                            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Phân loại cấp 1 (Nhóm ngành hàng chính) *</label>
                             <select
                                 value={commCategory}
                                 onChange={(e) => {
                                     const nextCat = e.target.value;
                                     setCommCategory(nextCat);
-                                    if (ABT_REVENUE_PRODUCT_GROUPS_20.some(g => g.name === nextCat)) {
-                                        setCommSubCategory(nextCat);
+                                    // Gợi ý Phân loại cấp 2 phù hợp khi đổi Cấp 1 (nhưng không bao giờ gán trùng tên Cấp 1 = Cấp 2)
+                                    const defaultSubMap: Record<string, string> = {
+                                        "PCR Kit": "Kit trên người",
+                                        "Kit Tách chiết": "Kit tách chiết",
+                                        "Kit Xét nghiệm": "Kits vi sinh",
+                                        "Hóa chất & Sinh phẩm": "Hóa chất SHPT",
+                                        "Giải pháp tự pha": "Tự pha",
+                                        "Oligo": "Oligo",
+                                        "Vật tư tiêu hao": "Vật tư tiêu hao SHPT",
+                                        "Thiết bị Phòng Lab": "Thiết bị SHPT",
+                                        "Thiết bị chuyên sâu": "Thiết bị SHPT",
+                                        "Thiết bị cơ bản": "Thiết bị cơ bản ABT",
+                                        "Thiết bị TM": "Thiết bị cơ bản",
+                                        "Dụng cụ": "Linh kiện KT",
+                                    };
+                                    if (!commSubCategory || commSubCategory === commCategory) {
+                                        if (defaultSubMap[nextCat]) {
+                                            setCommSubCategory(defaultSubMap[nextCat]);
+                                        }
                                     }
                                 }}
                                 className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white outline-none font-semibold focus:border-indigo-500"
                             >
-                                <optgroup label="📊 1. Phân loại Ngành hàng chính (Trong bảng)">
-                                    <option value="Hóa chất & Sinh phẩm">🧪 Hóa chất &amp; Sinh phẩm</option>
-                                    <option value="PCR Kit">🧬 PCR Kit</option>
+                                <optgroup label="📊 Nhóm ngành hàng chính (Phân loại Cấp 1)">
+                                    <option value="PCR Kit">🧬 PCR Kit (Gồm cả PCR)</option>
                                     <option value="Kit Tách chiết">🧪 Kit Tách chiết</option>
-                                    <option value="Kit Xét nghiệm">🧫 Kit Xét nghiệm</option>
+                                    <option value="Kit Xét nghiệm">🧫 Kit Xét nghiệm (Vi sinh / Môi trường)</option>
+                                    <option value="Hóa chất & Sinh phẩm">🧪 Hóa chất &amp; Sinh phẩm</option>
+                                    <option value="Giải pháp tự pha">⚗️ Giải pháp tự pha (PIP / POP / AMP)</option>
+                                    <option value="Oligo">🧬 Oligo (Primer / Probe / Gene)</option>
                                     <option value="Vật tư tiêu hao">📦 Vật tư tiêu hao</option>
                                     <option value="Thiết bị Phòng Lab">🏢 Thiết bị Phòng Lab</option>
                                     <option value="Thiết bị cơ bản">🏢 Thiết bị cơ bản (Tủ ATSH, Tủ PCR, Tiệt trùng...)</option>
-                                    <option value="Thiết bị chuyên sâu">🔬 Thiết bị chuyên sâu (Tách chiết, Máy phết...)</option>
+                                    <option value="Thiết bị chuyên sâu">🔬 Thiết bị chuyên sâu (Máy Tách chiết, Máy phết...)</option>
                                     <option value="Thiết bị TM">🛒 Thiết bị TM (Sản phẩm mua lại)</option>
-                                    <option value="Dụng cụ">🧪 Dụng cụ thí nghiệm</option>
+                                    <option value="Dụng cụ">🔧 Dụng cụ &amp; Linh kiện thí nghiệm</option>
                                     <option value="Chuyển đổi số">💻 Chuyển đổi số (Scanner, Phần mềm...)</option>
                                     <option value="Dịch vụ">🛠️ Dịch vụ &amp; Bảo trì</option>
+                                    <option value="Khác">Khác</option>
                                 </optgroup>
-                                <optgroup label="🏷️ 2. Phân loại theo Nhóm sản phẩm Doanh thu (20 nhóm chuẩn)">
-                                    {ABT_REVENUE_PRODUCT_GROUPS_20.map(g => (
-                                        <option key={`c1-${g.name}`} value={g.name}>
-                                            {g.name}
-                                        </option>
-                                    ))}
-                                </optgroup>
-                                {commercialCategoryStats.actualCategories
-                                    .filter(({ category }) => ![
-                                        "PCR Kit", "Kit Tách chiết", "Kit Xét nghiệm", "Hóa chất & Sinh phẩm", "Hóa chất",
-                                        "Thiết bị Phòng Lab", "Thiết bị cơ bản", "Thiết bị chuyên sâu", "Thiết bị TM", "Thiết bị",
-                                        "Vật tư tiêu hao", "Dụng cụ", "Chuyển đổi số", "Dịch vụ", "Khác",
-                                        ...ABT_REVENUE_PRODUCT_GROUPS_20.map(g => g.name)
-                                    ].includes(category))
-                                    .map(({ category }) => (
-                                        <option key={category} value={category}>🏷️ {category}</option>
-                                    ))}
-                                <option value="Khác">Khác</option>
                             </select>
                         </div>
 
                         <div>
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Phân loại cấp 2 (20 Nhóm sản phẩm Doanh thu) *</label>
                             <select
-                                value={commSubCategory}
+                                value={commSubCategory === "PCR" ? "PCR Kit" : commSubCategory}
                                 onChange={(e) => setCommSubCategory(e.target.value)}
                                 className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white outline-none font-semibold focus:border-indigo-500"
                             >
-                                <option value="">-- Chọn Nhóm sản phẩm (20 phân loại chuẩn) --</option>
-                                <optgroup label="🧬 1. Nhóm Kit PCR & Tách chiết">
-                                    <option value="Kit tách chiết">Kit tách chiết</option>
+                                <option value="">-- Chọn Nhóm sản phẩm chi tiết (Cấp 2) --</option>
+                                <optgroup label="🧬 1. Nhóm Kit PCR, Tách chiết & Vi sinh">
                                     <option value="Kit trên người">Kit trên người</option>
                                     <option value="Kit thú y">Kit thú y</option>
                                     <option value="Kit thủy sản">Kit thủy sản</option>
-                                    <option value="PCR">PCR</option>
-                                    <option value="Kits vi sinh">Kits vi sinh</option>
                                     <option value="Kits định danh loài">Kits định danh loài</option>
+                                    <option value="PCR Kit">PCR / PCR Kit (Chuyên đề khác)</option>
+                                    <option value="Kit tách chiết">Kit tách chiết</option>
+                                    <option value="Kits vi sinh">Kits vi sinh</option>
                                 </optgroup>
-                                <optgroup label="🧪 2. Nhóm Hóa chất & Sinh phẩm">
-                                    <option value="Tự pha">Tự pha</option>
-                                    <option value="Reagent">Reagent</option>
+                                <optgroup label="🧪 2. Nhóm Hóa chất, Sinh phẩm & Tự pha">
+                                    <option value="Reagent">Reagent (MasterMix / Enzyme)</option>
                                     <option value="Hóa chất SHPT">Hóa chất SHPT</option>
-                                    <option value="Oligo">Oligo</option>
                                     <option value="Hóa chất cơ bản">Hóa chất cơ bản</option>
                                     <option value="Tế bào học">Tế bào học</option>
                                     <option value="Nhóm Sản Phẩm PAP-GPB">Nhóm Sản Phẩm PAP-GPB</option>
+                                    <option value="Tự pha">Tự pha (PIP / POP / AMP)</option>
+                                    <option value="Oligo">Oligo tổng hợp theo trình tự</option>
                                 </optgroup>
                                 <optgroup label="🏢 3. Nhóm Thiết bị & Nội thất PTN">
                                     <option value="Thiết bị SHPT">Thiết bị SHPT</option>
@@ -29665,8 +29703,10 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     <option value="Vật tư tiêu hao SHPT">Vật tư tiêu hao SHPT</option>
                                 </optgroup>
                                 {commSubCategory &&
+                                    commSubCategory !== "PCR" &&
+                                    commSubCategory !== "PCR Kit" &&
                                     !ABT_REVENUE_PRODUCT_GROUPS_20.some(g => g.name === commSubCategory) && (
-                                        <optgroup label="📂 Nhóm con hiện tại">
+                                        <optgroup label="📂 Nhóm con khác">
                                             <option value={commSubCategory}>{commSubCategory}</option>
                                         </optgroup>
                                     )}
@@ -29804,14 +29844,26 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                         <div>
-                            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Bảo hành</label>
-                            <FastInput
-                                type="text"
-                                value={commWarranty}
-                                onChange={(e) => setCommWarranty(e.target.value)}
-                                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white outline-none"
-                                placeholder="12 tháng, 24 tháng..."
-                            />
+                            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                                {(commIsEquipment || (commCategory && commCategory.includes("Thiết bị"))) ? "Hạn bảo hành (BH)" : "Hạn sử dụng (HSD)"}
+                            </label>
+                            {(commIsEquipment || (commCategory && commCategory.includes("Thiết bị"))) ? (
+                                <FastInput
+                                    type="text"
+                                    value={commWarranty}
+                                    onChange={(e) => setCommWarranty(e.target.value)}
+                                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white outline-none"
+                                    placeholder="VD: 12 tháng, 24 tháng..."
+                                />
+                            ) : (
+                                <FastInput
+                                    type="text"
+                                    value={commShelfLife}
+                                    onChange={(e) => setCommShelfLife(e.target.value)}
+                                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white outline-none"
+                                    placeholder="VD: 12 tháng, 24 tháng..."
+                                />
+                            )}
                         </div>
 
                         <div>
@@ -30171,7 +30223,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             </span>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div>
                                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                                     Nhóm Sheet Bảng Giá Chuẩn *
@@ -30202,19 +30254,6 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     <option value="Coming soon">Coming soon (Đang làm hồ sơ / thử nghiệm)</option>
                                     <option value="Ngừng kinh doanh">Ngừng kinh doanh (Hủy mã)</option>
                                 </select>
-                            </div>
-
-                            <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                                    Hạn sử dụng (HSD)
-                                </label>
-                                <FastInput
-                                    type="text"
-                                    value={commShelfLife}
-                                    onChange={(e) => setCommShelfLife(e.target.value)}
-                                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white outline-none"
-                                    placeholder="VD: 12 tháng, 24 tháng..."
-                                />
                             </div>
                         </div>
 
