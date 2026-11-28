@@ -473,13 +473,23 @@ export function parseCleanCatalogNotes(rawNotes: string | undefined): {
             continue;
         }
 
-        // Bỏ phần câu lặp "Hạn sử dụng 24 tháng" ở cuối nếu đã có HSD
+        // Bỏ hẳn các đoạn chú thích trạng thái chưa có giá ("Bảng giá: Chưa có giá", "Available - Chưa có giá", "🟠 [AVAILABLE - CHƯA CÓ GIÁ]")
+        if (
+            /^(?:bảng\s*giá\s*[:\-]?\s*chưa\s*có\s*giá|available\s*[-–—]?\s*chưa\s*có\s*giá|chưa\s*có\s*giá|🟠\s*\[.*chưa\s*có\s*giá.*\])$/i.test(
+                seg
+            )
+        ) {
+            continue;
+        }
+
+        // Bỏ phần câu lặp "Hạn sử dụng 24 tháng" hoặc cụm "Bảng giá: Chưa có giá / Available - Chưa có giá" ở cuối chuỗi
         const cleanedSeg = seg
             .replace(/[.,;]\s*Hạn\s*sử\s*dụng\s*\d+\s*tháng\.?$/i, "")
+            .replace(/\s*[•|]?\s*(?:Bảng\s*giá\s*[:\-]?\s*Chưa\s*có\s*giá|Available\s*[-–—]?\s*Chưa\s*có\s*giá)\s*/gi, "")
             .trim();
         if (!cleanedSeg) continue;
 
-        if (/(?:ngừng kinh doanh|bỏ mã|làm lưu hành|chưa có giá|dự kiến|vật tư cho máy)/i.test(cleanedSeg)) {
+        if (/(?:ngừng kinh doanh|bỏ mã|làm lưu hành|dự kiến|vật tư cho máy)/i.test(cleanedSeg)) {
             remarkParts.push(cleanedSeg);
         } else {
             techParts.push(cleanedSeg);
@@ -512,6 +522,8 @@ export function enrichProductWithCatalogVersionMeta<T extends Record<string, any
     const shelfLife = (p.shelfLife || seed?.hsd || parsedNote.extractedHsd || (catalogSheet === "Thiết bị" ? "" : "12 tháng")).trim();
     const appTag = p.appTag !== undefined ? p.appTag : (seed?.appTag || "");
 
+    const cleanedNotesStr = [parsedNote.techSummary, parsedNote.extraRemark].filter(Boolean).join(" | ");
+
     return {
         ...p,
         catalogSheet,
@@ -521,6 +533,7 @@ export function enrichProductWithCatalogVersionMeta<T extends Record<string, any
         purification,
         shelfLife,
         appTag,
+        notes: cleanedNotesStr,
     };
 }
 

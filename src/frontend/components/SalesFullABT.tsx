@@ -28053,14 +28053,9 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     isUnpriced ? "bg-amber-950/15 hover:bg-amber-950/25" : "bg-slate-950/35 hover:bg-slate-900/40"
                                                                 )}
                                                             >
-                                                                {/* CỘT 1 (MỞ RỘNG 44%): ỨNG DỤNG, THÔNG SỐ KỸ THUẬT / TINH SẠCH, BOM & GHI CHÚ */}
+                                                                {/* CỘT 1 (MỞ RỘNG 44%): THÔNG SỐ KỸ THUẬT / TINH SẠCH, BOM & GHI CHÚ */}
                                                                 <td className="py-2.5 px-3 align-middle">
                                                                     <div className="flex flex-wrap items-center gap-1.5">
-                                                                        {p.appTag && (
-                                                                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-300 border border-blue-500/30 whitespace-nowrap">
-                                                                                🏷️ Ứng dụng: {p.appTag}
-                                                                            </span>
-                                                                        )}
                                                                         {displayPurification && (
                                                                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30 whitespace-nowrap">
                                                                                 🧬 Tinh sạch: {displayPurification}
@@ -28082,7 +28077,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                 📝 {displayTechSummary}
                                                                             </span>
                                                                         )}
-                                                                        {!p.appTag && !displayPurification && !hasComps && !displayTechSummary && (
+                                                                        {!displayPurification && !hasComps && !displayTechSummary && (
                                                                             <span className="text-[11px] text-slate-500 italic">Chưa có ghi chú / thông số kỹ thuật</span>
                                                                         )}
                                                                     </div>

@@ -228,8 +228,7 @@ function main() {
       if (expiry) noteParts.push(`HSD: ${expiry}`);
       if (dklh) noteParts.push(`ĐKLH: ${dklh}`);
       if (cfs) noteParts.push(`CFS: ${cfs}`);
-      if (retail.unpricedNote) noteParts.push("Bảng giá: Chưa có giá");
-      if (srcNote) noteParts.push(srcNote);
+      if (srcNote && !/chưa có giá/i.test(srcNote)) noteParts.push(srcNote);
 
       const entry = {
         code,
