@@ -27860,8 +27860,18 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     const actualCat = resolveActualProductCategory(p);
                                                     const subGrp = resolveDetailedProductSubGroup(p);
                                                     const grp = getCommercialCategoryGroup(p);
-                                                    const stdSheet = resolveCatalogSheet(p);
                                                     const relStatus = resolveCatalogReleaseStatus(p);
+                                                    const normCat = normalizeVnCategoryText(actualCat).toLowerCase();
+                                                    const normSub = normalizeVnCategoryText(subGrp).toLowerCase();
+                                                    const isRedundantSubGroup =
+                                                        !subGrp ||
+                                                        normSub === normCat ||
+                                                        (normSub === "pcr" && normCat === "pcr kit") ||
+                                                        (normSub === "pcr kit" && normCat === "pcr") ||
+                                                        normCat.includes(normSub) ||
+                                                        normSub.includes(normCat);
+                                                    // Hiển thị thống nhất "PCR Kit" khi nhóm là PCR hoặc PCR Kit
+                                                    const primaryCatLabel = normCat === "pcr" || normCat === "pcr kit" ? "PCR Kit" : actualCat;
                                                     const badgeClass =
                                                         actualCat === "Thiết bị chuyên sâu" ? "bg-purple-100 text-purple-900 border-purple-300 dark:bg-purple-900/80 dark:text-purple-100 dark:border-purple-400/80" :
                                                         actualCat === "Thiết bị cơ bản" ? "bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-900/80 dark:text-blue-100 dark:border-blue-400/80" :
@@ -27958,15 +27968,12 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                             ) : null}
                                                                         </div>
 
-                                                                        {/* Right: Sheet Badge + Category Badge + Release Status Badge + Edit / Delete */}
+                                                                        {/* Right: Category Badge + Release Status Badge + Edit / Delete */}
                                                                         <div className="flex items-center gap-1.5 flex-wrap shrink-0">
-                                                                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-blue-300 border border-slate-700 whitespace-nowrap">
-                                                                                Sheet: {stdSheet}
-                                                                            </span>
                                                                             <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap", badgeClass)}>
-                                                                                {actualCat}
+                                                                                {primaryCatLabel}
                                                                             </span>
-                                                                            {subGrp && normalizeVnCategoryText(subGrp).toLowerCase() !== normalizeVnCategoryText(actualCat).toLowerCase() && (
+                                                                            {!isRedundantSubGroup && (
                                                                                 <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800/80 text-slate-300 border border-slate-700 whitespace-nowrap">
                                                                                     {subGrp}
                                                                                 </span>
