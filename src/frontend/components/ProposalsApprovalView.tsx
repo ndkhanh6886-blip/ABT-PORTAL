@@ -3713,7 +3713,7 @@ export function ProposalsApprovalView({
 
     const nextList = proposals.map((p) => (p.id === proposal.id ? updatedProposal : p));
     await onSaveProposals(nextList);
-    setSelectedProposal(updatedProposal);
+    setSelectedProposal((prev) => (prev && prev.id === proposal.id ? updatedProposal : prev));
     setDecisionNote("");
     setDecisionAttachments([]);
     setExecutionNoteInput("");
