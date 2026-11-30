@@ -17,6 +17,8 @@ import {
   preserveRedactedProposalFields,
   enforceProposalWriteGuards,
   filterAuthorizedProposalDeletes,
+  recoverMissingNonLeaveProposals,
+  mergeProposalsIntoArchive,
 } from "@/backend/services/proposalStoreGuard";
 import type { AuthorizedUser } from "@/backend/services/authz";
 import { syncCatalogSuppliersAndProducts } from "@/backend/services/supplierCatalogSync";
@@ -174,6 +176,56 @@ async function syncSalesContractsTable(rawList: any) {
   }
 }
 
+async function ensureRecoveredWorkspaceProposals(rawProposals: any): Promise<any[]> {
+  const currentList = Array.isArray(rawProposals) ? rawProposals : [];
+  try {
+    const [auxStorageRes, chatRes] = await Promise.all([
+      query(
+        "SELECT key, data FROM app_storage WHERE key = ANY($1::text[])",
+        [["workspace_proposals_archive", "deleted_workspace_proposals", "tbr_activity_notifications", "workspace_proposal_templates"]]
+      ),
+      query(
+        "SELECT sender_name, sender_dept, content, created_at FROM chat_messages WHERE content LIKE '%[ĐỀ XUẤT CẦN DUYỆT]%' ORDER BY id DESC LIMIT 120"
+      ).catch(() => ({ rows: [] as any[] })),
+    ]);
+    const auxMap: Record<string, any> = {};
+    for (const r of auxStorageRes.rows) {
+      auxMap[r.key] = r.data;
+    }
+    const { list, recoveredCount } = recoverMissingNonLeaveProposals({
+      currentList,
+      archiveList: auxMap.workspace_proposals_archive,
+      deletedList: auxMap.deleted_workspace_proposals,
+      notificationsList: auxMap.tbr_activity_notifications,
+      templatesList: auxMap.workspace_proposal_templates,
+      chatRows: chatRes.rows,
+    });
+    if (recoveredCount > 0) {
+      const nextArchive = mergeProposalsIntoArchive(
+        auxMap.workspace_proposals_archive,
+        list,
+        auxMap.deleted_workspace_proposals
+      );
+      await query(
+        `INSERT INTO app_storage (key, data, version, updated_at)
+         VALUES ('workspace_proposals', $1::jsonb, 1, now())
+         ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, version = COALESCE(app_storage.version, 1) + 1, updated_at = now()`,
+        [JSON.stringify(list)]
+      ).catch(() => {});
+      await query(
+        `INSERT INTO app_storage (key, data, version, updated_at)
+         VALUES ('workspace_proposals_archive', $1::jsonb, 1, now())
+         ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, version = COALESCE(app_storage.version, 1) + 1, updated_at = now()`,
+        [JSON.stringify(nextArchive)]
+      ).catch(() => {});
+    }
+    return list;
+  } catch (err) {
+    console.warn("[Storage API] ensureRecoveredWorkspaceProposals warning:", err);
+    return currentList;
+  }
+}
+
 export async function GET(request: NextRequest) {
   try {
     const me = await getAuthorizedUser(request);
@@ -203,6 +255,8 @@ export async function GET(request: NextRequest) {
               JSON.stringify(cleaned),
             ]).catch(() => {});
           }
+        } else if (row.key === PROTECTED_PROPOSAL_KEY) {
+          rowData = await ensureRecoveredWorkspaceProposals(rowData);
         }
         result[row.key] = readableData(me, row.key, rowData);
         versions[row.key] = row.version || 1;
@@ -236,6 +290,8 @@ export async function GET(request: NextRequest) {
           JSON.stringify(cleaned),
         ]).catch(() => {});
       }
+    } else if (key === PROTECTED_PROPOSAL_KEY) {
+      singleRowData = await ensureRecoveredWorkspaceProposals(singleRowData);
     }
 
     return NextResponse.json({ data: readableData(me, key, singleRowData), version: res.rows[0].version || 1 });
@@ -314,6 +370,25 @@ export async function POST(request: NextRequest) {
             patch.upserts = enforceProposalWriteGuards(current, patch.upserts || [], me);
             patch.deletes = filterAuthorizedProposalDeletes(current, patch.deletes || [], me);
             droppedDeletes = limitProposalDeletes(patch);
+            if (Array.isArray(patch.deletes) && patch.deletes.length > 0 && Array.isArray(current)) {
+              const delRes = await c.query("SELECT data FROM app_storage WHERE key = 'deleted_workspace_proposals'");
+              const delList: any[] = Array.isArray(delRes.rows[0]?.data) ? [...delRes.rows[0].data] : [];
+              for (const delId of patch.deletes) {
+                const found = current.find((p: any) => String(itemIdentity(p)) === String(delId));
+                delList.push({
+                  id: String(delId),
+                  code: String(found?.proposalCode || "").trim().toUpperCase(),
+                  deletedAt: new Date().toISOString(),
+                  deletedBy: me.username,
+                });
+              }
+              await c.query(
+                `INSERT INTO app_storage (key, data, version, updated_at)
+                 VALUES ('deleted_workspace_proposals', $1::jsonb, 1, now())
+                 ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, version = COALESCE(app_storage.version, 1) + 1, updated_at = now()`,
+                [JSON.stringify(delList)]
+              );
+            }
           }
           // Một lần lưu không được xóa quá nửa danh sách (>= 10 bản ghi): thường do tab cũ / dữ liệu tải lỗi
           else if (!BULK_DELETE_ALLOWED_KEYS.has(key) && Array.isArray(current) && current.length >= 10) {
@@ -341,6 +416,22 @@ export async function POST(request: NextRequest) {
         if (key === PROTECTED_PROPOSAL_KEY && Array.isArray(next)) {
           const existingIds = new Set((Array.isArray(current) ? current : []).map((p: any) => String(itemIdentity(p))));
           recoded = dedupeProposalCodes(next, existingIds, current);
+          const archAux = await c.query(
+            "SELECT key, data FROM app_storage WHERE key IN ('workspace_proposals_archive', 'deleted_workspace_proposals')"
+          );
+          let curArch: any = [];
+          let curDel: any = [];
+          for (const r of archAux.rows) {
+            if (r.key === "workspace_proposals_archive") curArch = r.data;
+            if (r.key === "deleted_workspace_proposals") curDel = r.data;
+          }
+          const nextArch = mergeProposalsIntoArchive(curArch, next, curDel);
+          await c.query(
+            `INSERT INTO app_storage (key, data, version, updated_at)
+             VALUES ('workspace_proposals_archive', $1::jsonb, 1, now())
+             ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, version = COALESCE(app_storage.version, 1) + 1, updated_at = now()`,
+            [JSON.stringify(nextArch)]
+          );
         }
         if (droppedDeletes > 0 || recoded.length > 0) {
           await logAudit(

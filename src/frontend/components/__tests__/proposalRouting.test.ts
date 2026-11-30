@@ -14,7 +14,11 @@ import {
   type ProposalItem,
   type ProposalStepInstance
 } from "../ProposalsApprovalView";
-import { filterReadableProposalsForUser } from "@/backend/services/proposalStoreGuard";
+import {
+  filterReadableProposalsForUser,
+  limitProposalDeletes,
+  recoverMissingNonLeaveProposals,
+} from "@/backend/services/proposalStoreGuard";
 import { getTaskAccess, parseTaskFollowers, taskHasFollower } from "@/backend/services/workspaceTasks";
 
 const SAMPLE_PERSONNEL = [
@@ -696,6 +700,146 @@ describe("Proposal approval routing & escalation rules", () => {
       roleType: "EXECUTOR",
       dept: "Sản Xuất Kit",
       approverName: "Đoàn Hồng Sơn"
+    });
+  });
+
+  it("keeps FINANCE (DNTT) payment proposals visible to Accounting staff on F5 and blocks implicit 1-item deletes during normalization saves", () => {
+    const huyenPaymentProposal: ProposalItem = {
+      id: "PROP-1764500000123",
+      proposalCode: "DNTT-2026-015",
+      templateId: "tmpl_payment_request",
+      templateName: "Đề nghị Thanh toán (Payment Request)",
+      category: "FINANCE",
+      title: "Thanh toán chi phí vận chuyển hàng mẫu tháng 11",
+      priority: "HIGH",
+      requesterName: "Huỳnh Thị Ngọc Huyền",
+      requesterDept: "Kinh Doanh",
+      createdAt: "2026-11-30 14:55",
+      updatedAt: "2026-11-30 14:55",
+      neededByDate: "2026-11-30",
+      totalAmount: 3500000,
+      currency: "VNĐ",
+      summaryReason: "Thanh toán cước vận chuyển theo hóa đơn đính kèm",
+      formValues: { paymentMethod: "Chuyển khoản ngân hàng" },
+      lineItems: [],
+      steps: [
+        {
+          stepOrder: 1,
+          stepName: "PGĐ Kinh doanh — Trưởng bộ phận xác nhận",
+          roleType: "DIRECTOR",
+          dept: "Ban Giám Đốc",
+          approverName: "Đỗ Ngọc Diễm Trúc",
+          status: "PENDING_NOW",
+          slaHours: 4,
+        },
+        {
+          stepOrder: 2,
+          stepName: "Kế toán kiểm tra chứng từ & ngân sách",
+          roleType: "REVIEWER",
+          dept: "Kế Toán",
+          approverName: "Kế toán trưởng",
+          status: "WAITING",
+          slaHours: 8,
+        },
+      ],
+      currentStepIndex: 0,
+      status: "PENDING",
+      visibility: "PRIVATE",
+      followers: [],
+      attachments: [],
+      comments: [],
+      auditLogs: [],
+    };
+
+    // 1. Nhân viên Kế toán (Trần Hồng Thi) nhấn F5 vẫn thấy đề xuất thanh toán DNTT trên cả API server và giao diện client
+    const readableForAccountant = filterReadableProposalsForUser([huyenPaymentProposal], {
+      id: 25,
+      username: "thi.th",
+      full_name: "Trần Hồng Thi",
+      role: "accountant",
+      department: "Kế Toán",
+      permissions: {},
+    } as any);
+    expect(readableForAccountant).toHaveLength(1);
+    expect(readableForAccountant[0].proposalCode).toBe("DNTT-2026-015");
+
+    expect(
+      canUserViewProposal(
+        huyenPaymentProposal,
+        "Trần Hồng Thi",
+        "Kế Toán",
+        false,
+        false,
+        SAMPLE_PERSONNEL
+      )
+    ).toBe(true);
+
+    // 2. Chặn xóa ngầm định 1 đơn mới khi một tab khác gửi lệnh lưu cập nhật danh sách (upserts.length > 0)
+    const staleNormalizationPatch = {
+      upserts: [{ id: "PROP-OLD-1", proposalCode: "DXNP-2026-001" }],
+      deletes: ["PROP-1764500000123"],
+    };
+    const dropped = limitProposalDeletes(staleNormalizationPatch);
+    expect(dropped).toBe(1);
+    expect(staleNormalizationPatch.deletes).toEqual([]);
+
+    // 3. Cho phép xóa tường minh 1 đơn khi người dùng chủ động bấm nút Xóa (upserts.length === 0 && deletes.length === 1)
+    const explicitDeletePatch = {
+      upserts: [],
+      deletes: ["PROP-1764500000123"],
+    };
+    expect(limitProposalDeletes(explicitDeletePatch)).toBe(0);
+    expect(explicitDeletePatch.deletes).toEqual(["PROP-1764500000123"]);
+  });
+
+  it("automatically recovers a missing DNTT payment proposal from notifications and chat messages", () => {
+    const notifications = [
+      {
+        id: "notif-1",
+        title: "📝 Trình duyệt [DNTT-2026-018]",
+        message:
+          'Huỳnh Thị Ngọc Huyền (Kinh Doanh) vừa trình duyệt "Thanh toán phí dịch vụ vận chuyển mẫu" — Số tiền: 4.200.000 đ. Đang chờ Đỗ Ngọc Diễm Trúc phê duyệt (Bước 1/2).',
+        timestamp: "2026-11-30T08:02:00.000Z",
+        metadata: {
+          entityType: "proposal",
+          proposalId: "PROP-1764501111222",
+          code: "DNTT-2026-018",
+          status: "PENDING",
+          approverName: "Đỗ Ngọc Diễm Trúc",
+          requesterName: "Huỳnh Thị Ngọc Huyền",
+        },
+      },
+    ];
+    const chatRows = [
+      {
+        sender_name: "Huỳnh Thị Ngọc Huyền",
+        sender_dept: "Kinh Doanh",
+        content:
+          "📌 [ĐỀ XUẤT CẦN DUYỆT] DNTT-2026-018: Thanh toán phí dịch vụ vận chuyển mẫu\n👤 Người gửi: Huỳnh Thị Ngọc Huyền\n📅 Thời hạn: 02/12/2026 (Đề xuất phê duyệt)\n📍 Phân hệ: Điều hành → Đề Xuất & Phê Duyệt\n📝 Nội dung:\nLoại đề xuất: Đề nghị Thanh toán (Payment Request) | Số tiền: 4.200.000 đ\nLý do: Thanh toán cước vận chuyển tháng 11 cho đối tác giao nhận",
+        created_at: "2026-11-30T08:02:01.000Z",
+      },
+    ];
+
+    const recovered = recoverMissingNonLeaveProposals({
+      currentList: [],
+      notificationsList: notifications,
+      chatRows,
+    });
+
+    expect(recovered.recoveredCount).toBe(1);
+    expect(recovered.list).toHaveLength(1);
+    expect(recovered.list[0]).toMatchObject({
+      id: "PROP-1764501111222",
+      proposalCode: "DNTT-2026-018",
+      templateId: "tmpl_payment_request",
+      category: "FINANCE",
+      title: "Thanh toán phí dịch vụ vận chuyển mẫu",
+      requesterName: "Huỳnh Thị Ngọc Huyền",
+      requesterDept: "Kinh Doanh",
+      totalAmount: 4200000,
+      neededByDate: "2026-12-02",
+      summaryReason: "Thanh toán cước vận chuyển tháng 11 cho đối tác giao nhận",
+      status: "PENDING",
     });
   });
 });

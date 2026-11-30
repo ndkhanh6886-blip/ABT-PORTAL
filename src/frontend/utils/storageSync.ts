@@ -445,7 +445,12 @@ function isCacheableApiGet(url: URL): boolean {
     return action === "overview" || action === "po_payments" || !url.searchParams.has("action");
   }
   if (p === "/api/storage") {
-    return url.searchParams.get("key") !== "data_reset_epoch";
+    const k = url.searchParams.get("key") || "";
+    const ks = url.searchParams.get("keys") || "";
+    if (k === "data_reset_epoch" || k === "workspace_proposals" || ks.includes("workspace_proposals")) {
+      return false;
+    }
+    return true;
   }
   if (p === "/api/portal/customer") {
     return action === "list_incidents";
@@ -513,7 +518,7 @@ export function installStorageSync() {
             } catch {}
           }
           if (netRes.ok) {
-            if (url.pathname === "/api/storage") {
+            if (url.pathname === "/api/storage" && !isBackgroundRevalidate) {
               await recordFromGet(url, new Response(bodyText, { status: 200, headers: { "Content-Type": "application/json" } }));
             }
             const prevEntry = apiMemoryCache.get(cacheKey);
@@ -710,7 +715,13 @@ function installLocalStorageGuards() {
         console.warn(`[storageSync] localStorage đầy, không lưu được bộ nhớ đệm "${key}" (dữ liệu máy chủ không bị ảnh hưởng).${top}`, err);
       }
     }
-    if (this === window.localStorage && SERVER_BACKED_SET.has(key) && !suppressMirror) {
+    if (
+      this === window.localStorage &&
+      SERVER_BACKED_SET.has(key) &&
+      key !== "workspace_proposals" &&
+      key !== "workspace_proposal_templates" &&
+      !suppressMirror
+    ) {
       scheduleMirror(key, String(value));
     }
   };

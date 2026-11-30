@@ -4554,7 +4554,8 @@ export const UnifiedWorkspace: React.FC = () => {
         // Load persistent enterprise proposals & approvals
         try {
           if (Array.isArray(batchStorageData.workspace_proposals)) {
-            setProposals(sanitizeProposalList(batchStorageData.workspace_proposals));
+            const rec = reconcileProposalsWithNotifications(batchStorageData.workspace_proposals);
+            setProposals(rec.list);
           } else {
             const localProp = typeof window !== "undefined" ? localStorage.getItem("workspace_proposals") : null;
             if (localProp) setProposals(sanitizeProposalList(JSON.parse(localProp)));
@@ -5827,9 +5828,58 @@ export const UnifiedWorkspace: React.FC = () => {
   // thành "nghỉ 11/11", sai bảng chấm công). Không dựng đơn từ thông báo nữa: chỉ đánh dấu các đơn phục hồi cũ thiếu ngày.
   const reconcileProposalsWithNotifications = useCallback((baseList: ProposalItem[], _extraNotif?: any): { list: ProposalItem[]; added: boolean } => {
     const sanitized = sanitizeProposalList<ProposalItem>(baseList);
+    let localByCode = new Map<string, any>();
+    let localById = new Map<string, any>();
+    if (typeof window !== "undefined") {
+      try {
+        const rawLocal = localStorage.getItem("workspace_proposals");
+        if (rawLocal) {
+          const parsedLocal = JSON.parse(rawLocal);
+          if (Array.isArray(parsedLocal)) {
+            for (const lp of parsedLocal) {
+              if (!lp || typeof lp !== "object") continue;
+              if (lp.id) localById.set(String(lp.id).toUpperCase(), lp);
+              if (lp.proposalCode) localByCode.set(String(lp.proposalCode).trim().toUpperCase(), lp);
+            }
+          }
+        }
+      } catch {}
+    }
+
     let anyChanged = false;
-    const normalized = sanitized.map((p) => {
-      if (!p || (p.status !== "PENDING" && p.status !== "DRAFT" && p.status !== "RETURNED")) return p;
+    let anyEnrichedFromLocal = false;
+    const normalized = sanitized.map((rawP) => {
+      if (!rawP) return rawP;
+      let p: any = rawP;
+      const loc =
+        (p.id && localById.get(String(p.id).toUpperCase())) ||
+        (p.proposalCode && localByCode.get(String(p.proposalCode).trim().toUpperCase()));
+      if (loc && p.recoveredFromNotif) {
+        const locFvCount = loc.formValues && typeof loc.formValues === "object" ? Object.keys(loc.formValues).length : 0;
+        const curFvCount = p.formValues && typeof p.formValues === "object" ? Object.keys(p.formValues).length : 0;
+        const locLiCount = Array.isArray(loc.lineItems) ? loc.lineItems.length : 0;
+        const curLiCount = Array.isArray(p.lineItems) ? p.lineItems.length : 0;
+        const locAttCount = Array.isArray(loc.attachments) ? loc.attachments.length : 0;
+        const curAttCount = Array.isArray(p.attachments) ? p.attachments.length : 0;
+        if (locFvCount > curFvCount || locLiCount > curLiCount || locAttCount > curAttCount) {
+          anyChanged = true;
+          anyEnrichedFromLocal = true;
+          p = {
+            ...loc,
+            ...p,
+            formValues: locFvCount > curFvCount ? loc.formValues : p.formValues,
+            lineItems: locLiCount > curLiCount ? loc.lineItems : p.lineItems,
+            attachments: locAttCount > curAttCount ? loc.attachments : p.attachments,
+            customerName: p.customerName || loc.customerName || "",
+            supplierName: p.supplierName || loc.supplierName || "",
+            linkedRefCode: p.linkedRefCode || loc.linkedRefCode || "",
+            summaryReason: (loc.summaryReason && loc.summaryReason.length > (p.summaryReason || "").length) ? loc.summaryReason : p.summaryReason,
+            totalAmount: Number(p.totalAmount) || Number(loc.totalAmount) || 0,
+          };
+          delete p.recoveredFromNotif;
+        }
+      }
+      if (p.status !== "PENDING" && p.status !== "DRAFT" && p.status !== "RETURNED") return p;
       const norm = normalizeProposalStepsForRequester(
         p.steps || [],
         p.requesterDept || "Kinh Doanh",
@@ -5843,6 +5893,13 @@ export const UnifiedWorkspace: React.FC = () => {
         steps: norm.steps
       };
     });
+    if (anyEnrichedFromLocal && typeof window !== "undefined") {
+      fetch("/api/storage?key=workspace_proposals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(normalized),
+      }).catch(() => {});
+    }
     return { list: normalized, added: anyChanged };
   }, [personnelList]);
 

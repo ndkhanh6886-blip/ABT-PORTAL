@@ -1579,13 +1579,16 @@ export function isUserDirectlyInProposalFlow(
     if (st.approverName && isSamePerson(st.approverName, currentStaffName)) return true;
     if (st.decidedBy && isSamePerson(st.decidedBy, currentStaffName)) return true;
     if (userDept && canonName(st.approverName) === canonName(userDept)) return true;
-    // Nếu bước duyệt để nhãn chức danh chung (VD: "Trưởng bộ phận", "Kế toán trưởng", "Hành Chính Nhân Sự") thì Trưởng/Phó phòng của phòng đó nằm trong luồng
-    if (isLeader && userDept && isGenericRoleApproverLabel(st.approverName)) {
+    // Nếu bước duyệt để nhãn chức danh chung (VD: "Trưởng bộ phận", "Kế toán trưởng", "Kế toán viên", "Hành Chính Nhân Sự")
+    // thì Trưởng/Phó phòng của phòng đó, hoặc nhân sự chuyên môn cùng phòng ở bước REVIEWER / EXECUTOR nằm trong luồng
+    if (userDept && isGenericRoleApproverLabel(st.approverName)) {
       const sameStepDept =
         isSameWorkspaceDept(st.dept, userDept) ||
         (Boolean(canonicalDepartment(st.dept)) &&
           canonicalDepartment(st.dept) === canonicalDepartment(userDept));
-      if (sameStepDept) return true;
+      if (sameStepDept && (isLeader || st.roleType === "REVIEWER" || st.roleType === "EXECUTOR")) {
+        return true;
+      }
     }
   }
 
@@ -1685,6 +1688,19 @@ export function canUserViewProposal(
   if (isUserDirectlyInProposalFlow(p, currentStaffName, userDept, isDirector, isManager, personnelList)) {
     return true;
   }
+  const codeUpper = String(p.proposalCode || "").toUpperCase();
+  const isLeaveOrOtOrFin =
+    isLeaveProposal(p) ||
+    p.templateId === "tmpl_overtime_request" ||
+    codeUpper.startsWith("DKTC") ||
+    p.category === "FINANCE" ||
+    /^(?:DNTT|DNTU|QTHU|DNXHD)-/.test(codeUpper);
+  if (
+    isLeaveOrOtOrFin &&
+    canUserSeeFullLeaveDetails(p, currentStaffName, userDept, isDirector, isManager, personnelList)
+  ) {
+    return true;
+  }
   const vis = getEffectiveProposalVisibility(p, template);
   if (vis === "PUBLIC") {
     return true;
@@ -1759,6 +1775,13 @@ export function isProposalWaitingForUser(
   ) {
     return true;
   }
+  if (
+    sameDept &&
+    (activeStep.roleType === "REVIEWER" || activeStep.roleType === "EXECUTOR") &&
+    isGenericRoleApproverLabel(activeStep.approverName)
+  ) {
+    return true;
+  }
   return false;
 }
 
@@ -1819,6 +1842,7 @@ export function ProposalsApprovalView({
 }: ProposalsApprovalViewProps) {
   // Danh sách biểu mẫu (cho phép cấu hình & thêm mẫu mới lưu bền vững)
   const [templates, setTemplates] = useState<ProposalTemplate[]>(DEFAULT_PROPOSAL_TEMPLATES);
+  const [templatesLoaded, setTemplatesLoaded] = useState<boolean>(false);
   const [subView, setSubView] = useState<"to_approve" | "my_proposals" | "following" | "all" | "leave_tracker" | "templates">("all");
   const [leaveMonthFilter, setLeaveMonthFilter] = useState<string>(() => todayVN().slice(0, 7));
   const [leaveDeptFilter, setLeaveDeptFilter] = useState<string>("all");
@@ -2182,6 +2206,7 @@ export function ProposalsApprovalView({
 
       const { merged, sanitizedAny } = mergeTemplateLists(serverList, localList, DEFAULT_PROPOSAL_TEMPLATES);
       setTemplates(merged);
+      setTemplatesLoaded(true);
       try {
         if (typeof window !== "undefined") {
           localStorage.setItem("workspace_proposal_templates", JSON.stringify(merged));
@@ -2363,6 +2388,7 @@ export function ProposalsApprovalView({
   // Tự động chuẩn hóa các đề xuất đang chờ duyệt (PENDING / DRAFT / RETURNED) nếu trước đó gán nhãn chung
   // (VD: "Kế toán viên", "Trưởng phòng QA/QC") hoặc do Phó/Trưởng phòng đề xuất cần chuyển lên PGĐ phụ trách nhóm / GĐ duyệt
   useEffect(() => {
+    if (!templatesLoaded || !Array.isArray(personnelList) || personnelList.length === 0) return;
     if (!Array.isArray(proposals) || proposals.length === 0) return;
     let anyChanged = false;
     const nextList = proposals.map((p) => {
@@ -2450,7 +2476,7 @@ export function ProposalsApprovalView({
         if (updatedSel) setSelectedProposal(updatedSel);
       }
     }
-  }, [proposals, personnelList, templates]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [proposals, personnelList, templates, templatesLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Khi Modal Tạo Mới Đề Xuất đang mở và danh sách biểu mẫu `templates` vừa tải xong từ máy chủ,
   // tự động đồng bộ lại `steps` và `followers` theo cấu hình mẫu mới nhất (bao gồm cả bước Kế toán viên).
