@@ -3167,13 +3167,15 @@ export const UnifiedWorkspace: React.FC = () => {
   }, [rolePerspective, managerDept, userDept, selectedDept]);
 
   useEffect(() => {
-    setSelectedAssignee("all");
-  }, [effectiveSelectedDept]);
+    setSelectedAssignee(rolePerspective === "staff" && currentStaffName ? currentStaffName : "all");
+  }, [effectiveSelectedDept, rolePerspective, currentStaffName]);
 
   // Task Filters & Search
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [selectedAssignee, setSelectedAssignee] = useState<string>("all");
+  const [selectedAssignee, setSelectedAssignee] = useState<string>(() =>
+    rolePerspective === "staff" && currentStaffName ? currentStaffName : "all"
+  );
   const [viewMode, setViewMode] = useState<"kanban" | "table">("kanban");
 
   // Modals for Task & Workflow
@@ -4767,17 +4769,18 @@ export const UnifiedWorkspace: React.FC = () => {
 
   // Tự động đồng bộ nhân sự đang chọn ở Bảng việc & Nhật ký Daily khi chuyển Phòng ban
   useEffect(() => {
-    if (rolePerspective === "staff") return;
     const currentDept = filterDept;
     if (currentDept && currentDept !== "all") {
       if (
         selectedAssignee !== "all" &&
         selectedAssignee !== "__UNASSIGNED__" &&
+        !sameStaffName(selectedAssignee, currentStaffName) &&
         !departmentStaffList.some((p: any) => sameStaffName(p.full_name || p, selectedAssignee))
       ) {
-        setSelectedAssignee("all");
+        setSelectedAssignee(rolePerspective === "staff" && currentStaffName ? currentStaffName : "all");
       }
       if (
+        rolePerspective !== "staff" &&
         selectedDailyStaff &&
         selectedDailyStaff !== "all" &&
         !departmentStaffList.some((p: any) => sameStaffName(p.full_name || p, selectedDailyStaff))
@@ -4786,7 +4789,7 @@ export const UnifiedWorkspace: React.FC = () => {
         setDailyLogStaffScope("dept");
       }
     }
-  }, [filterDept, departmentStaffList, rolePerspective, selectedAssignee, selectedDailyStaff]);
+  }, [filterDept, departmentStaffList, rolePerspective, selectedAssignee, selectedDailyStaff, currentStaffName]);
 
   // Đồng bộ khi người dùng chọn 1 nhân sự cụ thể hoặc "Tất cả" trên thanh lọc chung
   useEffect(() => {
@@ -5331,7 +5334,7 @@ export const UnifiedWorkspace: React.FC = () => {
 
   // Số việc theo từng nhân sự cho hàng chip "Xem theo nhân sự": lọc theo phòng ban một lần, đếm một lần cho mỗi
   // thay đổi dữ liệu / bộ lọc (trước đây tính lại 85 nhân sự × toàn bộ công việc ở mỗi lần render).
-  const showStaffChips = renderedSubTab === "tasks" && (rolePerspective === "manager" || rolePerspective === "director");
+  const showStaffChips = renderedSubTab === "tasks";
   const staffChipCounts = useMemo(() => {
     const byName = new Map<string, number>();
     if (!showStaffChips) return { byName, unassigned: 0 };
@@ -5359,11 +5362,22 @@ export const UnifiedWorkspace: React.FC = () => {
       const isFollowedByMe = taskHasFollower(t.followers, currentStaffName);
 
       if (rolePerspective === "staff") {
-        const isUnassignedInMyDept = !cleanAssignee && (
+        const isInMyDept =
           isSameWorkspaceDept(t.department, userDept) ||
-          (Array.isArray(t.involvedDepts) && t.involvedDepts.some((d: string) => isSameWorkspaceDept(d, userDept)))
-        );
-        if (!isAssignedToMe && !isCreatedByMe && !isFollowedByMe && !isUnassignedInMyDept) {
+          (Array.isArray(t.involvedDepts) && t.involvedDepts.some((d: string) => isSameWorkspaceDept(d, userDept))) ||
+          taskInvolvesDept(t, userDept);
+        const isUnassignedInMyDept = !cleanAssignee && isInMyDept;
+        const allowDeptCoord =
+          myTaskScopeFilter === "MY_DEPT" ||
+          selectedAssignee === "all" ||
+          (selectedAssignee !== "__UNASSIGNED__" && !sameStaffName(selectedAssignee, currentStaffName));
+        if (
+          !isAssignedToMe &&
+          !isCreatedByMe &&
+          !isFollowedByMe &&
+          !isUnassignedInMyDept &&
+          !(allowDeptCoord && isInMyDept)
+        ) {
           return false;
         }
       } else {
@@ -5385,7 +5399,7 @@ export const UnifiedWorkspace: React.FC = () => {
       // Filter by selected individual staff member (or "__UNASSIGNED__" for waiting assignment)
       if (selectedAssignee === "__UNASSIGNED__") {
         if (cleanAssignee) return false;
-      } else if (selectedAssignee !== "all") {
+      } else if (selectedAssignee !== "all" && !(myTaskScopeFilter === "MY_DEPT" && sameStaffName(selectedAssignee, currentStaffName))) {
         if (!taskBelongsToStaff(t, selectedAssignee) && !taskHasFollower(t.followers, selectedAssignee)) {
           return false;
         }
@@ -5442,24 +5456,27 @@ export const UnifiedWorkspace: React.FC = () => {
   }, [mergedWorkspaceTasks, rolePerspective, userDept, filterDept, selectedAssignee, taskSourceFilter, myTaskScopeFilter, currentStaffName, statusFilter, searchQuery, user, currentTodayIso, taskHasAssignee, taskHasFollower, parseTaskFollowersList, isTaskCreatedByStaff, taskInvolvesDept, taskBelongsToStaff]);
 
   // RBAC Filtered Technical Weekly Plans (Lịch phân công & Kế hoạch tuần các phòng Kỹ thuật)
-  // Toàn công ty có thể THẤY lịch phân công để tránh trùng lịch, nhưng chỉ người liên quan mới xem/mở chi tiết
+  // Mặc định lọc đúng theo phòng ban đang chọn (hoặc phòng ban của nhân viên) và nhân sự đang chọn để không bị lẫn lịch của các phòng ban khác
   const filteredHubWeeklyPlans = useMemo(() => {
     const myUid = Number((user as any)?.id) || 0;
     return (hubWeeklyPlans || []).filter((s) => {
-      if (rolePerspective !== "staff" && filterDept !== "all") {
+      if (filterDept !== "all") {
         const matchDept = isSameWorkspaceDept(s.category, filterDept);
         const matchDeptStaff = Boolean(s.actor) && departmentStaffList.some((p: any) => sameStaffName(p.full_name || p, s.actor));
-        if (!matchDept && !matchDeptStaff) return false;
+        const isMyOwnPlan = (myUid > 0 && s.actorUserId === myUid) || (Boolean(s.actor) && sameStaffName(s.actor, currentStaffName));
+        if (!matchDept && !matchDeptStaff && !isMyOwnPlan) return false;
       }
       if (selectedAssignee !== "all" && selectedAssignee !== "__UNASSIGNED__") {
+        if (sameStaffName(selectedAssignee, currentStaffName) && myUid > 0 && s.actorUserId === myUid) {
+          return true;
+        }
         const uid = resolveUserIdForStaffName(selectedAssignee);
         if (uid && s.actorUserId === uid) return true;
         return Boolean(s.actor) && sameStaffName(s.actor, selectedAssignee);
       }
-      void myUid;
       return true;
     });
-  }, [hubWeeklyPlans, rolePerspective, user, filterDept, departmentStaffList, selectedAssignee, resolveUserIdForStaffName]);
+  }, [hubWeeklyPlans, rolePerspective, user, filterDept, departmentStaffList, selectedAssignee, currentStaffName, resolveUserIdForStaffName]);
 
   // Kiểm tra người dùng hiện tại có quyền CLICK XEM CHI TIẾT một lịch họp / lịch công tác / lịch đặt tài nguyên hay không:
   // - Toàn công ty được THẤY thẻ lịch bận trên bảng lịch để không đặt trùng giờ / trùng phòng họp / trùng nhân sự.
@@ -5562,8 +5579,8 @@ export const UnifiedWorkspace: React.FC = () => {
     [isDirector, rolePerspective, currentStaffName, isManager, managerDept, userDept, taskHasAssignee, taskHasFollower, workflowInvolvesDept]
   );
 
-  // RBAC Filtered Weekly Schedules (Toàn công ty đều THẤY khung giờ lịch họp & lịch công tác trên bảng lịch tuần để tránh đặt trùng lịch;
-  // nhưng nội dung chi tiết bên trong chỉ người liên quan mới click xem được qua canUserViewScheduleDetail):
+  // RBAC Filtered Weekly Schedules (Lọc theo phòng ban của người dùng / phòng ban đang chọn và cá nhân đang lọc để tránh lẫn lịch công tác của các bộ phận khác;
+  // đồng thời luôn giữ các lịch họp mà nhân sự đó có tên tham dự):
   const filteredSchedules = useMemo(() => {
     return weeklySchedule.filter((s) => {
       // Các lượt đăng ký mượn/sử dụng tài nguyên thuần túy (eventType === "RESOURCE" và không phải lịch họp nội bộ) hiển thị ở bảng Lịch Sử Dụng Tài Nguyên độc lập
@@ -5577,9 +5594,7 @@ export const UnifiedWorkspace: React.FC = () => {
       const isCreatedByMe = Boolean(s.createdBy && sameStaffName(s.createdBy, currentStaffName));
       const isParticipant = isCreatedByMe || actorsList.some((a) => sameStaffName(a, currentStaffName));
 
-      // Khi Trưởng phòng / Ban Giám Đốc chủ động chọn lọc theo 1 phòng ban cụ thể trên thanh lọc
-      // (Còn Nhân viên xem Lịch Công Tác Tuần sẽ thấy lịch toàn công ty để biết lịch bận của đồng nghiệp & phòng họp)
-      if (rolePerspective !== "staff" && filterDept !== "all") {
+      if (filterDept !== "all") {
         const matchScheduleDept = isSameWorkspaceDept(s.category, filterDept);
         const matchDeptStaff = actorsList.some((a) =>
           departmentStaffList.some((p: any) => sameStaffName(p.full_name || p, a))
@@ -5587,6 +5602,7 @@ export const UnifiedWorkspace: React.FC = () => {
         if (!matchScheduleDept && !matchDeptStaff && !isParticipant) return false;
       }
       if (selectedAssignee !== "all" && selectedAssignee !== "__UNASSIGNED__") {
+        if (sameStaffName(selectedAssignee, currentStaffName) && isParticipant) return true;
         if (actorsList.some((a) => sameStaffName(a, selectedAssignee))) return true;
         const actor = (s.actor || "").toLowerCase().trim();
         const target = selectedAssignee.toLowerCase().trim();
@@ -12696,9 +12712,12 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
         <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
           {/* Department Selector with Staff Personal Locking & Manager Department Locking */}
           {rolePerspective === "staff" ? (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 shrink-0">
+            <div
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 shrink-0"
+              title="Phòng ban của bạn — Có thể chọn chỉ xem công việc/lịch của cá nhân mình hoặc xem theo thành viên cùng phòng ở ô bên cạnh"
+            >
               <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Kế hoạch cá nhân: {currentStaffName}</span>
+              <span>Phòng ban: {effectiveSelectedDept}</span>
             </div>
           ) : rolePerspective === "manager" ? (
             <div
@@ -12810,46 +12829,104 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             </div>
           )}
 
-          {/* Staff / Assignee Filter Dropdown */}
-          {(renderedSubTab === "tasks" || renderedSubTab === "planner" || renderedSubTab === "projects") && (rolePerspective === "manager" || rolePerspective === "director") && (
-            <div className="relative shrink-0 min-w-[170px]">
-              <User className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
-              <select
-                value={selectedAssignee}
-                onChange={(e) => setSelectedAssignee(e.target.value)}
-                className="w-full appearance-none pl-8 pr-8 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer transition-all truncate"
-                title="Lọc công việc & lịch công tác theo từng nhân viên trong phòng ban"
-              >
-                <option value="all">
-                  {effectiveSelectedDept === "all" ? "👥 Tất cả nhân sự" : `👥 Tất cả (${departmentStaffList.length} người)`}
-                </option>
-                {renderedSubTab === "tasks" && (
-                  <option value="__UNASSIGNED__">
-                    ⏳ Chờ phân công ({mergedWorkspaceTasks.filter((t: any) => (effectiveSelectedDept === "all" || taskInvolvesDept(t, effectiveSelectedDept)) && !cleanWorkspaceAssignee(t.assignee_name)).length})
+          {/* Staff / Assignee Filter Dropdown (hiển thị cho cả Nhân viên, Quản lý và Ban Giám Đốc) */}
+          {(renderedSubTab === "tasks" || renderedSubTab === "planner" || renderedSubTab === "projects") && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              {currentStaffName && (
+                <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAssignee(currentStaffName)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                      sameStaffName(selectedAssignee, currentStaffName)
+                        ? "bg-indigo-600 text-white shadow-2xs"
+                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                    title={`Chỉ hiển thị công việc & lịch công tác của cá nhân ${currentStaffName}`}
+                  >
+                    👤 Chỉ của tôi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAssignee("all")}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                      selectedAssignee === "all"
+                        ? "bg-indigo-600 text-white shadow-2xs"
+                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                    title={
+                      effectiveSelectedDept === "all"
+                        ? "Hiển thị tất cả nhân sự"
+                        : `Hiển thị toàn bộ nhân sự phòng ${effectiveSelectedDept}`
+                    }
+                  >
+                    {effectiveSelectedDept === "all" ? "👥 Tất cả" : `👥 Cả phòng (${departmentStaffList.length})`}
+                  </button>
+                </div>
+              )}
+              <div className="relative shrink-0 min-w-[185px]">
+                <User className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+                <select
+                  value={selectedAssignee}
+                  onChange={(e) => setSelectedAssignee(e.target.value)}
+                  className="w-full appearance-none pl-8 pr-8 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer transition-all truncate"
+                  title="Chọn chỉ xem công việc & lịch công tác của cá nhân mình, cả phòng ban hoặc từng đồng nghiệp cụ thể"
+                >
+                  {currentStaffName && (() => {
+                    const meStaffObj = departmentStaffList.find((p: any) => sameStaffName(p.full_name || p, currentStaffName));
+                    const meCode = meStaffObj?.employee_code ? ` (${meStaffObj.employee_code})` : "";
+                    const meUid = resolveUserIdForStaffName(currentStaffName);
+                    const meCount = renderedSubTab === "planner"
+                      ? weeklySchedule.filter((s) => {
+                          const actor = (s.actor || "").toLowerCase().trim();
+                          const target = currentStaffName.toLowerCase().trim();
+                          const coMatch = Array.isArray(s.coActors) && s.coActors.some((c: any) => sameStaffName(c, currentStaffName));
+                          return coMatch || actor.includes(target) || target.includes(actor);
+                        }).length + (hubWeeklyPlans || []).filter((h) => (meUid && h.actorUserId === meUid) || sameStaffName(h.actor, currentStaffName)).length
+                      : mergedWorkspaceTasks.filter((t: any) => taskBelongsToStaff(t, currentStaffName)).length;
+                    return (
+                      <option value={currentStaffName}>
+                        👤 Chỉ của tôi: {currentStaffName}{meCode} {meCount > 0 ? `(${meCount})` : ""}
+                      </option>
+                    );
+                  })()}
+                  <option value="all">
+                    {effectiveSelectedDept === "all" ? "👥 Tất cả nhân sự" : `👥 Cả phòng ${effectiveSelectedDept} (${departmentStaffList.length} người)`}
                   </option>
-                )}
-                {departmentStaffList.map((p: any) => {
-                  const name = p.full_name || p;
-                  const code = p.employee_code ? ` (${p.employee_code})` : "";
-                  const count = renderedSubTab === "planner"
-                    ? weeklySchedule.filter(s => {
-                        const matchesDept = effectiveSelectedDept === "all" || isSameWorkspaceDept(s.category, effectiveSelectedDept) || departmentStaffList.some((st: any) => sameStaffName(st.full_name || st, s.actor));
-                        const actor = (s.actor || "").toLowerCase().trim();
-                        const target = name.toLowerCase().trim();
-                        return matchesDept && (actor.includes(target) || target.includes(actor));
-                      }).length + filteredHubWeeklyPlans.filter(h => sameStaffName(h.actor, name)).length
-                    : mergedWorkspaceTasks.filter((t: any) => {
-                        const matchesDept = effectiveSelectedDept === "all" || taskInvolvesDept(t, effectiveSelectedDept);
-                        return matchesDept && taskBelongsToStaff(t, name);
-                      }).length;
-                  return (
-                    <option key={p.id || p.employee_code || name} value={name}>
-                      {name}{code} {count > 0 ? `(${count})` : ""}
+                  {renderedSubTab === "tasks" && (
+                    <option value="__UNASSIGNED__">
+                      ⏳ Chờ phân công ({mergedWorkspaceTasks.filter((t: any) => (effectiveSelectedDept === "all" || taskInvolvesDept(t, effectiveSelectedDept)) && !cleanWorkspaceAssignee(t.assignee_name)).length})
                     </option>
-                  );
-                })}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  )}
+                  {departmentStaffList
+                    .filter((p: any) => !sameStaffName(p.full_name || p, currentStaffName))
+                    .map((p: any) => {
+                      const name = p.full_name || p;
+                      const code = p.employee_code ? ` (${p.employee_code})` : "";
+                      const staffUid = resolveUserIdForStaffName(name);
+                      const count = renderedSubTab === "planner"
+                        ? weeklySchedule.filter(s => {
+                            const matchesDept = effectiveSelectedDept === "all" || isSameWorkspaceDept(s.category, effectiveSelectedDept) || departmentStaffList.some((st: any) => sameStaffName(st.full_name || st, s.actor));
+                            const actor = (s.actor || "").toLowerCase().trim();
+                            const target = name.toLowerCase().trim();
+                            return matchesDept && (actor.includes(target) || target.includes(actor));
+                          }).length + (hubWeeklyPlans || []).filter((h) => {
+                            const matchesDept = effectiveSelectedDept === "all" || isSameWorkspaceDept(h.category, effectiveSelectedDept) || departmentStaffList.some((st: any) => sameStaffName(st.full_name || st, h.actor));
+                            return matchesDept && ((staffUid && h.actorUserId === staffUid) || sameStaffName(h.actor, name));
+                          }).length
+                        : mergedWorkspaceTasks.filter((t: any) => {
+                            const matchesDept = effectiveSelectedDept === "all" || taskInvolvesDept(t, effectiveSelectedDept);
+                            return matchesDept && taskBelongsToStaff(t, name);
+                          }).length;
+                      return (
+                        <option key={p.id || p.employee_code || name} value={name}>
+                          {name}{code} {count > 0 ? `(${count})` : ""}
+                        </option>
+                      );
+                    })}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              </div>
             </div>
           )}
 
@@ -13231,7 +13308,14 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         <button
                           key={p.id}
                           type="button"
-                          onClick={() => setMyTaskScopeFilter(p.id)}
+                          onClick={() => {
+                            setMyTaskScopeFilter(p.id);
+                            if (p.id === "MY_DEPT") {
+                              setSelectedAssignee("all");
+                            } else if (p.id === "ASSIGNED_TO_ME" && currentStaffName) {
+                              setSelectedAssignee(currentStaffName);
+                            }
+                          }}
                           className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                             isActive ? `${p.activeClass} shadow-xs` : p.inactiveClass
                           }`}
@@ -13251,16 +13335,16 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     })}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    {(rolePerspective === "manager" || rolePerspective === "director") && departmentStaffList.length > 0 && (
+                    {departmentStaffList.length > 0 && (
                       <>
                         {selectedAssignee !== "all" && (
                           <button
                             type="button"
                             onClick={() => setSelectedAssignee("all")}
                             className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-700 cursor-pointer"
-                            title="Bỏ lọc nhân sự đang chọn"
+                            title="Chuyển sang xem toàn bộ công việc trong phòng ban"
                           >
-                            👤 {selectedAssignee === "__UNASSIGNED__" ? "Chờ phân công" : selectedAssignee} ✕
+                            👤 {selectedAssignee === "__UNASSIGNED__" ? "Chờ phân công" : sameStaffName(selectedAssignee, currentStaffName) ? `Chỉ của tôi (${currentStaffName})` : selectedAssignee} ✕
                           </button>
                         )}
                         <button
@@ -13364,12 +13448,25 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
           })()}
 
           {/* Quick Staff Member Filter Chips (chỉ hiển thị khi bấm mở Thanh nhân sự) */}
-          {(rolePerspective === "manager" || rolePerspective === "director") && departmentStaffList.length > 0 && showStaffQuickChips && (
+          {departmentStaffList.length > 0 && showStaffQuickChips && (
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5 no-scrollbar text-xs">
               <span className="text-[11px] font-bold text-slate-400 shrink-0 mr-1 flex items-center gap-1">
                 <Users className="w-3.5 h-3.5 text-indigo-400" />
                 <span>Xem theo nhân sự:</span>
               </span>
+              {currentStaffName && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedAssignee(currentStaffName)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer border ${
+                    sameStaffName(selectedAssignee, currentStaffName)
+                      ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                      : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+                  }`}
+                >
+                  👤 Chỉ của tôi ({staffChipCounts.byName.get(currentStaffName) ?? mergedWorkspaceTasks.filter((t: any) => taskBelongsToStaff(t, currentStaffName)).length})
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setSelectedAssignee("all")}
@@ -13379,7 +13476,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
                 }`}
               >
-                Tất cả ({departmentStaffList.length})
+                👥 Cả phòng ({departmentStaffList.length})
               </button>
               {(() => {
                 const unassignedCount = staffChipCounts.unassigned;
@@ -16133,11 +16230,37 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 );
               })()}
 
-              {/* Quick Staff Member Filter for Weekly Schedule (chỉ hiện khi bấm mở hoặc đang lọc 1 nhân sự) */}
-              {(rolePerspective === "manager" || rolePerspective === "director") && departmentStaffList.length > 0 && (
+              {/* Quick Staff Member Filter for Weekly Schedule (hiển thị cho cả Nhân viên, Quản lý và Ban Giám Đốc) */}
+              {departmentStaffList.length > 0 && (
                 <div className="mb-3">
                   <div className="flex items-center justify-between gap-2 pb-1.5">
                     <div className="flex items-center gap-2 flex-wrap">
+                      {currentStaffName && (
+                        <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedAssignee(currentStaffName)}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                              sameStaffName(selectedAssignee, currentStaffName)
+                                ? "bg-indigo-600 text-white shadow-2xs"
+                                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                            }`}
+                          >
+                            👤 Chỉ lịch của tôi ({currentStaffName})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedAssignee("all")}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                              selectedAssignee === "all"
+                                ? "bg-indigo-600 text-white shadow-2xs"
+                                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                            }`}
+                          >
+                            👥 Lịch cả phòng {effectiveSelectedDept !== "all" ? effectiveSelectedDept : ""} ({departmentStaffList.length})
+                          </button>
+                        </div>
+                      )}
                       <button
                         type="button"
                         onClick={() => setShowStaffQuickChips((v) => !v)}
@@ -16148,12 +16271,12 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         }`}
                       >
                         <Users className="w-3.5 h-3.5" />
-                        <span>{showStaffQuickChips ? "▲ Ẩn thanh lọc nhân sự" : `▼ Lọc nhanh theo nhân sự (${departmentStaffList.length})`}</span>
+                        <span>{showStaffQuickChips ? "▲ Ẩn danh sách nhân sự" : `▼ Chọn xem theo từng cá nhân (${departmentStaffList.length})`}</span>
                       </button>
-                      {selectedAssignee !== "all" && (
+                      {selectedAssignee !== "all" && !sameStaffName(selectedAssignee, currentStaffName) && (
                         <button
                           type="button"
-                          onClick={() => setSelectedAssignee("all")}
+                          onClick={() => setSelectedAssignee(rolePerspective === "staff" && currentStaffName ? currentStaffName : "all")}
                           className="px-2.5 py-1 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-700 cursor-pointer"
                         >
                           Đang lọc: {selectedAssignee} ✕
@@ -16163,6 +16286,19 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   </div>
                   {showStaffQuickChips && (
                     <div className="flex items-center gap-1.5 overflow-x-auto pb-2 pt-1 no-scrollbar text-xs border-b border-slate-100 dark:border-slate-800">
+                      {currentStaffName && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAssignee(currentStaffName)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                            sameStaffName(selectedAssignee, currentStaffName)
+                              ? "bg-indigo-600 text-white shadow-xs"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                          }`}
+                        >
+                          👤 Chỉ của tôi
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setSelectedAssignee("all")}
@@ -16172,22 +16308,25 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
                         }`}
                       >
-                        Tất cả ({departmentStaffList.length})
+                        👥 Cả phòng ({departmentStaffList.length})
                       </button>
                       {departmentStaffList.map((p: any) => {
                         const name = p.full_name || p;
                         const staffUid = resolveUserIdForStaffName(name);
                         const baseSchedCount = weeklySchedule.filter(s => {
-                          const matchesDept = effectiveSelectedDept === "all" || isSameWorkspaceDept(s.category, effectiveSelectedDept) || (rolePerspective === "manager" && isSameWorkspaceDept(s.category, managerDept));
+                          const matchesDept = effectiveSelectedDept === "all" || isSameWorkspaceDept(s.category, effectiveSelectedDept) || departmentStaffList.some((st: any) => sameStaffName(st.full_name || st, s.actor));
                           const actor = (s.actor || "").toLowerCase().trim();
                           const target = name.toLowerCase().trim();
                           return matchesDept && (actor.includes(target) || target.includes(actor));
                         }).length;
                         const techSchedCount = showTechWeeklyPlans
-                          ? filteredHubWeeklyPlans.filter((h) => (staffUid && h.actorUserId === staffUid) || sameStaffName(h.actor, name)).length
+                          ? (hubWeeklyPlans || []).filter((h) => {
+                              const matchesDept = effectiveSelectedDept === "all" || isSameWorkspaceDept(h.category, effectiveSelectedDept) || departmentStaffList.some((st: any) => sameStaffName(st.full_name || st, h.actor));
+                              return matchesDept && ((staffUid && h.actorUserId === staffUid) || sameStaffName(h.actor, name));
+                            }).length
                           : 0;
                         const schedCount = baseSchedCount + techSchedCount;
-                        const isSelected = selectedAssignee === name;
+                        const isSelected = sameStaffName(selectedAssignee, name);
                         return (
                           <button
                             key={p.id || p.employee_code || name}
