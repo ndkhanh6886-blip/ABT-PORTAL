@@ -488,17 +488,44 @@ export function StockView({
       {!stock.isFetching && stock.data && visibleStockRows.length === 0 && <Empty>Chưa có tồn kho phù hợp bộ lọc.</Empty>}
       {visibleStockRows.length > 0 && (
         <>
-          <Table head={["Vật tư", "Phân loại", "Lô / Lô NSX", "Trạng thái", "Hạn dùng", "Kho · Vị trí", "Tồn", "Giữ chỗ", "Khả dụng", "Thao tác"]}>
-            {visibleStockRows.map((r) => {
+          <Table head={["Phân loại", "Lô / Lô NSX", "Trạng thái", "Hạn dùng", "Kho · Vị trí", "Tồn", "Giữ chỗ", "Khả dụng", "Thao tác"]}>
+            {visibleStockRows.map((r, idx) => {
               const isLotOpen = Boolean(r.lot_id && lotId === r.lot_id);
+              const prevRow = idx > 0 ? visibleStockRows[idx - 1] : null;
+              const isFirstOfItemGroup = !prevRow || prevRow.item_id !== r.item_id;
+              let itemGroupLotCount = 0;
+              let itemGroupTotalAvail = 0;
+              if (isFirstOfItemGroup) {
+                for (let j = idx; j < visibleStockRows.length && visibleStockRows[j].item_id === r.item_id; j++) {
+                  itemGroupLotCount += 1;
+                  itemGroupTotalAvail += Number(visibleStockRows[j].qty_available) || 0;
+                }
+              }
               return (
                 <React.Fragment key={r.id}>
+                  {isFirstOfItemGroup && (
+                    <tr className="bg-slate-100/85 dark:bg-slate-800/75 border-t-2 border-slate-200 dark:border-slate-700">
+                      <td colSpan={9} className="py-2 px-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-baseline gap-2 min-w-0">
+                            <span className="font-mono font-extrabold text-xs px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800 shrink-0">
+                              {r.item_code}
+                            </span>
+                            <span className="font-bold text-xs sm:text-[13px] text-slate-900 dark:text-slate-100 break-words">
+                              {r.item_name}
+                            </span>
+                          </div>
+                          {itemGroupLotCount > 1 && (
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 shrink-0">
+                              {itemGroupLotCount} lô · Tổng khả dụng: <b className="text-emerald-700 dark:text-emerald-400">{fmtQty(String(itemGroupTotalAvail))} {r.base_uom}</b>
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
                   <tr className={isLotOpen ? "bg-sky-50/70 dark:bg-sky-950/30" : ""}>
-                    <td className="py-2 pr-3">
-                      <div className="font-semibold">{r.item_code}</div>
-                      <div className="text-slate-500 dark:text-slate-400">{r.item_name}</div>
-                    </td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2 pl-3 pr-3">
                       <StockCategoryBadge
                         itemType={r.item_type}
                         itemGroup={r.item_group}
@@ -529,7 +556,7 @@ export function StockView({
                       )}
                       <div className="text-slate-500 dark:text-slate-400">{r.mfr_lot_no ?? ""}</div>
                     </td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2 pr-3 whitespace-nowrap">
                       {r.lot_status ? <StatusBadge status={r.lot_status} /> : "—"}
                       {r.incubation_until && (
                         <div className="text-[11px] text-amber-700 dark:text-amber-400">
@@ -623,7 +650,7 @@ export function StockView({
                   </tr>
                   {isLotOpen && r.lot_id && (
                     <tr className="bg-sky-50/40 dark:bg-sky-950/20">
-                      <td colSpan={10} className="p-3 border-b-2 border-sky-400 dark:border-sky-700">
+                      <td colSpan={9} className="p-3 border-b-2 border-sky-400 dark:border-sky-700">
                         <LotPanel
                           key={r.lot_id}
                           lotId={r.lot_id}
