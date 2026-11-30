@@ -79,15 +79,15 @@ export async function exportCustomerQuotationToExcel({
     const repObj = salesPersonnel.find(p => p.employee_id === quote.salesRepId);
     const repFullName = quote.salesRepName || repObj?.full_name || "Nhân viên kinh doanh";
     const cleanRepName = stripVietnameseHonorifics(repFullName);
-    const repPhone = quote.salesRepPhone || salesPersonnelContacts[quote.salesRepId]?.phone || companyConfig.phone || "0987 875 934";
-    const repEmail = quote.salesRepEmail || salesPersonnelContacts[quote.salesRepId]?.email || repObj?.email || companyConfig.email || "sales@tbr.vn";
+    const repPhone = quote.salesRepPhone || salesPersonnelContacts[quote.salesRepId]?.phone || companyConfig.phone || "028 2216 0885";
+    const repEmail = quote.salesRepEmail || salesPersonnelContacts[quote.salesRepId]?.email || repObj?.email || companyConfig.email || "sales@abtvn.com";
 
     const compName = companyConfig.companyName || "CÔNG TY TNHH GIẢI PHÁP Y SINH ABT";
-    const compAddress = companyConfig.companyAddress || "51 Đường số 26, Phường An Lạc, Quận Bình Tân, TP. Hồ Chí Minh";
-    const compPhone = companyConfig.companyPhone || "028.66 76 77 62";
-    const compEmail = companyConfig.companyEmail || "sales@tbr.vn - tbrtop@gmail.com";
-    const compTaxCode = companyConfig.companyTaxCode || "0313576759";
-    const compWebsite = companyConfig.companyWebsite || "www.tbr.vn";
+    const compAddress = companyConfig.companyAddress || "Xưởng 6.07 và 5.02, Lô L2, Đường Long Hậu-Hiệp Phước, KCN Long Hậu, Xã Cần Giuộc, Tỉnh Tây Ninh, Việt Nam";
+    const compPhone = companyConfig.companyPhone || "028 2216 0885";
+    const compEmail = companyConfig.companyEmail || "sales@abtvn.com";
+    const compTaxCode = companyConfig.companyTaxCode || "0315562387";
+    const compWebsite = companyConfig.companyWebsite || "www.abtvn.com";
 
     const workbook = new ExcelJS.Workbook();
     workbook.creator = "ABT Portal Enterprise";
@@ -246,7 +246,10 @@ export async function exportCustomerQuotationToExcel({
     let hasLogoImage = false;
     if (typeof window !== "undefined") {
         try {
-            const logoUrl = companyConfig.companyLogo || "/logo-tbr.png";
+            const logoUrl =
+                companyConfig.companyLogo && companyConfig.companyLogo !== "/logo-tbr.png"
+                    ? companyConfig.companyLogo
+                    : "/logo-abt.png";
             const resp = await fetch(logoUrl);
             if (resp.ok) {
                 const arrBuf = await resp.arrayBuffer();

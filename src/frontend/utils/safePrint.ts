@@ -42,10 +42,28 @@ export function writeSafePrintDocument(
   doc.close();
   if (opts.title) doc.title = opts.title;
 
+  const origin =
+    (typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null"
+      ? window.location.origin
+      : "") ||
+    (win.location?.origin && win.location.origin !== "null" ? win.location.origin : "");
+
+  const normalizePrintHtml = (rawHtml: string): string => {
+    let out = String(rawHtml || "").replace(/\/logo-tbr\.png/g, "/logo-abt.png");
+    if (origin && !/<base\s/i.test(out)) {
+      if (/<head[^>]*>/i.test(out)) {
+        out = out.replace(/<head([^>]*)>/i, `<head$1><base href="${origin}/">`);
+      } else {
+        out = `<base href="${origin}/">${out}`;
+      }
+    }
+    return out;
+  };
+
   const frame = doc.createElement("iframe");
   frame.setAttribute("sandbox", "allow-same-origin allow-modals");
   frame.setAttribute("title", "Tài liệu in");
-  frame.srcdoc = html;
+  frame.srcdoc = normalizePrintHtml(html);
   doc.body.appendChild(frame);
 
   let orientation: "portrait" | "landscape" = opts.orientation || "portrait";
@@ -94,7 +112,7 @@ export function writeSafePrintDocument(
       b.type = "button";
       b.className = "secondary";
       b.textContent = alt.label;
-      b.addEventListener("click", () => { frame.srcdoc = alt.html; });
+      b.addEventListener("click", () => { frame.srcdoc = normalizePrintHtml(alt.html); });
       bar.insertBefore(b, bar.firstChild);
     }
   }
@@ -103,6 +121,15 @@ export function writeSafePrintDocument(
       const innerTitle = frame.contentDocument?.title;
       if (innerTitle && !opts.title) doc.title = innerTitle;
       frame.contentDocument?.addEventListener("keydown", onKey);
+      frame.contentDocument?.querySelectorAll("img").forEach((img) => {
+        if (img.complete && img.naturalWidth === 0) {
+          img.style.display = "none";
+        } else {
+          img.addEventListener("error", () => {
+            img.style.display = "none";
+          });
+        }
+      });
     } catch {}
     applyOrientation();
     if (autoPrint && firstLoad) setTimeout(printFrame, 400);

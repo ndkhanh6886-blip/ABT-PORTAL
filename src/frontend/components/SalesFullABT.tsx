@@ -12592,11 +12592,11 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 <body>
                     <div class="header">
                         <div style="display: flex; align-items: center; gap: 14px;">
-                            <img src="/logo-tbr.png" alt="Logo" style="height: 54px; width: auto; object-fit: contain;" onerror="this.style.display='none'" />
+                            <img src="${typeof window !== "undefined" ? window.location.origin : ""}/logo-abt.png" alt="ABT" style="height: 54px; width: auto; object-fit: contain;" />
                             <div class="company-info">
                                 <div class="company-name">${companyName}</div>
                                 <div>Địa chỉ: ${companyAddress}</div>
-                                <div>Điện thoại: ${companyPhone || "028.66 76 77 62"} | Email: ${companyEmail || "sales@tbr.vn - tbrtop@gmail.com"}</div>
+                                <div>Điện thoại: ${companyPhone || "028 2216 0885"} | Email: ${companyEmail || "sales@abtvn.com"}</div>
                                 ${companyTaxCode ? `<div>Mã số thuế: ${companyTaxCode}</div>` : ""}
                             </div>
                         </div>
