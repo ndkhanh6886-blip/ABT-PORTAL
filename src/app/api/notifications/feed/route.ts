@@ -393,6 +393,11 @@ export async function GET(req: NextRequest) {
     for (const p of proposalsList) {
       if (p?.proposalCode) proposalByCode.set(String(p.proposalCode).toUpperCase(), p);
     }
+    const elnStatusByCode = new Map<string, string>();
+    for (const e of rdExpRes.rows) {
+      if (e?.code) elnStatusByCode.set(String(e.code).toUpperCase(), String(e.status || "").toUpperCase());
+      if (e?.id) elnStatusByCode.set(String(e.id).toUpperCase(), String(e.status || "").toUpperCase());
+    }
 
     let storedListCleaned = false;
     for (const n of storedList) {
@@ -444,17 +449,55 @@ export async function GET(req: NextRequest) {
     const feed: any[] = [];
     for (const rawN of storedList) {
       if (!rawN) continue;
-      const evKey = rawN.eventKey;
+      const titleText = String(rawN.title || "");
+      const msgText = String(rawN.message || "");
+      const combinedLower = `${titleText} ${msgText}`.toLowerCase();
+      let evKey = rawN.eventKey;
+
+      // Rà soát các thông báo lịch họp / nhắc họp / đề xuất bị gán nhầm eventKey "plan_weekly_submit" trước đây
+      const isMeetingNotice =
+        combinedLower.includes("thông báo lịch họp") ||
+        combinedLower.includes("nhắc lịch họp") ||
+        combinedLower.includes("[mời họp]") ||
+        combinedLower.includes("[nhắc họp]");
+      if (isMeetingNotice && evKey === "plan_weekly_submit") {
+        evKey = undefined;
+      }
+
+      // Đồng bộ trạng thái đề xuất thực tế từ workspace_proposals cho thông báo trình duyệt cũ
+      const matchedPropCode = extractCodes(`${titleText} ${msgText}`).find((c) => proposalByCode.has(c));
+      const liveProp = matchedPropCode ? proposalByCode.get(matchedPropCode) : undefined;
+      let syncedMetadata = rawN.metadata && typeof rawN.metadata === "object" ? { ...rawN.metadata } : undefined;
+      if (liveProp) {
+        const steps: any[] = Array.isArray(liveProp.steps) ? liveProp.steps : [];
+        const activeStep = steps[Number(liveProp.currentStepIndex ?? 0)] ?? steps.find((s) => s.status === "PENDING_NOW");
+        syncedMetadata = {
+          ...(syncedMetadata || {}),
+          entityType: "proposal",
+          status: liveProp.status,
+          isPendingApproval: liveProp.status === "PENDING",
+          approverName: activeStep?.approverName || undefined,
+          requesterName: liveProp.requesterName || undefined,
+        };
+      }
+
+      const hasExplicitNamedRecipients =
+        (Array.isArray(rawN.targetEmployeeNames) && rawN.targetEmployeeNames.length > 0) ||
+        (Array.isArray(rawN.targetEmployeeIds) && rawN.targetEmployeeIds.length > 0);
+
       const isRoutinePlanOrDaily =
         evKey === "plan_weekly_submit" ||
         evKey === "daily_report_submitted" ||
         rawN.category === "plan" ||
         rawN.category === "daily" ||
-        String(rawN.title || "").includes("Lịch Công Tác / Điều Phối Tuần Mới");
+        titleText.includes("Lịch Công Tác / Điều Phối Tuần Mới");
+
       if (evKey) {
         const mRule = resolveMatrixRule(evKey, storedMatrix, Array.isArray(rawN.targetRoles) ? rawN.targetRoles : []);
         if (!mRule.enabled) continue;
-        const cleanedRoles = isRoutinePlanOrDaily
+        const cleanedRoles = hasExplicitNamedRecipients
+          ? []
+          : isRoutinePlanOrDaily
           ? mRule.targetRoles.filter((r: string) => {
               const rl = String(r || "").toLowerCase();
               return rl !== "admin" && rl !== "director";
@@ -462,18 +505,37 @@ export async function GET(req: NextRequest) {
           : mRule.targetRoles;
         feed.push({
           ...rawN,
+          eventKey: evKey,
+          metadata: syncedMetadata,
           targetRoles: cleanedRoles,
-          targetEmployeeNames: Array.from(new Set([...(Array.isArray(rawN.targetEmployeeNames) ? rawN.targetEmployeeNames : []), ...mRule.targetEmployeeNames])),
-          targetEmployeeIds: Array.from(new Set([...(Array.isArray(rawN.targetEmployeeIds) ? rawN.targetEmployeeIds : []), ...mRule.targetEmployeeIds])),
+          targetEmployeeNames: Array.from(
+            new Set([
+              ...(Array.isArray(rawN.targetEmployeeNames) ? rawN.targetEmployeeNames : []),
+              ...(hasExplicitNamedRecipients ? [] : mRule.targetEmployeeNames),
+            ])
+          ),
+          targetEmployeeIds: Array.from(
+            new Set([
+              ...(Array.isArray(rawN.targetEmployeeIds) ? rawN.targetEmployeeIds : []),
+              ...(hasExplicitNamedRecipients ? [] : mRule.targetEmployeeIds),
+            ])
+          ),
         });
       } else {
-        const cleanedRoles = isRoutinePlanOrDaily && Array.isArray(rawN.targetRoles)
+        const cleanedRoles = hasExplicitNamedRecipients
+          ? []
+          : isRoutinePlanOrDaily && Array.isArray(rawN.targetRoles)
           ? rawN.targetRoles.filter((r: string) => {
               const rl = String(r || "").toLowerCase();
               return rl !== "admin" && rl !== "director";
             })
           : rawN.targetRoles;
-        feed.push({ ...rawN, targetRoles: cleanedRoles });
+        feed.push({
+          ...rawN,
+          eventKey: evKey,
+          metadata: syncedMetadata,
+          targetRoles: cleanedRoles,
+        });
       }
     }
 
@@ -520,11 +582,13 @@ export async function GET(req: NextRequest) {
       const includeRecipientAsPersonalTarget =
         Boolean(recipientName) &&
         isRecipientInAllowedDept &&
-        (Number(fn.user_id) !== meId || !admin || adminAllowedByMatrix || mRule.targetEmployeeNames.includes(recipientName));
+        (Number(fn.user_id) === meId || !admin || adminAllowedByMatrix || mRule.targetEmployeeNames.includes(recipientName));
+      const isRowOwnedByCurrentUser = Number(fn.user_id) === meId;
       const targetEmpNames = Array.from(
         new Set([
-          ...(includeRecipientAsPersonalTarget ? [recipientName] : []),
-          ...mRule.targetEmployeeNames,
+          ...(recipientName ? [recipientName] : []),
+          ...(isRowOwnedByCurrentUser && me.full_name ? [String(me.full_name).trim()] : []),
+          ...(isRowOwnedByCurrentUser ? mRule.targetEmployeeNames : []),
         ].filter(Boolean))
       );
 
@@ -534,13 +598,25 @@ export async function GET(req: NextRequest) {
       const resolvedSubTab = parsedLink?.subTab || inferredFactory.subTab;
       const resolvedItemId = parsedLink?.itemId || fn.entity_id || codeFromTitle || undefined;
 
+      // Kiểm tra trạng thái hiện tại của ELN / Đề xuất nếu thông báo cũ là thông báo chờ duyệt
+      const liveElnStatus =
+        (fn.entity_id && elnStatusByCode.get(String(fn.entity_id).toUpperCase())) ||
+        (codeFromTitle && elnStatusByCode.get(String(codeFromTitle).toUpperCase())) ||
+        "";
+      const isElnAlreadyResolved =
+        String(fn.entity_type || "").toLowerCase() === "rd_experiment" &&
+        Boolean(liveElnStatus) &&
+        liveElnStatus !== "SUBMITTED";
+
       const isFactoryApprovalEvent =
-        /(?:_SUBMIT|_SUBMIT_REVIEW|_SUBMIT_RESULTS|_SUBMIT_APPROVAL|_COMPLETE_EVALUATION|_COMPLETE_FOR_CHECK|_COMPLETE_PQ|_PASS_QC|_PROPOSE|_QA_APPROVE_CONCESSION|_ESCALATE|_TO_FQC|KIT_IPC_GATE_REQUEST|IQC_PENDING|DEVICE_FQC_ASSIGNED|QC_TEST_ASSIGNED|QC_STAFF_ASSIGNED)$/i.test(
+        !isElnAlreadyResolved &&
+        !includeRecipientAsPersonalTarget === false &&
+        (/(?:RD_IDEA_SUBMIT|RD_IDEA_COMPLETE_EVALUATION|RD_PROJECT_GATE_SUBMIT|RD_EXPERIMENT_SUBMIT|RD_TECH_TRANSFER_SUBMIT|WORK_PLAN_SUBMIT|DEVICE_ECO_SUBMIT_APPROVAL|DEVICE_UNIT_TO_FQC|RD_SW_PROBLEM_FIX|RD_SW_VALIDATION_COMPLETE_PQ|KIT_BOM_SUBMIT_REVIEW|KIT_ROUTING_SUBMIT_REVIEW|KIT_PRODUCTION_STEP_COMPLETE_FOR_CHECK|KIT_IPC_GATE_REQUEST|KIT_PRODUCTION_ORDER_PASS_QC|QC_TEST_SUBMIT_RESULTS|NCR_PROPOSE|NCR_QA_APPROVE_CONCESSION|QMS_CONTROLLED_DOCUMENT_SUBMIT_REVIEW|PURCHASE_REQUEST_SUBMIT|PURCHASE_REQUEST_ESCALATE)$/i.test(
           String(fn.type || "")
         ) ||
-        /chờ duyệt|chờ phê duyệt|chờ xem xét|chờ hội đồng|chờ tiếp nhận|chờ kiểm tra|chờ qa giải phóng|trình bgđ|chờ đánh giá/i.test(
-          `${fn.title || ""} ${fn.body || ""}`
-        );
+          /chờ duyệt|chờ phê duyệt|chờ xem xét|chờ hội đồng xét duyệt|chờ tiếp nhận|chờ kiểm tra độc lập|chờ qa giải phóng|trình bgđ phê duyệt/i.test(
+            `${fn.title || ""} ${fn.body || ""}`
+          ));
 
       feed.push({
         id: `FN-${fn.id}`,
@@ -552,9 +628,10 @@ export async function GET(req: NextRequest) {
         createdAt: toIso(fn.created_at),
         readBy: isReadOwn ? [...meReaderKeys] : [],
         sender: { name: "Hệ thống Nhà máy (ISO 13485)" },
-        targetRoles: mRule.targetRoles,
+        // Chỉ gán targetRoles cho bản ghi của chính user đang đăng nhập; bản ghi của user khác chỉ hiển thị khi chọn xem "Tất cả" hoặc chọn đích danh nhân sự đó
+        targetRoles: isRowOwnedByCurrentUser ? mRule.targetRoles.filter((r: string) => r !== "admin" && r !== "director") : [],
         targetEmployeeNames: targetEmpNames.length > 0 ? targetEmpNames : undefined,
-        targetEmployeeIds: mRule.targetEmployeeIds.length > 0 ? mRule.targetEmployeeIds : undefined,
+        targetEmployeeIds: isRowOwnedByCurrentUser && mRule.targetEmployeeIds.length > 0 ? mRule.targetEmployeeIds : undefined,
         assignee: isFactoryApprovalEvent && recipientName ? recipientName : undefined,
         targetId: fn.entity_id || codeFromTitle || fn.id,
         orderCode: codeFromTitle || undefined,
@@ -563,6 +640,8 @@ export async function GET(req: NextRequest) {
           entityId: fn.entity_id || undefined,
           code: codeFromTitle || undefined,
           noticeType: fn.type || undefined,
+          recipientUserId: fn.user_id,
+          recipientName: recipientName || undefined,
           isPendingApproval: isFactoryApprovalEvent,
           approverName: isFactoryApprovalEvent && recipientName ? recipientName : undefined,
         },
@@ -584,6 +663,9 @@ export async function GET(req: NextRequest) {
       if (!mRule.enabled) continue;
       const assignees = splitNames(t.assignee_name);
       const statusLabel = TASK_STATUS_VI[t.status] || t.status;
+      const taskTargetNames = Array.from(
+        new Set([...assignees, ...(t.created_by_name ? [t.created_by_name] : []), ...mRule.targetEmployeeNames].filter(Boolean))
+      );
       feed.push({
         id: `LIVE-TASK-${t.id}`,
         title: `💼 Công việc ${t.task_code || `#${t.id}`} [${statusLabel}]`,
@@ -594,13 +676,13 @@ export async function GET(req: NextRequest) {
         createdAt: toIso(t.updated_at || t.created_at),
         readBy: [],
         sender: { name: t.created_by_name || assignees[0] || "Điều hành công việc" },
-        targetEmployeeNames: Array.from(new Set([...assignees, ...(t.created_by_name ? [t.created_by_name] : []), ...mRule.targetEmployeeNames].filter(Boolean))),
+        targetEmployeeNames: taskTargetNames,
         targetEmployeeIds: mRule.targetEmployeeIds.length > 0 ? mRule.targetEmployeeIds : undefined,
         assignee: assignees[0] || undefined,
         assignees,
         creator: t.created_by_name || undefined,
         recipientDept: t.department || undefined,
-        targetRoles: mRule.targetRoles,
+        targetRoles: taskTargetNames.length > 0 ? [] : mRule.targetRoles,
         taskId: t.task_code || String(t.id),
         link: { tab: "workspace", subTab: "tasks", itemId: t.task_code || String(t.id) },
       });
@@ -630,7 +712,7 @@ export async function GET(req: NextRequest) {
         assignees: splitNames(w.assignee_name),
         creator: w.requester_name || undefined,
         recipientDept: w.target_dept || w.requester_dept || undefined,
-        targetRoles: mRule.targetRoles,
+        targetRoles: names.length > 0 ? [] : mRule.targetRoles,
         workflowId: w.id,
         workflowCode: w.workflow_code || undefined,
         link: { tab: "workspace", subTab: "workflows", itemId: w.workflow_code || String(w.id) },
@@ -670,7 +752,7 @@ export async function GET(req: NextRequest) {
         assignee: activeStep?.approverName || undefined,
         creator: p.requesterName || undefined,
         recipientDept: activeStep?.dept || p.requesterDept || undefined,
-        targetRoles: ["admin"],
+        targetRoles: [],
         targetId: code || String(p.id),
         metadata: {
           entityType: "proposal",

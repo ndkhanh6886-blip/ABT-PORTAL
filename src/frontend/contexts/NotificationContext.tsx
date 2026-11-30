@@ -848,30 +848,42 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
         if (!matchedKey) {
             const titleLower = (title || "").toLowerCase();
             const catLower = (category || "").toLowerCase();
-            if (titleLower.includes("báo giá") || catLower === "quote" || catLower === "quotation") {
-                matchedKey = titleLower.includes("duyệt") || titleLower.includes("cần") ? "quote_approval_request" : "quote_approved";
-            } else if (titleLower.includes("kế hoạch tuần") || catLower === "plan") {
-                matchedKey = "plan_weekly_submit";
-            } else if (titleLower.includes("giao việc") || titleLower.includes("công việc mới")) {
-                matchedKey = "task_assigned";
-            } else if (titleLower.includes("hoàn thành") || titleLower.includes("tiến độ") || titleLower.includes("cập nhật công việc")) {
-                matchedKey = "task_status_updated";
-            } else if (titleLower.includes("phối hợp") || catLower === "workflow") {
-                matchedKey = "workflow_cross_dept";
-            } else if (titleLower.includes("báo cáo") || catLower === "daily") {
-                matchedKey = "daily_report_submitted";
-            } else if (titleLower.includes("xuất kho") || catLower === "delivery") {
-                matchedKey = "delivery_dispatched";
-            } else if (titleLower.includes("nhập kho") || titleLower.includes("po")) {
-                matchedKey = "warehouse_po_received";
-            } else if (titleLower.includes("đề xuất mua") || titleLower.includes("pr") || catLower === "procurement") {
-                matchedKey = "procurement_pr_approval";
-            } else if (titleLower.includes("sự cố") || catLower === "application") {
-                matchedKey = "app_issue_ticket";
-            } else if (titleLower.includes("hóa đơn") || titleLower.includes("vat")) {
-                matchedKey = "invoice_vat_issued";
-            } else if (titleLower.includes("chất lượng") || titleLower.includes("coa")) {
-                matchedKey = "quality_coa_alert";
+            const isMeetingOrProposalOrComment =
+                titleLower.includes("thông báo lịch họp") ||
+                titleLower.includes("nhắc lịch họp") ||
+                titleLower.includes("[mời họp]") ||
+                titleLower.includes("[nhắc họp]") ||
+                titleLower.includes("trình duyệt") ||
+                titleLower.includes("phê duyệt") ||
+                titleLower.includes("tin nhắn mới") ||
+                titleLower.includes("vừa nhắn trong");
+
+            if (!isMeetingOrProposalOrComment) {
+                if (titleLower.includes("báo giá") || catLower === "quote" || catLower === "quotation") {
+                    matchedKey = titleLower.includes("duyệt") || titleLower.includes("cần") ? "quote_approval_request" : "quote_approved";
+                } else if (titleLower.includes("kế hoạch tuần") || titleLower.includes("lịch công tác") || catLower === "plan") {
+                    matchedKey = "plan_weekly_submit";
+                } else if (titleLower.includes("giao việc") || titleLower.includes("công việc mới")) {
+                    matchedKey = "task_assigned";
+                } else if (titleLower.includes("hoàn thành") || titleLower.includes("tiến độ") || titleLower.includes("cập nhật công việc")) {
+                    matchedKey = "task_status_updated";
+                } else if (titleLower.includes("phối hợp") || catLower === "workflow") {
+                    matchedKey = "workflow_cross_dept";
+                } else if (titleLower.includes("báo cáo") || catLower === "daily") {
+                    matchedKey = "daily_report_submitted";
+                } else if (titleLower.includes("xuất kho") || catLower === "delivery") {
+                    matchedKey = "delivery_dispatched";
+                } else if (titleLower.includes("nhập kho") || titleLower.includes("po")) {
+                    matchedKey = "warehouse_po_received";
+                } else if (titleLower.includes("đề xuất mua") || titleLower.includes("pr") || catLower === "procurement") {
+                    matchedKey = "procurement_pr_approval";
+                } else if (titleLower.includes("sự cố") || catLower === "application") {
+                    matchedKey = "app_issue_ticket";
+                } else if (titleLower.includes("hóa đơn") || titleLower.includes("vat")) {
+                    matchedKey = "invoice_vat_issued";
+                } else if (titleLower.includes("chất lượng") || titleLower.includes("coa")) {
+                    matchedKey = "quality_coa_alert";
+                }
             }
         }
 
@@ -885,6 +897,10 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
         }
 
         // 2. Merge recipients from matrix configuration
+        const hasCallerSpecificPeople =
+            (Array.isArray(params.targetEmployeeNames) && params.targetEmployeeNames.length > 0) ||
+            (Array.isArray(params.targetEmployeeIds) && params.targetEmployeeIds.length > 0);
+
         let resolvedEmployeeIds = [...(params.targetEmployeeIds || [])];
         let resolvedEmployeeNames = [...(params.targetEmployeeNames || [])];
         let resolvedRoles = [...(params.targetRoles || [])];
@@ -892,7 +908,8 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
             resolvedRoles.push(targetRole);
         }
 
-        if (matrixConfig) {
+        // Chỉ merge role chung từ Ma trận khi thông báo chưa chỉ định đích danh danh sách người nhận cụ thể
+        if (matrixConfig && !hasCallerSpecificPeople) {
             if (Array.isArray(matrixConfig.targetEmployeeIds) && matrixConfig.targetEmployeeIds.length > 0) {
                 resolvedEmployeeIds = Array.from(new Set([...resolvedEmployeeIds, ...matrixConfig.targetEmployeeIds]));
             }
@@ -1215,12 +1232,18 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
                 })) return true;
 
                 // 2. Direct employee name / targetUsers / assignees match
-                const candidateNames = [
+                const explicitRecipientNames = [
                     ...(n.targetEmployeeNames || []),
                     ...(n.targetUsers || []),
                     ...(n.assignees || []),
                     n.assignee || "",
+                    (n.metadata as any)?.approverName || "",
+                ].filter(Boolean).map(s => String(s).toLowerCase());
+
+                const candidateNames = [
+                    ...explicitRecipientNames,
                     n.creator || "",
+                    (n.metadata as any)?.requesterName || "",
                     n.sender?.name || "",
                     n.sender?.id || ""
                 ].filter(Boolean).map(s => String(s).toLowerCase());
@@ -1229,7 +1252,17 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
                     return true;
                 }
 
-                // 3. Recipient email or department match
+                // QUAN TRỌNG: Nếu thông báo đã chỉ định đích danh người nhận / người duyệt / người tham gia cụ thể
+                // (ví dụ: Đề xuất trình cho một thành viên BGĐ khác, Lịch họp chỉ mời một số nhân sự, Công việc giao đích danh, Thông báo FN- của cá nhân khác)
+                // mà tài khoản đang đăng nhập KHÔNG nằm trong danh sách đó và cũng không phải người tạo -> KHÔNG hiển thị trong "Hoạt động của tôi" (MINE).
+                const hasSpecificPersonTargets =
+                    explicitRecipientNames.length > 0 ||
+                    (Array.isArray(n.targetEmployeeIds) && n.targetEmployeeIds.length > 0);
+                if (hasSpecificPersonTargets) {
+                    return false;
+                }
+
+                // 3. Recipient email or department match (chỉ áp dụng cho thông báo chung của bộ phận không gán đích danh cá nhân khác)
                 if (n.recipientEmail && effectiveEmail && n.recipientEmail.toLowerCase() === effectiveEmail) return true;
                 if (n.recipientDept && effectiveDept && (
                     isSameNotifDept(n.recipientDept, effectiveDept) ||
@@ -1293,11 +1326,21 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
                 if (n.targetUsers && n.targetUsers.some(name => name.toLowerCase().includes(fullLower) || fullLower.includes(name.toLowerCase()))) return true;
                 if (n.assignees && n.assignees.some(name => name.toLowerCase().includes(fullLower) || fullLower.includes(name.toLowerCase()))) return true;
                 if (n.assignee && (n.assignee.toLowerCase().includes(fullLower) || fullLower.includes(n.assignee.toLowerCase()))) return true;
+                if (n.creator && (n.creator.toLowerCase().includes(fullLower) || fullLower.includes(n.creator.toLowerCase()))) return true;
                 if (n.sender?.name && (
                     n.sender.name.toLowerCase().includes(fullLower) ||
                     fullLower.includes(n.sender.name.toLowerCase())
                 )) return true;
                 if (textBlob.includes(fullLower)) return true;
+
+                // Nếu thông báo đã có danh sách đích danh những người nhận cụ thể mà nhân sự này không có tên -> không gán theo phòng ban / role chung
+                const hasExplicitRecipients =
+                    (Array.isArray(n.targetEmployeeNames) && n.targetEmployeeNames.length > 0) ||
+                    (Array.isArray(n.targetUsers) && n.targetUsers.length > 0) ||
+                    (Array.isArray(n.assignees) && n.assignees.length > 0) ||
+                    Boolean(n.assignee);
+                if (hasExplicitRecipients) return false;
+
                 if (n.recipientDept && targetPersonnel.department && (
                     isSameNotifDept(n.recipientDept, targetPersonnel.department) ||
                     n.recipientDept.toLowerCase() === targetPersonnel.department.toLowerCase()

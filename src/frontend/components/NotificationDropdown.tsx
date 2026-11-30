@@ -150,10 +150,8 @@ export const NotificationDropdown: React.FC = () => {
     }, [selectedEmployeeFilter, user, personnelList]);
 
     // Classify approval state of a notification:
-    // - "NEED_APPROVAL": requires approval / review / sign-off action (especially by current viewer / approver)
-    // - "WAITING_APPROVAL": submitted and awaiting approval
-    // - "DECIDED_APPROVAL": already approved or rejected/returned
-    // - "NONE": normal informational / operational notification
+    // - Chỉ các mục thực sự cần phê duyệt / ký duyệt (Đề xuất, ELN, Stage-Gate, PR, QC/QA, BOM/Routing, NCR, ECO...) mới được tính là duyệt.
+    // - Lịch họp, nhắc họp, lịch công tác tuần, báo cáo ngày, sinh nhật, tin nhắn thảo luận, thông báo nghỉ phép đã duyệt... tuyệt đối KHÔNG phải mục chờ duyệt.
     const classifyApprovalInfo = (n: Notification): {
         isPendingApproval: boolean;
         isNeedMyApproval: boolean;
@@ -162,26 +160,77 @@ export const NotificationDropdown: React.FC = () => {
         isRejectedOrReturned: boolean;
         badgeLabel: string;
     } => {
-        const text = `${n.title || ""} ${n.message || ""}`.toLowerCase();
+        const titleLower = String(n.title || "").toLowerCase();
+        const msgLower = String(n.message || "").toLowerCase();
+        const text = `${titleLower} ${msgLower}`;
         const evKey = String(n.eventKey || "").toLowerCase();
-        const meta = (n.metadata && typeof n.metadata === "object") ? n.metadata : {};
+        const catLower = String(n.category || "").toLowerCase();
+        const meta = (n.metadata && typeof n.metadata === "object") ? (n.metadata as any) : {};
+
+        // 1. Loại trừ tuyệt đối các thông báo thông tin / lịch họp / kế hoạch tuần / báo cáo ngày / tin nhắn / sinh nhật / ủy quyền
+        const isNonApprovalNotice =
+            catLower === "plan" ||
+            catLower === "daily" ||
+            catLower === "system" ||
+            evKey === "plan_weekly_submit" ||
+            evKey === "daily_report_submitted" ||
+            evKey === "hr_birthday_celebration" ||
+            evKey === "task_assigned" ||
+            evKey === "task_status_updated" ||
+            evKey === "workflow_cross_dept" ||
+            titleLower.includes("thông báo lịch họp") ||
+            titleLower.includes("nhắc lịch họp") ||
+            text.includes("[mời họp]") ||
+            text.includes("[nhắc họp]") ||
+            titleLower.includes("lịch công tác") ||
+            titleLower.includes("nhật ký ngày") ||
+            titleLower.includes("tin nhắn mới") ||
+            text.includes("vừa nhắn trong") ||
+            titleLower.includes("mời theo dõi") ||
+            titleLower.includes("ủy quyền") ||
+            titleLower.includes("thông báo nghỉ phép") ||
+            titleLower.includes("sinh nhật") ||
+            String(n.id || "").startsWith("LIVE-TASK-") ||
+            String(n.id || "").startsWith("LIVE-WF-") ||
+            String(n.id || "").startsWith("LIVE-DAILY-") ||
+            String(n.id || "").startsWith("LIVE-BDAY-");
+
+        if (isNonApprovalNotice) {
+            return {
+                isPendingApproval: false,
+                isNeedMyApproval: false,
+                isWaitingApproval: false,
+                isApprovedResult: false,
+                isRejectedOrReturned: false,
+                badgeLabel: "",
+            };
+        }
+
+        // Nếu metadata đã đồng bộ trạng thái thực tế của Đề xuất / ELN và không còn ở trạng thái chờ duyệt
+        const metaStatus = String(meta.status || "").toUpperCase();
+        const isMetaAlreadyApproved =
+            metaStatus === "APPROVED" ||
+            metaStatus === "EXECUTED" ||
+            metaStatus === "TRANSFERRED" ||
+            metaStatus === "COMPLETED";
+        const isMetaRejectedOrReturned =
+            metaStatus === "REJECTED" ||
+            metaStatus === "RETURNED" ||
+            metaStatus === "NEEDS_INFO" ||
+            metaStatus === "WITHDRAWN";
 
         const isApprovedResult =
-            /\[đã phê duyệt\]|\[đã thực thi\]|\[approved\]|đã được duyệt|được phê duyệt|đã duyệt|cổng giai đoạn đạt|ipqc đạt|đạt qa — sẵn sàng giao|qc đạt — sẵn sàng giao|sản xuất đã tiếp nhận chuyển giao/i.test(text) ||
+            isMetaAlreadyApproved ||
+            /\[đã phê duyệt\]|\[đã thực thi\]|\[approved\]|đã phê duyệt hoàn tất|đã phê duyệt bước|đã thực thi đề xuất|đã được duyệt|cổng giai đoạn đạt|ipqc đạt|đạt qa — sẵn sàng giao|qc đạt — sẵn sàng giao|sản xuất đã tiếp nhận chuyển giao/i.test(text) ||
             /_approve$|_decide_go$|_qa_pass$|_qc_passed$|_accept$/i.test(evKey);
 
         const isRejectedOrReturned =
-            /\[từ chối\]|\[trả lại chỉnh sửa\]|\[returned\]|\[rejected\]|bị trả lại|bị từ chối|không đạt|yêu cầu sửa/i.test(text) ||
+            isMetaRejectedOrReturned ||
+            /\[từ chối\]|\[trả lại chỉnh sửa\]|\[returned\]|\[rejected\]|\[cần bổ sung\]|yêu cầu bổ sung|từ chối đề xuất|bị trả lại|bị từ chối|không đạt|yêu cầu sửa/i.test(text) ||
             /_return$|_return_draft$|_reject$|_fail_qc$|_fail_fqc$|_qc_failed$/i.test(evKey);
 
-        const hasPendingKeyword =
-            Boolean(meta.isPendingApproval) ||
-            /chờ duyệt|chờ phê duyệt|yêu cầu duyệt|cần duyệt|trình duyệt|chờ xem xét|chờ hội đồng xét duyệt|chờ tiếp nhận|chờ kiểm tra|chờ qa giải phóng|chờ qc xác nhận|trình bgđ phê duyệt|\[chờ phê duyệt\]|\[submitted\]|\[pending_review\]|\[pending_bod\]/i.test(text) ||
-            /(?:_submit|_submit_review|_submit_results|_submit_approval|_complete_evaluation|_complete_for_check|_complete_pq|_pass_qc|_propose|_qa_approve_concession|_escalate|_to_fqc|kit_ipc_gate_request|iqc_pending|proposal_submitted)$/i.test(evKey);
-
-        const isPendingApproval = hasPendingKeyword && !isApprovedResult && !isRejectedOrReturned;
-
-        if (!isPendingApproval) {
+        // Nếu meta.isPendingApproval đã được xác định rõ là false (ví dụ đề xuất/ELN đã được duyệt xong trên hệ thống)
+        if (meta.isPendingApproval === false || isApprovedResult || isRejectedOrReturned) {
             return {
                 isPendingApproval: false,
                 isNeedMyApproval: false,
@@ -192,62 +241,101 @@ export const NotificationDropdown: React.FC = () => {
             };
         }
 
-        const senderNorm = normName(meta.requesterName || n.creator || n.sender?.name || "");
-        const approverCandidates = [
-            meta.approverName,
-            n.assignee,
-            ...(Array.isArray(n.assignees) ? n.assignees : []),
-            ...(Array.isArray(n.targetEmployeeNames) ? n.targetEmployeeNames : []),
-        ]
-            .map((s) => normName(s))
-            .filter(Boolean);
+        const hasPendingKeyword =
+            meta.isPendingApproval === true ||
+            /chờ duyệt|chờ phê duyệt|đang chờ .+ phê duyệt|trình duyệt \[|chờ xem xét|chờ hội đồng xét duyệt|chờ tiếp nhận|chờ kiểm tra độc lập|chờ qa giải phóng|trình bgđ phê duyệt|\[chờ phê duyệt\]|\[submitted\]|\[pending_review\]|\[pending_bod\]/i.test(text) ||
+            /(?:factory_rd_idea_submit|factory_rd_idea_complete_evaluation|factory_rd_project_gate_submit|factory_rd_experiment_submit|factory_rd_tech_transfer_submit|factory_device_eco_submit_approval|factory_device_unit_to_fqc|factory_kit_bom_submit_review|factory_kit_routing_submit_review|factory_kit_production_step_complete_for_check|factory_kit_ipc_gate_request|factory_kit_production_order_pass_qc|factory_qc_test_submit_results|factory_ncr_propose|factory_ncr_qa_approve_concession|factory_qms_controlled_document_submit_review|factory_purchase_request_submit|factory_purchase_request_escalate|quote_approval_request|procurement_pr_approval)$/i.test(evKey);
 
-        // Extract "Chờ duyệt: <Tên>" from message if present
-        const waitMatch = `${n.title || ""} ${n.message || ""}`.match(/chờ\s*(?:phê\s*)?duyệt\s*:\s*([^·\n(\]]+)/i);
-        if (waitMatch?.[1]) {
-            approverCandidates.push(normName(waitMatch[1]));
+        if (!hasPendingKeyword) {
+            return {
+                isPendingApproval: false,
+                isNeedMyApproval: false,
+                isWaitingApproval: false,
+                isApprovedResult: false,
+                isRejectedOrReturned: false,
+                badgeLabel: "",
+            };
         }
 
+        const senderNorm = normName(meta.requesterName || n.creator || n.sender?.name || "");
         const isSentByActivePerson =
             activePersonNames.length > 0 &&
             Boolean(senderNorm) &&
             activePersonNames.some((meName) => senderNorm === meName || senderNorm.includes(meName) || meName.includes(senderNorm));
 
-        const isAssignedToActivePerson =
-            activePersonNames.length > 0 &&
-            approverCandidates.some((ap) =>
-                activePersonNames.some((meName) => ap === meName || ap.includes(meName) || meName.includes(ap))
-            );
+        // Xác định người duyệt đích danh của bước hiện tại (nếu có):
+        // 1. meta.approverName hoặc n.assignee
+        // 2. "Đang chờ <Tên> phê duyệt" hoặc "Chờ duyệt: <Tên>" trong nội dung thông báo
+        const fullTextRaw = `${n.title || ""} ${n.message || ""}`;
+        const waitingPersonMatch =
+            fullTextRaw.match(/Đang chờ\s+([^.(·\n]+?)\s+phê duyệt/i) ||
+            fullTextRaw.match(/Chờ\s*(?:phê\s*)?duyệt\s*:\s*([^·\n(\]]+)/i);
+        const parsedApproverFromText = waitingPersonMatch?.[1] ? normName(waitingPersonMatch[1]) : "";
+        const validParsedApprover =
+            parsedApproverFromText && parsedApproverFromText !== "anh/chi" && parsedApproverFromText !== "ban"
+                ? parsedApproverFromText
+                : "";
 
-        // Manager / Director / explicit approver sees items not created by themselves (or explicitly assigned to them) as "Cần duyệt"
-        const isNeedMyApproval =
-            isAssignedToActivePerson ||
-            ((isDirectorOrAdmin || isDeptManager) && !isSentByActivePerson);
+        const explicitStepApprovers = Array.from(
+            new Set(
+                [
+                    normName(meta.approverName),
+                    normName(n.assignee),
+                    validParsedApprover,
+                ].filter(Boolean)
+            )
+        );
 
-        const isWaitingApproval = isPendingApproval;
+        let isNeedMyApproval = false;
+        if (selectedEmployeeFilter === "all") {
+            // Khi xem toàn công ty ("Tất cả nhân sự"), hiển thị mọi mục đang chờ duyệt
+            isNeedMyApproval = true;
+        } else if (explicitStepApprovers.length > 0) {
+            // Khi thông báo đã có người duyệt đích danh ở bước hiện tại (ví dụ: "Đang chờ Đỗ Ngọc Diễm Trúc phê duyệt"):
+            // CHỈ đúng người đó mới hiện là "Cần duyệt". Các thành viên BGĐ khác hoặc người theo dõi sẽ KHÔNG bị gắn "Cần duyệt".
+            isNeedMyApproval =
+                activePersonNames.length > 0 &&
+                explicitStepApprovers.some((ap) =>
+                    activePersonNames.some((meName) => ap === meName || ap.includes(meName) || meName.includes(ap))
+                );
+        } else {
+            // Với thông báo duyệt từ hệ thống nhà máy không ghi tên người duyệt trong câu nhưng gửi tới danh sách người nhận có thẩm quyền
+            const targetCandidates = [
+                ...(Array.isArray(n.assignees) ? n.assignees : []),
+                ...(Array.isArray(n.targetEmployeeNames) ? n.targetEmployeeNames : []),
+            ]
+                .map((s) => normName(s))
+                .filter(Boolean);
+
+            const isTargetedToActivePerson =
+                activePersonNames.length > 0 &&
+                targetCandidates.some((ap) =>
+                    activePersonNames.some((meName) => ap === meName || ap.includes(meName) || meName.includes(ap))
+                );
+
+            isNeedMyApproval = !isSentByActivePerson && isTargetedToActivePerson;
+        }
 
         return {
             isPendingApproval: true,
             isNeedMyApproval,
-            isWaitingApproval,
+            isWaitingApproval: true,
             isApprovedResult: false,
             isRejectedOrReturned: false,
-            badgeLabel: isNeedMyApproval ? "⚡ CẦN DUYỆT" : "⏳ CHỜ DUYỆT",
+            badgeLabel: isNeedMyApproval ? "⚡ CẦN DUYỆT" : "⏳ ĐANG CHỜ DUYỆT",
         };
     };
 
     const approvalCounts = useMemo(() => {
         let needApproval = 0;
-        let waitingApproval = 0;
         for (const n of filteredNotifications) {
             const info = classifyApprovalInfo(n);
-            if (info.isPendingApproval) {
-                waitingApproval++;
-                if (info.isNeedMyApproval) needApproval++;
+            if (info.isNeedMyApproval) {
+                needApproval++;
             }
         }
-        return { needApproval, waitingApproval };
-    }, [filteredNotifications, activePersonNames, isDirectorOrAdmin, isDeptManager]);
+        return { needApproval };
+    }, [filteredNotifications, activePersonNames, selectedEmployeeFilter]);
 
     // Filter by Category
     const displayList = useMemo(() => {
@@ -255,19 +343,14 @@ export const NotificationDropdown: React.FC = () => {
         if (selectedCategory === "unread") {
             list = list.filter(n => !(n.readBy || []).some(r => activeReaderTokens.includes(r)));
         } else if (selectedCategory === "need_approval") {
-            list = list.filter(n => {
-                const info = classifyApprovalInfo(n);
-                return info.isNeedMyApproval || (approvalCounts.needApproval === 0 && info.isPendingApproval);
-            });
-        } else if (selectedCategory === "waiting_approval") {
-            list = list.filter(n => classifyApprovalInfo(n).isPendingApproval);
+            list = list.filter(n => classifyApprovalInfo(n).isNeedMyApproval);
         } else if (selectedCategory === "task") {
             list = list.filter(n => n.category === "task" || n.category === "workflow");
         } else if (selectedCategory === "plan_daily") {
             list = list.filter(n => n.category === "plan" || n.category === "daily");
         }
         return list;
-    }, [filteredNotifications, selectedCategory, selectedEmployeeFilter, user, activeReaderTokens, approvalCounts.needApproval]);
+    }, [filteredNotifications, selectedCategory, selectedEmployeeFilter, user, activeReaderTokens]);
 
     const formatRelativeTime = (isoString: string) => {
         try {
@@ -674,22 +757,9 @@ export const NotificationDropdown: React.FC = () => {
                                     ? "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 font-bold"
                                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                             }`}
-                            title="Các đề xuất, sổ ELN, cổng Stage-Gate, PR, phiếu QC/NCR cần duyệt / ký phê duyệt"
+                            title="Các đề xuất, sổ ELN, cổng Stage-Gate, PR, phiếu QC/NCR cần bạn phê duyệt"
                         >
                             ✍️ Cần duyệt ({approvalCounts.needApproval})
-                        </button>
-                        <button
-                            onClick={() => setSelectedCategory("waiting_approval")}
-                            className={`px-2.5 py-1 rounded-lg shrink-0 transition-colors cursor-pointer flex items-center gap-1 ${
-                                selectedCategory === "waiting_approval"
-                                    ? "bg-indigo-600 text-white font-bold shadow-xs"
-                                    : approvalCounts.waitingApproval > 0
-                                    ? "bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/70 font-bold"
-                                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                            }`}
-                            title="Tất cả các mục đang ở trạng thái chờ phê duyệt / chờ xem xét"
-                        >
-                            ⏳ Chờ duyệt ({approvalCounts.waitingApproval})
                         </button>
                         <button
                             onClick={() => setSelectedCategory("task")}
@@ -744,9 +814,9 @@ export const NotificationDropdown: React.FC = () => {
                                     item.targetEmployeeNames?.length ? `Liên quan: ${item.targetEmployeeNames.join(", ")}` : ""
                                 ].filter(Boolean).join("\n");
 
-                                const cardStyleClass = isPendingAppr && isItemUnread
+                                const cardStyleClass = isNeedMyAppr && isItemUnread
                                     ? "bg-gradient-to-r from-amber-50 via-orange-50/90 to-amber-50/50 dark:from-amber-950/60 dark:via-slate-800/95 dark:to-slate-900 hover:from-amber-100/90 hover:to-orange-50 border-2 border-amber-400 dark:border-amber-500/80 border-l-[6px] border-l-rose-600 shadow-md ring-1 ring-amber-400/30"
-                                    : isPendingAppr
+                                    : isNeedMyAppr
                                     ? "bg-amber-50/60 dark:bg-amber-950/30 hover:bg-amber-100/60 dark:hover:bg-slate-800 border border-amber-300 dark:border-amber-700/80 border-l-[6px] border-l-amber-500 shadow-xs"
                                     : isItemUnread
                                     ? "bg-sky-50/90 dark:bg-slate-800/95 hover:bg-sky-100/80 dark:hover:bg-slate-800 border-2 border-sky-300 dark:border-sky-500/50 border-l-[6px] border-l-sky-600 shadow-sm"
@@ -763,7 +833,7 @@ export const NotificationDropdown: React.FC = () => {
                                         <div className="shrink-0 mt-0.5 relative">
                                             <div
                                                 className={`w-8 h-8 rounded-lg flex items-center justify-center shadow-xs border ${
-                                                    isPendingAppr
+                                                    isNeedMyAppr
                                                         ? "bg-amber-100 dark:bg-amber-900/70 border-amber-300 dark:border-amber-700"
                                                         : isItemUnread
                                                         ? "bg-sky-100 dark:bg-sky-900/70 border-sky-300 dark:border-sky-700"
@@ -796,7 +866,7 @@ export const NotificationDropdown: React.FC = () => {
                                                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider shadow-2xs ${
                                                                 isNeedMyAppr
                                                                     ? "bg-amber-500 text-slate-950 ring-1 ring-amber-600/40"
-                                                                    : "bg-indigo-600 text-white"
+                                                                    : "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
                                                             }`}
                                                         >
                                                             {approvalInfo.badgeLabel}
@@ -818,7 +888,7 @@ export const NotificationDropdown: React.FC = () => {
                                             <div className="flex items-start justify-between gap-2 mb-1">
                                                 <h4
                                                     className={`text-xs break-words leading-snug ${
-                                                        isItemUnread || isPendingAppr
+                                                        isItemUnread || isNeedMyAppr
                                                             ? "font-extrabold text-slate-950 dark:text-white"
                                                             : "font-semibold text-slate-700 dark:text-slate-300"
                                                     }`}
@@ -835,7 +905,7 @@ export const NotificationDropdown: React.FC = () => {
 
                                             <p
                                                 className={`text-xs whitespace-pre-line break-words leading-relaxed mb-2.5 ${
-                                                    isItemUnread || isPendingAppr
+                                                    isItemUnread || isNeedMyAppr
                                                         ? "text-slate-800 dark:text-slate-100 font-medium"
                                                         : "text-slate-600 dark:text-slate-400 font-normal"
                                                 }`}
@@ -862,14 +932,14 @@ export const NotificationDropdown: React.FC = () => {
                                                         handleItemClick(item);
                                                     }}
                                                     className={`ml-auto font-bold flex items-center gap-0.5 cursor-pointer px-2 py-0.5 rounded-md transition-colors ${
-                                                        isPendingAppr
+                                                        isNeedMyAppr
                                                             ? "bg-amber-600 hover:bg-amber-700 text-white shadow-2xs"
                                                             : isItemUnread
                                                             ? "bg-sky-600 hover:bg-sky-700 text-white shadow-2xs"
                                                             : "text-orange-600 dark:text-orange-400 hover:underline"
                                                     }`}
                                                 >
-                                                    {isPendingAppr ? "Mở duyệt ngay" : "Đi tới xem"} <ArrowUpRight className="w-3 h-3" />
+                                                    {isNeedMyAppr ? "Mở duyệt ngay" : "Đi tới xem"} <ArrowUpRight className="w-3 h-3" />
                                                 </button>
                                             </div>
                                         </div>
