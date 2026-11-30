@@ -401,19 +401,28 @@ export async function parseOligoSequenceExcelFile(
       h.includes("primer")
   );
 
-  const findCol = (predicates: string[], fallbackIdx: number) => {
+  const findCol = (predicates: string[], fallbackIdx: number, excludeCols: number[] = []) => {
     if (!hasHeader) return fallbackIdx;
-    const idx = firstRow.findIndex((h) => predicates.some((p) => h.includes(p)));
+    const idx = firstRow.findIndex(
+      (h, cIdx) => !excludeCols.includes(cIdx) && predicates.some((p) => h.includes(p))
+    );
     return idx >= 0 ? idx : fallbackIdx;
   };
 
   const nameCol = findCol(["ten", "name", "ma", "primer", "oligo"], 0);
-  const seqCol = findCol(["trinh tu", "sequence", "chuoi", "5'-3'", "5-3", "seq"], 1);
-  const scaleCol = findCol(["thang", "scale", "nmol"], 2);
-  const purCol = findCol(["tinh sach", "purif", "hplc", "opc", "desalt"], 3);
-  const fmtCol = findCol(["dinh dang", "format", "dang"], 4);
-  const roleCol = findCol(["phan loai", "role", "loai", "type"], 5);
-  const targetCol = findCol(["tac nhan", "target", "pathogen", "dich"], 6);
+  const seqCol = findCol(["5'-3'", "5-3", "5'->3'", "5->3", "sequence", "chuoi", "trinh tu", "seq"], 1, [nameCol]);
+  const scaleCol = findCol(["thang", "scale", "nmol"], 2, [nameCol, seqCol]);
+  const purCol = findCol(["tinh sach", "purif", "hplc", "opc", "desalt", "page"], 3, [nameCol, seqCol, scaleCol]);
+  const fmtCol = findCol(["dinh dang", "format", "dang"], 4, [nameCol, seqCol, scaleCol, purCol]);
+  const roleCol = findCol(["phan loai", "role", "loai", "type"], 5, [nameCol, seqCol, scaleCol, purCol, fmtCol]);
+  const targetCol = findCol(["tac nhan", "target", "pathogen", "dich"], 6, [
+    nameCol,
+    seqCol,
+    scaleCol,
+    purCol,
+    fmtCol,
+    roleCol,
+  ]);
 
   const dataRows = hasHeader ? rawMatrix.slice(1) : rawMatrix;
   const rows: ParsedOligoExcelRow[] = [];
@@ -478,18 +487,34 @@ export interface OligoSequenceRowDraft {
   scale_code: string;
   purification: string;
   format: string;
+  role?: "PRIMER" | "PROBE" | "TEMPLATE";
+}
+
+export function inferRowRoleFromSeqAndName(name: string, sequence: string, explicitRole?: string): "PRIMER" | "PROBE" | "TEMPLATE" {
+  const r = String(explicitRole || "").trim().toUpperCase();
+  if (r === "TEMPLATE" || r === "AMPLICON" || r === "POSITIVE_CONTROL" || r === "PC" || r.includes("AMPLICON") || r.includes("CHỨNG DƯƠNG") || r.includes("CHUNG DUONG")) {
+    return "TEMPLATE";
+  }
+  if (r === "PROBE" || r.includes("PROBE")) return "PROBE";
+  if (r === "PRIMER" || r.includes("PRIMER")) return "PRIMER";
+  const nUp = String(name || "").toUpperCase();
+  const { bases, hasMod } = countCleanNucleotides(sequence);
+  if (hasMod || /PRB|PROBE/i.test(nUp)) return "PROBE";
+  if (bases > 60 || /AMPLICON|TEMPLATE|\bPC\b|CHUNG[-_ ]?DUONG/i.test(nUp)) return "TEMPLATE";
+  return "PRIMER";
 }
 
 export function createEmptyOligoSequenceRow(
   idx = 1,
-  defaults: { scale_code?: string; purification?: string; format?: string } = {}
+  defaults: { scale_code?: string; purification?: string; format?: string; role?: "PRIMER" | "PROBE" | "TEMPLATE" } = {}
 ): OligoSequenceRowDraft {
   return {
-    name: `Oligo-${idx}`,
+    name: defaults.role === "TEMPLATE" ? `Amplicon-PC-${idx}` : defaults.role === "PROBE" ? `Probe-${idx}` : `Oligo-${idx}`,
     sequence: "",
     scale_code: defaults.scale_code || "200NMOL",
-    purification: defaults.purification || "OPC",
+    purification: defaults.purification || (defaults.role === "TEMPLATE" ? "PAGE" : defaults.role === "PROBE" ? "HPLC" : "OPC"),
     format: defaults.format || "LYOPHILIZED",
+    role: defaults.role || "PRIMER",
   };
 }
 
@@ -499,7 +524,8 @@ export function serializeOligoSequenceRows(rows: OligoSequenceRowDraft[]): strin
     .map((r, idx) => {
       const name = r.name.trim().replace(/;/g, ",") || `Oligo-${idx + 1}`;
       const seq = r.sequence.trim().replace(/\s+/g, "");
-      return `${name}; ${seq}; ${r.scale_code || "200NMOL"}; ${r.purification || "OPC"}; ${r.format || "LYOPHILIZED"}`;
+      const resolvedRole = inferRowRoleFromSeqAndName(name, seq, r.role);
+      return `${name}; ${seq}; ${r.scale_code || "200NMOL"}; ${r.purification || "OPC"}; ${r.format || "LYOPHILIZED"}; ${resolvedRole}`;
     })
     .join("\n");
 }
@@ -604,13 +630,17 @@ export function OligoSequenceRowsEditor({
         window.alert("Không tìm thấy dòng trình tự hợp lệ nào trong file Excel.");
         return;
       }
-      const importedRows: OligoSequenceRowDraft[] = parsed.rows.map((r) => ({
-        name: r.name,
-        sequence: r.sequence,
-        scale_code: r.scale_code || defaults.scale_code,
-        purification: r.purification || defaults.purification,
-        format: r.format || defaults.format,
-      }));
+      const importedRows: OligoSequenceRowDraft[] = parsed.rows.map((r) => {
+        const role = inferRowRoleFromSeqAndName(r.name, r.sequence, r.role);
+        return {
+          name: r.name,
+          sequence: r.sequence,
+          scale_code: r.scale_code || defaults.scale_code,
+          purification: r.purification || (role === "TEMPLATE" ? "PAGE" : role === "PROBE" ? "HPLC" : defaults.purification),
+          format: r.format || defaults.format,
+          role,
+        };
+      });
       onChange((prev) => {
         const nonEmpty = prev.filter((x) => x.sequence.trim().length > 0);
         return [...nonEmpty, ...importedRows];
@@ -638,18 +668,26 @@ export function OligoSequenceRowsEditor({
           format: defaults.format,
         };
       }
-      const [name, seq, sc, pur, fmt] = cols;
+      const [name, seq, sc, pur, fmt, roleRaw] = cols;
       const cleanPur = (pur || "").toUpperCase();
       const cleanFmt = (fmt || "").toUpperCase();
+      const role = inferRowRoleFromSeqAndName(name || `Oligo-${i + 1}`, seq || "", roleRaw);
       return {
         name: name || `Oligo-${i + 1}`,
         sequence: seq || "",
         scale_code: sc ? sc.toUpperCase().replace(/\s+/g, "") : defaults.scale_code,
-        purification: ["DESALT", "OPC", "HPLC", "PAGE"].includes(cleanPur) ? cleanPur : defaults.purification,
+        purification: ["DESALT", "OPC", "HPLC", "PAGE"].includes(cleanPur)
+          ? cleanPur
+          : role === "TEMPLATE"
+            ? "PAGE"
+            : role === "PROBE"
+              ? "HPLC"
+              : defaults.purification,
         format:
           cleanFmt === "LIQUID" || cleanFmt.includes("DUNG DICH") || cleanFmt.includes("DUNG DỊCH")
             ? "LIQUID"
             : defaults.format,
+        role,
       };
     });
     onChange((prev) => {
@@ -773,10 +811,11 @@ export function OligoSequenceRowsEditor({
           <thead>
             <tr className="bg-slate-100/90 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700 text-left">
               <th className="py-2 px-2.5 w-9 text-center font-bold">#</th>
-              <th className="py-2 px-2.5 w-44 font-bold">Tên trình tự (Mồi / Probe) *</th>
+              <th className="py-2 px-2.5 w-44 font-bold">Tên trình tự (Primer / Probe / Amplicon) *</th>
+              <th className="py-2 px-2 w-32 font-bold">Phân loại</th>
               <th className="py-2 px-2.5 min-w-[280px] font-bold">
                 Trình tự Nucleotide (5&apos; → 3&apos;) *{" "}
-                <span className="font-normal text-[11px] text-slate-500">(Hỗ trợ [FAM]...[BHQ1] hoặc /FAM/.../BHQ1/)</span>
+                <span className="font-normal text-[11px] text-slate-500">(Hỗ trợ Primer, Probe [FAM]...[BHQ1] &amp; Amplicon)</span>
               </th>
               <th className="py-2 px-2 w-24 text-center font-bold">Độ dài</th>
               <th className="py-2 px-2 w-32 font-bold">Thang</th>
@@ -788,6 +827,7 @@ export function OligoSequenceRowsEditor({
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {rows.map((r, idx) => {
               const { bases, hasMod } = countCleanNucleotides(r.sequence);
+              const effectiveRole = inferRowRoleFromSeqAndName(r.name, r.sequence, r.role);
               const rowErr = errByLine.get(idx + 1);
               return (
                 <React.Fragment key={idx}>
@@ -797,23 +837,45 @@ export function OligoSequenceRowsEditor({
                       <input
                         type="text"
                         className={`${inputClass} font-semibold`}
-                        placeholder={`VD: Primer-${idx + 1}`}
+                        placeholder={`VD: Primer-${idx + 1} / Amplicon-PC`}
                         value={r.name}
                         onChange={(e) => updateRow(idx, { name: e.target.value })}
                       />
                     </td>
                     <td className="py-1.5 px-2">
+                      <select
+                        className={inputClass}
+                        value={effectiveRole}
+                        onChange={(e) => {
+                          const nextRole = e.target.value as "PRIMER" | "PROBE" | "TEMPLATE";
+                          updateRow(idx, {
+                            role: nextRole,
+                            ...(nextRole === "TEMPLATE" && r.purification === "OPC" ? { purification: "PAGE" } : {}),
+                            ...(nextRole === "PROBE" && r.purification === "OPC" ? { purification: "HPLC" } : {}),
+                          });
+                        }}
+                        aria-label={`Phân loại dòng ${idx + 1}`}
+                      >
+                        <option value="PRIMER">🧬 Primer (Mồi)</option>
+                        <option value="PROBE">🔬 Probe (Đầu dò)</option>
+                        <option value="TEMPLATE">🧪 Amplicon / PC</option>
+                      </select>
+                    </td>
+                    <td className="py-1.5 px-2">
                       <input
                         type="text"
                         className={`${inputClass} font-mono`}
-                        placeholder="Nhập chuỗi 5'→3' (VD: ATGCTTTAGCAGGACAGTC hoặc [FAM]CCAYTCRT[BHQ1])"
+                        placeholder="Nhập chuỗi 5'→3' (Primer, Probe [FAM]...[BHQ1] hoặc chuỗi Amplicon dài)"
                         value={r.sequence}
                         onChange={(e) => {
                           const val = e.target.value;
                           const isMod = /\[[^\]]+\]/.test(val) || /\/[^/]+\//.test(val);
+                          const detectedRole = inferRowRoleFromSeqAndName(r.name, val, r.role);
                           updateRow(idx, {
                             sequence: val,
+                            role: detectedRole,
                             ...(isMod && r.purification === "OPC" ? { purification: "HPLC" } : {}),
+                            ...(detectedRole === "TEMPLATE" && r.purification === "OPC" ? { purification: "PAGE" } : {}),
                           });
                         }}
                         spellCheck={false}
@@ -823,12 +885,18 @@ export function OligoSequenceRowsEditor({
                       {bases > 0 ? (
                         <span
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border ${
-                            hasMod
+                            hasMod || effectiveRole === "PROBE"
                               ? "bg-purple-100 text-purple-900 border-purple-300 dark:bg-purple-950/70 dark:text-purple-200 dark:border-purple-800"
-                              : "bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800"
+                              : effectiveRole === "TEMPLATE" || bases > 60
+                                ? "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/70 dark:text-amber-200 dark:border-amber-800"
+                                : "bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800"
                           }`}
                         >
-                          {hasMod ? "Probe · " : ""}
+                          {hasMod || effectiveRole === "PROBE"
+                            ? "Probe · "
+                            : effectiveRole === "TEMPLATE" || bases > 60
+                              ? "Amplicon · "
+                              : "Primer · "}
                           {bases} nt
                         </span>
                       ) : (
@@ -913,7 +981,7 @@ export function OligoSequenceRowsEditor({
                   </tr>
                   {rowErr && (
                     <tr className="bg-rose-50/80 dark:bg-rose-950/40">
-                      <td colSpan={8} className="py-1 px-3 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+                      <td colSpan={9} className="py-1 px-3 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
                         ⚠️ Dòng #{idx + 1}: {rowErr}
                       </td>
                     </tr>
@@ -933,7 +1001,31 @@ export function OligoSequenceRowsEditor({
             onClick={addSingleRow}
             className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-2xs cursor-pointer inline-flex items-center gap-1"
           >
-            <span>+ Thêm trình tự</span>
+            <span>+ Thêm trình tự Primer</span>
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onChange((prev) => [
+                ...prev,
+                createEmptyOligoSequenceRow(prev.length + 1, { ...defaults, role: "PROBE", purification: "HPLC" }),
+              ])
+            }
+            className="px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-slate-900 hover:bg-purple-50 text-purple-800 dark:text-purple-200 font-bold text-xs cursor-pointer"
+          >
+            + Thêm trình tự Probe (HPLC)
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onChange((prev) => [
+                ...prev,
+                createEmptyOligoSequenceRow(prev.length + 1, { ...defaults, role: "TEMPLATE", purification: "PAGE" }),
+              ])
+            }
+            className="px-3 py-1.5 rounded-xl border border-amber-400 dark:border-amber-700 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-900 dark:text-amber-200 font-bold text-xs cursor-pointer"
+          >
+            + Thêm trình tự Amplicon / Chứng dương (PAGE)
           </button>
           <button
             type="button"

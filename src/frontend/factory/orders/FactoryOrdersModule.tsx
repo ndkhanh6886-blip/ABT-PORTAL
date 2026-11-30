@@ -9,6 +9,7 @@ import { printKitCoaCertificate, printOrderCoa, printTestCoa } from "../coa";
 import { DEFAULT_QC_FORMS_CONFIG, normalizeQcFormsConfig } from "../qcSignatures";
 import {
   downloadOligoSequenceExcelTemplate,
+  inferRowRoleFromSeqAndName,
   OligoOrderPanel,
   OligoSequenceRowsEditor,
   parseOligoSequenceExcelFile,
@@ -282,6 +283,7 @@ function NewInternalOrderForm({ onDone }: { onDone: (createdId: string) => void 
       scale_code: "25NMOL" | "50NMOL" | "100NMOL" | "200NMOL" | "250NMOL" | "500NMOL" | "1000NMOL";
       purification: "DESALT" | "OPC" | "HPLC" | "PAGE";
       format: "LYOPHILIZED" | "LIQUID_100UM" | "LIQUID_10UM";
+      role?: "PRIMER" | "PROBE" | "TEMPLATE";
     }[]
   >([
     {
@@ -290,6 +292,7 @@ function NewInternalOrderForm({ onDone }: { onDone: (createdId: string) => void 
       scale_code: "200NMOL",
       purification: "OPC",
       format: "LYOPHILIZED",
+      role: "PRIMER",
     },
     {
       name: "HBV-R",
@@ -297,6 +300,7 @@ function NewInternalOrderForm({ onDone }: { onDone: (createdId: string) => void 
       scale_code: "200NMOL",
       purification: "OPC",
       format: "LYOPHILIZED",
+      role: "PRIMER",
     },
     {
       name: "HBV-PRB",
@@ -304,6 +308,7 @@ function NewInternalOrderForm({ onDone }: { onDone: (createdId: string) => void 
       scale_code: "200NMOL",
       purification: "HPLC",
       format: "LYOPHILIZED",
+      role: "PROBE",
     },
   ]);
   const [oligoBulkText, setOligoBulkText] = useState(
@@ -331,7 +336,11 @@ function NewInternalOrderForm({ onDone }: { onDone: (createdId: string) => void 
         ? oligoBulkText.trim()
         : oligoRows
             .filter((r) => r.name.trim() && r.sequence.trim())
-            .map((r) => `${r.name.trim()}; ${r.sequence.trim()}; ${r.scale_code}; ${r.purification}; ${r.format}`)
+            .map((r) => {
+              const role = inferRowRoleFromSeqAndName(r.name, r.sequence, r.role);
+              const fmt = r.format.startsWith("LIQUID") ? "LIQUID" : "LYOPHILIZED";
+              return `${r.name.trim()}; ${r.sequence.trim()}; ${r.scale_code}; ${r.purification}; ${fmt}; ${role}`;
+            })
             .join("\n")
       : undefined;
 
@@ -737,6 +746,7 @@ function NewInternalOrderForm({ onDone }: { onDone: (createdId: string) => void 
                               ? r.purification
                               : "OPC") as any,
                             format: (r.format === "LIQUID" ? "LIQUID_100UM" : "LYOPHILIZED") as any,
+                            role: inferRowRoleFromSeqAndName(r.name, r.sequence, r.role),
                           }))
                         );
                         setOligoBulkText(parsed.text);
@@ -775,39 +785,79 @@ function NewInternalOrderForm({ onDone }: { onDone: (createdId: string) => void 
               <div className="flex flex-col gap-2">
                 {oligoRows.map((row, idx) => {
                   const cleanBases = row.sequence.replace(/\[[^\]]+\]/g, "").replace(/[^ACGTRYMKSWHBVDNUacgtrymkswhbvdnu]/g, "");
+                  const rowRole = inferRowRoleFromSeqAndName(row.name, row.sequence, row.role);
                   return (
                     <div
                       key={idx}
                       className="grid gap-2 sm:grid-cols-12 items-end p-2 rounded-lg bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800/70"
                     >
                       <div className="sm:col-span-2">
-                        <Field label={`#${idx + 1} Tên Primer/Probe`}>
+                        <Field label={`#${idx + 1} Tên trình tự`}>
                           <input
                             className={inputClass}
-                            placeholder="VD: HBV-F / HBV-PRB"
+                            placeholder="VD: TARGET-F / TARGET-PRB / TARGET-Amplicon"
                             value={row.name}
                             onChange={(e) => {
                               const v = e.target.value;
-                              setOligoRows((prev) => prev.map((r, i) => (i === idx ? { ...r, name: v } : r)));
+                              setOligoRows((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx ? { ...r, name: v, role: r.role || inferRowRoleFromSeqAndName(v, r.sequence) } : r
+                                )
+                              );
                             }}
                           />
                         </Field>
                       </div>
-                      <div className="sm:col-span-5">
-                        <Field label={`Trình tự 5' → 3' (${cleanBases.length} nt)`} hint="Hỗ trợ đánh dấu huỳnh quang [FAM]...[BHQ1], [HEX], [CY5]">
+                      <div className="sm:col-span-4">
+                        <Field label={`Trình tự 5' → 3' (${cleanBases.length} nt)`} hint="Hỗ trợ đánh dấu huỳnh quang [FAM]...[BHQ1], [HEX], [CY5] & Amplicon dài (>60 nt)">
                           <input
                             className={`${inputClass} font-mono`}
-                            placeholder="VD: GAGTGTGGATTCGCACTCCT hoặc [FAM]CCAYTCRTCCBGCRGGBTR[BHQ1]"
+                            placeholder="VD: GAGTGTGGATTCGCACTCCT hoặc [FAM]...[BHQ1] hoặc chuỗi Amplicon"
                             value={row.sequence}
                             onChange={(e) => {
                               const v = e.target.value;
-                              setOligoRows((prev) => prev.map((r, i) => (i === idx ? { ...r, sequence: v } : r)));
+                              setOligoRows((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx ? { ...r, sequence: v, role: inferRowRoleFromSeqAndName(r.name, v, r.role) } : r
+                                )
+                              );
                             }}
                           />
                         </Field>
                       </div>
                       <div className="sm:col-span-2">
-                        <Field label="Scale tổng hợp">
+                        <Field label="Phân loại">
+                          <select
+                            className={inputClass}
+                            value={rowRole}
+                            onChange={(e) => {
+                              const v = e.target.value as "PRIMER" | "PROBE" | "TEMPLATE";
+                              setOligoRows((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx
+                                    ? {
+                                        ...r,
+                                        role: v,
+                                        purification:
+                                          v === "TEMPLATE" && r.purification === "OPC"
+                                            ? "PAGE"
+                                            : v === "PROBE" && r.purification === "OPC"
+                                            ? "HPLC"
+                                            : r.purification,
+                                      }
+                                    : r
+                                )
+                              );
+                            }}
+                          >
+                            <option value="PRIMER">🧬 Primer (Mồi)</option>
+                            <option value="PROBE">🔬 Probe (Đầu dò)</option>
+                            <option value="TEMPLATE">🧪 Amplicon / PC</option>
+                          </select>
+                        </Field>
+                      </div>
+                      <div className="sm:col-span-1">
+                        <Field label="Scale">
                           <select
                             className={inputClass}
                             value={row.scale_code}
@@ -885,6 +935,7 @@ function NewInternalOrderForm({ onDone }: { onDone: (createdId: string) => void 
                           scale_code: "200NMOL",
                           purification: "OPC",
                           format: "LYOPHILIZED",
+                          role: "PRIMER",
                         },
                       ])
                     }
@@ -903,12 +954,32 @@ function NewInternalOrderForm({ onDone }: { onDone: (createdId: string) => void 
                           scale_code: "200NMOL",
                           purification: "HPLC",
                           format: "LYOPHILIZED",
+                          role: "PROBE",
                         },
                       ])
                     }
                     className="px-3 py-1.5 rounded-lg border border-purple-400 dark:border-purple-700 bg-white dark:bg-slate-900 text-purple-800 dark:text-purple-200 text-xs font-bold hover:bg-purple-100 cursor-pointer"
                   >
                     + Thêm Probe TaqMan ([FAM]...[BHQ1])
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOligoRows((prev) => [
+                        ...prev,
+                        {
+                          name: `AMPLICON-PC-${prev.length + 1}`,
+                          sequence: "",
+                          scale_code: "200NMOL",
+                          purification: "PAGE",
+                          format: "LYOPHILIZED",
+                          role: "TEMPLATE",
+                        },
+                      ])
+                    }
+                    className="px-3 py-1.5 rounded-lg border border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 text-xs font-bold hover:bg-amber-100 cursor-pointer"
+                  >
+                    + Thêm trình tự Amplicon / Chứng dương (PAGE)
                   </button>
                 </div>
               </div>

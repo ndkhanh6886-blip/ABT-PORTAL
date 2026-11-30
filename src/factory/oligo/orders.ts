@@ -28,13 +28,22 @@ export const OLIGO_ROLES = ["PRIMER", "PROBE", "POSITIVE_CONTROL", "TEMPLATE", "
 export type OligoRole = (typeof OLIGO_ROLES)[number];
 
 export function inferOligoRole(
-  _name: string,
+  name: string,
   a: { product_type?: string },
   explicitRole?: string | null,
   explicitProductType?: string | null
 ): OligoRole {
-  if (explicitRole && (OLIGO_ROLES as readonly string[]).includes(explicitRole.toUpperCase())) {
-    return explicitRole.toUpperCase() as OligoRole;
+  if (explicitRole) {
+    const r = explicitRole.trim().toUpperCase();
+    if ((OLIGO_ROLES as readonly string[]).includes(r)) {
+      return r as OligoRole;
+    }
+    if (r === "AMPLICON" || r === "AMPLICON_LINEAR" || r === "AMPLICON_PLASMID" || r === "PC" || r.includes("AMPLICON") || r.includes("CHUNG DUONG") || r.includes("CHỨNG DƯƠNG")) {
+      return "TEMPLATE";
+    }
+    if (r.includes("PROBE") || r.includes("DAU DO") || r.includes("ĐẦU DÒ")) {
+      return "PROBE";
+    }
   }
   const pt = (explicitProductType || a.product_type || "").toUpperCase();
   if (pt === "AMPLICON" || pt === "AMPLICON_LINEAR" || pt === "AMPLICON_PLASMID") {
@@ -42,6 +51,10 @@ export function inferOligoRole(
   }
   if (pt === "PROBE") {
     return "PROBE";
+  }
+  const n = (name || "").toUpperCase();
+  if (n.includes("AMPLICON") || n.endsWith("-PC") || n.endsWith("_PC")) {
+    return "TEMPLATE";
   }
   return "PRIMER";
 }
@@ -217,7 +230,12 @@ async function parseLines(tx: Tx, text: string, defaults: z.infer<typeof linesSc
     const pu = (purification || defaults.purification).toUpperCase();
     if (!(PURIFICATIONS as readonly string[]).includes(pu)) return void errors.push({ line, message: `Tinh sạch "${purification}" không hợp lệ (DESALT, OPC, HPLC, PAGE).` });
     const fo = (format || defaults.format).toUpperCase();
-    const foNorm = fo === "DONG KHO" || fo === "ĐÔNG KHÔ" ? "LYOPHILIZED" : fo === "DUNG DICH" || fo === "DUNG DỊCH" ? "LIQUID" : fo;
+    const foNorm =
+      fo === "DONG KHO" || fo === "ĐÔNG KHÔ"
+        ? "LYOPHILIZED"
+        : fo === "DUNG DICH" || fo === "DUNG DỊCH" || fo.startsWith("LIQUID")
+        ? "LIQUID"
+        : fo;
     if (!(FORMATS as readonly string[]).includes(foNorm)) return void errors.push({ line, message: `Định dạng "${format}" không hợp lệ (LYOPHILIZED / LIQUID).` });
     try {
       const cleanedRaw = normalizeLegacySequence(raw ?? "") || (raw ?? "");
