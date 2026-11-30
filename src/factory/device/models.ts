@@ -735,8 +735,8 @@ async function syncBomJsonToRevisionLines(
 
     // Ensure target UOM exists in master.uom so FK on master.item and device.model_bom_line never fails
     await tx.query(
-      `INSERT INTO master.uom (code, name, dimension, is_base, factor_to_base, precision, status)
-       VALUES ($1, $1, 'COUNT', false, 1, 2, 'ACTIVE')
+      `INSERT INTO master.uom (code, name, dimension, status)
+       VALUES ($1, $1, 'COUNT', 'ACTIVE')
        ON CONFLICT (code) DO UPDATE SET status = 'ACTIVE'`,
       [baseUom]
     );
@@ -878,24 +878,25 @@ async function syncBomJsonToRevisionLines(
             const subPartCode = `GC-${partCode}`.slice(0, 40);
             await tx.query(
               `INSERT INTO device.subcontract_part (
-                 code, name, org_unit_id, item_id, drawing_code, drawing_revision, material_spec,
-                 surface_treatment, vendor_id, lead_time_days, std_cost, status, created_by, updated_by
+                 code, name, org_unit_id, item_id, vendor_id,
+                 material, process_type, tolerance_standard, drawing_ref,
+                 status, created_by, updated_by
                ) VALUES (
-                 $1, $2, $3, $4, $5, 'Rev 1.0', 'Theo bản vẽ kỹ thuật DMR',
-                 'Hoàn thiện bề mặt chuẩn công nghiệp', $6, 7, $7, 'ACTIVE', $8, $8
+                 $1, $2, $3, $4, $5,
+                 'Theo bản vẽ kỹ thuật DMR', 'CNC', 'ISO 2768-mK', $6,
+                 'ACTIVE', $7, $7
                )
                ON CONFLICT (code) DO UPDATE
                  SET item_id = EXCLUDED.item_id,
-                     drawing_code = COALESCE(EXCLUDED.drawing_code, device.subcontract_part.drawing_code),
+                     drawing_ref = COALESCE(EXCLUDED.drawing_ref, device.subcontract_part.drawing_ref),
                      status = 'ACTIVE'`,
               [
                 subPartCode,
                 partName,
                 orgUnitId,
                 itemId,
-                drawingCode || `DWG-${partCode}`,
                 defaultSubVendorId,
-                unitCost,
+                drawingCode || `DWG-${partCode}`,
                 actorUserId ?? null,
               ]
             );
