@@ -67,7 +67,7 @@ export function StockCategoryBadge({
           };
 
   return (
-    <div className="flex flex-col items-start gap-0.5">
+    <div className="inline-flex items-center">
       {canEdit && onChangeType ? (
         <select
           aria-label="Đổi phân loại vật tư"
@@ -94,12 +94,10 @@ export function StockCategoryBadge({
       ) : (
         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold border whitespace-nowrap ${badgeMeta.cls}`}>
           <span>{badgeMeta.icon}</span>
-          <span>{badgeMeta.groupLabel}</span>
-        </span>
-      )}
-      {subLabel && grp === "RAW" && (
-        <span className="text-[11px] text-slate-500 dark:text-slate-400 pl-0.5 whitespace-nowrap">
-          {subLabel}
+          <span>
+            {badgeMeta.groupLabel}
+            {subLabel && grp === "RAW" ? ` · ${subLabel}` : ""}
+          </span>
         </span>
       )}
     </div>
@@ -488,7 +486,7 @@ export function StockView({
       {!stock.isFetching && stock.data && visibleStockRows.length === 0 && <Empty>Chưa có tồn kho phù hợp bộ lọc.</Empty>}
       {visibleStockRows.length > 0 && (
         <>
-          <Table head={["Phân loại", "Lô / Lô NSX", "Trạng thái", "Hạn dùng", "Kho · Vị trí", "Tồn", "Giữ chỗ", "Khả dụng", "Thao tác"]}>
+          <Table head={["Lô / Lô NSX", "Trạng thái", "Hạn dùng", "Kho · Vị trí", "Tồn", "Giữ chỗ", "Khả dụng", "Thao tác"]}>
             {visibleStockRows.map((r, idx) => {
               const isLotOpen = Boolean(r.lot_id && lotId === r.lot_id);
               const prevRow = idx > 0 ? visibleStockRows[idx - 1] : null;
@@ -505,15 +503,30 @@ export function StockView({
                 <React.Fragment key={r.id}>
                   {isFirstOfItemGroup && (
                     <tr className="bg-slate-100/85 dark:bg-slate-800/75 border-t-2 border-slate-200 dark:border-slate-700">
-                      <td colSpan={9} className="py-2 px-3">
+                      <td colSpan={8} className="py-2 px-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-baseline gap-2 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
                             <span className="font-mono font-extrabold text-xs px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800 shrink-0">
                               {r.item_code}
                             </span>
                             <span className="font-bold text-xs sm:text-[13px] text-slate-900 dark:text-slate-100 break-words">
                               {r.item_name}
                             </span>
+                            <StockCategoryBadge
+                              itemType={r.item_type}
+                              itemGroup={r.item_group}
+                              canEdit={canManageItem && typeof r.item_version === "number"}
+                              isUpdating={updateTypeMut.isPending}
+                              onChangeType={(nextType) => {
+                                if (typeof r.item_version !== "number" || nextType === r.item_type) return;
+                                updateTypeMut.mutate({
+                                  itemId: r.item_id,
+                                  version: r.item_version,
+                                  item_type: nextType,
+                                  code: r.item_code,
+                                });
+                              }}
+                            />
                           </div>
                           {itemGroupLotCount > 1 && (
                             <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 shrink-0">
@@ -525,24 +538,7 @@ export function StockView({
                     </tr>
                   )}
                   <tr className={isLotOpen ? "bg-sky-50/70 dark:bg-sky-950/30" : ""}>
-                    <td className="py-2 pl-3 pr-3">
-                      <StockCategoryBadge
-                        itemType={r.item_type}
-                        itemGroup={r.item_group}
-                        canEdit={canManageItem && typeof r.item_version === "number"}
-                        isUpdating={updateTypeMut.isPending}
-                        onChangeType={(nextType) => {
-                          if (typeof r.item_version !== "number" || nextType === r.item_type) return;
-                          updateTypeMut.mutate({
-                            itemId: r.item_id,
-                            version: r.item_version,
-                            item_type: nextType,
-                            code: r.item_code,
-                          });
-                        }}
-                      />
-                    </td>
-                    <td className="py-2 pr-3 whitespace-nowrap">
+                    <td className="py-2 pl-3 pr-3 whitespace-nowrap">
                       {r.lot_id ? (
                         <button
                           className="font-mono font-bold text-sky-700 dark:text-sky-400 underline underline-offset-2 cursor-pointer"
@@ -650,7 +646,7 @@ export function StockView({
                   </tr>
                   {isLotOpen && r.lot_id && (
                     <tr className="bg-sky-50/40 dark:bg-sky-950/20">
-                      <td colSpan={9} className="p-3 border-b-2 border-sky-400 dark:border-sky-700">
+                      <td colSpan={8} className="p-3 border-b-2 border-sky-400 dark:border-sky-700">
                         <LotPanel
                           key={r.lot_id}
                           lotId={r.lot_id}

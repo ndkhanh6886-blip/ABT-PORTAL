@@ -820,7 +820,7 @@ export function DeptMaterialActionBar({
           <ErrorNote error={deptStock.error} />
           {deptStock.data?.rows.length === 0 && <Empty>Không có lô tồn kho nào khớp bộ lọc.</Empty>}
           {deptStock.data && deptStock.data.rows.length > 0 && (
-            <Table head={["Phân loại", "Số lô", "Trạng thái", "Hạn dùng", "Kho · Vị trí", "Tồn", "Khả dụng", "Lịch sử"]}>
+            <Table head={["Số lô", "Trạng thái", "Hạn dùng", "Kho · Vị trí", "Tồn", "Khả dụng", "Lịch sử"]}>
               {deptStock.data.rows.map((r, idx) => {
                 const rows = deptStock.data!.rows;
                 const prevRow = idx > 0 ? rows[idx - 1] : null;
@@ -837,15 +837,16 @@ export function DeptMaterialActionBar({
                   <React.Fragment key={r.id}>
                     {isFirstOfItemGroup && (
                       <tr className="bg-slate-100/85 dark:bg-slate-800/75 border-t-2 border-slate-200 dark:border-slate-700">
-                        <td colSpan={8} className="py-1.5 px-3">
+                        <td colSpan={7} className="py-1.5 px-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-baseline gap-2 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
                               <span className="font-mono font-extrabold text-xs px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800 shrink-0">
                                 {r.item_code}
                               </span>
                               <span className="font-bold text-xs text-slate-900 dark:text-slate-100 break-words">
                                 {r.item_name}
                               </span>
+                              <StockCategoryBadge itemType={r.item_type} itemGroup={r.item_group} />
                             </div>
                             {itemGroupLotCount > 1 && (
                               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 shrink-0">
@@ -857,10 +858,7 @@ export function DeptMaterialActionBar({
                       </tr>
                     )}
                     <tr>
-                      <td className="py-1.5 pl-3 pr-3">
-                        <StockCategoryBadge itemType={r.item_type} itemGroup={r.item_group} />
-                      </td>
-                      <td className="py-1.5 pr-3 font-mono text-xs whitespace-nowrap">{r.lot_code ?? "—"}</td>
+                      <td className="py-1.5 pl-3 pr-3 font-mono text-xs whitespace-nowrap">{r.lot_code ?? "—"}</td>
                       <td className="py-1.5 pr-3 whitespace-nowrap">{r.lot_status ? <StatusBadge status={r.lot_status} /> : "—"}</td>
                       <td className="py-1.5 pr-3 text-xs whitespace-nowrap">{fmtDate(r.expiry_date)}</td>
                       <td className="py-1.5 pr-3 text-xs whitespace-nowrap">{r.warehouse_code} · {r.location_code}</td>
