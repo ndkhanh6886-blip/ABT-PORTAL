@@ -909,6 +909,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
   const me = useFactoryMe();
   const [status, setStatus] = useState("");
   const [queueFilter, setQueueFilter] = useState<"ALL" | "IQC" | "IPQC" | "FQC">("ALL");
+  const [showTicketedInQueue, setShowTicketedInQueue] = useState(false);
   const [openingReleaseNotice, setOpeningReleaseNotice] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedSource, setSelectedSource] = useState<"queue" | "list" | "coa">("list");
@@ -1110,9 +1111,10 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
       qc.invalidateQueries({ queryKey: ["factory", "qa-ops"] });
       setShowProactiveForm(false);
       if (res?.test_id) {
+        setStatus("");
         setSelected(res.test_id);
-        setSelectedSource(vars._source ?? "queue");
-        setSelectedAnchorId(vars.unit_id || vars.lot_id || res.test_id);
+        setSelectedSource("list");
+        setSelectedAnchorId(res.test_id);
       }
     },
   });
@@ -1187,7 +1189,11 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
   const allLots: any[] = qaOps.data?.all_lots ?? queue;
   const qaStaffList: Array<{ user_id: number; employee_code: string; full_name: string; display_name: string; position: string; label: string }> =
     qaOps.data?.qa_staff ?? [];
-  const filteredQueue = queueFilter === "ALL" ? queue : queue.filter((q) => q.qc_category === queueFilter);
+  const hasActiveTicket = (q: any) => Boolean(q.latest_test_id && q.latest_test_status !== "CANCELLED");
+  const unticketedQueue = queue.filter((q) => !hasActiveTicket(q));
+  const ticketedQueue = queue.filter((q) => hasActiveTicket(q));
+  const visibleBaseQueue = showTicketedInQueue ? queue : unticketedQueue;
+  const filteredQueue = queueFilter === "ALL" ? visibleBaseQueue : visibleBaseQueue.filter((q) => q.qc_category === queueFilter);
   const openingQueueCount = queue.filter((q) => q.origin === "OPENING").length;
   const canReleaseOpening = Boolean(me.data?.is_root || me.data?.permissions?.includes("inv.lot.release"));
 
@@ -1247,11 +1253,11 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
     <div className="flex flex-col gap-3">
       {/* Unified 1-Stop QC Reception Queue */}
       <Card
-        title="📥 Trung tâm Tiếp nhận Yêu cầu QC Một Cửa (Nguyên liệu IQC · Bán thành phẩm IPQC · Thành phẩm FQC)"
+        title="📥 Bước 1: Trung tâm Tiếp nhận Yêu cầu QC Một Cửa (Lô mới chờ tiếp nhận & lập phiếu IQC · IPQC · FQC)"
         actions={
           <div className="flex flex-wrap gap-1.5">
             {(["ALL", "IQC", "IPQC", "FQC"] as const).map((cat) => {
-              const cnt = cat === "ALL" ? queue.length : queue.filter((q) => q.qc_category === cat).length;
+              const cnt = cat === "ALL" ? visibleBaseQueue.length : visibleBaseQueue.filter((q) => q.qc_category === cat).length;
               return (
                 <button
                   key={cat}
@@ -1263,10 +1269,26 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                       : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                   }`}
                 >
-                  {cat === "ALL" ? "Tất cả chờ QC" : cat} ({cnt})
+                  {cat === "ALL" ? "Chờ lập phiếu QC" : cat} ({cnt})
                 </button>
               );
             })}
+            {ticketedQueue.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowTicketedInQueue((v) => !v)}
+                className={`px-2.5 py-1 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                  showTicketedInQueue
+                    ? "bg-indigo-600 text-white border-indigo-600"
+                    : "bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100"
+                }`}
+                title="Các lô/máy đã có mã phiếu QC (QCxxxx) tự động chuyển xuống Bảng 2 bên dưới để tránh hiện trùng ở 2 nơi. Bấm nếu muốn hiện lại trên Bảng 1."
+              >
+                {showTicketedInQueue
+                  ? `▲ Ẩn ${ticketedQueue.length} lô đã có phiếu QC`
+                  : `👁️ Hiện cả ${ticketedQueue.length} lô đã chuyển xuống Bảng 2`}
+              </button>
+            )}
             {canReleaseOpening && openingQueueCount > 0 && (
               <Button
                 variant="secondary"
@@ -1366,7 +1388,22 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
         )}
 
         {filteredQueue.length === 0 ? (
-          <Empty>Hiện không có lô hàng nào đang chờ lấy mẫu hoặc chờ QC trong hàng đợi này.</Empty>
+          ticketedQueue.length > 0 && !showTicketedInQueue ? (
+            <div className="px-3.5 py-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/70 dark:bg-emerald-950/30 text-xs text-emerald-900 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                ✅ Toàn bộ <strong>{ticketedQueue.length} yêu cầu QC hiện tại</strong> đều đã được cấp Mã phiếu kiểm nghiệm (<code>QCxxxx</code>) và tự động chuyển xuống <strong>Bảng 2: Danh sách Phiếu Kiểm nghiệm Chất lượng</strong> ngay bên dưới để cập nhật kết quả &amp; phê duyệt (không hiển thị trùng ở 2 bảng).
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowTicketedInQueue(true)}
+                className="px-2.5 py-1 rounded-lg font-bold bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 cursor-pointer shrink-0"
+              >
+                👁️ Xem {ticketedQueue.length} lô này tại Bảng 1
+              </button>
+            </div>
+          ) : (
+            <Empty>Hiện không có lô hàng mới nào đang chờ tiếp nhận lập phiếu QC trong hàng đợi này.</Empty>
+          )
         ) : (
           <Table head={["Phân loại QC", "Số Lô / Serial", "Mã & Tên Vật tư / BTP / Thành phẩm", "Số lượng · Kho", "Hạn dùng", "Trạng thái", "🛡️ QA phụ trách", "Phiếu QC hiện tại", "Thao tác tại QC"]}>
             {filteredQueue.map((q) => {
@@ -1485,7 +1522,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
       </Card>
 
       <Card
-        title="Danh sách Phiếu Kiểm nghiệm Chất lượng (IQC / IPQC / FQC / Stability)"
+        title="🧪 Bước 2: Danh sách Phiếu Kiểm nghiệm Chất lượng (IQC / IPQC / FQC / Stability — Nhập kết quả & Duyệt cấp COA)"
         actions={
           <select className={`${inputClass} w-52`} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Lọc trạng thái">
             <option value="">Đang mở (cần xử lý)</option>
