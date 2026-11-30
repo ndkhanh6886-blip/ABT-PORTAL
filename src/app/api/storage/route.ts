@@ -176,8 +176,15 @@ async function syncSalesContractsTable(rawList: any) {
   }
 }
 
+let lastProposalRecoveryCheckAt = 0;
+
 async function ensureRecoveredWorkspaceProposals(rawProposals: any): Promise<any[]> {
   const currentList = Array.isArray(rawProposals) ? rawProposals : [];
+  const now = Date.now();
+  if (now - lastProposalRecoveryCheckAt < 60_000 && currentList.length > 0) {
+    return currentList;
+  }
+  lastProposalRecoveryCheckAt = now;
   try {
     const [auxStorageRes, chatRes] = await Promise.all([
       query(

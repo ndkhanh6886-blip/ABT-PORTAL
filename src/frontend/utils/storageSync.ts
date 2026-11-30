@@ -582,7 +582,14 @@ export function installStorageSync() {
       headers.set(EPOCH_HEADER, knownEpoch());
       init = { ...(init || {}), headers };
     }
-    const res = await f(input as any, init);
+    let res = await f(input as any, init);
+    const isHeartbeatReq = url.pathname === "/api/auth" && typeof init?.body === "string" && init.body.includes('"heartbeat"');
+    if ((res.status === 502 || res.status === 503 || res.status === 504) && (method === "GET" || isHeartbeatReq)) {
+      await new Promise((r) => setTimeout(r, 1500));
+      try {
+        res = await f(input as any, init);
+      } catch {}
+    }
     if (method !== "GET" && res.ok) {
       const isHeartbeat = url.pathname === "/api/auth" && typeof init?.body === "string" && init.body.includes('"heartbeat"');
       if (!isHeartbeat && url.pathname !== "/api/auth") {

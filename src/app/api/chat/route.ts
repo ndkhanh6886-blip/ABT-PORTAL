@@ -797,7 +797,10 @@ export async function GET(req: NextRequest) {
       channelsQuery += ` WHERE ${channelAccessSql("$1::text[]")}`;
       channelsQuery += ` ORDER BY c.last_message_at DESC NULLS LAST, c.id ASC`;
 
-      await query("ALTER TABLE personnel ADD COLUMN IF NOT EXISTS date_of_birth DATE").catch(() => {});
+      if (!(globalThis as any).__tbrChatPersonnelDobEnsured) {
+        (globalThis as any).__tbrChatPersonnelDobEnsured = true;
+        await query("ALTER TABLE personnel ADD COLUMN IF NOT EXISTS date_of_birth DATE").catch(() => {});
+      }
 
       const [channelsRes, personnelRes, tasksRes, workflowsRes] = await Promise.all([
         query(channelsQuery, params),

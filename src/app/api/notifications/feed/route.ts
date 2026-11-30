@@ -7,6 +7,7 @@ import { markRead as markFactoryNotificationsRead } from "@/factory/core/notific
 import { FACTORY_NOTICE_EVENTS, factoryNoticeKey, TECHNICAL_MATRIX_ROLES } from "@/factory/noticeMatrix";
 
 export const dynamic = "force-dynamic";
+let personnelDobColEnsured = false;
 
 function resolveDefaultFactoryRoles(type: string, category: string): string[] {
   const t = (type || "").toUpperCase();
@@ -366,7 +367,10 @@ export async function GET(req: NextRequest) {
 
       (async () => {
         try {
-          await query("ALTER TABLE personnel ADD COLUMN IF NOT EXISTS date_of_birth DATE").catch(() => {});
+          if (!personnelDobColEnsured) {
+            personnelDobColEnsured = true;
+            await query("ALTER TABLE personnel ADD COLUMN IF NOT EXISTS date_of_birth DATE").catch(() => {});
+          }
           return await query(
             `SELECT id, employee_code, full_name, department, position, date_of_birth::text AS date_of_birth
                FROM personnel
