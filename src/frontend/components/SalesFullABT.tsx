@@ -4788,10 +4788,10 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
         const totalMoney = (slip.items || []).reduce((s: number, it: any) => s + slipLinePrice(it) * (Number(it.quantity) || 0), 0);
         const receiverLine = `${escHtml(slip.receiverName || slip.customerContact || slip.customerPhone || "Theo hợp đồng")}${(slip.receiverPhone || (slip.receiverName && slip.customerPhone)) ? ` • SĐT: ${escHtml(slip.receiverPhone || slip.customerPhone)}` : ""}`;
-        // Để trống tên người lập / người giao: người in phiếu chưa chắc là người ký / người giao thực tế
+        // Để trống tên người lập / người giao / đại diện KH nhận: người thực tế ký nhận có thể khác người liên hệ trên đơn
         const creatorSign = "";
         const dispatcherSign = "";
-        const customerSign = escHtml(slip.receiverName || slip.customerContact || slip.customerName || "");
+        const customerSign = "";
 
         const htmlDoc = `<!DOCTYPE html>
 <html lang="vi">
@@ -5085,7 +5085,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
         const totalMoney = (slip.items || []).reduce((s: number, it: any) => s + Math.round(slipLinePrice(it) * (Number(it.quantity) || 0)), 0);
         const receiverLine = `${escHtml(slip.receiverName || slip.customerContact || slip.customerPhone || "Theo hợp đồng")}${(slip.receiverPhone || (slip.receiverName && slip.customerPhone)) ? ` • SĐT: ${escHtml(slip.receiverPhone || slip.customerPhone)}` : ""}`;
-        const customerSign = escHtml(slip.receiverName || slip.customerContact || slip.customerName || "");
+        const customerSign = "&nbsp;";
         const salesRepInfo = getSlipSalesRep(slip);
         const repLine = salesRepInfo.name
             ? `<b>NVKD phụ trách:</b> ${escHtml(salesRepInfo.name)}${salesRepInfo.phone ? ` • SĐT: ${escHtml(salesRepInfo.phone)}` : ""}`
@@ -38184,7 +38184,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     <div className="font-bold uppercase text-slate-900">ĐẠI DIỆN KHÁCH HÀNG NHẬN</div>
                                     <div className="text-[10px] text-slate-500">(Ký xác nhận đủ hàng, nguyên tem)</div>
                                     <div className="h-16"></div>
-                                    <div className="font-bold text-slate-700">{selectedViewDeliverySlip.receiverName || selectedViewDeliverySlip.customerContact || selectedViewDeliverySlip.customerName}</div>
+                                    <div className="font-bold text-slate-700">&nbsp;</div>
                                 </div>
                             </div>
                         </div>
