@@ -233,6 +233,31 @@ async function runIntegrityMigrations() {
         END $$;
       `)
     );
+    await step("widen_inventory_product_text_columns", () =>
+      client.query(`
+        DO $$
+        DECLARE col record;
+        BEGIN
+          FOR col IN
+            SELECT table_name, column_name FROM information_schema.columns
+             WHERE table_schema = 'public'
+               AND (
+                 (table_name = 'products' AND column_name IN ('name', 'specification', 'manufacturer', 'origin', 'storage_condition', 'category', 'unit'))
+                 OR (table_name = 'inventory_items' AND column_name IN ('product_name', 'lot_number', 'warehouse_location', 'shelf_position'))
+                 OR (table_name = 'inventory_lots' AND column_name IN ('lot_number', 'warehouse_location'))
+                 OR (table_name = 'inventory_transactions' AND column_name IN ('reference_code', 'performed_by', 'warehouse_name'))
+                 OR (table_name = 'supplier_products' AND column_name IN ('product_name', 'specification'))
+                 OR (table_name = 'product_components' AND column_name IN ('component_name', 'specification'))
+                 OR (table_name = 'inventory_reservations' AND column_name IN ('product_name', 'customer_name', 'lot_number'))
+                 OR (table_name = 'lot_recalls' AND column_name IN ('product_name', 'lot_number'))
+               )
+               AND data_type = 'character varying'
+          LOOP
+            EXECUTE format('ALTER TABLE %I ALTER COLUMN %I TYPE TEXT', col.table_name, col.column_name);
+          END LOOP;
+        END $$;
+      `)
+    );
     await step("widen_code_columns", () =>
       client.query(`
         DO $$
