@@ -6014,12 +6014,13 @@ export const UnifiedWorkspace: React.FC = () => {
       setActiveSubTab("proposals");
       const metaPropId = String(notif?.metadata?.proposalId || notif?.metadata?.code || "").trim();
       const targetPropId = String(metaPropId || extractedCode || rawId || rawCode || "").trim();
+      const openToken = targetPropId ? `${targetPropId}|${Date.now()}` : "";
       setProposals((prev) => {
         const rec = reconcileProposalsWithNotifications(prev, rawPayload);
         return rec.added ? rec.list : prev;
       });
-      if (targetPropId) {
-        setExternalOpenProposalId(`${targetPropId}|${Date.now()}`);
+      if (openToken) {
+        setExternalOpenProposalId(openToken);
       }
       fetch("/api/storage?key=workspace_proposals", { headers: { "x-no-cache": "1" } })
         .then((r) => (r.ok ? r.json() : null))
@@ -6030,9 +6031,6 @@ export const UnifiedWorkspace: React.FC = () => {
           try {
             localStorage.setItem("workspace_proposals", JSON.stringify(rec.list));
           } catch {}
-          if (targetPropId) {
-            setExternalOpenProposalId(`${targetPropId}|${Date.now()}`);
-          }
         })
         .catch(() => {});
       if (typeof window !== "undefined") {
@@ -12312,6 +12310,10 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               setProposalLeaveCreateTrigger(0);
               setProposalLeaveTabTrigger(0);
               setProposalTemplateTrigger(0);
+              setExternalOpenProposalId(null);
+              if (typeof window !== "undefined") {
+                localStorage.removeItem("workspace_open_task_detail");
+              }
               setActiveSubTab("proposals");
             }}
             className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold transition-all shrink-0 cursor-pointer border ${
@@ -13219,6 +13221,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             setProposalLeaveCreateTrigger(0);
             setProposalLeaveTabTrigger(0);
             setProposalTemplateTrigger(0);
+            setExternalOpenProposalId(null);
           }}
         />
       )}

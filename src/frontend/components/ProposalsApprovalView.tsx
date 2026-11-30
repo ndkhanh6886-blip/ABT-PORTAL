@@ -2615,6 +2615,7 @@ export function ProposalsApprovalView({
   // Respond to external triggers from UnifiedWorkspace Action Bar & Deep-link Notifications
   const handledCreateTriggerRef = useRef<number>(0);
   const handledLeaveCreateTriggerRef = useRef<number>(0);
+  const handledOpenProposalIdRef = useRef<string>("");
 
   useEffect(() => {
     if (externalCreateTrigger && externalCreateTrigger > 0 && externalCreateTrigger !== handledCreateTriggerRef.current) {
@@ -2651,13 +2652,24 @@ export function ProposalsApprovalView({
   }, [externalTemplateTrigger]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (externalOpenProposalId && proposals.length > 0) {
+    if (!externalOpenProposalId) {
+      return;
+    }
+    if (externalOpenProposalId === handledOpenProposalIdRef.current) {
+      onConsumeTriggers?.();
+      return;
+    }
+    if (proposals.length > 0) {
       const target = String(externalOpenProposalId).split("|")[0].trim().toUpperCase();
-      if (!target) return;
+      if (!target) {
+        onConsumeTriggers?.();
+        return;
+      }
       const matched = proposals.find(
         (p) => String(p.id).toUpperCase() === target || String(p.proposalCode || "").toUpperCase() === target
       );
       if (matched) {
+        handledOpenProposalIdRef.current = externalOpenProposalId;
         const tmpl = templates.find((t) => t.id === matched.templateId);
         if (
           canUserOpenProposalDetail(
@@ -2690,6 +2702,8 @@ export function ProposalsApprovalView({
         if (subView === "templates") {
           setSubView(isLeave ? "leave_tracker" : "all");
         }
+        // Xóa ngay externalOpenProposalId sau khi đã mở phiếu 1 lần để các lần bấm tab "Đề Xuất & Phê Duyệt" sau không bao giờ bị tự bật lại phiếu cũ!
+        onConsumeTriggers?.();
       }
     }
   }, [externalOpenProposalId, proposals]); // eslint-disable-line react-hooks/exhaustive-deps
