@@ -10,6 +10,7 @@ import { createStockDocument, stockDocumentMachine } from "../inv/documents";
 import { createLot, lotMachine } from "../inv/lots";
 import { readAttachment, saveAttachment } from "../core/files";
 import { getItem } from "../master/service";
+import { ensureOutsourceBomItemsSynced } from "./models";
 import "./permissions";
 
 export type SubcontractOrderStatus = "DRAFT" | "ISSUED" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CLOSED" | "CANCELLED";
@@ -356,6 +357,7 @@ export async function deleteSubcontractVendor(tx: Tx, actor: AuthzActor, input: 
 
 export async function listSubcontractParts(tx: Tx, actor: AuthzActor) {
   await authorizeAnywhere(tx, actor, "device.view");
+  await ensureOutsourceBomItemsSynced(tx);
   return (
     await tx.query(
       `SELECT sp.*, it.code AS item_code, it.name AS item_name, it.base_uom,

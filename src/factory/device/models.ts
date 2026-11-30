@@ -723,6 +723,20 @@ async function syncBomJsonToRevisionLines(
 
   await tx.query("DELETE FROM device.model_bom_line WHERE revision_id = $1", [revisionId]);
 
+  let effectiveOrgUnitId = orgUnitId;
+  if (!effectiveOrgUnitId) {
+    effectiveOrgUnitId = (
+      await tx.query(
+        `SELECT dm.org_unit_id
+           FROM device.model_revision mr
+           JOIN device.device_model dm ON dm.id = mr.model_id
+          WHERE mr.id = $1
+          LIMIT 1`,
+        [revisionId]
+      )
+    ).rows[0]?.org_unit_id;
+  }
+
   let defaultSubVendorId: string | null = null;
   let lineNo = 1;
   for (const rawLine of bomItems) {
@@ -746,7 +760,7 @@ async function syncBomJsonToRevisionLines(
     if (!itemId) {
       const found = (
         await tx.query(
-          "SELECT id, base_uom FROM master.item WHERE upper(code) = upper($1) OR upper(kd_item_code) = upper($1) ORDER BY (upper(code) = upper($1)) DESC LIMIT 1",
+          "SELECT id, base_uom, item_type, name FROM master.item WHERE upper(code) = upper($1) OR upper(kd_item_code) = upper($1) ORDER BY (upper(code) = upper($1)) DESC LIMIT 1",
           [partCode]
         )
       ).rows[0];
@@ -754,6 +768,9 @@ async function syncBomJsonToRevisionLines(
         itemId = found.id;
         if (found.base_uom) {
           baseUom = found.base_uom;
+        }
+        if (partName && partName !== partCode && found.item_type !== "DEVICE" && found.name !== partName) {
+          await tx.query("UPDATE master.item SET name = $2, status = 'ACTIVE' WHERE id = $1", [found.id, partName]);
         }
       } else {
         const metaJson = JSON.stringify({
@@ -846,35 +863,52 @@ async function syncBomJsonToRevisionLines(
 
     // If this BOM line is marked for external subcontracting (OUTSOURCE / SUBCONTRACT),
     // automatically ensure an active device.subcontract_part record exists so it appears in Gia công ngoài & PO Subcontract orders.
-    if (sourceType === "SUBCONTRACT" && itemId && orgUnitId) {
+    if (sourceType === "SUBCONTRACT" && itemId && effectiveOrgUnitId) {
       await tx.query("SAVEPOINT sp_auto_subcontract_part");
       try {
         const existingPart = (
           await tx.query("SELECT id FROM device.subcontract_part WHERE item_id = $1 AND status = 'ACTIVE' LIMIT 1", [itemId])
         ).rows[0];
         if (!existingPart) {
-          if (!defaultSubVendorId) {
-            const v = (
+          let targetVendorId: string | null = null;
+          if (preferredVendor) {
+            const matchedPref = (
               await tx.query(
-                "SELECT id FROM master.partner WHERE is_subcontractor = true AND status = 'ACTIVE' ORDER BY (code = 'NCC-CNC-01') DESC, created_at ASC LIMIT 1"
+                `SELECT id FROM master.partner
+                  WHERE is_subcontractor = true AND status = 'ACTIVE'
+                    AND (upper(code) = upper($1) OR upper(name) = upper($1) OR name ILIKE '%' || $1 || '%')
+                  ORDER BY (upper(code) = upper($1)) DESC, (upper(name) = upper($1)) DESC
+                  LIMIT 1`,
+                [preferredVendor]
               )
             ).rows[0];
-            if (v) {
-              defaultSubVendorId = v.id;
-            } else {
-              const createdVendor = (
+            if (matchedPref) targetVendorId = matchedPref.id;
+          }
+          if (!targetVendorId) {
+            if (!defaultSubVendorId) {
+              const v = (
                 await tx.query(
-                  `INSERT INTO master.partner (code, name, is_supplier, is_subcontractor, status, created_by, updated_by)
-                   VALUES ('NCC-CNC-01', 'Công ty Cơ khí Chính xác & Gia công CNC', true, true, 'ACTIVE', $1, $1)
-                   ON CONFLICT (code) DO UPDATE SET is_subcontractor = true, status = 'ACTIVE'
-                   RETURNING id`,
-                  [actorUserId ?? null]
+                  "SELECT id FROM master.partner WHERE is_subcontractor = true AND status = 'ACTIVE' ORDER BY (code = 'NCC-CNC-01') DESC, created_at ASC LIMIT 1"
                 )
               ).rows[0];
-              defaultSubVendorId = createdVendor?.id ?? null;
+              if (v) {
+                defaultSubVendorId = v.id;
+              } else {
+                const createdVendor = (
+                  await tx.query(
+                    `INSERT INTO master.partner (code, name, is_supplier, is_subcontractor, status, created_by, updated_by)
+                     VALUES ('NCC-CNC-01', 'Công ty Cơ khí Chính xác & Gia công CNC', true, true, 'ACTIVE', $1, $1)
+                     ON CONFLICT (code) DO UPDATE SET is_subcontractor = true, status = 'ACTIVE'
+                     RETURNING id`,
+                    [actorUserId ?? null]
+                  )
+                ).rows[0];
+                defaultSubVendorId = createdVendor?.id ?? null;
+              }
             }
+            targetVendorId = defaultSubVendorId;
           }
-          if (defaultSubVendorId) {
+          if (targetVendorId) {
             const subPartCode = `GC-${partCode}`.slice(0, 40);
             await tx.query(
               `INSERT INTO device.subcontract_part (
@@ -888,14 +922,15 @@ async function syncBomJsonToRevisionLines(
                )
                ON CONFLICT (code) DO UPDATE
                  SET item_id = EXCLUDED.item_id,
+                     name = EXCLUDED.name,
                      drawing_ref = COALESCE(EXCLUDED.drawing_ref, device.subcontract_part.drawing_ref),
                      status = 'ACTIVE'`,
               [
                 subPartCode,
                 partName,
-                orgUnitId,
+                effectiveOrgUnitId,
                 itemId,
-                defaultSubVendorId,
+                targetVendorId,
                 drawingCode || `DWG-${partCode}`,
                 actorUserId ?? null,
               ]
@@ -907,6 +942,181 @@ async function syncBomJsonToRevisionLines(
         await tx.query("ROLLBACK TO SAVEPOINT sp_auto_subcontract_part");
       }
     }
+  }
+}
+
+/**
+ * Ensures every BOM component marked as OUTSOURCE / SUBCONTRACT across all device models
+ * (both in device.device_model.bom_json and device.model_bom_line) has a corresponding
+ * master.item record and at least one active device.subcontract_part record.
+ */
+export async function ensureOutsourceBomItemsSynced(tx: Tx) {
+  await ensureDeviceBomSchemaColumns(tx);
+  await tx.query("SAVEPOINT sp_sync_all_outsource_bom");
+  try {
+    const modelsWithBom = (
+      await tx.query(
+        `SELECT id, code, name, org_unit_id, current_revision_id, bom_json
+           FROM device.device_model
+          WHERE status <> 'DISCONTINUED'
+            AND jsonb_typeof(bom_json) = 'array'
+            AND jsonb_array_length(bom_json) > 0`
+      )
+    ).rows;
+
+    let fallbackVendorId: string | null = (
+      await tx.query(
+        "SELECT id FROM master.partner WHERE is_subcontractor = true AND status = 'ACTIVE' ORDER BY (code = 'NCC-CNC-01') DESC, created_at ASC LIMIT 1"
+      )
+    ).rows[0]?.id ?? null;
+
+    for (const m of modelsWithBom) {
+      const bomArr = Array.isArray(m.bom_json) ? m.bom_json : [];
+      const hasOutsource = bomArr.some((b: any) => {
+        const st = String(b?.sourceType ?? b?.source_type ?? "").toUpperCase();
+        return st === "OUTSOURCE" || st === "SUBCONTRACT";
+      });
+      if (!hasOutsource) continue;
+
+      for (let idx = 0; idx < bomArr.length; idx++) {
+        const line = bomArr[idx] || {};
+        const st = String(line.sourceType ?? line.source_type ?? "").toUpperCase();
+        if (st !== "OUTSOURCE" && st !== "SUBCONTRACT") continue;
+
+        const rawCode = String(line.partCode ?? line.item_code ?? `${m.code}-GC-${idx + 1}`).trim();
+        const partCode = (rawCode || `${m.code}-GC-${idx + 1}`).toUpperCase().slice(0, 60);
+        const partName = String(line.partName ?? line.item_name ?? `Bộ gia công chi tiết ${partCode}`).trim().slice(0, 250) || partCode;
+        let baseUom = mapUnitToBaseUom(String(line.unit ?? line.display_uom ?? line.uom ?? "Bộ"));
+
+        await tx.query(
+          `INSERT INTO master.uom (code, name, dimension, status)
+           VALUES ($1, $1, 'COUNT', 'ACTIVE')
+           ON CONFLICT (code) DO UPDATE SET status = 'ACTIVE'`,
+          [baseUom]
+        );
+
+        let itemId: string | undefined;
+        const found = (
+          await tx.query(
+            "SELECT id, base_uom, item_type, name FROM master.item WHERE upper(code) = upper($1) OR upper(kd_item_code) = upper($1) ORDER BY (upper(code) = upper($1)) DESC LIMIT 1",
+            [partCode]
+          )
+        ).rows[0];
+
+        if (found) {
+          itemId = found.id;
+          if (found.base_uom) baseUom = found.base_uom;
+          if (partName && partName !== partCode && found.item_type !== "DEVICE" && found.name !== partName) {
+            await tx.query("UPDATE master.item SET name = $2, status = 'ACTIVE' WHERE id = $1", [found.id, partName]);
+          }
+        } else {
+          const metaJson = JSON.stringify({
+            legacyTechPart: true,
+            category: line.category || "Cơ khí & Vỏ máy",
+            displayUnit: line.unit || "Bộ",
+            unitCost: Number(line.unitCost) || 0,
+            location: "Kho Kỹ thuật",
+          });
+          const created = (
+            await tx.query(
+              `INSERT INTO master.item (code, name, item_type, base_uom, tracking, storage_condition, min_stock, reorder_qty, receipt_qc_required, is_purchasable, is_saleable, is_manufacturable, notes, status)
+               VALUES ($1, $2, 'COMPONENT', $3, 'LOT', 'RT', 5, 10, true, true, false, false, $4, 'ACTIVE')
+               ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, status = 'ACTIVE'
+               RETURNING id, base_uom`,
+              [partCode, partName, baseUom, metaJson]
+            )
+          ).rows[0];
+          itemId = created?.id;
+        }
+
+        if (!itemId) continue;
+
+        // Also ensure current_revision_id has this item marked SUBCONTRACT in device.model_bom_line
+        if (m.current_revision_id) {
+          await tx.query(
+            `UPDATE device.model_bom_line
+                SET source_type = 'SUBCONTRACT'
+              WHERE revision_id = $1 AND component_item_id = $2 AND source_type <> 'SUBCONTRACT'`,
+            [m.current_revision_id, itemId]
+          );
+        }
+
+        // Ensure at least one active device.subcontract_part exists for this item
+        const existingPart = (
+          await tx.query("SELECT id FROM device.subcontract_part WHERE item_id = $1 AND status = 'ACTIVE' LIMIT 1", [itemId])
+        ).rows[0];
+        if (!existingPart && m.org_unit_id) {
+          if (!fallbackVendorId) {
+            const createdVendor = (
+              await tx.query(
+                `INSERT INTO master.partner (code, name, is_supplier, is_subcontractor, status)
+                 VALUES ('NCC-CNC-01', 'Công ty Cơ khí Chính xác & Gia công CNC', true, true, 'ACTIVE')
+                 ON CONFLICT (code) DO UPDATE SET is_subcontractor = true, status = 'ACTIVE'
+                 RETURNING id`
+              )
+            ).rows[0];
+            fallbackVendorId = createdVendor?.id ?? null;
+          }
+          if (fallbackVendorId) {
+            const subPartCode = `GC-${partCode}`.slice(0, 40);
+            const drawingCode = String(line.drawingFile ?? line.drawing_code ?? "").trim().slice(0, 120) || `DWG-${partCode}`;
+            await tx.query(
+              `INSERT INTO device.subcontract_part (
+                 code, name, org_unit_id, item_id, vendor_id,
+                 material, process_type, tolerance_standard, drawing_ref, status
+               ) VALUES (
+                 $1, $2, $3, $4, $5,
+                 'Theo bản vẽ kỹ thuật DMR', 'CNC', 'ISO 2768-mK', $6, 'ACTIVE'
+               )
+               ON CONFLICT (code) DO UPDATE
+                 SET item_id = EXCLUDED.item_id,
+                     name = EXCLUDED.name,
+                     status = 'ACTIVE'`,
+              [subPartCode, partName, m.org_unit_id, itemId, fallbackVendorId, drawingCode]
+            );
+          }
+        }
+      }
+    }
+
+    // Also check any device.model_bom_line with source_type = 'SUBCONTRACT' that doesn't yet have a subcontract_part
+    const unlinkedSubLines = (
+      await tx.query(
+        `SELECT DISTINCT mbl.component_item_id AS item_id, i.code AS item_code, i.name AS item_name,
+                dm.org_unit_id, mbl.drawing_code
+           FROM device.model_bom_line mbl
+           JOIN device.model_revision mr ON mr.id = mbl.revision_id
+           JOIN device.device_model dm ON dm.id = mr.model_id
+           JOIN master.item i ON i.id = mbl.component_item_id
+          WHERE mbl.source_type = 'SUBCONTRACT'
+            AND NOT EXISTS (
+              SELECT 1 FROM device.subcontract_part sp
+               WHERE sp.item_id = mbl.component_item_id AND sp.status = 'ACTIVE'
+            )`
+      )
+    ).rows;
+
+    for (const ul of unlinkedSubLines) {
+      if (!ul.org_unit_id || !fallbackVendorId) continue;
+      const subPartCode = `GC-${ul.item_code}`.slice(0, 40);
+      await tx.query(
+        `INSERT INTO device.subcontract_part (
+           code, name, org_unit_id, item_id, vendor_id,
+           material, process_type, tolerance_standard, drawing_ref, status
+         ) VALUES (
+           $1, $2, $3, $4, $5,
+           'Theo bản vẽ kỹ thuật DMR', 'CNC', 'ISO 2768-mK', $6, 'ACTIVE'
+         )
+         ON CONFLICT (code) DO UPDATE
+           SET item_id = EXCLUDED.item_id,
+               status = 'ACTIVE'`,
+        [subPartCode, ul.item_name || `Bộ gia công chi tiết ${ul.item_code}`, ul.org_unit_id, ul.item_id, fallbackVendorId, ul.drawing_code || `DWG-${ul.item_code}`]
+      );
+    }
+
+    await tx.query("RELEASE SAVEPOINT sp_sync_all_outsource_bom");
+  } catch {
+    await tx.query("ROLLBACK TO SAVEPOINT sp_sync_all_outsource_bom").catch(() => {});
   }
 }
 

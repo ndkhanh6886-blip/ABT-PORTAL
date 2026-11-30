@@ -215,6 +215,39 @@ export function SubcontractView() {
 
   const d = orderDetail.data;
 
+  const selectableBomItems = React.useMemo(() => {
+    const map = new Map<string, { id: string; code: string; name: string; isPriority?: boolean }>();
+    for (const p of sub.data?.parts ?? []) {
+      if (p.item_id && !map.has(p.item_id)) {
+        map.set(p.item_id, {
+          id: p.item_id,
+          code: p.item_code,
+          name: p.name || p.item_name || p.item_code,
+          isPriority: true,
+        });
+      }
+    }
+    for (const it of (opts.data?.items ?? []) as any[]) {
+      if (!it?.id) continue;
+      const isPrio = Boolean(it.is_subcontract_item || it.is_bom_subcontract || it.is_in_device_bom);
+      const existing = map.get(it.id);
+      if (existing) {
+        if (!existing.name && it.name) existing.name = it.name;
+      } else {
+        map.set(it.id, {
+          id: it.id,
+          code: it.code,
+          name: it.name || it.code,
+          isPriority: isPrio,
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => {
+      if (Boolean(a.isPriority) !== Boolean(b.isPriority)) return a.isPriority ? -1 : 1;
+      return String(a.code || "").localeCompare(String(b.code || ""));
+    });
+  }, [sub.data?.parts, opts.data?.items]);
+
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
@@ -610,7 +643,7 @@ export function SubcontractView() {
                   setEditingPartId(null);
                   setPartForm({
                     name: "",
-                    item_id: opts.data?.items[0]?.id ?? "",
+                    item_id: selectableBomItems[0]?.id ?? opts.data?.items[0]?.id ?? "",
                     vendor_id: opts.data?.vendors[0]?.id ?? "",
                     material: "Nhôm hợp kim 6061-T6",
                     process_type: "CNC",
@@ -745,8 +778,24 @@ export function SubcontractView() {
                   <input
                     className={inputClass}
                     value={partForm.name}
-                    onChange={(e) => setPartForm({ ...partForm, name: e.target.value })}
-                    placeholder="VD: Khối nhôm tản nhiệt Peltier 48 giếng"
+                    onChange={(e) => {
+                      const nextName = e.target.value;
+                      const norm = nextName.trim().toLowerCase();
+                      const autoMatch = norm.length >= 2
+                        ? selectableBomItems.find(
+                            (it) =>
+                              it.name.toLowerCase() === norm ||
+                              it.code.toLowerCase() === norm ||
+                              (norm.includes(it.code.toLowerCase()) && it.code.length >= 3)
+                          )
+                        : undefined;
+                      setPartForm({
+                        ...partForm,
+                        name: nextName,
+                        item_id: autoMatch ? autoMatch.id : partForm.item_id,
+                      });
+                    }}
+                    placeholder="VD: Bộ gia công chi tiết WD8"
                   />
                 </Field>
                 <Field label="Công nghệ gia công">
@@ -768,7 +817,7 @@ export function SubcontractView() {
                     value={partForm.item_id}
                     onChange={(e) => {
                       const nextItemId = e.target.value;
-                      const matchedItem = (opts.data?.items ?? []).find((it) => it.id === nextItemId);
+                      const matchedItem = selectableBomItems.find((it) => it.id === nextItemId);
                       setPartForm({
                         ...partForm,
                         item_id: nextItemId,
@@ -777,7 +826,7 @@ export function SubcontractView() {
                     }}
                   >
                     <option value="">-- Chọn vật tư --</option>
-                    {(opts.data?.items ?? []).map((it) => (
+                    {selectableBomItems.map((it) => (
                       <option key={it.id} value={it.id}>
                         {it.code} — {it.name}
                       </option>
@@ -856,6 +905,25 @@ export function SubcontractView() {
                   <td className="py-2 pr-3">{p.tolerance_standard}</td>
                   <td className="py-2 pr-3 whitespace-nowrap">
                     <div className="inline-flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        className="text-emerald-700 dark:text-emerald-400 font-bold"
+                        onClick={() => {
+                          const otherVendor = (opts.data?.vendors ?? []).find((v) => v.id !== p.vendor_id);
+                          setEditingPartId(null);
+                          setPartForm({
+                            name: p.name,
+                            item_id: p.item_id,
+                            vendor_id: otherVendor?.id ?? p.vendor_id,
+                            material: p.material,
+                            process_type: p.process_type,
+                            tolerance_standard: p.tolerance_standard,
+                          });
+                          setShowPartForm(true);
+                        }}
+                      >
+                        + Thêm ĐV khác
+                      </Button>
                       <Button
                         variant="ghost"
                         onClick={() => {
