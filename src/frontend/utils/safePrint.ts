@@ -110,3 +110,172 @@ export function writeSafePrintDocument(
   });
   win.focus();
 }
+
+const escAttr = (s: string) =>
+  String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+/**
+ * In một vùng DOM cụ thể (ví dụ: nội dung Biên bản, Hợp đồng, Bảng kê trong Modal)
+ * ra cửa sổ A4 độc lập thay vì gọi `window.print()` trên trang chính (tránh lỗi in ra 3–8 trang giao diện nền).
+ */
+export function printDomElementA4(
+  elementOrId: HTMLElement | string | null,
+  title = "In chứng từ A4",
+  orientation: "portrait" | "landscape" = "portrait"
+) {
+  if (typeof window === "undefined") return;
+  const el =
+    typeof elementOrId === "string" ? document.getElementById(elementOrId) : elementOrId;
+  if (!el) return;
+
+  const win = window.open("", "_blank", "width=960,height=860");
+  if (!win) {
+    window.alert("Trình duyệt đang chặn cửa sổ bật lên (Pop-up). Vui lòng cho phép Pop-up để in chứng từ.");
+    return;
+  }
+
+  // Clone style sheets from main document so Tailwind utility classes render identically on white paper
+  const styleLinks = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+    .map((node) => node.outerHTML)
+    .join("\n");
+
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${escAttr(title)}</title>
+  ${styleLinks}
+  <style>
+    @page { size: A4 ${orientation}; margin: 10mm 12mm; }
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      height: auto !important;
+      min-height: 0 !important;
+      background: #ffffff !important;
+      color: #0f172a !important;
+      overflow: visible !important;
+    }
+    .print-sheet-wrapper {
+      max-width: 100% !important;
+      margin: 0 auto !important;
+      padding: 8px !important;
+      background: #ffffff !important;
+      color: #0f172a !important;
+      box-shadow: none !important;
+    }
+    .no-print { display: none !important; }
+  </style>
+</head>
+<body class="bg-white text-slate-900">
+  <div class="print-sheet-wrapper">${el.innerHTML}</div>
+</body>
+</html>`;
+
+  writeSafePrintDocument(win, html, { title, orientation, autoPrint: true });
+}
+
+/**
+ * In đúng 1 chứng từ / tệp đính kèm đang mở trong trình xem (PDF, Ảnh chụp chứng từ, Word, Excel, Text)
+ * mà KHÔNG BAO GIỜ gọi `window.print()` trên trang nền (tránh lỗi in ra 3–8 trang danh sách phía sau modal).
+ */
+export function printAttachmentFromViewer(opts: {
+  url: string;
+  viewerUrl?: string;
+  name?: string;
+  isPdf?: boolean;
+  isImg?: boolean;
+  pdfIframeId?: string;
+  fallbackContainerId?: string;
+}) {
+  if (typeof window === "undefined") return;
+  const name = opts.name || "Chứng từ đính kèm";
+  const url = opts.viewerUrl || opts.url || "";
+
+  // 1. Nếu là file PDF: gọi trực tiếp lệnh in của khung PDF iframe (chỉ in đúng các trang của file PDF)
+  if (opts.isPdf) {
+    const iframe =
+      (opts.pdfIframeId ? (document.getElementById(opts.pdfIframeId) as HTMLIFrameElement | null) : null) ||
+      (document.querySelector('iframe[data-pdf-viewer="true"]') as HTMLIFrameElement | null);
+    if (iframe && iframe.contentWindow) {
+      try {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+        return;
+      } catch {
+        // Fallback mở tab PDF riêng để in
+      }
+    }
+    const pdfWin = window.open(url, "_blank");
+    if (!pdfWin) {
+      window.alert("Trình duyệt đang chặn cửa sổ bật lên (Pop-up). Vui lòng cho phép Pop-up để in PDF.");
+    }
+    return;
+  }
+
+  // 2. Nếu là Ảnh chụp chứng từ / hóa đơn: mở cửa sổ in A4 vừa khít 1 trang giấy duy nhất
+  if (opts.isImg) {
+    const win = window.open("", "_blank", "width=950,height=850");
+    if (!win) {
+      window.alert("Trình duyệt đang chặn cửa sổ bật lên (Pop-up). Vui lòng cho phép Pop-up để in ảnh chứng từ.");
+      return;
+    }
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${escAttr(name)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      text-align: center;
+      height: auto !important;
+    }
+    .img-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      page-break-inside: avoid;
+    }
+    img {
+      max-width: 100%;
+      max-height: 272mm;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="img-wrap">
+    <img src="${escAttr(opts.url)}" alt="${escAttr(name)}" />
+  </div>
+</body>
+</html>`;
+    writeSafePrintDocument(win, html, { title: name, orientation: "portrait", autoPrint: true });
+    return;
+  }
+
+  // 3. Nếu là tài liệu Word (.docx/.doc), Excel (.xlsx/.csv), Text đang hiển thị qua DirectFileViewer
+  if (opts.fallbackContainerId) {
+    const el = document.getElementById(opts.fallbackContainerId);
+    if (el) {
+      printDomElementA4(el, name, "portrait");
+      return;
+    }
+  }
+  const viewerEl = document.querySelector('[data-direct-file-printable="true"]') as HTMLElement | null;
+  if (viewerEl) {
+    printDomElementA4(viewerEl, name, "portrait");
+  }
+}

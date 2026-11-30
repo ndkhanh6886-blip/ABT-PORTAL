@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import * as XLSX from "xlsx";
-import { Download, Eye, FileSpreadsheet, FileText, Loader2 } from "lucide-react";
+import { Download, Eye, FileSpreadsheet, FileText, Loader2, Printer } from "lucide-react";
+import { printAttachmentFromViewer } from "@/frontend/utils/safePrint";
 
 export interface DirectFileViewerProps {
   url: string;
@@ -398,10 +399,24 @@ export const DirectFileViewer: React.FC<DirectFileViewerProps> = ({
             <span>{name}</span>
             {sizeLabel ? <span className="text-slate-400 font-normal">({sizeLabel})</span> : null}
           </span>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <span className="text-emerald-400 font-semibold">
               ✓ Đang đọc trực tiếp qua Web PDF Engine
             </span>
+            <button
+              type="button"
+              onClick={() =>
+                printAttachmentFromViewer({
+                  url,
+                  viewerUrl: srcUrl,
+                  name,
+                  isPdf: true,
+                })
+              }
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" /> In PDF
+            </button>
             <a
               href={url}
               download={name}
@@ -413,6 +428,7 @@ export const DirectFileViewer: React.FC<DirectFileViewerProps> = ({
         </div>
         <iframe
           src={srcUrl}
+          data-pdf-viewer="true"
           className="w-full h-[70vh] rounded-xl border border-slate-700 bg-white shadow-xl"
           title={name}
         />
@@ -429,13 +445,28 @@ export const DirectFileViewer: React.FC<DirectFileViewerProps> = ({
             <span className="font-bold text-white">{name}</span>{" "}
             {sizeLabel ? <span className="text-slate-400">({sizeLabel})</span> : null}
           </div>
-          <a
-            href={url}
-            download={name}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
-          >
-            <Download className="w-3.5 h-3.5" /> Tải ảnh về
-          </a>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                printAttachmentFromViewer({
+                  url,
+                  name,
+                  isImg: true,
+                })
+              }
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" /> In ảnh A4
+            </button>
+            <a
+              href={url}
+              download={name}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
+            >
+              <Download className="w-3.5 h-3.5" /> Tải ảnh về
+            </a>
+          </div>
         </div>
         <div className="p-4 bg-white/5 rounded-2xl flex items-center justify-center overflow-auto">
           <img
@@ -488,7 +519,10 @@ export const DirectFileViewer: React.FC<DirectFileViewerProps> = ({
             style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center" }}
             className="transition-transform duration-200"
           >
-            <div className="max-w-4xl mx-auto bg-white text-slate-900 p-8 sm:p-14 rounded-2xl shadow-2xl border border-slate-200 space-y-3.5 font-sans select-text">
+            <div
+              data-direct-file-printable="true"
+              className="max-w-4xl mx-auto bg-white text-slate-900 p-8 sm:p-14 rounded-2xl shadow-2xl border border-slate-200 space-y-3.5 font-sans select-text"
+            >
               {docxBlocks.map((b, i) => {
                 if (b.kind === "heading") {
                   const alignCls =
@@ -597,7 +631,10 @@ export const DirectFileViewer: React.FC<DirectFileViewerProps> = ({
           </div>
         </div>
 
-        <div className="overflow-auto max-h-[68vh] bg-white text-slate-900 rounded-2xl border border-slate-300 shadow-xl">
+        <div
+          data-direct-file-printable="true"
+          className="overflow-auto max-h-[68vh] bg-white text-slate-900 rounded-2xl border border-slate-300 shadow-xl"
+        >
           {currentSheet.rows.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">Sheet này không có dữ liệu.</div>
           ) : (

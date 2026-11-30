@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback, useDeferredValue } from "react";
 import { sanitizeProposalList } from "@/frontend/utils/recoveredProposals";
+import { printAttachmentFromViewer } from "@/frontend/utils/safePrint";
 import { BufferedField, FastInput, FastTextarea } from "./BufferedField";
 import {
   WORKSPACE_BLOCKS,
@@ -27323,9 +27324,19 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
 
                   <button
                     type="button"
-                    onClick={() => window.print()}
+                    onClick={() =>
+                      printAttachmentFromViewer({
+                        url: activeUrl,
+                        viewerUrl,
+                        name: activeName,
+                        isPdf: Boolean(isPdf),
+                        isImg: Boolean(isImg),
+                        pdfIframeId: "workspace-preview-pdf-iframe",
+                        fallbackContainerId: "workspace-preview-doc-body",
+                      })
+                    }
                     className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs flex items-center gap-1 font-semibold cursor-pointer"
-                    title="In tài liệu"
+                    title="In đúng tài liệu / chứng từ này (A4)"
                   >
                     <Printer className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">In</span>
@@ -27353,9 +27364,14 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               </div>
 
               {/* Viewer Body */}
-              <div className="flex-1 p-2 sm:p-4 overflow-auto flex items-center justify-center bg-slate-950/60 min-h-[55vh]">
+              <div
+                id="workspace-preview-doc-body"
+                className="flex-1 p-2 sm:p-4 overflow-auto flex items-center justify-center bg-slate-950/60 min-h-[55vh]"
+              >
                 {isPdf ? (
                   <iframe
+                    id="workspace-preview-pdf-iframe"
+                    data-pdf-viewer="true"
                     src={viewerUrl}
                     className="w-full h-[76vh] rounded-xl border border-slate-700 bg-white shadow-xl"
                     title={activeName}

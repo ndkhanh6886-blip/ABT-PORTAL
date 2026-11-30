@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { printDomElementA4 } from "@/frontend/utils/safePrint";
 import {
   Wrench,
   ShieldCheck,
@@ -2154,7 +2155,13 @@ export const CustomerEquipmentService: React.FC = () => {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() =>
+                    printDomElementA4(
+                      "fsr-service-report-printable",
+                      `Biên Bản Dịch Vụ Kỹ Thuật (FSR) - ${selectedService.code}`,
+                      "portrait"
+                    )
+                  }
                   className="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-xl text-xs font-bold transition-all cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
@@ -2173,7 +2180,10 @@ export const CustomerEquipmentService: React.FC = () => {
 
             {/* A4 Document Rendering Frame */}
             <div className="max-h-[75vh] overflow-y-auto p-4 bg-slate-950/40 rounded-2xl border border-slate-700/50">
-              <div className="max-w-4xl mx-auto bg-white text-slate-900 p-8 sm:p-12 rounded-2xl shadow-2xl border border-slate-300 space-y-6 font-sans select-text">
+              <div
+                id="fsr-service-report-printable"
+                className="max-w-4xl mx-auto bg-white text-slate-900 p-8 sm:p-12 rounded-2xl shadow-2xl border border-slate-300 space-y-6 font-sans select-text"
+              >
                 {/* Official Letterhead */}
                 <div className="flex items-center justify-between border-b-2 border-slate-800 pb-4">
                   <div className="flex items-center gap-3">

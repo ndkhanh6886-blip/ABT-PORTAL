@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { printDomElementA4 } from "@/frontend/utils/safePrint";
 import {
   Package,
   Plus,
@@ -10921,7 +10922,13 @@ export const WarehouseModule: React.FC = () => {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() =>
+                    printDomElementA4(
+                      "warehouse-handover-printable",
+                      `Biên Bản Bàn Giao ${handoverData.delivery_code || handoverData.order_code || ""}`,
+                      "portrait"
+                    )
+                  }
                   className="px-3.5 py-1.5 rounded-xl font-bold text-xs bg-purple-600 hover:bg-purple-500 text-white flex items-center gap-1.5 shadow-sm cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
@@ -10938,7 +10945,10 @@ export const WarehouseModule: React.FC = () => {
             </div>
 
             {/* Document Body (Printable Paper Look) */}
-            <div className="p-8 sm:p-10 overflow-y-auto space-y-6 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-sans text-xs">
+            <div
+              id="warehouse-handover-printable"
+              className="p-8 sm:p-10 overflow-y-auto space-y-6 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-sans text-xs"
+            >
               {/* Header Letterhead */}
               <div className="text-center space-y-1 pb-4 border-b-2 border-slate-900 dark:border-slate-700">
                 <div className="text-[11px] font-bold uppercase tracking-widest text-slate-600 dark:text-slate-400">
@@ -11102,7 +11112,13 @@ export const WarehouseModule: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() =>
+                    printDomElementA4(
+                      "warehouse-handover-printable",
+                      `Biên Bản Bàn Giao ${handoverData.delivery_code || handoverData.order_code || ""}`,
+                      "portrait"
+                    )
+                  }
                   className="px-5 py-2 rounded-xl font-bold text-xs bg-purple-600 hover:bg-purple-500 text-white flex items-center gap-1.5 shadow-sm cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
@@ -11148,7 +11164,7 @@ export const WarehouseModule: React.FC = () => {
             </div>
 
             {/* Modal Body */}
-            <div className="p-5 overflow-y-auto space-y-4">
+            <div id="warehouse-kit-components-printable" className="p-5 overflow-y-auto space-y-4">
               {/* Main Product Info Cards */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs">
                 <div>
@@ -11324,7 +11340,13 @@ export const WarehouseModule: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() =>
+                    printDomElementA4(
+                      "warehouse-kit-components-printable",
+                      `Bảng Kê Phụ Kiện Lô Hàng - ${selectedKitModalItem.product_code}`,
+                      "portrait"
+                    )
+                  }
                   className="px-5 py-2 rounded-xl font-bold text-xs bg-purple-600 hover:bg-purple-500 text-white flex items-center gap-1.5 shadow-sm cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />

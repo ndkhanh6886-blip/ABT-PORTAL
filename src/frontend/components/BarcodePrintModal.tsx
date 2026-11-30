@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { printDomElementA4 } from "@/frontend/utils/safePrint";
 import {
   Printer,
   X,
@@ -116,7 +117,11 @@ export const BarcodePrintModal: React.FC<BarcodePrintModalProps> = ({
   if (!isOpen || !item) return null;
 
   const handlePrint = () => {
-    window.print();
+    printDomElementA4(
+      "print-label-container",
+      `Tem Nhãn ${item.product_code} - Lô ${item.batch_lot || ""}`,
+      "portrait"
+    );
   };
 
   const handleCopyCode = () => {

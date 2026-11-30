@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, useRef } from "react";
+import { printAttachmentFromViewer, printDomElementA4 } from "@/frontend/utils/safePrint";
 import {
   Scale,
   ShieldCheck,
@@ -6354,9 +6355,45 @@ export const LegalModule: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => window.print()}
+                    onClick={() => {
+                      if (activeDocTab === "standard_contract") {
+                        printDomElementA4(
+                          "legal-standard-contract-paper",
+                          `${docToView.code} - ${docToView.title}`,
+                          "portrait"
+                        );
+                        return;
+                      }
+                      const activeAtt = docToView.attachments?.find((a) => a.id === activeDocTab);
+                      if (activeAtt?.dataUrl) {
+                        const lowerName = (activeAtt.name || "").toLowerCase();
+                        const lowerMime = (activeAtt.type || "").toLowerCase();
+                        const lowerUrl = activeAtt.dataUrl.toLowerCase();
+                        const isPdf =
+                          lowerName.endsWith(".pdf") ||
+                          lowerMime.includes("pdf") ||
+                          lowerUrl.includes("application/pdf");
+                        const isImg =
+                          lowerMime.startsWith("image/") ||
+                          /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(lowerName) ||
+                          lowerUrl.startsWith("data:image/");
+                        printAttachmentFromViewer({
+                          url: activeAtt.dataUrl,
+                          name: activeAtt.name,
+                          isPdf,
+                          isImg,
+                          fallbackContainerId: "legal-attached-doc-paper",
+                        });
+                        return;
+                      }
+                      printDomElementA4(
+                        "legal-attached-doc-paper",
+                        `${docToView.code} - ${activeAtt?.name || docToView.title}`,
+                        "portrait"
+                      );
+                    }}
                     className="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-bold transition-all cursor-pointer"
-                    title="In văn bản trực tiếp"
+                    title="In văn bản / chứng từ trực tiếp (A4)"
                   >
                     <Printer className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">In Văn Bản</span>
@@ -6386,7 +6423,10 @@ export const LegalModule: React.FC = () => {
                     style={{ transform: `scale(${viewerZoom / 100})`, transformOrigin: "top center" }}
                     className="transition-transform duration-200"
                   >
-                    <div className="max-w-4xl mx-auto bg-white text-slate-900 p-8 sm:p-14 rounded-2xl shadow-2xl border border-slate-200 space-y-6 font-sans select-text">
+                    <div
+                      id="legal-standard-contract-paper"
+                      className="max-w-4xl mx-auto bg-white text-slate-900 p-8 sm:p-14 rounded-2xl shadow-2xl border border-slate-200 space-y-6 font-sans select-text"
+                    >
                       {/* Official Vietnamese Header */}
                       <div className="text-center space-y-1">
                         <div className="text-xs sm:text-sm font-bold tracking-wider uppercase text-slate-900">
@@ -6512,7 +6552,10 @@ export const LegalModule: React.FC = () => {
                 </div>
               ) : (
                 /* Attached File View (Direct In-App Preview) */
-                <div className="max-h-[75vh] overflow-y-auto p-4 bg-slate-950/60 rounded-2xl border border-white/5 custom-scrollbar">
+                <div
+                  id="legal-attached-doc-paper"
+                  className="max-h-[75vh] overflow-y-auto p-4 bg-slate-950/60 rounded-2xl border border-white/5 custom-scrollbar"
+                >
                   {(() => {
                     const currentFile = docToView.attachments?.find((a) => a.id === activeDocTab);
                     if (!currentFile) {
