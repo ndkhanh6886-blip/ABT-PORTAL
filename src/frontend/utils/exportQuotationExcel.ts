@@ -218,13 +218,14 @@ export async function exportCustomerQuotationToExcel({
     sheet.columns = [
         { key: "stt", width: 7 },       // A: STT
         { key: "code", width: 17 },     // B: Mã SP
-        { key: "name", width: 44 },     // C: Tên SP / Hàng hóa
-        { key: "mfg", width: 16 },      // D: Hãng SX
-        { key: "spec", width: 18 },     // E: Quy cách
-        { key: "qty", width: 10 },      // F: SL
-        { key: "price", width: 18 },    // G: Đơn giá
-        { key: "total", width: 22 },    // H: Thành tiền
-        { key: "notes", width: 26 },    // I: Ghi chú
+        { key: "name", width: 42 },     // C: Tên SP / Hàng hóa
+        { key: "mfg", width: 15 },      // D: Hãng SX
+        { key: "spec", width: 17 },     // E: Quy cách
+        { key: "unit", width: 11 },     // F: ĐVT
+        { key: "qty", width: 10 },      // G: SL
+        { key: "price", width: 18 },    // H: Đơn giá
+        { key: "total", width: 22 },    // I: Thành tiền
+        { key: "notes", width: 25 },    // J: Ghi chú
     ];
 
     const thinBorder: Partial<ExcelJS.Borders> = {
@@ -298,25 +299,25 @@ export async function exportCustomerQuotationToExcel({
     sheet.getRow(4).height = 18;
 
     // Quote Meta Info (Right side: G1:I4)
-    sheet.mergeCells("G1:I1");
+    sheet.mergeCells("G1:J1");
     const cellG1 = sheet.getCell("G1");
     cellG1.value = `MÃ BÁO GIÁ: ${quote.id || "QUO"}`;
     cellG1.font = { name: "Segoe UI", size: 11, bold: true, color: { argb: "FF1E3A8A" } };
     cellG1.alignment = { vertical: "middle", horizontal: "right" };
 
-    sheet.mergeCells("G2:I2");
+    sheet.mergeCells("G2:J2");
     const cellG2 = sheet.getCell("G2");
     cellG2.value = `Ngày lập: ${quote.date || new Date().toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}`;
     cellG2.font = { name: "Segoe UI", size: 9.5, color: { argb: "FF334155" } };
     cellG2.alignment = { vertical: "middle", horizontal: "right" };
 
-    sheet.mergeCells("G3:I3");
+    sheet.mergeCells("G3:J3");
     const cellG3 = sheet.getCell("G3");
     cellG3.value = `Hiệu lực: ${quote.validityDays ? quote.validityDays + " ngày" : "30 ngày"}`;
     cellG3.font = { name: "Segoe UI", size: 9.5, color: { argb: "FF334155" } };
     cellG3.alignment = { vertical: "middle", horizontal: "right" };
 
-    sheet.mergeCells("G4:I4");
+    sheet.mergeCells("G4:J4");
     const cellG4 = sheet.getCell("G4");
     cellG4.value = `Phụ trách: ${cleanRepName}`;
     cellG4.font = { name: "Segoe UI", size: 9.5, bold: true, color: { argb: "FF0F172A" } };
@@ -324,7 +325,7 @@ export async function exportCustomerQuotationToExcel({
 
     // Divider bar
     sheet.getRow(5).height = 8;
-    for (let c = 1; c <= 9; c++) {
+    for (let c = 1; c <= 10; c++) {
         sheet.getRow(5).getCell(c).border = {
             bottom: { style: "medium", color: { argb: "FF1E3A8A" } }
         };
@@ -333,7 +334,7 @@ export async function exportCustomerQuotationToExcel({
     // ==========================================
     // 2. DOCUMENT TITLE (Row 6)
     // ==========================================
-    sheet.mergeCells("A6:I6");
+    sheet.mergeCells("A6:J6");
     const cellTitle = sheet.getCell("A6");
     cellTitle.value = "BẢNG BÁO GIÁ SẢN PHẨM & DỊCH VỤ";
     cellTitle.font = { name: "Segoe UI", size: 16, bold: true, color: { argb: "FF1E3A8A" } };
@@ -341,7 +342,7 @@ export async function exportCustomerQuotationToExcel({
     sheet.getRow(6).height = 34;
 
     // Subtitle note
-    sheet.mergeCells("A7:I7");
+    sheet.mergeCells("A7:J7");
     const cellSub = sheet.getCell("A7");
     cellSub.value = rawVat > 0
         ? (isItemsPricePreVat
@@ -367,7 +368,7 @@ export async function exportCustomerQuotationToExcel({
     cellCust.font = { name: "Segoe UI", size: 10.5, bold: true, color: { argb: "FF0F172A" } };
     cellCust.alignment = { vertical: "middle", horizontal: "left" };
 
-    sheet.mergeCells("F9:I9");
+    sheet.mergeCells("F9:J9");
     const cellRep = sheet.getCell("F9");
     cellRep.value = `NVKD phụ trách: ${cleanRepName} - ${repPhone}`;
     cellRep.font = { name: "Segoe UI", size: 10, bold: true, color: { argb: "FF1E3A8A" } };
@@ -381,7 +382,7 @@ export async function exportCustomerQuotationToExcel({
     cellContact.font = { name: "Segoe UI", size: 9.5, color: { argb: "FF475569" } };
     cellContact.alignment = { vertical: "middle", horizontal: "left" };
 
-    sheet.mergeCells("F10:I10");
+    sheet.mergeCells("F10:J10");
     const cellRepEmail = sheet.getCell("F10");
     cellRepEmail.value = `Email NVKD: ${repEmail}`;
     cellRepEmail.font = { name: "Segoe UI", size: 9.5, color: { argb: "FF475569" } };
@@ -390,7 +391,7 @@ export async function exportCustomerQuotationToExcel({
 
     // Apply soft border to customer block
     for (let r = 9; r <= 10; r++) {
-        for (let c = 1; c <= 9; c++) {
+        for (let c = 1; c <= 10; c++) {
             const cell = sheet.getRow(r).getCell(c);
             cell.fill = clientBoxBg;
         }
@@ -409,6 +410,7 @@ export async function exportCustomerQuotationToExcel({
         "Tên sản phẩm / Hàng hóa",
         "Hãng SX",
         "Quy cách",
+        "ĐVT",
         "Số lượng",
         rawVat > 0
             ? (isItemsPricePreVat ? "Đơn giá (chưa VAT)" : "Đơn giá (đã gồm VAT)")
@@ -426,7 +428,7 @@ export async function exportCustomerQuotationToExcel({
         cell.fill = headerFill;
         cell.alignment = {
             vertical: "middle",
-            horizontal: idx === 2 ? "left" : (idx >= 6 && idx <= 7 ? "right" : "center"),
+            horizontal: idx === 2 ? "left" : (idx >= 7 && idx <= 8 ? "right" : "center"),
             wrapText: true
         };
         cell.border = thinBorder;
@@ -445,6 +447,7 @@ export async function exportCustomerQuotationToExcel({
         const itName = it.productName || it.product_name || it.name || prod?.name || itCode || "Sản phẩm";
         const spec = it.specification || prod?.specification || it.spec || "—";
         const mfg = formatSupplierShortName(it.manufacturer || (prod as any)?.manufacturer || (prod as any)?.brand || "ABT");
+        const unit = it.unit || (prod as any)?.unit || "—";
         const rawNote = it.notes || it.note || "";
         const note = (rawNote === prod?.notes || rawNote === "Imported from Excel") ? "" : rawNote;
         
@@ -493,22 +496,28 @@ export async function exportCustomerQuotationToExcel({
         cSpec.alignment = { vertical: "middle", horizontal: "center" };
         cSpec.font = { name: "Segoe UI", size: 9.5, color: { argb: "FF475569" } };
 
+        // ĐVT
+        const cUnit = row.getCell(6);
+        cUnit.value = unit;
+        cUnit.alignment = { vertical: "middle", horizontal: "center" };
+        cUnit.font = { name: "Segoe UI", size: 9.5, color: { argb: "FF334155" } };
+
         // SL
-        const cQty = row.getCell(6);
+        const cQty = row.getCell(7);
         cQty.value = qty;
         cQty.numFmt = "#,##0";
         cQty.alignment = { vertical: "middle", horizontal: "center" };
         cQty.font = { name: "Segoe UI", size: 10, bold: true, color: { argb: "FF0F172A" } };
 
         // Đơn giá
-        const cPrice = row.getCell(7);
+        const cPrice = row.getCell(8);
         cPrice.value = price;
         cPrice.numFmt = "#,##0";
         cPrice.alignment = { vertical: "middle", horizontal: "right" };
         cPrice.font = { name: "Segoe UI", size: 10, color: { argb: "FF0F172A" } };
 
         // Thành tiền
-        const cTotal = row.getCell(8);
+        const cTotal = row.getCell(9);
         cTotal.value = total;
         cTotal.numFmt = "#,##0";
         cTotal.alignment = { vertical: "middle", horizontal: "right" };
@@ -525,12 +534,12 @@ export async function exportCustomerQuotationToExcel({
         const vatBadge = hasMultipleVatRates ? `VAT ${itemVatRate}%` : "";
         const displayNote = note ? (note.toLowerCase().includes("vat") ? note : `${note}${vatBadge ? ` (${vatBadge})` : ""}`) : vatBadge;
 
-        const cNote = row.getCell(9);
+        const cNote = row.getCell(10);
         cNote.value = displayNote;
         cNote.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
         cNote.font = { name: "Segoe UI", size: 9.5, italic: true, color: { argb: "FF64748B" } };
 
-        for (let c = 1; c <= 9; c++) {
+        for (let c = 1; c <= 10; c++) {
             const cell = row.getCell(c);
             cell.border = thinBorder;
             cell.fill = rowBg;
@@ -575,38 +584,44 @@ export async function exportCustomerQuotationToExcel({
                 cSubMfg.alignment = { vertical: "middle", horizontal: "center" };
                 cSubMfg.font = { name: "Segoe UI", size: 9, color: { argb: "FF475569" } };
 
+                // Quy cách
+                const cSubSpec = cfgRow.getCell(5);
+                cSubSpec.value = "";
+                cSubSpec.alignment = { vertical: "middle", horizontal: "center" };
+                cSubSpec.font = { name: "Segoe UI", size: 9, color: { argb: "FF64748B" } };
+
                 // ĐVT
-                const cSubUnit = cfgRow.getCell(5);
+                const cSubUnit = cfgRow.getCell(6);
                 cSubUnit.value = cfg.unit || "Bộ";
                 cSubUnit.alignment = { vertical: "middle", horizontal: "center" };
                 cSubUnit.font = { name: "Segoe UI", size: 9, color: { argb: "FF64748B" } };
 
                 // SL
-                const cSubQty = cfgRow.getCell(6);
+                const cSubQty = cfgRow.getCell(7);
                 cSubQty.value = cfg.quantity || 1;
                 cSubQty.numFmt = "#,##0";
                 cSubQty.alignment = { vertical: "middle", horizontal: "center" };
                 cSubQty.font = { name: "Segoe UI", size: 9, color: { argb: "FF64748B" } };
 
                 // Đơn giá
-                const cSubPrice = cfgRow.getCell(7);
+                const cSubPrice = cfgRow.getCell(8);
                 cSubPrice.value = "Đã bao gồm";
                 cSubPrice.alignment = { vertical: "middle", horizontal: "center" };
                 cSubPrice.font = { name: "Segoe UI", size: 9, italic: true, color: { argb: "FF64748B" } };
 
                 // Thành tiền
-                const cSubTotal = cfgRow.getCell(8);
+                const cSubTotal = cfgRow.getCell(9);
                 cSubTotal.value = "Đã bao gồm";
                 cSubTotal.alignment = { vertical: "middle", horizontal: "center" };
                 cSubTotal.font = { name: "Segoe UI", size: 9, italic: true, color: { argb: "FF64748B" } };
 
                 // Ghi chú
-                const cSubNote = cfgRow.getCell(9);
+                const cSubNote = cfgRow.getCell(10);
                 cSubNote.value = cfg.notes || (cfg.isStandard ? "Tiêu chuẩn theo máy" : "Tùy chọn kèm theo");
                 cSubNote.alignment = { vertical: "middle", horizontal: "left" };
                 cSubNote.font = { name: "Segoe UI", size: 9, italic: true, color: { argb: "FF94A3B8" } };
 
-                for (let c = 1; c <= 9; c++) {
+                for (let c = 1; c <= 10; c++) {
                     const cell = cfgRow.getCell(c);
                     cell.border = thinBorder;
                     cell.fill = cfgBg;
@@ -622,20 +637,20 @@ export async function exportCustomerQuotationToExcel({
     // ==========================================
     if (effectiveTotalVat > 0 || isItemsPricePreVat) {
         // Row: Cộng tiền hàng (chưa VAT)
-        sheet.mergeCells(`A${currentRowIdx}:G${currentRowIdx}`);
+        sheet.mergeCells(`A${currentRowIdx}:H${currentRowIdx}`);
         const cSubLabel = sheet.getCell(`A${currentRowIdx}`);
         cSubLabel.value = "Cộng tiền hàng (chưa VAT):";
         cSubLabel.font = { name: "Segoe UI", size: 10, color: { argb: "FF475569" } };
         cSubLabel.alignment = { vertical: "middle", horizontal: "right" };
 
-        const cSubVal = sheet.getCell(`H${currentRowIdx}`);
+        const cSubVal = sheet.getCell(`I${currentRowIdx}`);
         cSubVal.value = rawSubtotal;
         cSubVal.numFmt = "#,##0";
         cSubVal.font = { name: "Segoe UI", size: 10, color: { argb: "FF475569" } };
         cSubVal.alignment = { vertical: "middle", horizontal: "right" };
         sheet.getRow(currentRowIdx).height = 24;
 
-        for (let c = 1; c <= 9; c++) {
+        for (let c = 1; c <= 10; c++) {
             const cell = sheet.getRow(currentRowIdx).getCell(c);
             cell.border = thinBorder;
         }
@@ -646,20 +661,20 @@ export async function exportCustomerQuotationToExcel({
             if (activeVatBuckets.length > 1) {
                 // Từng dòng thuế suất tương ứng
                 for (const b of activeVatBuckets) {
-                    sheet.mergeCells(`A${currentRowIdx}:G${currentRowIdx}`);
+                    sheet.mergeCells(`A${currentRowIdx}:H${currentRowIdx}`);
                     const cVatLabel = sheet.getCell(`A${currentRowIdx}`);
                     cVatLabel.value = `Thuế VAT (${b.rate}%):`;
                     cVatLabel.font = { name: "Segoe UI", size: 10, color: { argb: "FF475569" } };
                     cVatLabel.alignment = { vertical: "middle", horizontal: "right" };
 
-                    const cVatVal = sheet.getCell(`H${currentRowIdx}`);
+                    const cVatVal = sheet.getCell(`I${currentRowIdx}`);
                     cVatVal.value = b.vatAmount;
                     cVatVal.numFmt = "#,##0";
                     cVatVal.font = { name: "Segoe UI", size: 10, color: { argb: "FF475569" } };
                     cVatVal.alignment = { vertical: "middle", horizontal: "right" };
                     sheet.getRow(currentRowIdx).height = 24;
 
-                    for (let c = 1; c <= 9; c++) {
+                    for (let c = 1; c <= 10; c++) {
                         const cell = sheet.getRow(currentRowIdx).getCell(c);
                         cell.border = thinBorder;
                     }
@@ -667,40 +682,40 @@ export async function exportCustomerQuotationToExcel({
                 }
 
                 // Dòng tổng tiền thuế VAT khi có nhiều mức thuế
-                sheet.mergeCells(`A${currentRowIdx}:G${currentRowIdx}`);
+                sheet.mergeCells(`A${currentRowIdx}:H${currentRowIdx}`);
                 const cTotalVatLabel = sheet.getCell(`A${currentRowIdx}`);
                 cTotalVatLabel.value = "Tổng tiền thuế VAT:";
                 cTotalVatLabel.font = { name: "Segoe UI", size: 10, bold: true, color: { argb: "FF475569" } };
                 cTotalVatLabel.alignment = { vertical: "middle", horizontal: "right" };
 
-                const cTotalVatVal = sheet.getCell(`H${currentRowIdx}`);
+                const cTotalVatVal = sheet.getCell(`I${currentRowIdx}`);
                 cTotalVatVal.value = effectiveTotalVat;
                 cTotalVatVal.numFmt = "#,##0";
                 cTotalVatVal.font = { name: "Segoe UI", size: 10, bold: true, color: { argb: "FF475569" } };
                 cTotalVatVal.alignment = { vertical: "middle", horizontal: "right" };
                 sheet.getRow(currentRowIdx).height = 24;
 
-                for (let c = 1; c <= 9; c++) {
+                for (let c = 1; c <= 10; c++) {
                     const cell = sheet.getRow(currentRowIdx).getCell(c);
                     cell.border = thinBorder;
                 }
                 currentRowIdx++;
             } else {
                 const singleRate = activeVatBuckets.length === 1 ? activeVatBuckets[0].rate : taxRateVal;
-                sheet.mergeCells(`A${currentRowIdx}:G${currentRowIdx}`);
+                sheet.mergeCells(`A${currentRowIdx}:H${currentRowIdx}`);
                 const cVatLabel = sheet.getCell(`A${currentRowIdx}`);
                 cVatLabel.value = `Thuế VAT (${singleRate}%):`;
                 cVatLabel.font = { name: "Segoe UI", size: 10, color: { argb: "FF475569" } };
                 cVatLabel.alignment = { vertical: "middle", horizontal: "right" };
 
-                const cVatVal = sheet.getCell(`H${currentRowIdx}`);
+                const cVatVal = sheet.getCell(`I${currentRowIdx}`);
                 cVatVal.value = effectiveTotalVat;
                 cVatVal.numFmt = "#,##0";
                 cVatVal.font = { name: "Segoe UI", size: 10, color: { argb: "FF475569" } };
                 cVatVal.alignment = { vertical: "middle", horizontal: "right" };
                 sheet.getRow(currentRowIdx).height = 24;
 
-                for (let c = 1; c <= 9; c++) {
+                for (let c = 1; c <= 10; c++) {
                     const cell = sheet.getRow(currentRowIdx).getCell(c);
                     cell.border = thinBorder;
                 }
@@ -710,13 +725,13 @@ export async function exportCustomerQuotationToExcel({
     }
 
     // Row: TỔNG CỘNG THANH TOÁN (ĐÃ BAO GỒM VAT)
-    sheet.mergeCells(`A${currentRowIdx}:G${currentRowIdx}`);
+    sheet.mergeCells(`A${currentRowIdx}:H${currentRowIdx}`);
     const cellTotalLabel = sheet.getCell(`A${currentRowIdx}`);
     cellTotalLabel.value = "TỔNG CỘNG THANH TOÁN (ĐÃ BAO GỒM VAT):";
     cellTotalLabel.font = { name: "Segoe UI", size: 10.5, bold: true, color: { argb: "FF1E3A8A" } };
     cellTotalLabel.alignment = { vertical: "middle", horizontal: "right" };
 
-    const cellTotalVal = sheet.getCell(`H${currentRowIdx}`);
+    const cellTotalVal = sheet.getCell(`I${currentRowIdx}`);
     cellTotalVal.value = finalTotalAmountVal;
     cellTotalVal.numFmt = "#,##0";
     cellTotalVal.font = { name: "Segoe UI", size: 12, bold: true, color: { argb: "FF1E3A8A" } };
@@ -731,21 +746,21 @@ export async function exportCustomerQuotationToExcel({
         fgColor: { argb: "FFF1F5F9" }
     };
 
-    for (let c = 1; c <= 9; c++) {
+    for (let c = 1; c <= 10; c++) {
         const cell = totalRow.getCell(c);
         cell.fill = totalFill;
         cell.border = {
             top: { style: "medium", color: { argb: "FF1E3A8A" } },
             bottom: { style: "double", color: { argb: "FF1E3A8A" } },
             left: c === 1 ? { style: "thin", color: { argb: "FFCBD5E1" } } : undefined,
-            right: c === 9 ? { style: "thin", color: { argb: "FFCBD5E1" } } : undefined,
+            right: c === 10 ? { style: "thin", color: { argb: "FFCBD5E1" } } : undefined,
         };
     }
 
     currentRowIdx++;
 
     // Amount in words
-    sheet.mergeCells(`A${currentRowIdx}:I${currentRowIdx}`);
+    sheet.mergeCells(`A${currentRowIdx}:J${currentRowIdx}`);
     const cellWords = sheet.getCell(`A${currentRowIdx}`);
     const wordsFn = readVietnameseCurrency || internalReadVietnameseCurrency;
     const wordsText = wordsFn(finalTotalAmountVal);
@@ -759,7 +774,7 @@ export async function exportCustomerQuotationToExcel({
     // ==========================================
     // 7. TERMS & CONDITIONS
     // ==========================================
-    sheet.mergeCells(`A${currentRowIdx}:I${currentRowIdx}`);
+    sheet.mergeCells(`A${currentRowIdx}:J${currentRowIdx}`);
     const cellTermsTitle = sheet.getCell(`A${currentRowIdx}`);
     cellTermsTitle.value = "ĐIỀU KHOẢN THƯƠNG MẠI & DỊCH VỤ:";
     cellTermsTitle.font = { name: "Segoe UI", size: 10.5, bold: true, color: { argb: "FF1E3A8A" } };
@@ -793,7 +808,7 @@ export async function exportCustomerQuotationToExcel({
     const terms: string[] = rawTermEntries.map((entry, idx) => `${idx + 1}. ${entry}`);
 
     terms.forEach((t) => {
-        sheet.mergeCells(`A${currentRowIdx}:I${currentRowIdx}`);
+        sheet.mergeCells(`A${currentRowIdx}:J${currentRowIdx}`);
         const cTerm = sheet.getCell(`A${currentRowIdx}`);
         cTerm.value = t;
         cTerm.font = { name: "Segoe UI", size: 9.5, color: { argb: "FF334155" } };
@@ -809,7 +824,7 @@ export async function exportCustomerQuotationToExcel({
     // ==========================================
     // 8. SIGNATURE BLOCK
     // ==========================================
-    sheet.mergeCells(`A${currentRowIdx}:I${currentRowIdx}`);
+    sheet.mergeCells(`A${currentRowIdx}:J${currentRowIdx}`);
     const cellThanks = sheet.getCell(`A${currentRowIdx}`);
     cellThanks.value = "Trân trọng cảm ơn sự tin tưởng và hợp tác của Quý khách hàng!";
     cellThanks.font = { name: "Segoe UI", size: 10, italic: true, bold: true, color: { argb: "FF1E3A8A" } };
@@ -824,8 +839,8 @@ export async function exportCustomerQuotationToExcel({
     cellSignClient.font = { name: "Segoe UI", size: 10.5, bold: true, color: { argb: "FF0F172A" } };
     cellSignClient.alignment = { vertical: "middle", horizontal: "center" };
 
-    sheet.mergeCells(`G${currentRowIdx}:H${currentRowIdx}`);
-    const cellSignComp = sheet.getCell(`G${currentRowIdx}`);
+    sheet.mergeCells(`H${currentRowIdx}:I${currentRowIdx}`);
+    const cellSignComp = sheet.getCell(`H${currentRowIdx}`);
     cellSignComp.value = "ĐẠI DIỆN CÔNG TY BÁO GIÁ";
     cellSignComp.font = { name: "Segoe UI", size: 10.5, bold: true, color: { argb: "FF1E3A8A" } };
     cellSignComp.alignment = { vertical: "middle", horizontal: "center" };
@@ -838,8 +853,8 @@ export async function exportCustomerQuotationToExcel({
     cellSignClientNote.font = { name: "Segoe UI", size: 9, italic: true, color: { argb: "FF64748B" } };
     cellSignClientNote.alignment = { vertical: "middle", horizontal: "center" };
 
-    sheet.mergeCells(`G${currentRowIdx}:H${currentRowIdx}`);
-    const cellSignCompNote = sheet.getCell(`G${currentRowIdx}`);
+    sheet.mergeCells(`H${currentRowIdx}:I${currentRowIdx}`);
+    const cellSignCompNote = sheet.getCell(`H${currentRowIdx}`);
     cellSignCompNote.value = "(Người lập báo giá / NVKD)";
     cellSignCompNote.font = { name: "Segoe UI", size: 9, italic: true, color: { argb: "FF64748B" } };
     cellSignCompNote.alignment = { vertical: "middle", horizontal: "center" };
@@ -847,8 +862,8 @@ export async function exportCustomerQuotationToExcel({
 
     currentRowIdx += 4; // Space for signature / seal
 
-    sheet.mergeCells(`G${currentRowIdx}:H${currentRowIdx}`);
-    const cellRepSignName = sheet.getCell(`G${currentRowIdx}`);
+    sheet.mergeCells(`H${currentRowIdx}:I${currentRowIdx}`);
+    const cellRepSignName = sheet.getCell(`H${currentRowIdx}`);
     cellRepSignName.value = cleanRepName;
     cellRepSignName.font = { name: "Segoe UI", size: 10.5, bold: true, color: { argb: "FF0F172A" } };
     cellRepSignName.alignment = { vertical: "middle", horizontal: "center" };

@@ -3392,7 +3392,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
     const [isStaffContactModalOpen, setIsStaffContactModalOpen] = useState(false);
 
-    const [quoteItems, setQuoteItems] = useState<any[]>([{ productCode: "", specification: "", manufacturer: "", quantity: 1, price: 0, vatRate: 8, priceBeforeVat: 0, totalBeforeVat: 0, discountRate: 0, discountAmount: 0, total: 0, vatAmount: 0, notes: "" }]);
+    const [quoteItems, setQuoteItems] = useState<any[]>([{ productCode: "", specification: "", unit: "", manufacturer: "", quantity: 1, price: 0, vatRate: 8, priceBeforeVat: 0, totalBeforeVat: 0, discountRate: 0, discountAmount: 0, total: 0, vatAmount: 0, notes: "" }]);
     const [expandedConfigIndex, setExpandedConfigIndex] = useState<number | null>(null);
     const [isQuoteTermsExpanded, setIsQuoteTermsExpanded] = useState(false);
     const [quoteValidityTerms, setQuoteValidityTerms] = useState(() => {
@@ -10339,6 +10339,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
         setQuoteItems([{ 
             productCode: "", 
             specification: "",
+            unit: "",
             manufacturer: "",
             quantity: 1, 
             price: 0,
@@ -10393,6 +10394,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 parentCode: parentCode,
                 manufacturer: formatSupplierShortName(it.manufacturer || ((prod as any)?.isCommercial ? ((prod as any).brand || (prod as any).supplier || "ABT") : "ABT")),
                 specification: it.specification || prod?.specification || "",
+                unit: it.unit || (prod as any)?.unit || "",
                 quantity: qty,
                 price: price,
                 vatRate: finances.vatRate,
@@ -10421,6 +10423,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             total: 0,
             vatAmount: 0,
             specification: "",
+            unit: "",
             manufacturer: "",
             notes: ""
         }]);
@@ -11002,7 +11005,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     "Tên Hàng Hóa / Sản Phẩm": it.productName || "—",
                     "Hãng Sản Xuất": formatSupplierShortName(it.manufacturer || getProductManufacturer(it)),
                     "Quy Cách": it.specification || getProductSpecification(it),
-                    "Đơn Vị Tính": it.unit || "Bộ / Hộp",
+                    "Đơn Vị Tính": it.unit || (prod as any)?.unit || "Bộ / Hộp",
                     "Số Lượng": qty,
                     "Đơn Giá Sau VAT (Báo Khách)": price,
                     "% VAT": `${vatRate}%`,
@@ -12463,6 +12466,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 const displayCode = it.parentCode || it.parent_code || (prod as any)?.parent_code || (prod as any)?.parent_item_code || itCode || "—";
                 const itName = it.productName || it.product_name || it.name || prod?.name || itCode || "Sản phẩm";
                 const spec = it.specification || prod?.specification || getProductSpecification(it) || "—";
+                const unit = it.unit || (prod as any)?.unit || "—";
                 const mfg = formatSupplierShortName(it.manufacturer || (prod as any)?.manufacturer || getProductManufacturer(it) || "ABT");
                 const rawNote = it.notes || it.note || "";
                 const note = (rawNote === prod?.notes || rawNote === "Imported from Excel") ? "" : rawNote;
@@ -12506,6 +12510,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                         </td>
                         <td style="text-align: center; font-weight: bold; color: #0f172a;">${mfg}</td>
                         <td style="text-align: center;">${spec}</td>
+                        <td style="text-align: center;">${unit}</td>
                         <td style="text-align: center; font-weight: bold;">${itQty}</td>
                         <td style="text-align: right;">${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(itPrice)}đ</td>
                         <td style="text-align: right; font-weight: bold;">${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(itTotal)}đ</td>
@@ -12516,7 +12521,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 if (hasConfig || itemImage || it.techSpecs) {
                     rowHtml += `
                         <tr style="background-color: #f8fafc;">
-                            <td colspan="9" style="padding: 12px 14px; border: 1px solid #cbd5e1;">
+                            <td colspan="10" style="padding: 12px 14px; border: 1px solid #cbd5e1;">
                                 <div style="display: flex; gap: 16px; align-items: flex-start; margin-bottom: 8px;">
                                     ${itemImage ? `
                                         <div style="width: 140px; height: 110px; flex-shrink: 0; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden; background: #ffffff; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); padding: 4px;">
@@ -12619,9 +12624,10 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             <tr>
                                 <th style="width: 4%; text-align: center;">STT</th>
                                 <th style="width: 11%;">Mã sản phẩm</th>
-                                <th style="width: 25%;">Tên sản phẩm</th>
+                                <th style="width: 21%;">Tên sản phẩm</th>
                                 <th style="width: 10%; text-align: center;">Hãng sản xuất</th>
-                                <th style="width: 12%; text-align: center;">Quy cách</th>
+                                <th style="width: 10%; text-align: center;">Quy cách</th>
+                                <th style="width: 6%; text-align: center;">ĐVT</th>
                                 <th style="width: 6%; text-align: center;">SL</th>
                                 <th style="width: 12%; text-align: right;">Đơn giá ${rawVat > 0 ? (isItemsPricePreVat ? '(chưa VAT)' : '(đã gồm VAT)') : '(VNĐ)'}</th>
                                 <th style="width: 12%; text-align: right;">Thành tiền ${rawVat > 0 ? (isItemsPricePreVat ? '(chưa VAT)' : '(đã gồm VAT)') : '(VNĐ)'}</th>
@@ -12632,7 +12638,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             ${itemsRows}
                             ${(effectiveTotalVat > 0 || isItemsPricePreVat) ? `
                                 <tr>
-                                    <td colspan="7" style="text-align: right; color: #475569;">Cộng tiền hàng (chưa VAT):</td>
+                                    <td colspan="8" style="text-align: right; color: #475569;">Cộng tiền hàng (chưa VAT):</td>
                                     <td style="text-align: right; color: #475569;">${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(rawSubtotal || itemsSum)}đ</td>
                                     <td></td>
                                 </tr>
@@ -12640,25 +12646,25 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     activeVatBuckets.length > 1 ? `
                                         ${activeVatBuckets.map(b => `
                                             <tr>
-                                                <td colspan="7" style="text-align: right; color: #475569;">Thuế VAT (${b.rate}%):</td>
+                                                <td colspan="8" style="text-align: right; color: #475569;">Thuế VAT (${b.rate}%):</td>
                                                 <td style="text-align: right; color: #475569;">+${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(b.vatAmount)}đ</td>
                                                 <td></td>
                                             </tr>
                                         `).join("")}
                                         <tr>
-                                            <td colspan="7" style="text-align: right; font-weight: bold; color: #475569;">Tổng tiền thuế VAT:</td>
+                                            <td colspan="8" style="text-align: right; font-weight: bold; color: #475569;">Tổng tiền thuế VAT:</td>
                                             <td style="text-align: right; font-weight: bold; color: #475569;">+${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(effectiveTotalVat)}đ</td>
                                             <td></td>
                                         </tr>
                                     ` : (activeVatBuckets.length === 1 ? `
                                         <tr>
-                                            <td colspan="7" style="text-align: right; color: #475569;">Thuế VAT (${activeVatBuckets[0].rate}%):</td>
+                                            <td colspan="8" style="text-align: right; color: #475569;">Thuế VAT (${activeVatBuckets[0].rate}%):</td>
                                             <td style="text-align: right; color: #475569;">+${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(effectiveTotalVat)}đ</td>
                                             <td></td>
                                         </tr>
                                     ` : `
                                         <tr>
-                                            <td colspan="7" style="text-align: right; color: #475569;">Thuế VAT (${taxRate}%):</td>
+                                            <td colspan="8" style="text-align: right; color: #475569;">Thuế VAT (${taxRate}%):</td>
                                             <td style="text-align: right; color: #475569;">+${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(effectiveTotalVat)}đ</td>
                                             <td></td>
                                         </tr>
@@ -12666,12 +12672,12 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 ) : ''}
                             ` : ''}
                             <tr style="background-color: #f1f5f9;">
-                                <td colspan="7" style="text-align: right; font-weight: bold; font-size: 13px; color: #1e3a8a;">TỔNG CỘNG THANH TOÁN (ĐÃ BAO GỒM VAT):</td>
+                                <td colspan="8" style="text-align: right; font-weight: bold; font-size: 13px; color: #1e3a8a;">TỔNG CỘNG THANH TOÁN (ĐÃ BAO GỒM VAT):</td>
                                 <td style="text-align: right; font-weight: bold; color: #1e3a8a; font-size: 14px;">${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(finalTotal)}đ</td>
                                 <td></td>
                             </tr>
                             <tr>
-                                <td colspan="9" style="font-style: italic; font-size: 12px; color: #1e3a8a; background-color: #f8fafc; padding: 8px 10px;">
+                                <td colspan="10" style="font-style: italic; font-size: 12px; color: #1e3a8a; background-color: #f8fafc; padding: 8px 10px;">
                                     <strong>Số tiền bằng chữ:</strong> ${readVietnameseCurrency(finalTotal)}
                                 </td>
                             </tr>
@@ -24632,6 +24638,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                         <th className="py-1.5 px-2.5">Sản phẩm</th>
                                                                         <th className="py-1.5 px-1.5 text-center">Hãng</th>
                                                                         <th className="py-1.5 px-1.5 text-center">Quy cách</th>
+                                                                        <th className="py-1.5 px-1.5 text-center">ĐVT</th>
                                                                         <th className="py-1.5 px-1.5 text-center">SL</th>
                                                                         <th className="py-1.5 px-2 text-right">Giá sau VAT (Báo khách)</th>
                                                                         <th className="py-1.5 px-1.5 text-center">% VAT</th>
@@ -24699,6 +24706,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                     </span>
                                                                                 </td>
                                                                                 <td className="py-1.5 px-1.5 text-center text-slate-400 text-[10px]">{spec}</td>
+                                                                                <td className="py-1.5 px-1.5 text-center text-slate-300 text-[10px] font-medium">{it.unit || (prod as any)?.unit || "—"}</td>
                                                                                 <td className="py-1.5 px-1.5 text-center font-bold font-mono text-white">{qty}</td>
                                                                                 <td className="py-1.5 px-2 text-right font-mono text-slate-300">
                                                                                     {new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(price)}đ
@@ -30758,11 +30766,12 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             "overflow-x-auto border border-slate-200 dark:border-slate-800/80 rounded-xl p-3 bg-white dark:bg-slate-950/40 transition-all",
                             openQuoteProductDropdownIndex !== null ? "min-h-[550px] pb-80" : "pb-2"
                         )}>
-                            <div className="min-w-[1380px] space-y-2">
+                            <div className="min-w-[1460px] space-y-2">
                                 <div className="flex gap-2 items-center text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 px-1 border-b border-slate-200 dark:border-slate-800 pb-2.5">
                                     <div className="w-[340px] shrink-0">SẢN PHẨM / HÀNG HÓA *</div>
                                     <div className="w-20 shrink-0 text-center">HÃNG SX</div>
                                     <div className="w-32 shrink-0 text-center">QUY CÁCH *</div>
+                                    <div className="w-20 shrink-0 text-center">ĐVT</div>
                                     <div className="w-14 shrink-0 text-center">SL</div>
                                     <div className="w-28 shrink-0 text-right">GIÁ SAU VAT (BÁO KHÁCH)</div>
                                     <div className="w-20 shrink-0 text-center">% VAT</div>
@@ -30864,6 +30873,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                         parentCode: (prod as any)?.parent_code || (prod as any)?.parent_item_code || undefined,
                                                                                         manufacturer: finalMfg,
                                                                                         specification: finalSpec,
+                                                                                        unit: (prod as any)?.unit || "",
                                                                                         notes: finalNotes,
                                                                                         price: finalPrice,
                                                                                         vatRate: Number((prod as any)?.vat_rate || (prod as any)?.tax_rate) || 8,
@@ -30987,6 +30997,16 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                         onChange={(e) => updateQuoteItemAt(index, { specification: e.target.value })}
                                                         placeholder="Quy cách..."
                                                         title={item.specification || getProductSpecification(item)}
+                                                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-2 text-xs text-slate-100 text-center font-medium focus:border-indigo-500 focus:outline-none"
+                                                    />
+                                                </div>
+                                                <div className="w-20 shrink-0">
+                                                    <input
+                                                        type="text"
+                                                        value={item.unit !== undefined ? item.unit : ((thisProd as any)?.unit || "")}
+                                                        onChange={(e) => updateQuoteItemAt(index, { unit: e.target.value })}
+                                                        placeholder="ĐVT..."
+                                                        title="Đơn vị tính (Bộ, Hộp, Kit, Cái, Ống...)"
                                                         className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-2 text-xs text-slate-100 text-center font-medium focus:border-indigo-500 focus:outline-none"
                                                     />
                                                 </div>
@@ -31575,6 +31595,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     setQuoteItems(prev => [...prev, { 
                                         productCode: "", 
                                         specification: "",
+                                        unit: "",
                                         manufacturer: "",
                                         notes: "",
                                         quantity: 1, 
@@ -31599,6 +31620,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     setQuoteItems(prev => [...prev, { 
                                         productCode: "", 
                                         specification: "",
+                                        unit: "",
                                         manufacturer: "",
                                         notes: "🎁 Hàng tặng theo chính sách (0đ)",
                                         quantity: 1, 
