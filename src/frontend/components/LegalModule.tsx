@@ -240,7 +240,7 @@ export interface LegalDocument {
   id: string;
   code: string;
   title: string;
-  category: "Nghị Định & Luật" | "Thông Tư Bộ Y Tế" | "Tiêu Chuẩn ISO/TCVN" | "Biểu Mẫu Chuẩn ABT";
+  category: "Nghị Định & Luật" | "Thông Tư Bộ Y Tế" | "Tiêu Chuẩn ISO/TCVN" | "Biểu Mẫu Chuẩn ABT" | "Hồ Sơ Pháp Lý";
   issuingBody: string;
   effectiveDate: string;
   status: "DANG_HIEU_LUC" | "HET_HIEU_LUC" | "BI_THAY_THE";
@@ -3828,7 +3828,8 @@ export const LegalModule: React.FC = () => {
                 { id: "Nghị Định & Luật", label: "Nghị Định & Luật" },
                 { id: "Thông Tư Bộ Y Tế", label: "Thông Tư BYT" },
                 { id: "Tiêu Chuẩn ISO/TCVN", label: "ISO / TCVN" },
-                { id: "Biểu Mẫu Chuẩn ABT", label: "Biểu Mẫu ABT" }
+                { id: "Biểu Mẫu Chuẩn ABT", label: "Biểu Mẫu ABT" },
+                { id: "Hồ Sơ Pháp Lý", label: "Hồ Sơ Pháp Lý" }
               ].map((cat) => (
                 <button
                   key={cat.id}
@@ -3855,6 +3856,8 @@ export const LegalModule: React.FC = () => {
                   ? "bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300 border-teal-200 dark:border-teal-800"
                   : doc.category === "Tiêu Chuẩn ISO/TCVN"
                   ? "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border-purple-200 dark:border-purple-800"
+                  : doc.category === "Hồ Sơ Pháp Lý"
+                  ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-200 dark:border-amber-800"
                   : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800";
 
               return (
@@ -5450,6 +5453,7 @@ export const LegalModule: React.FC = () => {
                   <option value="Thông Tư Bộ Y Tế">Thông Tư Bộ Y Tế</option>
                   <option value="Tiêu Chuẩn ISO/TCVN">Tiêu Chuẩn ISO / TCVN</option>
                   <option value="Biểu Mẫu Chuẩn ABT">Biểu Mẫu Chuẩn ABT</option>
+                  <option value="Hồ Sơ Pháp Lý">Hồ Sơ Pháp Lý</option>
                 </select>
               </div>
             </div>
