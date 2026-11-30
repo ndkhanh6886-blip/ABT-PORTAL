@@ -119,24 +119,155 @@ export const NotificationDropdown: React.FC = () => {
         return [selectedEmployeeFilter, "current_viewer"];
     }, [selectedEmployeeFilter, user]);
 
+    const normName = (v?: string | null) =>
+        String(v || "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/đ/g, "d")
+            .replace(/Đ/g, "D")
+            .toLowerCase()
+            .trim();
+
+    const activePersonNames = useMemo(() => {
+        if (selectedEmployeeFilter === "MINE" || selectedEmployeeFilter === "all") {
+            return Array.from(
+                new Set(
+                    [
+                        user?.name || "",
+                        (user as any)?.full_name || "",
+                    ]
+                        .map((s) => normName(s))
+                        .filter(Boolean)
+                )
+            );
+        }
+        const found = personnelList.find(
+            (p) => p.employee_id === selectedEmployeeFilter || p.full_name === selectedEmployeeFilter
+        );
+        return Array.from(
+            new Set([normName(found?.full_name), normName(selectedEmployeeFilter)].filter(Boolean))
+        );
+    }, [selectedEmployeeFilter, user, personnelList]);
+
+    // Classify approval state of a notification:
+    // - "NEED_APPROVAL": requires approval / review / sign-off action (especially by current viewer / approver)
+    // - "WAITING_APPROVAL": submitted and awaiting approval
+    // - "DECIDED_APPROVAL": already approved or rejected/returned
+    // - "NONE": normal informational / operational notification
+    const classifyApprovalInfo = (n: Notification): {
+        isPendingApproval: boolean;
+        isNeedMyApproval: boolean;
+        isWaitingApproval: boolean;
+        isApprovedResult: boolean;
+        isRejectedOrReturned: boolean;
+        badgeLabel: string;
+    } => {
+        const text = `${n.title || ""} ${n.message || ""}`.toLowerCase();
+        const evKey = String(n.eventKey || "").toLowerCase();
+        const meta = (n.metadata && typeof n.metadata === "object") ? n.metadata : {};
+
+        const isApprovedResult =
+            /\[đã phê duyệt\]|\[đã thực thi\]|\[approved\]|đã được duyệt|được phê duyệt|đã duyệt|cổng giai đoạn đạt|ipqc đạt|đạt qa — sẵn sàng giao|qc đạt — sẵn sàng giao|sản xuất đã tiếp nhận chuyển giao/i.test(text) ||
+            /_approve$|_decide_go$|_qa_pass$|_qc_passed$|_accept$/i.test(evKey);
+
+        const isRejectedOrReturned =
+            /\[từ chối\]|\[trả lại chỉnh sửa\]|\[returned\]|\[rejected\]|bị trả lại|bị từ chối|không đạt|yêu cầu sửa/i.test(text) ||
+            /_return$|_return_draft$|_reject$|_fail_qc$|_fail_fqc$|_qc_failed$/i.test(evKey);
+
+        const hasPendingKeyword =
+            Boolean(meta.isPendingApproval) ||
+            /chờ duyệt|chờ phê duyệt|yêu cầu duyệt|cần duyệt|trình duyệt|chờ xem xét|chờ hội đồng xét duyệt|chờ tiếp nhận|chờ kiểm tra|chờ qa giải phóng|chờ qc xác nhận|trình bgđ phê duyệt|\[chờ phê duyệt\]|\[submitted\]|\[pending_review\]|\[pending_bod\]/i.test(text) ||
+            /(?:_submit|_submit_review|_submit_results|_submit_approval|_complete_evaluation|_complete_for_check|_complete_pq|_pass_qc|_propose|_qa_approve_concession|_escalate|_to_fqc|kit_ipc_gate_request|iqc_pending|proposal_submitted)$/i.test(evKey);
+
+        const isPendingApproval = hasPendingKeyword && !isApprovedResult && !isRejectedOrReturned;
+
+        if (!isPendingApproval) {
+            return {
+                isPendingApproval: false,
+                isNeedMyApproval: false,
+                isWaitingApproval: false,
+                isApprovedResult,
+                isRejectedOrReturned,
+                badgeLabel: isApprovedResult ? "ĐÃ DUYỆT" : isRejectedOrReturned ? "CẦN BỔ SUNG / TỪ CHỐI" : "",
+            };
+        }
+
+        const senderNorm = normName(meta.requesterName || n.creator || n.sender?.name || "");
+        const approverCandidates = [
+            meta.approverName,
+            n.assignee,
+            ...(Array.isArray(n.assignees) ? n.assignees : []),
+            ...(Array.isArray(n.targetEmployeeNames) ? n.targetEmployeeNames : []),
+        ]
+            .map((s) => normName(s))
+            .filter(Boolean);
+
+        // Extract "Chờ duyệt: <Tên>" from message if present
+        const waitMatch = `${n.title || ""} ${n.message || ""}`.match(/chờ\s*(?:phê\s*)?duyệt\s*:\s*([^·\n(\]]+)/i);
+        if (waitMatch?.[1]) {
+            approverCandidates.push(normName(waitMatch[1]));
+        }
+
+        const isSentByActivePerson =
+            activePersonNames.length > 0 &&
+            Boolean(senderNorm) &&
+            activePersonNames.some((meName) => senderNorm === meName || senderNorm.includes(meName) || meName.includes(senderNorm));
+
+        const isAssignedToActivePerson =
+            activePersonNames.length > 0 &&
+            approverCandidates.some((ap) =>
+                activePersonNames.some((meName) => ap === meName || ap.includes(meName) || meName.includes(ap))
+            );
+
+        // Manager / Director / explicit approver sees items not created by themselves (or explicitly assigned to them) as "Cần duyệt"
+        const isNeedMyApproval =
+            isAssignedToActivePerson ||
+            ((isDirectorOrAdmin || isDeptManager) && !isSentByActivePerson);
+
+        const isWaitingApproval = isPendingApproval;
+
+        return {
+            isPendingApproval: true,
+            isNeedMyApproval,
+            isWaitingApproval,
+            isApprovedResult: false,
+            isRejectedOrReturned: false,
+            badgeLabel: isNeedMyApproval ? "⚡ CẦN DUYỆT" : "⏳ CHỜ DUYỆT",
+        };
+    };
+
+    const approvalCounts = useMemo(() => {
+        let needApproval = 0;
+        let waitingApproval = 0;
+        for (const n of filteredNotifications) {
+            const info = classifyApprovalInfo(n);
+            if (info.isPendingApproval) {
+                waitingApproval++;
+                if (info.isNeedMyApproval) needApproval++;
+            }
+        }
+        return { needApproval, waitingApproval };
+    }, [filteredNotifications, activePersonNames, isDirectorOrAdmin, isDeptManager]);
+
     // Filter by Category
     const displayList = useMemo(() => {
         let list = filteredNotifications;
         if (selectedCategory === "unread") {
             list = list.filter(n => !(n.readBy || []).some(r => activeReaderTokens.includes(r)));
+        } else if (selectedCategory === "need_approval") {
+            list = list.filter(n => {
+                const info = classifyApprovalInfo(n);
+                return info.isNeedMyApproval || (approvalCounts.needApproval === 0 && info.isPendingApproval);
+            });
+        } else if (selectedCategory === "waiting_approval") {
+            list = list.filter(n => classifyApprovalInfo(n).isPendingApproval);
         } else if (selectedCategory === "task") {
             list = list.filter(n => n.category === "task" || n.category === "workflow");
         } else if (selectedCategory === "plan_daily") {
             list = list.filter(n => n.category === "plan" || n.category === "daily");
-        } else if (selectedCategory === "order_stock") {
-            list = list.filter(n => n.category === "delivery" || n.category === "order" || n.category === "warehouse");
-        } else if (selectedCategory === "technical") {
-            list = list.filter(n => (n.category || "").startsWith("factory_") || n.category === "quality");
-        } else if (selectedCategory === "application") {
-            list = list.filter(n => n.category === "application");
         }
         return list;
-    }, [filteredNotifications, selectedCategory, selectedEmployeeFilter, user]);
+    }, [filteredNotifications, selectedCategory, selectedEmployeeFilter, user, activeReaderTokens, approvalCounts.needApproval]);
 
     const formatRelativeTime = (isoString: string) => {
         try {
@@ -520,17 +651,45 @@ export const NotificationDropdown: React.FC = () => {
                                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                             }`}
                         >
-                            Tất cả
+                            Tất cả ({filteredNotifications.length})
                         </button>
                         <button
                             onClick={() => setSelectedCategory("unread")}
                             className={`px-2.5 py-1 rounded-lg shrink-0 transition-colors cursor-pointer flex items-center gap-1 ${
                                 selectedCategory === "unread"
-                                    ? "bg-red-600 text-white font-bold"
+                                    ? "bg-red-600 text-white font-bold shadow-xs"
+                                    : unreadCount > 0
+                                    ? "bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800/70 font-bold"
                                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                             }`}
                         >
-                            Chưa đọc ({unreadCount})
+                            🔴 Chưa đọc ({unreadCount})
+                        </button>
+                        <button
+                            onClick={() => setSelectedCategory("need_approval")}
+                            className={`px-2.5 py-1 rounded-lg shrink-0 transition-colors cursor-pointer flex items-center gap-1 ${
+                                selectedCategory === "need_approval"
+                                    ? "bg-amber-600 text-white font-bold shadow-xs"
+                                    : approvalCounts.needApproval > 0
+                                    ? "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 font-bold"
+                                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                            }`}
+                            title="Các đề xuất, sổ ELN, cổng Stage-Gate, PR, phiếu QC/NCR cần duyệt / ký phê duyệt"
+                        >
+                            ✍️ Cần duyệt ({approvalCounts.needApproval})
+                        </button>
+                        <button
+                            onClick={() => setSelectedCategory("waiting_approval")}
+                            className={`px-2.5 py-1 rounded-lg shrink-0 transition-colors cursor-pointer flex items-center gap-1 ${
+                                selectedCategory === "waiting_approval"
+                                    ? "bg-indigo-600 text-white font-bold shadow-xs"
+                                    : approvalCounts.waitingApproval > 0
+                                    ? "bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/70 font-bold"
+                                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                            }`}
+                            title="Tất cả các mục đang ở trạng thái chờ phê duyệt / chờ xem xét"
+                        >
+                            ⏳ Chờ duyệt ({approvalCounts.waitingApproval})
                         </button>
                         <button
                             onClick={() => setSelectedCategory("task")}
@@ -551,36 +710,6 @@ export const NotificationDropdown: React.FC = () => {
                             }`}
                         >
                             📅 Kế hoạch
-                        </button>
-                        <button
-                            onClick={() => setSelectedCategory("order_stock")}
-                            className={`px-2.5 py-1 rounded-lg shrink-0 transition-colors cursor-pointer flex items-center gap-1 ${
-                                selectedCategory === "order_stock"
-                                    ? "bg-emerald-600 text-white font-bold"
-                                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                            }`}
-                        >
-                            🚚 Giao hàng & Kho
-                        </button>
-                        <button
-                            onClick={() => setSelectedCategory("technical")}
-                            className={`px-2.5 py-1 rounded-lg shrink-0 transition-colors cursor-pointer flex items-center gap-1 ${
-                                selectedCategory === "technical"
-                                    ? "bg-sky-600 text-white font-bold"
-                                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                            }`}
-                        >
-                            🏭 Kỹ thuật &amp; R&amp;D
-                        </button>
-                        <button
-                            onClick={() => setSelectedCategory("application")}
-                            className={`px-2.5 py-1 rounded-lg shrink-0 transition-colors cursor-pointer flex items-center gap-1 ${
-                                selectedCategory === "application"
-                                    ? "bg-indigo-600 text-white font-bold"
-                                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                            }`}
-                        >
-                            🧬 App
                         </button>
                     </div>
 
@@ -605,6 +734,9 @@ export const NotificationDropdown: React.FC = () => {
                         ) : (
                             displayList.map((item) => {
                                 const isItemUnread = !(item.readBy || []).some(r => activeReaderTokens.includes(r));
+                                const approvalInfo = classifyApprovalInfo(item);
+                                const isPendingAppr = approvalInfo.isPendingApproval;
+                                const isNeedMyAppr = approvalInfo.isNeedMyApproval;
                                 const fullTooltip = [
                                     item.title,
                                     item.message,
@@ -612,28 +744,85 @@ export const NotificationDropdown: React.FC = () => {
                                     item.targetEmployeeNames?.length ? `Liên quan: ${item.targetEmployeeNames.join(", ")}` : ""
                                 ].filter(Boolean).join("\n");
 
+                                const cardStyleClass = isPendingAppr && isItemUnread
+                                    ? "bg-gradient-to-r from-amber-50 via-orange-50/90 to-amber-50/50 dark:from-amber-950/60 dark:via-slate-800/95 dark:to-slate-900 hover:from-amber-100/90 hover:to-orange-50 border-2 border-amber-400 dark:border-amber-500/80 border-l-[6px] border-l-rose-600 shadow-md ring-1 ring-amber-400/30"
+                                    : isPendingAppr
+                                    ? "bg-amber-50/60 dark:bg-amber-950/30 hover:bg-amber-100/60 dark:hover:bg-slate-800 border border-amber-300 dark:border-amber-700/80 border-l-[6px] border-l-amber-500 shadow-xs"
+                                    : isItemUnread
+                                    ? "bg-sky-50/90 dark:bg-slate-800/95 hover:bg-sky-100/80 dark:hover:bg-slate-800 border-2 border-sky-300 dark:border-sky-500/50 border-l-[6px] border-l-sky-600 shadow-sm"
+                                    : "bg-slate-50/50 dark:bg-slate-900/30 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 border border-slate-200/60 dark:border-slate-800/60 opacity-70 hover:opacity-100";
+
                                 return (
                                     <div
                                         key={item.id}
                                         onClick={() => handleItemClick(item)}
                                         title={fullTooltip}
-                                        className={`group p-3.5 rounded-xl transition-all cursor-pointer flex items-start gap-3 border ${
-                                            isItemUnread
-                                                ? "bg-orange-50/80 dark:bg-slate-800/90 hover:bg-orange-100/70 dark:hover:bg-slate-800 border-orange-300 dark:border-orange-500/40 border-l-4 border-l-orange-500 shadow-xs"
-                                                : "bg-white/60 dark:bg-slate-900/40 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 border-slate-200/60 dark:border-slate-800/60 opacity-90 hover:opacity-100"
-                                        }`}
+                                        className={`group p-3.5 rounded-xl transition-all cursor-pointer flex items-start gap-3 ${cardStyleClass}`}
                                     >
                                         {/* Category Icon */}
-                                        <div className="shrink-0 mt-0.5">
-                                            <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shadow-xs border border-slate-200/80 dark:border-slate-700">
+                                        <div className="shrink-0 mt-0.5 relative">
+                                            <div
+                                                className={`w-8 h-8 rounded-lg flex items-center justify-center shadow-xs border ${
+                                                    isPendingAppr
+                                                        ? "bg-amber-100 dark:bg-amber-900/70 border-amber-300 dark:border-amber-700"
+                                                        : isItemUnread
+                                                        ? "bg-sky-100 dark:bg-sky-900/70 border-sky-300 dark:border-sky-700"
+                                                        : "bg-slate-100 dark:bg-slate-800 border-slate-200/80 dark:border-slate-700"
+                                                }`}
+                                            >
                                                 {getCategoryIcon(item.category)}
                                             </div>
+                                            {isItemUnread && (
+                                                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-600 ring-2 ring-white dark:ring-slate-900 animate-pulse" />
+                                            )}
                                         </div>
 
                                         {/* Content */}
                                         <div className="flex-1 min-w-0">
+                                            {/* Status Pills Row for Unread & Pending Approval */}
+                                            {(isItemUnread || isPendingAppr || approvalInfo.isApprovedResult || approvalInfo.isRejectedOrReturned) && (
+                                                <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                                                    {isItemUnread ? (
+                                                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[9px] font-extrabold uppercase tracking-wider shadow-2xs">
+                                                            ● Chưa đọc
+                                                        </span>
+                                                    ) : (
+                                                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[9px] font-semibold">
+                                                            ✓ Đã xem
+                                                        </span>
+                                                    )}
+                                                    {isPendingAppr && (
+                                                        <span
+                                                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider shadow-2xs ${
+                                                                isNeedMyAppr
+                                                                    ? "bg-amber-500 text-slate-950 ring-1 ring-amber-600/40"
+                                                                    : "bg-indigo-600 text-white"
+                                                            }`}
+                                                        >
+                                                            {approvalInfo.badgeLabel}
+                                                        </span>
+                                                    )}
+                                                    {!isPendingAppr && approvalInfo.isApprovedResult && (
+                                                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-[9px] font-bold">
+                                                            ✅ Đã duyệt
+                                                        </span>
+                                                    )}
+                                                    {!isPendingAppr && approvalInfo.isRejectedOrReturned && (
+                                                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-800 text-[9px] font-bold">
+                                                            ↩ Cần bổ sung / Trả lại
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            )}
+
                                             <div className="flex items-start justify-between gap-2 mb-1">
-                                                <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 break-words leading-snug">
+                                                <h4
+                                                    className={`text-xs break-words leading-snug ${
+                                                        isItemUnread || isPendingAppr
+                                                            ? "font-extrabold text-slate-950 dark:text-white"
+                                                            : "font-semibold text-slate-700 dark:text-slate-300"
+                                                    }`}
+                                                >
                                                     {item.title}
                                                 </h4>
                                                 <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
@@ -641,13 +830,16 @@ export const NotificationDropdown: React.FC = () => {
                                                         <Clock className="w-2.5 h-2.5" />
                                                         {formatRelativeTime(item.createdAt)}
                                                     </span>
-                                                    {isItemUnread && (
-                                                        <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0 ring-2 ring-orange-200 dark:ring-orange-950" />
-                                                    )}
                                                 </div>
                                             </div>
 
-                                            <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-line break-words leading-relaxed mb-2.5 font-normal">
+                                            <p
+                                                className={`text-xs whitespace-pre-line break-words leading-relaxed mb-2.5 ${
+                                                    isItemUnread || isPendingAppr
+                                                        ? "text-slate-800 dark:text-slate-100 font-medium"
+                                                        : "text-slate-600 dark:text-slate-400 font-normal"
+                                                }`}
+                                            >
                                                 {item.message}
                                             </p>
 
@@ -669,9 +861,15 @@ export const NotificationDropdown: React.FC = () => {
                                                         e.stopPropagation();
                                                         handleItemClick(item);
                                                     }}
-                                                    className="ml-auto text-orange-600 dark:text-orange-400 font-bold hover:underline flex items-center gap-0.5 cursor-pointer"
+                                                    className={`ml-auto font-bold flex items-center gap-0.5 cursor-pointer px-2 py-0.5 rounded-md transition-colors ${
+                                                        isPendingAppr
+                                                            ? "bg-amber-600 hover:bg-amber-700 text-white shadow-2xs"
+                                                            : isItemUnread
+                                                            ? "bg-sky-600 hover:bg-sky-700 text-white shadow-2xs"
+                                                            : "text-orange-600 dark:text-orange-400 hover:underline"
+                                                    }`}
                                                 >
-                                                    Đi tới xem <ArrowUpRight className="w-3 h-3" />
+                                                    {isPendingAppr ? "Mở duyệt ngay" : "Đi tới xem"} <ArrowUpRight className="w-3 h-3" />
                                                 </button>
                                             </div>
                                         </div>

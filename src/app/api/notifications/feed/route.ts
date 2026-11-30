@@ -534,6 +534,14 @@ export async function GET(req: NextRequest) {
       const resolvedSubTab = parsedLink?.subTab || inferredFactory.subTab;
       const resolvedItemId = parsedLink?.itemId || fn.entity_id || codeFromTitle || undefined;
 
+      const isFactoryApprovalEvent =
+        /(?:_SUBMIT|_SUBMIT_REVIEW|_SUBMIT_RESULTS|_SUBMIT_APPROVAL|_COMPLETE_EVALUATION|_COMPLETE_FOR_CHECK|_COMPLETE_PQ|_PASS_QC|_PROPOSE|_QA_APPROVE_CONCESSION|_ESCALATE|_TO_FQC|KIT_IPC_GATE_REQUEST|IQC_PENDING|DEVICE_FQC_ASSIGNED|QC_TEST_ASSIGNED|QC_STAFF_ASSIGNED)$/i.test(
+          String(fn.type || "")
+        ) ||
+        /chờ duyệt|chờ phê duyệt|chờ xem xét|chờ hội đồng|chờ tiếp nhận|chờ kiểm tra|chờ qa giải phóng|trình bgđ|chờ đánh giá/i.test(
+          `${fn.title || ""} ${fn.body || ""}`
+        );
+
       feed.push({
         id: `FN-${fn.id}`,
         title: fn.title,
@@ -547,6 +555,7 @@ export async function GET(req: NextRequest) {
         targetRoles: mRule.targetRoles,
         targetEmployeeNames: targetEmpNames.length > 0 ? targetEmpNames : undefined,
         targetEmployeeIds: mRule.targetEmployeeIds.length > 0 ? mRule.targetEmployeeIds : undefined,
+        assignee: isFactoryApprovalEvent && recipientName ? recipientName : undefined,
         targetId: fn.entity_id || codeFromTitle || fn.id,
         orderCode: codeFromTitle || undefined,
         metadata: {
@@ -554,6 +563,8 @@ export async function GET(req: NextRequest) {
           entityId: fn.entity_id || undefined,
           code: codeFromTitle || undefined,
           noticeType: fn.type || undefined,
+          isPendingApproval: isFactoryApprovalEvent,
+          approverName: isFactoryApprovalEvent && recipientName ? recipientName : undefined,
         },
         link: {
           tab: resolvedTab,
@@ -645,6 +656,7 @@ export async function GET(req: NextRequest) {
         ])
       );
       const statusLabel = PROPOSAL_STATUS_VI[p.status] || p.status;
+      const isPropPending = p.status === "PENDING";
       feed.push({
         id: `LIVE-PROP-${p.id || code}`,
         title: `📝 Đề xuất ${code} [${statusLabel}]`,
@@ -660,6 +672,13 @@ export async function GET(req: NextRequest) {
         recipientDept: activeStep?.dept || p.requesterDept || undefined,
         targetRoles: ["admin"],
         targetId: code || String(p.id),
+        metadata: {
+          entityType: "proposal",
+          status: p.status,
+          isPendingApproval: isPropPending,
+          approverName: activeStep?.approverName || undefined,
+          requesterName: p.requesterName || undefined,
+        },
         link: { tab: "workspace", subTab: "proposals", itemId: code || String(p.id) },
       });
     }
@@ -744,7 +763,15 @@ export async function GET(req: NextRequest) {
         targetRoles: mRule.targetRoles,
         targetId: e.id,
         orderCode: e.code,
-        metadata: { entityType: "rd_experiment", entityId: e.id, code: e.code },
+        creator: e.performer_name || undefined,
+        metadata: {
+          entityType: "rd_experiment",
+          entityId: e.id,
+          code: e.code,
+          status: e.status,
+          isPendingApproval: e.status === "SUBMITTED",
+          requesterName: e.performer_name || undefined,
+        },
         link: { tab: "factory-rd", subTab: "eln", itemId: e.id },
       });
     }
