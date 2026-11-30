@@ -240,11 +240,15 @@ export async function createInternalOrderManual(tx: Tx, actor: AuthzActor, input
   if (!unit) throw notFound(`Phòng sản xuất thuộc phân hệ ${d.target_module}`);
 
   const code = await nextNumber(tx, "INTERNAL_ORDER");
-  const kdPoCode = d.kd_po_code?.trim() || `PO-KD-${d.target_module}-${code}`;
+  let kdPoCode = d.kd_po_code?.trim() || `PO-KD-${d.target_module}-${code}`;
   const existingPo = (await tx.query("SELECT * FROM intake.internal_order WHERE kd_po_code = $1 LIMIT 1", [kdPoCode])).rows[0];
   if (existingPo) {
-    await tx.query("UPDATE intake.internal_order SET org_unit_id = $2 WHERE id = $1", [existingPo.id, unit.id]);
-    return existingPo;
+    if (existingPo.status === "CANCELLED") {
+      kdPoCode = `${kdPoCode}-${code}`;
+    } else {
+      await tx.query("UPDATE intake.internal_order SET org_unit_id = $2 WHERE id = $1", [existingPo.id, unit.id]);
+      return existingPo;
+    }
   }
   const reqDate = d.requested_date && /^\d{4}-\d{2}-\d{2}$/.test(d.requested_date) ? d.requested_date : addDays(vnToday(), 10);
   const shipTo =

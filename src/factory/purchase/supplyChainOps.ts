@@ -1,13 +1,13 @@
 import { z } from "zod/v3";
 import type { Tx } from "../core/db";
 import { authorizeAnywhere, authorizeAnywhereOneOf, hasFactoryPermission, SYSTEM_ACTOR, type AuthzActor } from "../core/authz";
-import { vnToday } from "../core/dates";
 import { invalid, notFound } from "../core/errors";
 import { parseInput } from "../core/records";
 import { runTransition } from "../core/stateMachine";
 import { canActorApproveCentralWarehouseTransfer, dispatchInterWarehouseFefo, ensureWarehouseOpsSchema } from "../inv/warehouseOps";
 import { createInternalOrderManual, dispatchInternalOrderLineToProduction } from "../intake/orderDispatchOps";
-import { addSequences } from "../oligo/orders";
+import { addDays, vnToday } from "../core/dates";
+import { addSequences, createOligoOrder } from "../oligo/orders";
 import { createRequest, prMachine } from "./requests";
 import { createOrder, poMachine, syncRequestStatus } from "./orders";
 import "./permissions";
@@ -513,7 +513,8 @@ export async function dispatchPrLineToProduction(tx: Tx, actor: AuthzActor, inpu
 }
 
 const dispatchPrLineToOligoSchema = z.object({
-  pr_line_id: z.string().uuid(),
+  pr_line_id: z.string().uuid().optional(),
+  pr_line_ids: z.array(z.string().uuid()).optional(),
 });
 
 function parseOligoSpecFromPrLine(itemCode: string, itemName: string, notes: string | null): {
@@ -560,7 +561,7 @@ function parseOligoSpecFromPrLine(itemCode: string, itemName: string, notes: str
     );
   }
 
-  const validScales = ["25NMOL", "50NMOL", "100NMOL", "200NMOL", "250NMOL", "500NMOL", "1000NMOL"];
+  const validScales = ["25NMOL", "50NMOL", "100NMOL", "200NMOL", "250NMOL", "500NMOL", "1000NMOL", "1UMOL"];
   const rawScale = String(kv.scale || "200NMOL").toUpperCase().replace(/\s+/g, "");
   const scale_code = validScales.includes(rawScale) ? rawScale : "200NMOL";
 
@@ -579,23 +580,11 @@ function parseOligoSpecFromPrLine(itemCode: string, itemName: string, notes: str
   return { seqName, sequence, scale_code, purification, format, role };
 }
 
-/**
- * Khi dòng đề nghị cấp/mua (PR) là trình tự Primer / Probe / Amplicon (Oligo):
- * Bộ phận Cung ứng bấm 1-Click phân luồng sản xuất nội bộ sang Phòng Tổng hợp Oligo (`P-OLIGO`)
- * để tự động tạo (hoặc gộp vào) Đơn Nội Bộ (`IO-...`) và Đơn Tổng hợp Oligo (`OO-...`).
- */
-export async function dispatchPrLineToOligo(tx: Tx, actor: AuthzActor, input: unknown) {
-  await authorizeAnywhereOneOf(tx, actor, [
-    "purchase.po.manage",
-    "purchase.pr.approve",
-    "intake.order.view",
-    "oligo.order.manage",
-  ]);
-  const d = parseInput(dispatchPrLineToOligoSchema, input);
-
+async function dispatchSinglePrLineToOligo(tx: Tx, actor: AuthzActor, prLineId: string) {
+  const sysActor: AuthzActor = { ...actor, isSystem: true };
   const line = (
     await tx.query(
-      `SELECT l.id, l.pr_id, l.item_id, l.uom, l.notes, (l.qty - l.qty_ordered)::float AS qty_open,
+      `SELECT l.id, l.pr_id, l.item_id, l.uom, l.notes, l.qty::float AS qty_req, (l.qty - l.qty_ordered)::float AS qty_open,
               pr.code AS pr_code, pr.reason, pr.needed_by::text AS needed_by,
               o.name AS requester_org_name, w.code AS target_warehouse_code,
               i.code AS item_code, i.name AS item_name, i.base_uom, i.kd_item_code
@@ -605,27 +594,27 @@ export async function dispatchPrLineToOligo(tx: Tx, actor: AuthzActor, input: un
          JOIN master.warehouse w ON w.id = pr.target_warehouse_id
          JOIN master.item i ON i.id = l.item_id
         WHERE l.id = $1 FOR UPDATE OF l`,
-      [d.pr_line_id]
+      [prLineId]
     )
   ).rows[0];
   if (!line) throw notFound("Dòng đề nghị cấp/mua Oligo");
 
   const spec = parseOligoSpecFromPrLine(line.item_code, line.item_name, line.notes);
   const seqLineText = `${spec.seqName}; ${spec.sequence}; ${spec.scale_code}; ${spec.purification}; ${spec.format}; ${spec.role}`;
-  const qtyToProduce = Math.max(1, Number(line.qty_open) || 1);
+  const qtyToProduce = Math.max(1, Number(line.qty_open) || Number(line.qty_req) || 1);
 
-  // Kiểm tra xem PR này đã có Đơn Nội Bộ + Đơn Oligo đang mở tại P-OLIGO chưa để gộp chung vào 1 đơn OO-...
+  // Kiểm tra xem PR này đã có Đơn Nội Bộ + Đơn Oligo đang mở tại P-OLIGO chưa để gộp chung vào 1 đơn OL-...
   const existingOligoOrder = (
     await tx.query(
-      `SELECT io.id AS internal_order_id, io.code AS internal_order_code,
+      `SELECT io.id AS internal_order_id, io.code AS internal_order_code, io.org_unit_id,
               oo.id AS oligo_order_id, oo.code AS oligo_order_code
          FROM intake.internal_order io
          JOIN core.org_unit u ON u.id = io.org_unit_id AND u.module_key = 'OLIGO'
-         JOIN oligo.oligo_order oo ON oo.internal_order_id = io.id AND oo.status NOT IN ('CANCELLED', 'COMPLETED', 'DELIVERED')
-        WHERE io.kd_so_code = $1 AND io.status <> 'CANCELLED'
-        ORDER BY oo.created_at DESC
+         LEFT JOIN oligo.oligo_order oo ON oo.internal_order_id = io.id AND oo.status NOT IN ('CANCELLED', 'COMPLETED', 'DELIVERED')
+        WHERE (io.kd_so_code = $1 OR io.kd_po_code = $2) AND io.status <> 'CANCELLED'
+        ORDER BY oo.created_at DESC NULLS LAST, io.created_at DESC
         LIMIT 1`,
-      [line.pr_code]
+      [line.pr_code, `PO-${line.pr_code}-OLIGO`]
     )
   ).rows[0];
 
@@ -634,7 +623,28 @@ export async function dispatchPrLineToOligo(tx: Tx, actor: AuthzActor, input: un
 
   if (existingOligoOrder) {
     internalOrderCode = existingOligoOrder.internal_order_code;
-    oligoOrderCode = existingOligoOrder.oligo_order_code;
+    let oligoOrderId = existingOligoOrder.oligo_order_id as string | null;
+    oligoOrderCode = existingOligoOrder.oligo_order_code || "";
+
+    if (!oligoOrderId) {
+      const reqDate = line.needed_by && /^\d{4}-\d{2}-\d{2}$/.test(line.needed_by) && line.needed_by >= vnToday()
+        ? line.needed_by
+        : addDays(vnToday(), 7);
+      const createdOo = await createOligoOrder(
+        tx,
+        sysActor,
+        {
+          org_unit_id: existingOligoOrder.org_unit_id,
+          internal_order_id: existingOligoOrder.internal_order_id,
+          customer_label: `${line.requester_org_name} (${line.target_warehouse_code})`,
+          due_date: reqDate,
+          notes: `[Tổng hợp Oligo nội bộ cấp cho ${line.requester_org_name} theo ${line.pr_code}] ${line.reason || ""}`.trim(),
+        },
+        { trustedSystem: true }
+      );
+      oligoOrderId = createdOo.id;
+      oligoOrderCode = createdOo.code;
+    }
 
     const maxLineNo = Number(
       (
@@ -662,8 +672,8 @@ export async function dispatchPrLineToOligo(tx: Tx, actor: AuthzActor, input: un
 
     await addSequences(
       tx,
-      { ...actor, isSystem: true },
-      existingOligoOrder.oligo_order_id,
+      sysActor,
+      oligoOrderId!,
       {
         text: seqLineText,
         defaults: {
@@ -677,7 +687,7 @@ export async function dispatchPrLineToOligo(tx: Tx, actor: AuthzActor, input: un
       { trustedSystem: true }
     );
   } else {
-    const internalOrder = await createInternalOrderManual(tx, actor, {
+    const internalOrder = await createInternalOrderManual(tx, sysActor, {
       target_module: "OLIGO",
       kd_po_code: `PO-${line.pr_code}-OLIGO`,
       kd_so_code: line.pr_code,
@@ -708,11 +718,16 @@ export async function dispatchPrLineToOligo(tx: Tx, actor: AuthzActor, input: un
   const cleanedPrevNotes = String(line.notes || "")
     .replace(/\[🧬 Đang chờ P\.Oligo[^\]]*\]/g, "")
     .trim();
-  const mergedNotes = cleanedPrevNotes ? `${cleanedPrevNotes} ${tagNote}`.slice(0, 500) : tagNote;
+  const mergedNotes = cleanedPrevNotes ? `${cleanedPrevNotes} ${tagNote}` : tagNote;
 
-  await tx.query("UPDATE purchase.purchase_request_line SET notes = $2 WHERE id = $1", [line.id, mergedNotes]);
+  await tx.query(
+    "UPDATE purchase.purchase_request_line SET notes = $2, qty_ordered = GREATEST(qty_ordered, qty) WHERE id = $1",
+    [line.id, mergedNotes]
+  );
 
   return {
+    pr_id: line.pr_id as string,
+    pr_line_id: line.id as string,
     internal_order_code: internalOrderCode,
     oligo_order_code: oligoOrderCode,
     seq_name: spec.seqName,
@@ -722,6 +737,52 @@ export async function dispatchPrLineToOligo(tx: Tx, actor: AuthzActor, input: un
     qty: qtyToProduce,
     item_code: line.item_code,
     to_warehouse: line.target_warehouse_code,
+  };
+}
+
+/**
+ * Khi dòng đề nghị cấp/mua (PR) là trình tự Primer / Probe / Amplicon (Oligo):
+ * Bộ phận Cung ứng bấm 1-Click phân luồng sản xuất nội bộ sang Phòng Tổng hợp Oligo (`P-OLIGO`)
+ * để tự động tạo (hoặc gộp vào) Đơn Nội Bộ (`IO-...`) và Đơn Tổng hợp Oligo (`OL-...`).
+ * Hỗ trợ cả chuyển từng dòng (`pr_line_id`) hoặc chuyển hàng loạt (`pr_line_ids`).
+ */
+export async function dispatchPrLineToOligo(tx: Tx, actor: AuthzActor, input: unknown) {
+  await authorizeAnywhereOneOf(tx, actor, [
+    "purchase.po.manage",
+    "purchase.pr.approve",
+    "intake.order.view",
+    "oligo.order.manage",
+  ]);
+  const d = parseInput(dispatchPrLineToOligoSchema, input);
+  const ids = Array.from(
+    new Set([
+      ...(d.pr_line_id ? [d.pr_line_id] : []),
+      ...(Array.isArray(d.pr_line_ids) ? d.pr_line_ids : []),
+    ])
+  );
+  if (ids.length === 0) {
+    throw invalid("Vui lòng chọn ít nhất 1 dòng trình tự Oligo để chuyển Phòng Tổng hợp Oligo.");
+  }
+
+  const results = [];
+  const prIds = new Set<string>();
+  for (const id of ids) {
+    const res = await dispatchSinglePrLineToOligo(tx, actor, id);
+    results.push(res);
+    prIds.add(res.pr_id);
+  }
+
+  if (prIds.size > 0) {
+    await syncRequestStatus(tx, { ...actor, isSystem: true }, Array.from(prIds));
+  }
+
+  const first = results[0];
+  return {
+    ...first,
+    count: results.length,
+    dispatched_lines: results,
+    oligo_order_codes: Array.from(new Set(results.map((r) => r.oligo_order_code))),
+    internal_order_codes: Array.from(new Set(results.map((r) => r.internal_order_code))),
   };
 }
 

@@ -646,30 +646,67 @@ function RequestDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const pr = useQuery({ queryKey: ["factory", "pr", id], queryFn: () => api<PrDetail>(`/api/factory/purchase/requests/${id}`) });
   const [dispatchNotice, setDispatchNotice] = useState<string | null>(null);
   const dispatchToOligoMut = useMutation({
-    mutationFn: (pr_line_id: string) =>
-      api<{
+    mutationFn: (target: string | string[]) => {
+      const pr_line_ids = Array.isArray(target) ? target : [target];
+      return api<{
         internal_order_code: string;
         oligo_order_code: string;
         seq_name: string;
         scale_code: string;
         purification: string;
+        count?: number;
       }>("/api/factory/purchase/ops", {
         method: "POST",
         idempotent: true,
-        json: { op: "dispatch_pr_line_to_oligo", pr_line_id },
-      }),
+        json: { op: "dispatch_pr_lines_to_oligo", pr_line_ids },
+      });
+    },
     onSuccess: (res) => {
+      const count = res.count || 1;
       setDispatchNotice(
-        `🧬 Đã phân luồng SX nội bộ sang Phòng Tổng hợp Oligo: Đơn Oligo ${res.oligo_order_code} (Đơn NB ${res.internal_order_code}) — Trình tự ${res.seq_name} (${res.scale_code} · ${res.purification})!`
+        count > 1
+          ? `🧬 Đã phân luồng SX nội bộ ${count} trình tự sang Phòng Tổng hợp Oligo: Đơn Oligo ${res.oligo_order_code} (Đơn NB ${res.internal_order_code})!`
+          : `🧬 Đã phân luồng SX nội bộ sang Phòng Tổng hợp Oligo: Đơn Oligo ${res.oligo_order_code} (Đơn NB ${res.internal_order_code}) — Trình tự ${res.seq_name} (${res.scale_code} · ${res.purification})!`
       );
       qc.invalidateQueries({ queryKey: ["factory", "pr", id] });
       qc.invalidateQueries({ queryKey: ["factory", "prs"] });
+      qc.invalidateQueries({ queryKey: ["factory", "pr-inbox"] });
       qc.invalidateQueries({ queryKey: ["factory", "supply-chain-ops"] });
     },
   });
   const p = pr.data;
+  const pendingOligoLineIds = (p?.lines ?? [])
+    .filter((l) => {
+      const reqQty = Number(l.qty) || 0;
+      const ordQty = Number(l.qty_ordered) || 0;
+      const isFulfilled = ordQty >= reqQty && reqQty > 0;
+      const rawNotes = String(l.notes || "");
+      const oligoMatch = rawNotes.match(/\[OLIGO_SEQ:\s*([^\]]+)\]/i);
+      const isOligoLine = Boolean(oligoMatch) || /^\[OLIGO\]/i.test(String(l.item_name || ""));
+      const isWaitingForOligo = /đang chờ p\.oligo tổng hợp/i.test(rawNotes);
+      return isOligoLine && !isFulfilled && !l.linked_po_code && !isWaitingForOligo;
+    })
+    .map((l) => l.id);
+
   return (
-    <Card title={p ? `Đề nghị ${p.code}` : "Đề nghị mua"} actions={<Button variant="ghost" onClick={onClose}>Đóng</Button>}>
+    <Card
+      title={p ? `Đề nghị ${p.code}` : "Đề nghị mua"}
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          {pendingOligoLineIds.length > 1 && (
+            <Button
+              onClick={() => dispatchToOligoMut.mutate(pendingOligoLineIds)}
+              disabled={dispatchToOligoMut.isPending}
+            >
+              {dispatchToOligoMut.isPending
+                ? "Đang chuyển P.Oligo…"
+                : `🧬 SX Nội bộ: Chuyển tất cả ${pendingOligoLineIds.length} trình tự sang P.Oligo`}
+            </Button>
+          )}
+          <Button variant="ghost" onClick={onClose}>Đóng</Button>
+        </div>
+      }
+    >
       <ErrorNote error={pr.error ?? dispatchToOligoMut.error} />
       {dispatchNotice && (
         <div className="mb-2 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200">

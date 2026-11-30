@@ -22,6 +22,7 @@ export const POST = factoryRoute(async (tx, { actor, body: rawBody }) => {
     case "dispatch_pr_line_to_production":
       return dispatchPrLineToProduction(tx, actor, body);
     case "dispatch_pr_line_to_oligo":
+    case "dispatch_pr_lines_to_oligo":
       return dispatchPrLineToOligo(tx, actor, body);
     case "fast_track_approve_pr":
       return fastTrackApprovePr(tx, actor, body);

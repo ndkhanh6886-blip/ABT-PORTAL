@@ -896,7 +896,7 @@ let pricingSchemaEnsured = false;
 
 export async function ensureOligoPricingSchema(tx: Tx): Promise<void> {
   if (pricingSchemaEnsured) return;
-  await tx.query("SAVEPOINT oligo_pricing_schema_sp");
+  await tx.query("SAVEPOINT oligo_pricing_ddl_sp");
   try {
     await tx.query(
       `INSERT INTO oligo.price_config (id, config)
@@ -906,6 +906,21 @@ export async function ensureOligoPricingSchema(tx: Tx): Promise<void> {
     );
 
     await tx.query(`
+      INSERT INTO oligo.scale (code, label, synth_nmol, od_min, od_max, sort_order) VALUES
+        ('25NMOL', '25 nmol', 25, NULL, NULL, 5),
+        ('50NMOL', '50 nmol', 50, NULL, NULL, 8),
+        ('100NMOL', '100 nmol', 100, NULL, NULL, 10),
+        ('200NMOL', '200 nmol', 200, NULL, NULL, 20),
+        ('250NMOL', '250 nmol', 250, NULL, NULL, 25),
+        ('500NMOL', '500 nmol', 500, NULL, NULL, 30),
+        ('1000NMOL', '1000 nmol', 1000, NULL, NULL, 38),
+        ('1UMOL', '1 µmol', 1000, NULL, NULL, 40)
+      ON CONFLICT (code) DO NOTHING;
+
+      ALTER TABLE oligo.oligo_sequence DROP CONSTRAINT IF EXISTS oligo_sequence_oligo_role_check;
+      ALTER TABLE oligo.oligo_sequence ADD CONSTRAINT oligo_sequence_oligo_role_check
+        CHECK (oligo_role IN ('PRIMER', 'PROBE', 'POSITIVE_CONTROL', 'TEMPLATE', 'AMPLICON_LINEAR', 'AMPLICON_PLASMID', 'BLOCKER', 'OTHER'));
+
       ALTER TABLE oligo.oligo_sequence DROP CONSTRAINT IF EXISTS oligo_sequence_purification_check;
       ALTER TABLE oligo.oligo_sequence ADD CONSTRAINT oligo_sequence_purification_check
         CHECK (purification IN ('DESALT', 'OPC', 'HPLC', 'PAGE', 'PCR_GEL', 'PLASMID_DESALT'));
@@ -913,7 +928,14 @@ export async function ensureOligoPricingSchema(tx: Tx): Promise<void> {
       ALTER TABLE oligo.post_process ADD CONSTRAINT post_process_purification_check
         CHECK (purification IN ('DESALT', 'OPC', 'HPLC', 'PAGE', 'PCR_GEL', 'PLASMID_DESALT'));
     `);
+    await tx.query("RELEASE SAVEPOINT oligo_pricing_ddl_sp");
+  } catch (err) {
+    await tx.query("ROLLBACK TO SAVEPOINT oligo_pricing_ddl_sp").catch(() => {});
+    console.warn("[ensureOligoPricingSchema DDL] warning:", err);
+  }
 
+  await tx.query("SAVEPOINT oligo_pricing_schema_sp");
+  try {
     // Tự động tính giá cho các trình tự hiện có chưa có giá
     const unpricedSeqs = (
       await tx.query(
