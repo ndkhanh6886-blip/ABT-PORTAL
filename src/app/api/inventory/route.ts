@@ -1621,7 +1621,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "outbound") {
-      const { transaction_code, date, performed_by, reference_code, items, notes, warehouse_name, allow_insufficient_stock } = body;
+      const { transaction_code, date, performed_by, reference_code, customer_name, items, notes, warehouse_name, allow_insufficient_stock } = body;
+      const cleanCustomerName = String(customer_name || "").trim();
       const code = transaction_code || (await generateDocumentCode({ docType: "PXK", tagMode: "GENERAL" }));
       const lines = sortByProductCode(
         (Array.isArray(items) ? items : []).filter((it: any) => it && (it.product_code || it.productCode) && Number(it.quantity) > 0),
@@ -1651,9 +1652,29 @@ export async function POST(req: NextRequest) {
             prodMetaByCode.set(String(pr.code || "").trim().toLowerCase(), pr);
           }
         }
+        // Tra cứu hạn dùng của các lô nếu frontend chưa gửi kèm expiry_date
+        const lotExpiryByCodeAndLot = new Map<string, string>();
+        if (codesToLookup.length > 0) {
+          const lRes = await c.query(
+            `SELECT product_code, lot_number, expiry_date
+               FROM inventory_lots
+              WHERE LOWER(TRIM(product_code)) = ANY($1::text[])`,
+            [codesToLookup.map((k) => k.toLowerCase())]
+          );
+          for (const lr of lRes.rows) {
+            const k = `${String(lr.product_code || "").trim().toLowerCase()}__${String(lr.lot_number || "").trim().toLowerCase()}`;
+            if (lr.expiry_date && !lotExpiryByCodeAndLot.has(k)) {
+              lotExpiryByCodeAndLot.set(k, String(lr.expiry_date).trim());
+            }
+          }
+        }
         const enrichedOutboundItems = (Array.isArray(items) ? items : []).map((it: any) => {
           const pCode = String(it?.product_code || it?.productCode || "").trim();
           const meta = prodMetaByCode.get(pCode.toLowerCase());
+          const lotNo = String(it?.lot_number || it?.lotNumber || it?.lotNo || "").trim();
+          const expFromDb = lotNo ? (lotExpiryByCodeAndLot.get(`${pCode.toLowerCase()}__${lotNo.toLowerCase()}`) || "") : "";
+          const expVal = String(it?.expiry_date || it?.expiryDate || it?.expDate || expFromDb || "").trim();
+          const itemCust = String(it?.customer_name || it?.customerName || cleanCustomerName || "").trim();
           return {
             ...it,
             product_code: pCode,
@@ -1662,6 +1683,9 @@ export async function POST(req: NextRequest) {
             specification: it?.specification || meta?.specification || "",
             unit: it?.unit || meta?.unit || "Hộp",
             storage_condition: it?.storage_condition || it?.storageCondition || meta?.storage_condition || "Kho thường",
+            ...(lotNo ? { lot_number: lotNo } : {}),
+            ...(expVal ? { expiry_date: expVal } : {}),
+            ...(itemCust ? { customer_name: itemCust } : {}),
           };
         });
         for (const item of lines) {
@@ -1670,15 +1694,19 @@ export async function POST(req: NextRequest) {
             productCode: pCode,
             productName: item.product_name || item.productName || pCode,
             qty: Number(item.quantity) || 0,
-            lotNumber: item.lot_number || item.lotNumber || null,
+            lotNumber: item.lot_number || item.lotNumber || item.lotNo || null,
             allowInsufficient: Boolean(allow_insufficient_stock),
             orderCode: reference_code || null // fulfils this order's own reservations first
           });
           if (res.shortfall > 0) shortfalls.push(`${item.product_name || pCode}: thiếu ${res.shortfall}`);
         }
+        const rawNotes = String(notes || "").trim();
+        const notesWithCustomer = cleanCustomerName && !/khách hàng\s*:/i.test(rawNotes)
+          ? (rawNotes ? `${rawNotes} - Khách hàng: ${cleanCustomerName}` : `Khách hàng: ${cleanCustomerName}`)
+          : rawNotes;
         const finalNotes = shortfalls.length > 0
-          ? `${notes || ""} [XUẤT VƯỢT TỒN — ${shortfalls.join("; ")}]`.trim()
-          : notes;
+          ? `${notesWithCustomer || ""} [XUẤT VƯỢT TỒN — ${shortfalls.join("; ")}]`.trim()
+          : notesWithCustomer;
         await c.query(
           `INSERT INTO inventory_transactions (transaction_code, transaction_type, reference_code, date, performed_by, warehouse_name, items, notes)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,

@@ -2064,11 +2064,15 @@ export function SalesFullABT() {
     // nhưng bản sao màn hình đã mất cờ khóa -> đơn bị khóa công nợ hiện "Đã duyệt" cho Kho / Cung ứng
     // (SO26-GS-1158..1163, SO26-CP-11108, SO26-NG-1137, SO26-NH-1113).
 
+    const lastSyncedStorageJsonRef = useRef<Record<string, string>>({});
+
     useEffect(() => {
         if (!isSalesDataLoaded) return;
         if (typeof window !== "undefined") {
             const factoryOrdersJson = JSON.stringify(factoryOrders);
             localStorage.setItem("sales_factory_orders", factoryOrdersJson);
+            if (lastSyncedStorageJsonRef.current.sales_factory_orders === factoryOrdersJson) return;
+            lastSyncedStorageJsonRef.current.sales_factory_orders = factoryOrdersJson;
             fetch("/api/storage", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -2081,11 +2085,14 @@ export function SalesFullABT() {
     useEffect(() => {
         if (!isSalesDataLoaded) return;
         if (typeof window !== "undefined") {
-            localStorage.setItem("sales_targets", JSON.stringify(salesTargets));
+            const targetsJson = JSON.stringify(salesTargets);
+            localStorage.setItem("sales_targets", targetsJson);
+            if (lastSyncedStorageJsonRef.current.sales_targets === targetsJson) return;
+            lastSyncedStorageJsonRef.current.sales_targets = targetsJson;
             fetch("/api/storage", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ key: "sales_targets", data: salesTargets })
+                body: `{"key":"sales_targets","data":${targetsJson}}`
             }).catch(e => console.error("Failed to sync sales_targets:", e));
         }
     }, [salesTargets, isSalesDataLoaded]);
@@ -2095,6 +2102,8 @@ export function SalesFullABT() {
         if (typeof window !== "undefined") {
             const deliverySlipsJson = JSON.stringify(deliverySlips);
             localStorage.setItem("sales_delivery_slips", deliverySlipsJson);
+            if (lastSyncedStorageJsonRef.current.sales_delivery_slips === deliverySlipsJson) return;
+            lastSyncedStorageJsonRef.current.sales_delivery_slips = deliverySlipsJson;
             fetch("/api/storage", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -2106,11 +2115,14 @@ export function SalesFullABT() {
     useEffect(() => {
         if (!isSalesDataLoaded) return;
         if (typeof window !== "undefined") {
-            localStorage.setItem("sales_specialized_plans", JSON.stringify(specializedPlans));
+            const plansJson = JSON.stringify(specializedPlans);
+            localStorage.setItem("sales_specialized_plans", plansJson);
+            if (lastSyncedStorageJsonRef.current.sales_specialized_plans === plansJson) return;
+            lastSyncedStorageJsonRef.current.sales_specialized_plans = plansJson;
             fetch("/api/storage", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ key: "sales_specialized_plans", data: specializedPlans })
+                body: `{"key":"sales_specialized_plans","data":${plansJson}}`
             }).catch(e => console.error("Failed to sync sales_specialized_plans:", e));
         }
     }, [specializedPlans, isSalesDataLoaded]);
@@ -2118,11 +2130,14 @@ export function SalesFullABT() {
     useEffect(() => {
         if (!isSalesDataLoaded) return;
         if (typeof window !== "undefined") {
-            localStorage.setItem("sales_quotations", JSON.stringify(quotations));
+            const quotesJson = JSON.stringify(quotations);
+            localStorage.setItem("sales_quotations", quotesJson);
+            if (lastSyncedStorageJsonRef.current.sales_quotations === quotesJson) return;
+            lastSyncedStorageJsonRef.current.sales_quotations = quotesJson;
             fetch("/api/storage", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ key: "sales_quotations", data: quotations })
+                body: `{"key":"sales_quotations","data":${quotesJson}}`
             }).catch(e => console.error("Failed to sync sales_quotations:", e));
         }
     }, [quotations, isSalesDataLoaded]);
@@ -2130,11 +2145,14 @@ export function SalesFullABT() {
     useEffect(() => {
         if (!isSalesDataLoaded) return;
         if (typeof window !== "undefined") {
-            try { localStorage.setItem("sales_contracts", JSON.stringify(contracts)); } catch {}
+            const contractsJson = JSON.stringify(contracts);
+            try { localStorage.setItem("sales_contracts", contractsJson); } catch {}
+            if (lastSyncedStorageJsonRef.current.sales_contracts === contractsJson) return;
+            lastSyncedStorageJsonRef.current.sales_contracts = contractsJson;
             fetch("/api/storage", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ key: "sales_contracts", data: contracts })
+                body: `{"key":"sales_contracts","data":${contractsJson}}`
             }).catch(e => console.error("Failed to sync sales_contracts:", e));
         }
     }, [contracts, isSalesDataLoaded]);
@@ -2415,11 +2433,15 @@ export function SalesFullABT() {
                 });
 
                 const mergedQuotes = Array.from(quoteMap.values());
-                setQuotations(mergedQuotes);
-                setFactoryOrders(mergedOrders);
+                const mergedQuotesJson = JSON.stringify(mergedQuotes);
+                const mergedOrdersJson = JSON.stringify(mergedOrders);
+                lastSyncedStorageJsonRef.current.sales_quotations = mergedQuotesJson;
+                lastSyncedStorageJsonRef.current.sales_factory_orders = mergedOrdersJson;
+                setQuotations(prev => JSON.stringify(prev) === mergedQuotesJson ? prev : mergedQuotes);
+                setFactoryOrders(prev => JSON.stringify(prev) === mergedOrdersJson ? prev : mergedOrders);
                 try {
-                    localStorage.setItem("sales_quotations", JSON.stringify(mergedQuotes));
-                    localStorage.setItem("sales_factory_orders", JSON.stringify(mergedOrders));
+                    localStorage.setItem("sales_quotations", mergedQuotesJson);
+                    localStorage.setItem("sales_factory_orders", mergedOrdersJson);
                 } catch (e) {}
 
                 // 3. Contracts: merge relational table + app_storage + unsynced local contracts + order references
@@ -2494,8 +2516,10 @@ export function SalesFullABT() {
                     }
                 });
                 const mergedContracts = normalizeContracts(Array.from(contractMap.values()));
-                setContracts(mergedContracts);
-                try { localStorage.setItem('sales_contracts', JSON.stringify(mergedContracts)); } catch {}
+                const mergedContractsJson = JSON.stringify(mergedContracts);
+                lastSyncedStorageJsonRef.current.sales_contracts = mergedContractsJson;
+                setContracts(prev => JSON.stringify(prev) === mergedContractsJson ? prev : mergedContracts);
+                try { localStorage.setItem('sales_contracts', mergedContractsJson); } catch {}
 
                 // 4. Delivery slips: relational rows win, app_storage-only slips are kept
                 const slipMap = new Map<string, any>();
@@ -2511,7 +2535,10 @@ export function SalesFullABT() {
                         if (k) slipMap.set(k, { ...(slipMap.get(k) || {}), ...s });
                     });
                 }
-                setDeliverySlips(Array.from(slipMap.values()));
+                const mergedSlips = Array.from(slipMap.values());
+                const mergedSlipsJson = JSON.stringify(mergedSlips);
+                lastSyncedStorageJsonRef.current.sales_delivery_slips = mergedSlipsJson;
+                setDeliverySlips(prev => JSON.stringify(prev) === mergedSlipsJson ? prev : mergedSlips);
 
                 // 5. Collections that only live in app_storage: merge any targets created while loading so nothing is lost
                 if (Array.isArray(serverData.sales_targets)) {
@@ -2531,11 +2558,17 @@ export function SalesFullABT() {
                             }
                         });
                         const mergedTargets = Array.from(map.values());
-                        try { localStorage.setItem("sales_targets", JSON.stringify(mergedTargets)); } catch {}
-                        return mergedTargets;
+                        const mergedTargetsJson = JSON.stringify(mergedTargets);
+                        lastSyncedStorageJsonRef.current.sales_targets = mergedTargetsJson;
+                        try { localStorage.setItem("sales_targets", mergedTargetsJson); } catch {}
+                        return JSON.stringify(prev) === mergedTargetsJson ? prev : mergedTargets;
                     });
                 }
-                if (Array.isArray(serverData.sales_specialized_plans)) setSpecializedPlans(serverData.sales_specialized_plans);
+                if (Array.isArray(serverData.sales_specialized_plans)) {
+                    const spJson = JSON.stringify(serverData.sales_specialized_plans);
+                    lastSyncedStorageJsonRef.current.sales_specialized_plans = spJson;
+                    setSpecializedPlans(prev => JSON.stringify(prev) === spJson ? prev : serverData.sales_specialized_plans);
+                }
                 if (Array.isArray(serverData.sales_tasks)) setTasks(serverData.sales_tasks);
                 if (Array.isArray(serverData.sales_plans)) setPlans(serverData.sales_plans);
                 if (Array.isArray(serverData.sales_daily_logs)) setDailyLogs(serverData.sales_daily_logs);
@@ -5615,49 +5648,60 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 if (data && Array.isArray(data.procurement_orders)) {
                     setProcurementOrders(data.procurement_orders);
                     const pOrders = data.procurement_orders;
-                    setFactoryOrders(prev => prev.map(fo => {
-                        const stockAnalysis = computeOrderStockAnalysis(fo);
-                        // Nếu đơn hàng đã sẵn sàng giao từ kho hoặc là đơn xuất kho thuần túy: không gán PO tự do và dọn sạch PO gán nhầm
-                        if (stockAnalysis.isReadyAll || stockAnalysis.isFullyDelivered || checkIsPureStock(fo)) {
-                            const hasExplicitDirectPO = pOrders.some((po: any) => 
-                                (fo.prCode && ((po.notes && po.notes.includes(fo.prCode)) || (Array.isArray(po.pr_ids) && po.pr_ids.includes(fo.prCode)))) ||
-                                (fo.id && po.notes && po.notes.includes(fo.id)) ||
-                                (fo.order_code && po.notes && po.notes.includes(fo.order_code))
-                            );
-                            // Đơn đã gửi PR / đang mua hàng (kể cả SO Stock gối đầu) giữ nguyên liên kết PR-PO
-                            const isInProcurement = Boolean(fo.prCode) || ["PR_PENDING", "PR_CREATED", "ORDERED"].includes(String(fo.procureStatus || ""));
-                            if (!hasExplicitDirectPO && fo.procureOrderCode && !isInProcurement) {
-                                return {
-                                    ...fo,
-                                    procureOrderCode: undefined,
-                                    procureStatus: "STOCK_DELIVERY"
-                                };
+                    setFactoryOrders(prev => {
+                        let hasChanges = false;
+                        const next = prev.map(fo => {
+                            const stockAnalysis = computeOrderStockAnalysis(fo);
+                            // Nếu đơn hàng đã sẵn sàng giao từ kho hoặc là đơn xuất kho thuần túy: không gán PO tự do và dọn sạch PO gán nhầm
+                            if (stockAnalysis.isReadyAll || stockAnalysis.isFullyDelivered || checkIsPureStock(fo)) {
+                                const hasExplicitDirectPO = pOrders.some((po: any) => 
+                                    (fo.prCode && ((po.notes && po.notes.includes(fo.prCode)) || (Array.isArray(po.pr_ids) && po.pr_ids.includes(fo.prCode)))) ||
+                                    (fo.id && po.notes && po.notes.includes(fo.id)) ||
+                                    (fo.order_code && po.notes && po.notes.includes(fo.order_code))
+                                );
+                                // Đơn đã gửi PR / đang mua hàng (kể cả SO Stock gối đầu) giữ nguyên liên kết PR-PO
+                                const isInProcurement = Boolean(fo.prCode) || ["PR_PENDING", "PR_CREATED", "ORDERED"].includes(String(fo.procureStatus || ""));
+                                if (!hasExplicitDirectPO && fo.procureOrderCode && !isInProcurement) {
+                                    hasChanges = true;
+                                    return {
+                                        ...fo,
+                                        procureOrderCode: undefined,
+                                        procureStatus: "STOCK_DELIVERY"
+                                    };
+                                }
+                                return fo;
+                            }
+
+                            const matchedPOs = pOrders.filter((po: any) => {
+                                if (fo.procureOrderCode && po.po_code === fo.procureOrderCode) return true;
+                                if (fo.prCode && (
+                                    (po.notes && po.notes.includes(fo.prCode)) || 
+                                    (Array.isArray(po.pr_ids) && po.pr_ids.includes(fo.prCode))
+                                )) return true;
+                                if (fo.id && po.notes && po.notes.includes(fo.id)) return true;
+                                if (fo.order_code && po.notes && po.notes.includes(fo.order_code)) return true;
+                                return false;
+                            });
+
+                            if (matchedPOs.length > 0) {
+                                const allCompleted = matchedPOs.every((po: any) => po.status === "COMPLETED" || po.status === "Received" || po.status === "DELIVERED");
+                                const nextPoCode = matchedPOs[0].po_code;
+                                const nextProcureStatus = allCompleted ? "COMPLETED" : "ORDERED";
+                                const nextStatus = allCompleted && fo.status !== "Delivered" ? "Ready" : fo.status;
+                                if (fo.procureOrderCode !== nextPoCode || fo.procureStatus !== nextProcureStatus || fo.status !== nextStatus) {
+                                    hasChanges = true;
+                                    return {
+                                        ...fo,
+                                        procureOrderCode: nextPoCode,
+                                        procureStatus: nextProcureStatus,
+                                        status: nextStatus
+                                    };
+                                }
                             }
                             return fo;
-                        }
-
-                        const matchedPOs = pOrders.filter((po: any) => {
-                            if (fo.procureOrderCode && po.po_code === fo.procureOrderCode) return true;
-                            if (fo.prCode && (
-                                (po.notes && po.notes.includes(fo.prCode)) || 
-                                (Array.isArray(po.pr_ids) && po.pr_ids.includes(fo.prCode))
-                            )) return true;
-                            if (fo.id && po.notes && po.notes.includes(fo.id)) return true;
-                            if (fo.order_code && po.notes && po.notes.includes(fo.order_code)) return true;
-                            return false;
                         });
-
-                        if (matchedPOs.length > 0) {
-                            const allCompleted = matchedPOs.every((po: any) => po.status === "COMPLETED" || po.status === "Received" || po.status === "DELIVERED");
-                            return {
-                                ...fo,
-                                procureOrderCode: matchedPOs[0].po_code,
-                                procureStatus: allCompleted ? "COMPLETED" : "ORDERED",
-                                status: allCompleted && fo.status !== "Delivered" ? "Ready" : fo.status
-                            };
-                        }
-                        return fo;
-                    }));
+                        return hasChanges ? next : prev;
+                    });
                 }
                 if (data && Array.isArray(data.rma_returns)) {
                     setRmaList(data.rma_returns);
@@ -5698,7 +5742,8 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             const existing = map.get(k);
                             map.set(k, existing ? { ...existing, ...m, items: Array.isArray(m.items) && m.items.length > 0 ? m.items : (existing.items || []), contract_files: Array.isArray(m.contract_files) && m.contract_files.length > 0 ? m.contract_files : (existing.contract_files || []) } : m);
                         });
-                        return normalizeContracts(Array.from(map.values()));
+                        const nextContracts = normalizeContracts(Array.from(map.values()));
+                        return JSON.stringify(prev) === JSON.stringify(nextContracts) ? prev : nextContracts;
                     });
                 }
             }
@@ -17419,9 +17464,11 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
         if (items.length === 0 && editSlip && Array.isArray(editSlip.items) && editSlip.items.length > 0) {
             editSlip.items.forEach((sIt: any, sIdx: number) => {
                 const code = getItemCode(sIt);
+                const prevCode = sIdx > 0 ? getItemCode(editSlip.items[sIdx - 1]) : "";
                 const prod = allSalesProducts.find(p => p.code === code);
                 const isGiftIt = Boolean(sIt?.isGift || sIt?.is_gift || Number(sIt?.unitPrice ?? sIt?.price ?? 0) === 0);
                 const uPrice = isGiftIt ? 0 : (Number(sIt?.unitPrice ?? sIt?.price ?? 0) || 0);
+                const isSameAsPrev = Boolean(sIt.isExtraLot && sIdx > 0 && code && code.toLowerCase() === prevCode.toLowerCase());
                 items.push({
                     productCode: code,
                     productName: sIt.productName || sIt.name || prod?.name || code,
@@ -17443,8 +17490,8 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     vat: Number(sIt.vat ?? sIt.vatRate ?? 8) || 8,
                     vatRate: Number(sIt.vatRate ?? sIt.vat ?? 8) || 8,
                     isManualLot: false,
-                    isExtraLot: Boolean(sIt.isExtraLot),
-                    lineGroupKey: sIt.lineGroupKey || `${code}__${sIdx}`,
+                    isExtraLot: isSameAsPrev,
+                    lineGroupKey: isSameAsPrev && items[items.length - 1]?.lineGroupKey ? items[items.length - 1].lineGroupKey : (sIt.lineGroupKey || `${code}__${sIdx}`),
                     sequence: itemSequence(sIt) || "",
                     soNote: String(sIt.soNote || "").trim(),
                     ...kitSpecFields(sIt)
@@ -17541,15 +17588,32 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                         items.forEach((fIt: any) => { if (!freshKeyByCode.has(fIt.productCode)) freshKeyByCode.set(fIt.productCode, fIt.lineGroupKey); });
                         let changed = false;
                         let curGroupKey = "";
+                        let curGroupCode = "";
                         const merged: any[] = [];
                         const usedGroups = new Set<string>();
                         parsed.items.forEach((dIt: any) => {
-                            if (!dIt.isExtraLot) {
-                                curGroupKey = freshByGroup.has(dIt.lineGroupKey) ? dIt.lineGroupKey : (freshKeyByCode.get(dIt.productCode) || "");
+                            const dCode = getItemCode(dIt);
+                            const isValidExtraLot = Boolean(
+                                dIt.isExtraLot &&
+                                curGroupKey &&
+                                dCode &&
+                                curGroupCode &&
+                                dCode.toLowerCase() === curGroupCode.toLowerCase() &&
+                                (!dIt.lineGroupKey || dIt.lineGroupKey === curGroupKey)
+                            );
+                            if (!isValidExtraLot) {
+                                curGroupKey = (dIt.lineGroupKey && freshByGroup.has(dIt.lineGroupKey) && freshByGroup.get(dIt.lineGroupKey)?.productCode?.toLowerCase() === dCode.toLowerCase())
+                                    ? dIt.lineGroupKey
+                                    : (freshKeyByCode.get(dCode) || "");
+                                curGroupCode = dCode;
                             }
                             const fresh = curGroupKey ? freshByGroup.get(curGroupKey) : null;
-                            if (!fresh) { changed = true; return; } // mặt hàng không còn trong đơn / đã giao đủ
+                            if (!fresh || String(fresh.productCode || "").toLowerCase() !== dCode.toLowerCase()) {
+                                changed = true;
+                                return; // mặt hàng không còn trong đơn / đã giao đủ hoặc lệch mã
+                            }
                             if (Number(dIt.orderedQty) !== Number(fresh.orderedQty) || Number(dIt.remainingQty) !== Number(fresh.remainingQty)) changed = true;
+                            const alreadyHadGroup = usedGroups.has(curGroupKey);
                             usedGroups.add(curGroupKey);
                             merged.push({
                                 ...fresh,
@@ -17559,7 +17623,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 notes: dIt.notes ?? fresh.notes,
                                 needsInvoice: dIt.needsInvoice ?? fresh.needsInvoice,
                                 isManualLot: Boolean(dIt.isManualLot),
-                                isExtraLot: Boolean(dIt.isExtraLot),
+                                isExtraLot: Boolean(isValidExtraLot && alreadyHadGroup),
                                 selectedLotAvail: undefined,
                                 selectedLotProductCode: dIt.selectedLotProductCode,
                                 lineGroupKey: curGroupKey
@@ -17697,7 +17761,28 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
     };
 
     const handleRemoveLotRow = (idx: number) => {
-        setDeliveryItems(prev => prev.filter((_, i) => i !== idx));
+        setDeliveryItems(prev => {
+            const removed = prev[idx];
+            const next = prev.filter((_, i) => i !== idx);
+            if (removed && !removed.isExtraLot && next[idx]) {
+                const removedGroup = removed.lineGroupKey || removed.productCode;
+                const nextGroup = next[idx].lineGroupKey || next[idx].productCode;
+                if (next[idx].isExtraLot && nextGroup === removedGroup) {
+                    next[idx] = { ...next[idx], isExtraLot: false };
+                }
+            }
+            return next.map((it, i) => {
+                if (!it.isExtraLot) return it;
+                if (i === 0) return { ...it, isExtraLot: false };
+                const prevIt = next[i - 1];
+                const sameProduct = String(prevIt?.productCode || "").trim().toLowerCase() === String(it.productCode || "").trim().toLowerCase();
+                const sameGroup = (prevIt?.lineGroupKey || prevIt?.productCode) === (it.lineGroupKey || it.productCode);
+                if (!sameProduct || !sameGroup) {
+                    return { ...it, isExtraLot: false };
+                }
+                return it;
+            });
+        });
     };
 
     // Ghi nhận biến động kho cho phiếu giao: xuất kho khi lập phiếu, nhập lại kho khi hủy / giảm SL (không áp dụng cho Dịch vụ sửa chữa)
@@ -37021,14 +37106,22 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         const lotOrderWithinSku = deliveryItems
                                             .slice(0, idx + 1)
                                             .filter(it => (it.lineGroupKey || it.productCode) === itemGroupKey).length;
+                                        const isRowExtraLot = (it: any, i: number) => {
+                                            if (!it?.isExtraLot || i === 0) return false;
+                                            const prevIt = deliveryItems[i - 1];
+                                            const sameCode = String(prevIt?.productCode || "").trim().toLowerCase() === String(it?.productCode || "").trim().toLowerCase();
+                                            const sameGroup = (prevIt?.lineGroupKey || prevIt?.productCode) === (it?.lineGroupKey || it?.productCode);
+                                            return sameCode && sameGroup;
+                                        };
+                                        const isActuallyExtraLot = isRowExtraLot(item, idx);
                                         const distinctSkuIndex = deliveryItems
                                             .slice(0, idx + 1)
-                                            .filter(it => !it.isExtraLot).length;
+                                            .filter((it, i) => !isRowExtraLot(it, i)).length;
 
                                         return (
                                             <React.Fragment key={idx}>
                                             {/* Khung tiêu đề chung cho mỗi Mã sản phẩm (chỉ hiển thị 1 lần ở dòng lô đầu tiên; các lô tách thêm nằm chung ngay bên dưới trong cùng 1 khung) */}
-                                            {!item.isExtraLot && (
+                                            {!isActuallyExtraLot && (
                                             <tr className="text-[11px] border-t-2 border-slate-700 bg-slate-900/70">
                                                 <td colSpan={12} className="pt-2 pb-1.5 px-2.5">
                                                     <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
@@ -37039,8 +37132,8 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                         <span className="font-mono font-black text-sm text-amber-300 bg-amber-950/70 border border-amber-600/70 px-2 py-0.5 rounded tracking-wide">{item.productCode}</span>
                                                         <span className="font-semibold text-slate-200 text-xs">{item.productName}</span>
                                                         {item.specification && <span className="text-[10px] text-slate-400">{item.specification}</span>}
-                                                        {!item.isExtraLot && isTwoFormKit(item.productCode) && hasKitSpec(requiredSpec) && <span className="text-[10px] font-bold text-fuchsia-300 bg-fuchsia-950/60 border border-fuchsia-700/60 rounded px-1.5 py-0.5" title="Quy cách khách yêu cầu trên SO: chỉ chọn được lô đúng quy cách (theo số lô)">🎯 SO yêu cầu: {kitSpecLabel(requiredSpec)}</span>}
-                                                        {!item.isExtraLot && (item as any).soNote && <span className="basis-full text-[10px] text-sky-300 bg-sky-950/50 border border-sky-800/60 rounded px-1.5 py-0.5" title="Ghi chú của mặt hàng trên SO">📝 Ghi chú SO: {(item as any).soNote}</span>}
+                                                        {!isActuallyExtraLot && isTwoFormKit(item.productCode) && hasKitSpec(requiredSpec) && <span className="text-[10px] font-bold text-fuchsia-300 bg-fuchsia-950/60 border border-fuchsia-700/60 rounded px-1.5 py-0.5" title="Quy cách khách yêu cầu trên SO: chỉ chọn được lô đúng quy cách (theo số lô)">🎯 SO yêu cầu: {kitSpecLabel(requiredSpec)}</span>}
+                                                        {!isActuallyExtraLot && (item as any).soNote && <span className="basis-full text-[10px] text-sky-300 bg-sky-950/50 border border-sky-800/60 rounded px-1.5 py-0.5" title="Ghi chú của mặt hàng trên SO">📝 Ghi chú SO: {(item as any).soNote}</span>}
                                                         {item.storageCondition && <span className="text-[10px] text-cyan-400">🌡 {item.storageCondition}</span>}
                                                         {(() => {
                                                             const comps = getKitComponentsForCode(item.productCode);
@@ -37117,7 +37210,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             )}
                                             <tr className={cn(
                                                 "hover:bg-slate-900/30 text-[11px]",
-                                                item.isExtraLot ? "bg-indigo-950/15 border-t border-dashed border-indigo-800/50" : ""
+                                                isActuallyExtraLot ? "bg-indigo-950/15 border-t border-dashed border-indigo-800/50" : ""
                                             )}>
                                                 <td className="py-2 px-2 text-center text-slate-400 font-mono">
                                                     {sameCodeCount > 1 ? (
@@ -37125,7 +37218,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                             <span className="text-[11px] px-1.5 py-0.5 rounded bg-indigo-950/90 text-indigo-300 border border-indigo-700/60 font-bold">
                                                                 Lô #{lotOrderWithinSku}
                                                             </span>
-                                                            {item.isExtraLot && (
+                                                            {isActuallyExtraLot && (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handleRemoveLotRow(idx)}
@@ -37143,9 +37236,9 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 <td className="py-2 px-2 text-center text-slate-400 font-medium">
                                                     {item.unit || "Bộ"}
                                                 </td>
-                                                <td className="py-2 px-2 text-center font-mono text-slate-300">{item.isExtraLot ? <span className="text-[11px] text-slate-500">↑ Cùng mã</span> : (item.orderedQty ?? "-")}</td>
-                                                <td className="py-2 px-2 text-center font-mono text-sky-400">{item.isExtraLot ? <span className="text-[11px] text-slate-500">—</span> : (item.prevAllocatedQty ?? 0)}</td>
-                                                <td className="py-2 px-2 text-center font-mono text-amber-300 font-bold">{item.isExtraLot ? <span className="text-[11px] text-indigo-300">Gộp chung</span> : (item.remainingQty ?? "-")}</td>
+                                                <td className="py-2 px-2 text-center font-mono text-slate-300">{isActuallyExtraLot ? <span className="text-[11px] text-slate-500">↑ Cùng mã</span> : (item.orderedQty ?? "-")}</td>
+                                                <td className="py-2 px-2 text-center font-mono text-sky-400">{isActuallyExtraLot ? <span className="text-[11px] text-slate-500">—</span> : (item.prevAllocatedQty ?? 0)}</td>
+                                                <td className="py-2 px-2 text-center font-mono text-amber-300 font-bold">{isActuallyExtraLot ? <span className="text-[11px] text-indigo-300">Gộp chung</span> : (item.remainingQty ?? "-")}</td>
                                                 <td className="py-2 px-2 text-center">
                                                     <div className="flex flex-col items-center">
                                                         <span className={cn(

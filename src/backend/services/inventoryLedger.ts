@@ -81,6 +81,32 @@ async function seedLotsFromAggregate(c: Queryable, productCode: string) {
   );
 }
 
+/**
+ * Ensure `inventory_items` exists and its `quantity_on_hand` is at least the sum of `inventory_lots.quantity_on_hand`
+ * for `productCode` (fixes cases where lots exist in `inventory_lots` but the aggregate row was missing or 0).
+ */
+async function syncAggregateFromLotsIfBehind(c: Queryable, productCode: string, productName?: string) {
+  const lotSumRes = await c.query(
+    `SELECT COALESCE(SUM(quantity_on_hand), 0)::int AS lot_sum,
+            MAX(warehouse_location) AS loc
+       FROM inventory_lots
+      WHERE product_code = $1 AND quantity_on_hand > 0`,
+    [productCode]
+  );
+  const lotSum = toQty(lotSumRes.rows[0]?.lot_sum);
+  if (lotSum <= 0) return null;
+  const loc = lotSumRes.rows[0]?.loc || DEFAULT_LOCATION;
+  await c.query(
+    `INSERT INTO inventory_items (product_code, product_name, quantity_on_hand, quantity_allocated, warehouse_location, shelf_position, last_updated)
+     VALUES ($1, $2, $3, 0, $4, 'Kệ K01', now())
+     ON CONFLICT (product_code) DO UPDATE
+       SET quantity_on_hand = GREATEST(inventory_items.quantity_on_hand, EXCLUDED.quantity_on_hand),
+           last_updated = now()`,
+    [productCode, productName || productCode, lotSum, loc]
+  );
+  return lockAggregate(c, productCode);
+}
+
 /** Decrement quantity_allocated without ever violating the CHECK; drift is logged instead of hidden. */
 async function decrementAllocated(c: Queryable, productCode: string, qty: number, allocatedBefore: number) {
   if (qty <= 0) return;
@@ -302,7 +328,11 @@ export async function removeStock(c: Queryable, input: RemoveStockInput): Promis
   const allow = Boolean(input.allowInsufficient);
   const label = `${input.productName || code}${lot ? ` – Lô ${lot}` : ""}`;
 
-  const agg = await lockAggregate(c, code);
+  let agg = await lockAggregate(c, code);
+  if (!agg || toQty(agg.quantity_on_hand) < qty) {
+    const synced = await syncAggregateFromLotsIfBehind(c, code, input.productName);
+    if (synced) agg = synced;
+  }
   if (!agg) {
     if (allow) return { deducted: 0, shortfall: qty, consumedReservation: 0 };
     throw new HttpError(409, `Mặt hàng ${label} chưa có tồn kho.`);
