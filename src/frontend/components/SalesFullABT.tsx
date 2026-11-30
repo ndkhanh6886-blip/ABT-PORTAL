@@ -5413,7 +5413,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
     const [filterOrderMonth, setFilterOrderMonth] = useState("");
     const [filterOrderDateFrom, setFilterOrderDateFrom] = useState("");
     const [filterOrderDateTo, setFilterOrderDateTo] = useState("");
-    const [filterOrderApprovalStatus, setFilterOrderApprovalStatus] = useState<"all" | "pending_any" | "pending_zero_price" | "pending_credit" | "zero_price" | "approved" | "ready_to_deliver" | "overdue_delivery" | "stock_order" | "rejected">("all");
+    const [filterOrderApprovalStatus, setFilterOrderApprovalStatus] = useState<"all" | "undelivered" | "partially_delivered" | "delivered" | "pending_any" | "pending_zero_price" | "pending_credit" | "zero_price" | "approved" | "ready_to_deliver" | "overdue_delivery" | "stock_order" | "rejected">("all");
 
     // Thông tin Người liên hệ & Địa chỉ giao/nhận hàng trên Đơn hàng SO
     const [factoryOrderContactPerson, setFactoryOrderContactPerson] = useState("");
@@ -15982,6 +15982,26 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 req.delivery_status === "DELIVERED" ||
                 stockAnalysis?.isFullyDelivered
             );
+            const isDelivered = Boolean(!isCancelledOrRejected && !isPureStock && isFullyDelivered);
+            const isPartiallyDelivered = Boolean(
+                !isCancelledOrRejected &&
+                !isPureStock &&
+                !isFullyDelivered &&
+                (
+                    stockAnalysis?.isPartiallyDelivered ||
+                    stockAnalysis?.isFullyAllocated ||
+                    req.status === "Partially Delivered" ||
+                    req.status === "PARTIAL_DELIVERED" ||
+                    req.delivery_status === "PARTIALLY_DELIVERED" ||
+                    req.delivery_status === "SHIPPED"
+                )
+            );
+            const isUndelivered = Boolean(
+                !isCancelledOrRejected &&
+                !isPureStock &&
+                !isFullyDelivered &&
+                !isPartiallyDelivered
+            );
             const isReadyToDeliver = Boolean(
                 isApproved &&
                 !isPureStock &&
@@ -16006,6 +16026,9 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 isPendingAny,
                 isApproved,
                 isFullyDelivered,
+                isDelivered,
+                isPartiallyDelivered,
+                isUndelivered,
                 isReadyToDeliver,
                 isOverdueDelivery,
                 effectiveEstIso
@@ -16081,6 +16104,9 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
         let overdueDeliveryValue = 0;
         let stockOrderCount = 0;
         let stockOrderValue = 0;
+        let undeliveredCount = 0;
+        let partiallyDeliveredCount = 0;
+        let deliveredCount = 0;
         let rejectedCount = 0;
 
         baseFilteredOrders.forEach(req => {
@@ -16090,6 +16116,9 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 stockOrderCount++;
                 stockOrderValue += val;
             }
+            if (c.isUndelivered) undeliveredCount++;
+            if (c.isPartiallyDelivered) partiallyDeliveredCount++;
+            if (c.isDelivered) deliveredCount++;
             if (c.isPendingAny) {
                 pendingAnyCount++;
                 pendingAnyValue += val;
@@ -16120,6 +16149,9 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
         const orderApprovalStats = {
             total: baseFilteredOrders.length,
+            undeliveredCount,
+            partiallyDeliveredCount,
+            deliveredCount,
             pendingAnyCount,
             pendingAnyValue,
             pendingZeroPriceCount,
@@ -16142,6 +16174,9 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             ? baseFilteredOrders
             : baseFilteredOrders.filter(req => {
                 const c = classMap.get(req)!;
+                if (deferredOrderApprovalStatus === "undelivered") return c.isUndelivered;
+                if (deferredOrderApprovalStatus === "partially_delivered") return c.isPartiallyDelivered;
+                if (deferredOrderApprovalStatus === "delivered") return c.isDelivered;
                 if (deferredOrderApprovalStatus === "pending_any") return c.isPendingAny;
                 if (deferredOrderApprovalStatus === "pending_zero_price") return c.isPendingBODApproval;
                 if (deferredOrderApprovalStatus === "pending_credit") return c.isPendingCreditApproval;
@@ -16174,6 +16209,9 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
         try {
             const statusFilterLabels: Record<string, string> = {
                 all: "Tat-ca",
+                undelivered: "Chua-giao",
+                partially_delivered: "Giao-1-phan-Dang-giao",
+                delivered: "Da-giao-hoan-tat",
                 ready_to_deliver: "San-sang-giao",
                 overdue_delivery: "Tre-han-giao",
                 stock_order: "SO-Stock",
@@ -26256,6 +26294,9 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-orange-300 font-bold outline-none focus:border-orange-500 cursor-pointer"
                                     >
                                         <option value="all">🛡️ Trạng thái duyệt & giao: Tất cả ({orderApprovalStats.total})</option>
+                                        <option value="undelivered">📦 Chưa giao ({orderApprovalStats.undeliveredCount})</option>
+                                        <option value="partially_delivered">🚚 Giao 1 phần / Đang giao ({orderApprovalStats.partiallyDeliveredCount})</option>
+                                        <option value="delivered">✅ Đã giao hoàn tất ({orderApprovalStats.deliveredCount})</option>
                                         <option value="ready_to_deliver">🟢 Đủ hàng / Sẵn sàng giao ({orderApprovalStats.readyToDeliverCount})</option>
                                         <option value="overdue_delivery">🚨 Trễ hạn giao so với dự kiến ({orderApprovalStats.overdueDeliveryCount})</option>
                                         <option value="stock_order">📦 Đơn hàng SO Stock ({orderApprovalStats.stockOrderCount})</option>
