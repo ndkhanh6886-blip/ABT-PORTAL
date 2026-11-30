@@ -44,7 +44,12 @@ function keyPolicy(key: string): KeyPolicy {
   ) {
     return { read: null, write: [] };
   }
-  if (key.startsWith("legal_")) return { read: ["legal.view"], write: ["legal.view"] };
+  if (key.startsWith("legal_")) {
+    return {
+      read: ["legal.view", "sales.view", "procurement.view", "finance.view"],
+      write: ["legal.view", "legal.approve", "sales.view", "procurement.view"],
+    };
+  }
   if (key === "lab_app_tasks") return { read: ["application.view", "sales.view"], write: ["application.view", "sales.view"] };
   if (key === "shared_app_requests") return { read: ["sales.view", "application.view"], write: ["sales.view", "application.view"] };
   if (key.startsWith("lab_app_") || key.startsWith("app_")) return { read: ["application.view"], write: ["application.view"] };
