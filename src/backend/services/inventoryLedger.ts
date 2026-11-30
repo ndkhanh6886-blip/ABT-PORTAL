@@ -356,19 +356,22 @@ export async function removeStock(c: Queryable, input: RemoveStockInput): Promis
 
   await seedLotsFromAggregate(c, code);
   // is_expired: hạn dùng đã qua (theo ngày Việt Nam) — lô hết hạn không được xuất, giống lô cách ly
+  // Dùng LOWER(TRIM(...)) để tránh lệch chữ hoa/thường hoặc khoảng trắng thừa khiến không tìm thấy lô cần trừ
   const lotsRes = lot
     ? await c.query(
         `SELECT id, quantity_on_hand, is_quarantined,
                 COALESCE(${LOT_EXPIRY_ISO_SQL()} < ${TODAY_VN_SQL}, false) AS is_expired
            FROM inventory_lots
-          WHERE product_code = $1 AND lot_number = $2 ORDER BY id FOR UPDATE`,
+          WHERE LOWER(TRIM(product_code)) = LOWER(TRIM($1))
+            AND LOWER(TRIM(lot_number)) = LOWER(TRIM($2))
+          ORDER BY id FOR UPDATE`,
         [code, lot]
       )
     : await c.query(
         `SELECT id, quantity_on_hand, is_quarantined,
                 COALESCE(${LOT_EXPIRY_ISO_SQL()} < ${TODAY_VN_SQL}, false) AS is_expired
            FROM inventory_lots
-          WHERE product_code = $1 AND quantity_on_hand > 0
+          WHERE LOWER(TRIM(product_code)) = LOWER(TRIM($1)) AND quantity_on_hand > 0
           ORDER BY ${LOT_EXPIRY_ISO_SQL()} ASC NULLS LAST, id ASC FOR UPDATE`,
         [code]
       );

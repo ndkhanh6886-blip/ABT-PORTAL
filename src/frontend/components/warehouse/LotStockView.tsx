@@ -88,6 +88,12 @@ export function LotStockView({ productCode: initialProductCode = "" }: { product
   useEffect(() => { setPage(1); }, [qDebounced, manufacturer, category, location, cls, nearDays, size, productCode]);
   useEffect(() => { load(); }, [qDebounced, manufacturer, category, location, cls, nearDays, page, size, productCode]);
   useEffect(() => {
+    const onInvUpdated = () => { load(); };
+    window.addEventListener("inventory_updated", onInvUpdated);
+    return () => window.removeEventListener("inventory_updated", onInvUpdated);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qDebounced, manufacturer, category, location, cls, nearDays, page, size, productCode]);
+  useEffect(() => {
     try { localStorage.setItem(NEAR_DAYS_KEY, String(nearDays)); } catch {}
   }, [nearDays]);
 

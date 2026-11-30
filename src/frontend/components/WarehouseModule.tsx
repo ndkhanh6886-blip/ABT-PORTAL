@@ -2923,6 +2923,7 @@ export const WarehouseModule: React.FC = () => {
       });
       setActionNotice(`✅ Đã lập phiếu xuất kho ${data.transaction_code || outboundForm.reference_code || "thành công"}!`);
       setIsOutboundModalOpen(false);
+      try { window.dispatchEvent(new CustomEvent("inventory_updated")); } catch {}
       fetchData();
     } catch (e) {
       alert("Lỗi kết nối khi lập phiếu xuất kho. Bấm xác nhận lại để gửi lại cùng phiếu (không bị trừ kho 2 lần).");
