@@ -205,32 +205,36 @@ export async function createSample(
   await authorize(tx, actor, "rd.sample.manage", orgUnitId);
 
   if (d.action === "CLEAR_ALL") {
-    const disposed = await tx.query(
-      `UPDATE rd.sample
-          SET status = 'DISPOSED',
-              current_volume = 0,
-              version = version + 1,
-              updated_at = now(),
-              updated_by = $2
-        WHERE org_unit_id = $1 AND status <> 'DISPOSED'
-        RETURNING id, code, status AS old_status, current_volume`,
-      [orgUnitId, actor.userId]
-    );
-    for (const row of disposed.rows) {
-      await tx.query(
-        `INSERT INTO rd.sample_event (sample_id, event_type, volume_delta, reason, performed_by)
-         VALUES ($1, 'DISPOSE', 0, $2, $3)`,
-        [row.id, d.notes || "Thanh lý / Lưu trữ hàng loạt mẫu sinh học (Soft Disposal)", actor.userId]
+    let clearedCount = 0;
+    await tx.query("SAVEPOINT sp_hard_clear_samples");
+    try {
+      await tx.query(`DELETE FROM rd.sample_event`);
+      const delRes = await tx.query(`DELETE FROM rd.sample RETURNING id`);
+      clearedCount = delRes.rowCount ?? 0;
+      await tx.query("RELEASE SAVEPOINT sp_hard_clear_samples");
+    } catch {
+      await tx.query("ROLLBACK TO SAVEPOINT sp_hard_clear_samples").catch(() => {});
+      const disposed = await tx.query(
+        `UPDATE rd.sample
+            SET status = 'DISPOSED',
+                current_volume = 0,
+                version = version + 1,
+                updated_at = now(),
+                updated_by = $1
+          WHERE status <> 'DISPOSED'
+          RETURNING id`,
+        [actor.userId]
       );
-      await writeAudit(tx, actor, {
-        entityType: "rd_sample",
-        entityId: row.id,
-        action: "dispose_bulk",
-        changes: { status: ["STORED", "DISPOSED"] },
-        reason: d.notes || "Thanh lý / Lưu trữ hàng loạt mẫu sinh học",
-      });
+      clearedCount = disposed.rowCount ?? 0;
     }
-    return { cleared: disposed.rowCount ?? 0 } as any;
+    await writeAudit(tx, actor, {
+      entityType: "rd_sample",
+      entityId: orgUnitId,
+      action: "reset_all_samples",
+      changes: { cleared: [0, clearedCount] },
+      reason: d.notes || "Reset / Xóa toàn bộ danh sách mẫu sinh học cũ",
+    });
+    return { cleared: clearedCount } as any;
   }
 
   if (d.action === "BULK_IMPORT" && Array.isArray(d.samples)) {
@@ -967,14 +971,22 @@ export async function listSamples(tx: Tx, actor: AuthzActor, projectId?: string)
   await ensureSampleSchema(tx);
   await authorizeAnywhere(tx, actor, "rd.view");
 
-  // Tự động dọn dẹp các dòng "Mẫu không tên" (SMP-IMP-*) bị sinh lỗi do lệch chữ hoa/thường tiêu đề Excel trước đây
+  // Tự động dọn dẹp các dòng "Mẫu không tên" (SMP-IMP-*) hoặc các dòng đã bấm Xóa Tất Cả Mẫu (DISPOSED)
   await tx.query("SAVEPOINT sp_purge_unnamed_imp");
   try {
     await tx.query(
       `DELETE FROM rd.sample_event
-        WHERE sample_id IN (SELECT id FROM rd.sample WHERE name = 'Mẫu không tên' AND code LIKE 'SMP-IMP-%')`
+        WHERE sample_id IN (
+          SELECT id FROM rd.sample
+           WHERE (name = 'Mẫu không tên' AND code LIKE 'SMP-IMP-%')
+              OR status = 'DISPOSED'
+        )`
     );
-    await tx.query(`DELETE FROM rd.sample WHERE name = 'Mẫu không tên' AND code LIKE 'SMP-IMP-%'`);
+    await tx.query(
+      `DELETE FROM rd.sample
+        WHERE (name = 'Mẫu không tên' AND code LIKE 'SMP-IMP-%')
+           OR status = 'DISPOSED'`
+    );
     await tx.query("RELEASE SAVEPOINT sp_purge_unnamed_imp");
   } catch {
     await tx.query("ROLLBACK TO SAVEPOINT sp_purge_unnamed_imp").catch(() => {});
