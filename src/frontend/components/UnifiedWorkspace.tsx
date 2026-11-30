@@ -8266,6 +8266,7 @@ export const UnifiedWorkspace: React.FC = () => {
         ? s.assignees.map((a: string) => cleanWorkspaceAssignee(a)).filter(Boolean)
         : String(s.assignee_name || "").split(",").map((a: string) => cleanWorkspaceAssignee(a)).filter(Boolean);
       return {
+        ...s,
         step_index: idx,
         title: s.title || `Bước ${idx + 1}`,
         dept: depts.join(", "),
@@ -8273,7 +8274,12 @@ export const UnifiedWorkspace: React.FC = () => {
         assignee_name: assignees.join(", "),
         assignees,
         sla_hours: Math.max(1, Number(s.sla_hours) || 24),
-        deliverables: s.deliverables || "Biên bản xác nhận"
+        deliverables: s.deliverables || "Biên bản xác nhận",
+        step_type: s.step_type,
+        proposal_template_code: s.proposal_template_code,
+        auto_propose_tech_director: s.auto_propose_tech_director,
+        auto_proposal_approver: s.auto_proposal_approver,
+        tech_director_name: s.tech_director_name,
       };
     });
     const totalHours = sanitizedSteps.reduce((sum: number, s: any) => sum + (Number(s.sla_hours) || 24), 0);
@@ -8446,9 +8452,16 @@ export const UnifiedWorkspace: React.FC = () => {
 
   const isWorkflowAutoProposeTechDirectorStep = useCallback((st: any): boolean => {
     if (!st) return false;
-    if (st.step_type === "AUTO_PROPOSE_TECH_DIRECTOR" || Boolean(st.auto_propose_tech_director)) return true;
+    if (
+      st.step_type === "AUTO_PROPOSE_TECH_DIRECTOR" ||
+      st.step_type === "AUTO_SUBMIT_PROPOSAL" ||
+      Boolean(st.auto_propose_tech_director) ||
+      Boolean(st.auto_proposal_approver)
+    ) {
+      return true;
+    }
     const titleLower = String(st.title || "").toLowerCase();
-    return /(tạo\s*đề\s*xuất\s*cho\s*pgđ\s*kỹ\s*thuật|đề\s*xuất\s*cho\s*pgđ\s*kỹ\s*thuật|trình\s*pgđ\s*kỹ\s*thuật|chuyển\s*pgđ\s*kỹ\s*thuật)/i.test(
+    return /(tạo\s*đề\s*xuất\s*cho|gửi\s*đề\s*xuất\s*cho|gởi\s*đề\s*xuất\s*cho|tự\s*động\s*gửi\s*đề\s*xuất|đề\s*xuất\s*cho\s*pgđ|trình\s*pgđ\s*kỹ\s*thuật|chuyển\s*pgđ\s*kỹ\s*thuật)/i.test(
       titleLower
     );
   }, []);
@@ -8527,6 +8540,14 @@ export const UnifiedWorkspace: React.FC = () => {
     const nextIdx = currentIdx + 1;
     const nextStep = nextIdx < steps.length ? steps[nextIdx] : null;
 
+    const preconfiguredApprover =
+      nextStep?.auto_proposal_approver ||
+      nextStep?.tech_director_name ||
+      (!(/(pgđ\s*kỹ\s*thuật|phó\s*giám\s*đốc\s*kỹ\s*thuật)/i.test(String(nextStep?.title || ""))) && nextStep?.assignee_name
+        ? String(nextStep.assignee_name).split(",")[0].trim()
+        : "") ||
+      defaultTechDirectorName;
+
     setAdvanceStepData({
       workflow: wf,
       stepIndex: currentIdx,
@@ -8534,7 +8555,7 @@ export const UnifiedWorkspace: React.FC = () => {
       nextStep,
       stepResult: "",
       nextAssigneeName: nextStep ? (nextStep.assignee_name || "") : "",
-      techDirectorName: nextStep?.tech_director_name || defaultTechDirectorName,
+      techDirectorName: preconfiguredApprover,
       attachments: []
     } as any);
     setIsAdvanceStepModalOpen(true);
@@ -21047,6 +21068,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           ? ""
                           : cleanWorkspaceAssignee(s.assignee_name);
                       return {
+                        ...s,
                         step_index: idx,
                         title: s.title || `Bước ${idx + 1}`,
                         dept: stepDept,
@@ -21055,6 +21077,9 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         deliverables: s.deliverables || "",
                         step_type: s.step_type,
                         proposal_template_code: s.proposal_template_code,
+                        auto_propose_tech_director: s.auto_propose_tech_director,
+                        auto_proposal_approver: s.auto_proposal_approver,
+                        tech_director_name: s.tech_director_name,
                         weekend_mode: s.weekend_mode || slaWeekendMode,
                         status: idx === 0 ? "IN_PROGRESS" : "PENDING"
                       };
@@ -21288,6 +21313,41 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     const activeMode = currentSteps[0]?.weekend_mode || slaWeekendMode;
                     const newStep = {
                       step_index: currentSteps.length,
+                      step_type: "AUTO_PROPOSE_TECH_DIRECTOR",
+                      auto_propose_tech_director: true,
+                      proposal_template_code: "TTr",
+                      auto_proposal_approver: defaultTechDirectorName,
+                      tech_director_name: defaultTechDirectorName,
+                      weekend_mode: activeMode,
+                      title: `Tự động gửi Đề xuất cho ${defaultTechDirectorName || "người duyệt"}`,
+                      dept: "Application",
+                      departments: ["Application"],
+                      assignee_name: "",
+                      assignees: [],
+                      sla_hours: 24,
+                      deliverables: "Phiếu Đề xuất / Tờ trình tự động gửi người duyệt khi bước trước hoàn tất",
+                      status: "PENDING"
+                    };
+                    const nextSteps = reindexWorkflowSteps([...currentSteps, newStep]);
+                    const totalHours = nextSteps.reduce((sum: number, s: any) => sum + (Number(s.sla_hours) || 24), 0);
+                    setWfForm({
+                      ...wfForm,
+                      due_date: computeWfDueDateVN(Math.max(1, Math.ceil(totalHours / 24)), activeMode),
+                      steps: nextSteps
+                    });
+                  }}
+                  className="text-xs font-bold text-purple-800 dark:text-purple-200 bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title="Thêm bước tự động tạo và gửi Đề xuất cho một người duyệt được chỉ định ngay khi bước liền trước hoàn tất"
+                >
+                  <span>🚀 + Thêm bước Tự động gửi Đề xuất duyệt</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const currentSteps = wfForm.steps || [];
+                    const activeMode = currentSteps[0]?.weekend_mode || slaWeekendMode;
+                    const newStep = {
+                      step_index: currentSteps.length,
                       step_type: "EXECUTION",
                       weekend_mode: activeMode,
                       title: `Bước ${currentSteps.length + 1}: Bàn giao`,
@@ -21437,7 +21497,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           >
                             <option value="EXECUTION">⚡ Bước Thực thi</option>
                             <option value="APPROVAL_GATE">🛡️ Bước Đề xuất / Duyệt</option>
-                            <option value="AUTO_PROPOSE_TECH_DIRECTOR">🚀 Tự động Đề xuất cho PGĐ Kỹ thuật (khi bước trước duyệt)</option>
+                            <option value="AUTO_PROPOSE_TECH_DIRECTOR">🚀 Tự động gửi Đề xuất cho người duyệt (khi bước trước xong)</option>
                           </select>
                         </div>
                         <input
@@ -21450,6 +21510,63 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           placeholder="Tên công việc / Bước trình duyệt..."
                           className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white font-semibold"
                         />
+                        {isWorkflowAutoProposeTechDirectorStep(step) && (
+                          <div className="p-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-purple-50/70 dark:bg-purple-950/40 space-y-1.5">
+                            <div className="text-[10px] font-extrabold text-purple-900 dark:text-purple-200">
+                              🚀 Cài đặt Tự động tạo &amp; gửi Đề xuất khi bước trước hoàn tất:
+                            </div>
+                            <select
+                              value={step.proposal_template_code || "TTr"}
+                              onChange={(e) => {
+                                const tplCode = e.target.value;
+                                updateStepAt((cur) => ({
+                                  ...cur,
+                                  step_type: "AUTO_PROPOSE_TECH_DIRECTOR",
+                                  auto_propose_tech_director: true,
+                                  proposal_template_code: tplCode,
+                                }));
+                              }}
+                              className="w-full px-2 py-1 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-slate-900 text-purple-900 dark:text-purple-200 text-[10px] font-bold cursor-pointer"
+                              title="Chọn biểu mẫu Đề xuất / Tờ trình sẽ tự động tạo khi chuyển sang bước này"
+                            >
+                              <option value="TTr">🏛️ Mẫu TTr — Tờ trình Chủ trương / Kỹ thuật / Ban Giám Đốc</option>
+                              <option value="DXKNM">🏭 Mẫu DXKNM — Đề xuất Xuất Kho Nhà Máy (TP / NVL / Mẫu thử)</option>
+                              <option value="DXDM">🧪 Mẫu DXDM — Đề xuất Xuất Kho Kinh Doanh (Mẫu thử / Demo)</option>
+                              <option value="DXMS-KT">🧬 Mẫu DXMS-KT — Đề xuất Cung Ứng Kỹ Thuật (Mua NVL / Hóa chất SX)</option>
+                              <option value="DXMS-KD">🛒 Mẫu DXMS-KD — Đề xuất Cung Ứng Kinh Doanh (Mua hàng TM / VPP)</option>
+                              <option value="DXCK">🏷️ Mẫu DXCK — Đề xuất Giá bán đặc biệt / Chiết khấu / Hàng tặng</option>
+                              <option value="DNTT">💳 Mẫu DNTT — Đề nghị Thanh toán</option>
+                              <option value="DNTU">💵 Mẫu DNTU — Đề nghị Tạm ứng</option>
+                              <option value="QT">🧾 Mẫu QTHU — Đề nghị Quyết toán</option>
+                            </select>
+                            <select
+                              value={step.auto_proposal_approver || step.tech_director_name || ""}
+                              onChange={(e) => {
+                                const approver = e.target.value;
+                                updateStepAt((cur) => ({
+                                  ...cur,
+                                  step_type: "AUTO_PROPOSE_TECH_DIRECTOR",
+                                  auto_propose_tech_director: true,
+                                  auto_proposal_approver: approver,
+                                  tech_director_name: approver,
+                                }));
+                              }}
+                              className="w-full px-2 py-1 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-slate-900 text-purple-900 dark:text-purple-200 text-[10px] font-bold cursor-pointer"
+                              title="Chọn người sẽ nhận và phê duyệt Đề xuất tự động này"
+                            >
+                              <option value="">
+                                👤 Người nhận &amp; duyệt Đề xuất: Mặc định ({defaultTechDirectorName || "Theo người phụ trách bước"})
+                              </option>
+                              {(personnelList || [])
+                                .filter((p: any) => p.full_name)
+                                .map((p: any) => (
+                                  <option key={p.id || p.employee_code || p.full_name} value={p.full_name}>
+                                    👤 Gửi cho: {p.full_name} ({p.position ? `${p.position} · ` : ""}{p.department || "ABT"})
+                                  </option>
+                                ))}
+                            </select>
+                          </div>
+                        )}
                         {isWorkflowApprovalGateStep(step) && (
                           <select
                             value={step.proposal_template_code || ""}
@@ -22004,6 +22121,29 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     const cur = templateForm.steps || [];
                     const newSt = {
                       step_index: cur.length,
+                      step_type: "AUTO_PROPOSE_TECH_DIRECTOR",
+                      auto_propose_tech_director: true,
+                      proposal_template_code: "TTr",
+                      auto_proposal_approver: defaultTechDirectorName,
+                      tech_director_name: defaultTechDirectorName,
+                      title: `Bước ${cur.length + 1}: Tự động gửi Đề xuất cho ${defaultTechDirectorName || "người duyệt"}`,
+                      dept: templateForm.target_dept || "Application",
+                      assignee_name: "",
+                      sla_hours: 24,
+                      deliverables: "Phiếu Đề xuất / Tờ trình tự động gửi người duyệt khi bước trước hoàn tất"
+                    };
+                    setTemplateForm({ ...templateForm, steps: [...cur, newSt] });
+                  }}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-200 border border-purple-300 dark:border-purple-700 flex items-center gap-1 shadow-2xs cursor-pointer"
+                >
+                  <span>🚀 + Thêm Bước Tự Động Gửi Đề Xuất Duyệt</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const cur = templateForm.steps || [];
+                    const newSt = {
+                      step_index: cur.length,
                       step_type: "EXECUTION",
                       title: `Bước ${cur.length + 1}: Thực hiện`,
                       dept: templateForm.target_dept || "Application",
@@ -22157,7 +22297,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           >
                             <option value="EXECUTION">⚡ Bước Thực thi / Bàn giao</option>
                             <option value="APPROVAL_GATE">🛡️ Bước Đề xuất / Cổng Phê duyệt xen kẽ</option>
-                            <option value="AUTO_PROPOSE_TECH_DIRECTOR">🚀 Tự động Đề xuất cho PGĐ Kỹ thuật (khi bước trước duyệt)</option>
+                            <option value="AUTO_PROPOSE_TECH_DIRECTOR">🚀 Tự động gửi Đề xuất cho người duyệt (khi bước trước xong)</option>
                           </select>
                         </div>
                         <input
@@ -22171,6 +22311,61 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           placeholder="VD: Kiểm tra tính khả thi / Trình duyệt phương án..."
                           className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 font-bold"
                         />
+                        {isWorkflowAutoProposeTechDirectorStep(st) && (
+                          <div className="p-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-purple-50/70 dark:bg-purple-950/40 space-y-1.5">
+                            <div className="text-[10px] font-extrabold text-purple-900 dark:text-purple-200">
+                              🚀 Cài đặt Tự động tạo &amp; gửi Đề xuất khi bước trước hoàn tất:
+                            </div>
+                            <select
+                              value={st.proposal_template_code || "TTr"}
+                              onChange={(e) => {
+                                const tplCode = e.target.value;
+                                updateTmplStepAt((cur) => ({
+                                  ...cur,
+                                  step_type: "AUTO_PROPOSE_TECH_DIRECTOR",
+                                  auto_propose_tech_director: true,
+                                  proposal_template_code: tplCode,
+                                }));
+                              }}
+                              className="w-full px-2 py-1 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-slate-900 text-purple-900 dark:text-purple-200 text-[10px] font-bold cursor-pointer"
+                            >
+                              <option value="TTr">🏛️ Mẫu TTr — Tờ trình Chủ trương / Kỹ thuật / Ban Giám Đốc</option>
+                              <option value="DXKNM">🏭 Mẫu DXKNM — Đề xuất Xuất Kho Nhà Máy (TP / NVL / Mẫu thử)</option>
+                              <option value="DXDM">🧪 Mẫu DXDM — Đề xuất Xuất Kho Kinh Doanh (Mẫu thử / Demo)</option>
+                              <option value="DXMS-KT">🧬 Mẫu DXMS-KT — Đề xuất Cung Ứng Kỹ Thuật (Mua NVL / Hóa chất SX)</option>
+                              <option value="DXMS-KD">🛒 Mẫu DXMS-KD — Đề xuất Cung Ứng Kinh Doanh (Mua hàng TM / VPP)</option>
+                              <option value="DXCK">🏷️ Mẫu DXCK — Đề xuất Giá bán đặc biệt / Chiết khấu / Hàng tặng</option>
+                              <option value="DNTT">💳 Mẫu DNTT — Đề nghị Thanh toán</option>
+                              <option value="DNTU">💵 Mẫu DNTU — Đề nghị Tạm ứng</option>
+                              <option value="QT">🧾 Mẫu QTHU — Đề nghị Quyết toán</option>
+                            </select>
+                            <select
+                              value={st.auto_proposal_approver || st.tech_director_name || ""}
+                              onChange={(e) => {
+                                const approver = e.target.value;
+                                updateTmplStepAt((cur) => ({
+                                  ...cur,
+                                  step_type: "AUTO_PROPOSE_TECH_DIRECTOR",
+                                  auto_propose_tech_director: true,
+                                  auto_proposal_approver: approver,
+                                  tech_director_name: approver,
+                                }));
+                              }}
+                              className="w-full px-2 py-1 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-slate-900 text-purple-900 dark:text-purple-200 text-[10px] font-bold cursor-pointer"
+                            >
+                              <option value="">
+                                👤 Người nhận &amp; duyệt Đề xuất: Mặc định ({defaultTechDirectorName || "Theo người phụ trách bước"})
+                              </option>
+                              {(personnelList || [])
+                                .filter((p: any) => p.full_name)
+                                .map((p: any) => (
+                                  <option key={p.id || p.employee_code || p.full_name} value={p.full_name}>
+                                    👤 Gửi cho: {p.full_name} ({p.position ? `${p.position} · ` : ""}{p.department || "ABT"})
+                                  </option>
+                                ))}
+                            </select>
+                          </div>
+                        )}
                         {isWorkflowApprovalGateStep(st) && (
                           <select
                             value={st.proposal_template_code || ""}
@@ -22590,20 +22785,22 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               {isWorkflowAutoProposeTechDirectorStep(advanceStepData.nextStep) && (
                 <div className="p-2.5 rounded-xl bg-purple-100/80 dark:bg-purple-950/60 border border-purple-300 dark:border-purple-700 space-y-2">
                   <div className="font-extrabold text-purple-900 dark:text-purple-200 flex items-center gap-1.5">
-                    <span>🚀 Tự động tạo Đề xuất (Tờ trình TTr) trình PGĐ Kỹ thuật:</span>
+                    <span>
+                      🚀 Tự động tạo &amp; gửi Đề xuất ({advanceStepData.nextStep.proposal_template_code || "TTr"}) trình phê duyệt:
+                    </span>
                   </div>
                   <p className="text-[11px] text-purple-800 dark:text-purple-300 leading-relaxed">
-                    Ngay khi bạn bấm xác nhận phê duyệt Bước {advanceStepData.stepIndex + 1}, hệ thống sẽ <b>tự động khởi tạo phiếu Đề xuất / Tờ trình</b> trong phân hệ <b>Đề xuất &amp; Phê duyệt</b> gửi trực tiếp đến <b>PGĐ Kỹ thuật</b> (tổng hợp đầy đủ yêu cầu Bước 1, đánh giá khả thi của Application ở Bước 2, quyết định phê duyệt Bước 3 và tệp đính kèm).
+                    Ngay khi bạn bấm xác nhận hoàn tất / phê duyệt Bước {advanceStepData.stepIndex + 1}, hệ thống sẽ <b>tự động khởi tạo phiếu Đề xuất / Tờ trình</b> trong phân hệ <b>Đề xuất &amp; Phê duyệt</b> gửi trực tiếp đến người duyệt bên dưới (kèm đầy đủ kết quả các bước trước và tệp đính kèm).
                   </p>
                   <div>
                     <label className="block font-bold text-purple-900 dark:text-purple-200 mb-1">
-                      PGĐ Kỹ thuật nhận &amp; phê duyệt đề xuất tự động:
+                      Người nhận &amp; phê duyệt Đề xuất tự động:
                     </label>
                     <SearchablePersonnelSelect
                       value={(advanceStepData as any).techDirectorName || defaultTechDirectorName}
                       onChange={(val) => setAdvanceStepData({ ...advanceStepData, techDirectorName: val } as any)}
                       personnelList={personnelList}
-                      placeholder="Chọn PGĐ Kỹ thuật nhận đề xuất..."
+                      placeholder="Chọn người nhận & phê duyệt đề xuất..."
                     />
                   </div>
                 </div>

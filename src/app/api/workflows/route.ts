@@ -1764,19 +1764,45 @@ export async function POST(req: NextRequest) {
         const nextStepTitle = String(steps[nextIdx].title || "");
         const shouldAutoProposeTechDirector =
           steps[nextIdx].step_type === "AUTO_PROPOSE_TECH_DIRECTOR" ||
+          steps[nextIdx].step_type === "AUTO_SUBMIT_PROPOSAL" ||
           Boolean(steps[nextIdx].auto_propose_tech_director) ||
-          /(tạo\s*đề\s*xuất\s*cho\s*pgđ\s*kỹ\s*thuật|đề\s*xuất\s*cho\s*pgđ\s*kỹ\s*thuật|trình\s*pgđ\s*kỹ\s*thuật|chuyển\s*pgđ\s*kỹ\s*thuật)/i.test(
+          Boolean(steps[nextIdx].auto_proposal_approver) ||
+          /(tạo\s*đề\s*xuất\s*cho|gửi\s*đề\s*xuất\s*cho|गởi\s*đề\s*xuất\s*cho|tự\s*động\s*gửi\s*đề\s*xuất|đề\s*xuất\s*cho\s*pgđ|trình\s*pgđ\s*kỹ\s*thuật|chuyển\s*pgđ\s*kỹ\s*thuật)/i.test(
             nextStepTitle
           );
 
         if (shouldAutoProposeTechDirector) {
-          // 1. Resolve PGĐ Kỹ thuật from request body, step config, or personnel directory
-          let techDirectorName = String(
-            body.tech_director_name || steps[nextIdx].tech_director_name || ""
+          // 1. Resolve target Approver from step config, handoff modal body, step assignee, or PGĐ Kỹ thuật lookup
+          const configuredStepApprover = String(
+            steps[nextIdx].auto_proposal_approver ||
+              steps[nextIdx].tech_director_name ||
+              ""
           ).trim();
-          let techDirectorDept = "Ban Giám Đốc";
+          const bodyApprover = String(body.tech_director_name || "").trim();
+          const stepAssignee = String(
+            next_assignee_name || steps[nextIdx].assignee_name || ""
+          )
+            .split(",")[0]
+            .trim();
+          const mentionsTechDirector = /(pgđ\s*kỹ\s*thuật|phó\s*giám\s*đốc\s*kỹ\s*thuật)/i.test(
+            nextStepTitle
+          );
 
-          if (!techDirectorName) {
+          let techDirectorName =
+            bodyApprover ||
+            configuredStepApprover ||
+            (!mentionsTechDirector && stepAssignee ? stepAssignee : "");
+          let techDirectorDept = String(steps[nextIdx].dept || "Ban Giám Đốc").trim();
+
+          if (techDirectorName) {
+            const pLookup = await c.query(
+              `SELECT full_name, department FROM personnel WHERE lower(trim(full_name)) = lower(trim($1)) LIMIT 1`,
+              [techDirectorName]
+            );
+            if (pLookup.rows.length > 0 && pLookup.rows[0].department) {
+              techDirectorDept = String(pLookup.rows[0].department).trim();
+            }
+          } else {
             const tdRes = await c.query(
               `SELECT full_name, department, position
                  FROM personnel
@@ -1795,10 +1821,81 @@ export async function POST(req: NextRequest) {
               techDirectorName = String(tdRes.rows[0].full_name || "").trim();
               techDirectorDept = String(tdRes.rows[0].department || "Ban Giám Đốc").trim();
             } else {
-              techDirectorName = "Nguyễn Quốc Bảo";
-              techDirectorDept = "Nghiên Cứu R&D";
+              techDirectorName = stepAssignee || "Nguyễn Quốc Bảo";
+              techDirectorDept = String(steps[nextIdx].dept || "Nghiên Cứu R&D").trim();
             }
           }
+
+          // Resolve configured proposal template metadata
+          const rawTplCode = String(steps[nextIdx].proposal_template_code || "TTr")
+            .trim()
+            .toUpperCase();
+          const AUTO_TPL_MAP: Record<
+            string,
+            { templateId: string; codePrefix: string; templateName: string; category: string }
+          > = {
+            TTR: {
+              templateId: "tmpl_executive_memo",
+              codePrefix: "TTr",
+              templateName: "Tờ trình Ban Giám Đốc / Phê duyệt Chủ trương & Kỹ thuật",
+              category: "EXECUTIVE",
+            },
+            DXKNM: {
+              templateId: "tmpl_factory_fefo_special_issue",
+              codePrefix: "DXKNM",
+              templateName: "Đề xuất Xuất Kho Nhà Máy: Cấp phát Thành phẩm, NVL/Hóa chất & Mẫu thử",
+              category: "TECHNICAL_OPS",
+            },
+            DXDM: {
+              templateId: "tmpl_demo_sample_issue",
+              codePrefix: "DXDM",
+              templateName: "Đề xuất Xuất Kho Kinh Doanh: Mẫu thử (Sample) / Mượn máy Demo",
+              category: "TECHNICAL_OPS",
+            },
+            "DXMS-KT": {
+              templateId: "tmpl_factory_nvl_procurement",
+              codePrefix: "DXMS-KT",
+              templateName: "Đề xuất Cung Ứng Kỹ Thuật: Mua sắm NVL, Hóa chất SX & Linh kiện",
+              category: "TECHNICAL_OPS",
+            },
+            DXM: {
+              templateId: "tmpl_factory_nvl_procurement",
+              codePrefix: "DXMS-KT",
+              templateName: "Đề xuất Mua sắm Vật tư / Thiết bị",
+              category: "TECHNICAL_OPS",
+            },
+            "DXMS-KD": {
+              templateId: "tmpl_capex_procurement",
+              codePrefix: "DXMS-KD",
+              templateName: "Đề xuất Cung Ứng Kinh Doanh: Mua sắm Hàng thương mại & Dịch vụ",
+              category: "TECHNICAL_OPS",
+            },
+            DXCK: {
+              templateId: "tmpl_special_discount",
+              codePrefix: "DXCK",
+              templateName: "Đề xuất Giá bán đặc biệt / Chiết khấu / Hàng tặng",
+              category: "COMMERCIAL",
+            },
+            DNTT: {
+              templateId: "tmpl_payment_request",
+              codePrefix: "DNTT",
+              templateName: "Đề nghị Thanh toán (Payment Request)",
+              category: "FINANCE",
+            },
+            DNTU: {
+              templateId: "tmpl_cash_advance",
+              codePrefix: "DNTU",
+              templateName: "Đề nghị Tạm ứng (Cash Advance)",
+              category: "FINANCE",
+            },
+            QT: {
+              templateId: "tmpl_expense_settlement",
+              codePrefix: "QTHU",
+              templateName: "Đề nghị Hoàn ứng & Quyết toán chi phí",
+              category: "FINANCE",
+            },
+          };
+          const tplMeta = AUTO_TPL_MAP[rawTplCode] || AUTO_TPL_MAP.TTR;
 
           // 2. Load existing workspace_proposals from app_storage
           const propStoreRes = await c.query(
@@ -1819,16 +1916,18 @@ export async function POST(req: NextRequest) {
             generatedAutoProposal = existingAutoProp;
           } else {
             const yearStr = String(new Date().getFullYear());
+            const escapedPrefix = tplMeta.codePrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const codeRegex = new RegExp(`^${escapedPrefix}-\\d{4}-(\\d+)$`, "i");
             let maxSeq = 0;
             for (const p of currentProposals) {
-              const m = String(p?.proposalCode || "").match(/^TTr-\d{4}-(\d+)$/i);
+              const m = String(p?.proposalCode || "").match(codeRegex);
               if (m) {
                 const n = parseInt(m[1], 10);
                 if (n > maxSeq) maxSeq = n;
               }
             }
             const nextSeqStr = String(maxSeq + 1).padStart(3, "0");
-            const proposalCode = `TTr-${yearStr}-${nextSeqStr}`;
+            const proposalCode = `${tplMeta.codePrefix}-${yearStr}-${nextSeqStr}`;
             const nowStr = nowVNDateTime();
             const requesterForProp =
               steps[nextIdx].assignee_name ||
@@ -1836,7 +1935,7 @@ export async function POST(req: NextRequest) {
               actor ||
               me.full_name ||
               "Phòng Application";
-            const requesterDeptForProp = steps[nextIdx].dept || "Application";
+            const requesterDeptForProp = steps[nextIdx].dept || wf.requester_dept || "Application";
 
             // Build step-by-step history summary from Step 1 .. currentIdx
             const completedStepsSummary = steps
@@ -1871,9 +1970,9 @@ export async function POST(req: NextRequest) {
             const newProposal = {
               id: `prop-auto-${wf.workflow_code}-s${nextIdx + 1}-${Date.now()}`,
               proposalCode,
-              templateId: "tmpl_executive_memo",
-              templateName: "Tờ trình Ban Giám Đốc / PGĐ Kỹ thuật (Tự động từ Stage-Gate)",
-              category: "EXECUTIVE",
+              templateId: tplMeta.templateId,
+              templateName: `${tplMeta.templateName} (Tự động từ quy trình)`,
+              category: tplMeta.category,
               title: `[${wf.workflow_code}] ${wf.title}`,
               priority:
                 wf.priority === "CRITICAL"
@@ -1889,7 +1988,7 @@ export async function POST(req: NextRequest) {
               totalAmount: 0,
               currency: "VNĐ",
               summaryReason: [
-                `Tờ trình tự động khởi tạo từ Bước ${nextIdx + 1} của quy trình [${wf.workflow_code}] "${wf.title}" ngay sau khi Bước ${currentIdx + 1} (${steps[currentIdx].title}) được phê duyệt.`,
+                `Đề xuất tự động khởi tạo từ Bước ${nextIdx + 1} (${steps[nextIdx].title}) của quy trình [${wf.workflow_code}] "${wf.title}" ngay sau khi Bước ${currentIdx + 1} (${steps[currentIdx].title}) hoàn tất / phê duyệt.`,
                 wf.customer_name ? `• Khách hàng / Đơn vị: ${wf.customer_name}` : "",
                 wf.product_info ? `• Sản phẩm / Thiết bị: ${wf.product_info}` : "",
                 wf.description ? `• Nội dung yêu cầu gốc:\n${wf.description}` : "",
@@ -1898,9 +1997,11 @@ export async function POST(req: NextRequest) {
                 .filter(Boolean)
                 .join("\n\n"),
               formValues: {
-                backgroundBasis: `Căn cứ Phiếu phối hợp [${wf.workflow_code}] "${wf.title}" (Khách hàng: ${wf.customer_name || "Nội bộ ABT"} · Sản phẩm: ${wf.product_info || "—"}) đã được Phòng Application đánh giá tính khả thi và được Ban Giám Đốc (${actor || steps[currentIdx].assignee_name || "Ban Giám Đốc"}) phê duyệt tại Bước ${currentIdx + 1}.`,
-                proposedSolution: `Đề xuất PGĐ Kỹ thuật (${techDirectorName}) xem xét phê duyệt và chỉ đạo triển khai kỹ thuật / tạo mã quy cách sản phẩm theo hồ sơ đã thẩm định.`,
-                expectedImpact: step_result || `Triển khai đồng bộ giữa Kinh Doanh, Application và Khối Kỹ thuật – Nhà máy.`,
+                backgroundBasis: `Căn cứ Phiếu phối hợp [${wf.workflow_code}] "${wf.title}" (Khách hàng: ${wf.customer_name || "Nội bộ ABT"} · Sản phẩm: ${wf.product_info || "—"}) đã hoàn tất thẩm định/phê duyệt tại Bước ${currentIdx + 1} (${steps[currentIdx].title} — ${actor || steps[currentIdx].assignee_name || ""}).`,
+                proposedSolution: `Trình ${techDirectorName} (${techDirectorDept}) xem xét phê duyệt và chỉ đạo thực hiện theo nội dung Bước ${nextIdx + 1}: "${steps[nextIdx].title}".`,
+                expectedImpact: step_result || steps[nextIdx].deliverables || `Triển khai theo quy trình phối hợp ${wf.workflow_code}.`,
+                factoryIssueType: "Cấp phát phục vụ công tác chuyên môn phòng ban khác",
+                batchOrProjectRef: wf.workflow_code,
                 autoWorkflowId: wf.id,
                 autoWorkflowCode: wf.workflow_code,
                 autoStepIndex: nextIdx,
@@ -1909,7 +2010,7 @@ export async function POST(req: NextRequest) {
               steps: [
                 {
                   stepOrder: 1,
-                  stepName: `PGĐ Kỹ thuật phê duyệt & chỉ đạo triển khai (${steps[nextIdx].title})`,
+                  stepName: `Phê duyệt Đề xuất (${steps[nextIdx].title})`,
                   roleType: "DIRECTOR",
                   dept: techDirectorDept,
                   approverName: techDirectorName,
@@ -1943,8 +2044,8 @@ export async function POST(req: NextRequest) {
                 {
                   time: nowStr,
                   actor: actor || "Hệ Thống Stage-Gate",
-                  action: "TỰ ĐỘNG KHỞI TẠO ĐỀ XUẤT TRÌNH PGĐ KỸ THUẬT",
-                  detail: `Tự động tạo Tờ trình [${proposalCode}] gửi PGĐ Kỹ thuật (${techDirectorName}) ngay khi Bước ${currentIdx + 1} (${steps[currentIdx].title}) được phê duyệt.`,
+                  action: "TỰ ĐỘNG KHỞI TẠO & GỬI ĐỀ XUẤT PHÊ DUYỆT",
+                  detail: `Tự động tạo Đề xuất [${proposalCode}] gửi ${techDirectorName} (${techDirectorDept}) ngay khi Bước ${currentIdx + 1} (${steps[currentIdx].title}) hoàn tất.`,
                 },
               ],
             };
@@ -1973,14 +2074,15 @@ export async function POST(req: NextRequest) {
             steps[nextIdx].auto_proposal_id = generatedAutoProposal.id;
             steps[nextIdx].auto_proposal_code = generatedAutoProposal.proposalCode;
             steps[nextIdx].tech_director_name = techDirectorName;
-            steps[nextIdx].deliverables_note = `⚡ Đã tự động tạo Đề xuất [${generatedAutoProposal.proposalCode}] gửi PGĐ Kỹ thuật (${techDirectorName})`;
+            steps[nextIdx].auto_proposal_approver = techDirectorName;
+            steps[nextIdx].deliverables_note = `⚡ Đã tự động tạo & gửi Đề xuất [${generatedAutoProposal.proposalCode}] cho ${techDirectorName} phê duyệt`;
           }
         }
 
         currentLogs.push({
           time: nowVNDateTime(),
           action: generatedAutoProposal
-            ? `[Nghiệm thu Bước ${currentIdx + 1}: ${steps[currentIdx].title}] ➔ Bàn giao sang Bước ${nextIdx + 1}: ${steps[nextIdx].title} & Tự động khởi tạo Đề xuất [${generatedAutoProposal.proposalCode}] trình PGĐ Kỹ thuật (${steps[nextIdx].tech_director_name})`
+            ? `[Nghiệm thu Bước ${currentIdx + 1}: ${steps[currentIdx].title}] ➔ Bàn giao sang Bước ${nextIdx + 1}: ${steps[nextIdx].title} & Tự động gửi Đề xuất [${generatedAutoProposal.proposalCode}] đến ${steps[nextIdx].tech_director_name} phê duyệt`
             : `[Nghiệm thu Bước ${currentIdx + 1}: ${steps[currentIdx].title}] ➔ Bàn giao sang Bước ${nextIdx + 1}: ${steps[nextIdx].title} (${newAssigneeName} - ${newTargetDept})`,
           actor: actor || "Hệ Thống"
         });
