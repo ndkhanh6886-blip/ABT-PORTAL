@@ -8444,8 +8444,27 @@ export const UnifiedWorkspace: React.FC = () => {
     setIsWorkflowModalOpen(true);
   };
 
+  const isWorkflowAutoProposeTechDirectorStep = useCallback((st: any): boolean => {
+    if (!st) return false;
+    if (st.step_type === "AUTO_PROPOSE_TECH_DIRECTOR" || Boolean(st.auto_propose_tech_director)) return true;
+    const titleLower = String(st.title || "").toLowerCase();
+    return /(tạo\s*đề\s*xuất\s*cho\s*pgđ\s*kỹ\s*thuật|đề\s*xuất\s*cho\s*pgđ\s*kỹ\s*thuật|trình\s*pgđ\s*kỹ\s*thuật|chuyển\s*pgđ\s*kỹ\s*thuật)/i.test(
+      titleLower
+    );
+  }, []);
+
+  const defaultTechDirectorName = useMemo(() => {
+    const found = (personnelList || []).find((p: any) => {
+      const pos = String(p?.position || "").toLowerCase();
+      const name = String(p?.full_name || p?.name || "");
+      return /(pgđ|phó\s*giám\s*đốc|giám\s*đốc).*kỹ\s*thuật/i.test(pos) || /nguyễn\s+quốc\s+bảo/i.test(name);
+    });
+    return String(found?.full_name || found?.name || "Nguyễn Quốc Bảo").trim();
+  }, [personnelList]);
+
   const isWorkflowApprovalGateStep = useCallback((st: any): boolean => {
     if (!st) return false;
+    if (st.step_type === "AUTO_PROPOSE_TECH_DIRECTOR" || Boolean(st.auto_propose_tech_director)) return false;
     if (st.step_type === "APPROVAL_GATE") return true;
     if (st.step_type === "EXECUTION") return false;
     const titleLower = String(st.title || "").toLowerCase();
@@ -8515,8 +8534,9 @@ export const UnifiedWorkspace: React.FC = () => {
       nextStep,
       stepResult: "",
       nextAssigneeName: nextStep ? (nextStep.assignee_name || "") : "",
+      techDirectorName: nextStep?.tech_director_name || defaultTechDirectorName,
       attachments: []
-    });
+    } as any);
     setIsAdvanceStepModalOpen(true);
   };
 
@@ -8538,12 +8558,52 @@ export const UnifiedWorkspace: React.FC = () => {
           step_result: advanceStepData.stepResult,
           actor: currentStaffName || "Nhân viên",
           next_assignee_name: advanceStepData.nextAssigneeName,
+          tech_director_name: (advanceStepData as any).techDirectorName || defaultTechDirectorName,
           attachments: advanceStepData.attachments
         })
       });
       const data = await res.json();
       if (data.success) {
-        showToast("Đã nghiệm thu bước & bàn giao tiếp theo thành công!", "success");
+        if (data.auto_proposal) {
+          const ap = data.auto_proposal;
+          const tdName = ap.steps?.[0]?.approverName || (advanceStepData as any).techDirectorName || defaultTechDirectorName;
+          setProposals((prev) => {
+            const exists = prev.some((p) => String(p.id) === String(ap.id) || String(p.proposalCode) === String(ap.proposalCode));
+            const nextList = exists ? prev : [ap, ...prev];
+            try {
+              if (typeof window !== "undefined") {
+                localStorage.setItem("workspace_proposals", JSON.stringify(nextList));
+              }
+            } catch {}
+            return nextList;
+          });
+          showToast(
+            `🚀 Đã phê duyệt Bước ${advanceStepData.stepIndex + 1} & Tự động tạo Đề xuất [${ap.proposalCode}] trình PGĐ Kỹ thuật (${tdName})!`,
+            "success"
+          );
+          notifyActivity({
+            title: `Tự động trình Đề xuất [${ap.proposalCode}] cho PGĐ Kỹ thuật`,
+            message: `Quy trình [${advanceStepData.workflow?.workflow_code}] "${advanceStepData.workflow?.title}" đã được duyệt ở Bước ${advanceStepData.stepIndex + 1} và tự động khởi tạo Tờ trình [${ap.proposalCode}] gửi PGĐ Kỹ thuật (${tdName}).`,
+            type: "info",
+            category: "proposal",
+            sender: { name: currentStaffName },
+            targetEmployeeNames: Array.from(
+              new Set([
+                tdName,
+                ap.requesterName,
+                advanceStepData.workflow?.requester_name,
+                ...parseTaskFollowersList(advanceStepData.workflow?.followers),
+              ].filter(Boolean))
+            ) as string[],
+            targetDept: "Ban Giám Đốc",
+            proposalId: ap.id,
+            proposalCode: ap.proposalCode,
+            proposalData: ap,
+            link: { tab: "workspace", subTab: "proposals", itemId: ap.id }
+          });
+        } else {
+          showToast("Đã nghiệm thu bước & bàn giao tiếp theo thành công!", "success");
+        }
         setIsAdvanceStepModalOpen(false);
         fetchData();
 
@@ -15093,7 +15153,11 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                         }`}>
                                           Bước {sIdx + 1}
                                         </span>
-                                        {isWorkflowApprovalGateStep(st) && (
+                                        {isWorkflowAutoProposeTechDirectorStep(st) ? (
+                                          <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-200 border border-purple-300 dark:border-purple-700">
+                                            🚀 Tự động Đề xuất PGĐ KT
+                                          </span>
+                                        ) : isWorkflowApprovalGateStep(st) && (
                                           <span className="text-[11px] font-extrabold px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
                                             🛡️ Cổng Duyệt{st.proposal_template_code ? ` · ${st.proposal_template_code}` : ""}
                                           </span>
@@ -15117,6 +15181,21 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                     <div className="font-bold text-xs truncate" title={st.title}>
                                       {st.title}
                                     </div>
+
+                                    {st.auto_proposal_code && (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setActiveSubTab("proposals");
+                                          setExternalOpenProposalId(st.auto_proposal_id || st.auto_proposal_code);
+                                        }}
+                                        className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-100 hover:bg-purple-200 dark:bg-purple-950/80 dark:hover:bg-purple-900 text-purple-900 dark:text-purple-200 border border-purple-300 dark:border-purple-700 text-[10px] font-extrabold cursor-pointer"
+                                        title="Nhấn để mở Tờ trình / Đề xuất đã tự động khởi tạo cho PGĐ Kỹ thuật"
+                                      >
+                                        <span>📄 Xem Đề xuất [{st.auto_proposal_code}]</span>
+                                      </button>
+                                    )}
 
                                     <div className="mt-1 flex items-center justify-between gap-1 text-[10px] text-slate-500 dark:text-slate-400">
                                       <span className="font-semibold truncate max-w-[130px]">
@@ -21329,26 +21408,36 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         <div className="flex items-center justify-between gap-1">
                           <label className="block text-[10px] font-bold text-slate-400">Nội dung bước {idx + 1}</label>
                           <select
-                            value={isWorkflowApprovalGateStep(step) ? "APPROVAL_GATE" : "EXECUTION"}
+                            value={
+                              isWorkflowAutoProposeTechDirectorStep(step)
+                                ? "AUTO_PROPOSE_TECH_DIRECTOR"
+                                : isWorkflowApprovalGateStep(step)
+                                ? "APPROVAL_GATE"
+                                : "EXECUTION"
+                            }
                             onChange={(e) => {
                               const nextType = e.target.value;
                               updateStepAt((cur) => ({
                                 ...cur,
                                 step_type: nextType,
+                                auto_propose_tech_director: nextType === "AUTO_PROPOSE_TECH_DIRECTOR",
                                 ...(nextType === "APPROVAL_GATE" && !cur.proposal_template_code
                                   ? { proposal_template_code: "" }
                                   : {}),
                               }));
                             }}
                             className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
-                              isWorkflowApprovalGateStep(step)
+                              isWorkflowAutoProposeTechDirectorStep(step)
+                                ? "bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-200 border-purple-300 dark:border-purple-700"
+                                : isWorkflowApprovalGateStep(step)
                                 ? "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700"
                                 : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                             }`}
-                            title="Chọn loại bước: Bước thực thi công việc hoặc Bước đề xuất / cổng phê duyệt xen kẽ"
+                            title="Chọn loại bước: Bước thực thi, Cổng phê duyệt xen kẽ, hoặc Tự động tạo Đề xuất cho PGĐ Kỹ thuật ngay khi bước trước được phê duyệt"
                           >
                             <option value="EXECUTION">⚡ Bước Thực thi</option>
                             <option value="APPROVAL_GATE">🛡️ Bước Đề xuất / Duyệt</option>
+                            <option value="AUTO_PROPOSE_TECH_DIRECTOR">🚀 Tự động Đề xuất cho PGĐ Kỹ thuật (khi bước trước duyệt)</option>
                           </select>
                         </div>
                         <input
@@ -22040,25 +22129,35 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         <div className="flex items-center justify-between gap-1">
                           <label className="block text-[10px] font-bold text-slate-500">Tên bước công việc *</label>
                           <select
-                            value={isWorkflowApprovalGateStep(st) ? "APPROVAL_GATE" : "EXECUTION"}
+                            value={
+                              isWorkflowAutoProposeTechDirectorStep(st)
+                                ? "AUTO_PROPOSE_TECH_DIRECTOR"
+                                : isWorkflowApprovalGateStep(st)
+                                ? "APPROVAL_GATE"
+                                : "EXECUTION"
+                            }
                             onChange={(e) => {
                               const nextType = e.target.value;
                               updateTmplStepAt((cur) => ({
                                 ...cur,
                                 step_type: nextType,
+                                auto_propose_tech_director: nextType === "AUTO_PROPOSE_TECH_DIRECTOR",
                                 ...(nextType === "APPROVAL_GATE" && !cur.proposal_template_code
                                   ? { proposal_template_code: "" }
                                   : {}),
                               }));
                             }}
                             className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
-                              isWorkflowApprovalGateStep(st)
+                              isWorkflowAutoProposeTechDirectorStep(st)
+                                ? "bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-200 border-purple-300 dark:border-purple-700"
+                                : isWorkflowApprovalGateStep(st)
                                 ? "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700"
                                 : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                             }`}
                           >
                             <option value="EXECUTION">⚡ Bước Thực thi / Bàn giao</option>
                             <option value="APPROVAL_GATE">🛡️ Bước Đề xuất / Cổng Phê duyệt xen kẽ</option>
+                            <option value="AUTO_PROPOSE_TECH_DIRECTOR">🚀 Tự động Đề xuất cho PGĐ Kỹ thuật (khi bước trước duyệt)</option>
                           </select>
                         </div>
                         <input
@@ -22487,6 +22586,28 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   placeholder="Xác nhận nhân sự nhận bàn giao..."
                 />
               </div>
+
+              {isWorkflowAutoProposeTechDirectorStep(advanceStepData.nextStep) && (
+                <div className="p-2.5 rounded-xl bg-purple-100/80 dark:bg-purple-950/60 border border-purple-300 dark:border-purple-700 space-y-2">
+                  <div className="font-extrabold text-purple-900 dark:text-purple-200 flex items-center gap-1.5">
+                    <span>🚀 Tự động tạo Đề xuất (Tờ trình TTr) trình PGĐ Kỹ thuật:</span>
+                  </div>
+                  <p className="text-[11px] text-purple-800 dark:text-purple-300 leading-relaxed">
+                    Ngay khi bạn bấm xác nhận phê duyệt Bước {advanceStepData.stepIndex + 1}, hệ thống sẽ <b>tự động khởi tạo phiếu Đề xuất / Tờ trình</b> trong phân hệ <b>Đề xuất &amp; Phê duyệt</b> gửi trực tiếp đến <b>PGĐ Kỹ thuật</b> (tổng hợp đầy đủ yêu cầu Bước 1, đánh giá khả thi của Application ở Bước 2, quyết định phê duyệt Bước 3 và tệp đính kèm).
+                  </p>
+                  <div>
+                    <label className="block font-bold text-purple-900 dark:text-purple-200 mb-1">
+                      PGĐ Kỹ thuật nhận &amp; phê duyệt đề xuất tự động:
+                    </label>
+                    <SearchablePersonnelSelect
+                      value={(advanceStepData as any).techDirectorName || defaultTechDirectorName}
+                      onChange={(val) => setAdvanceStepData({ ...advanceStepData, techDirectorName: val } as any)}
+                      personnelList={personnelList}
+                      placeholder="Chọn PGĐ Kỹ thuật nhận đề xuất..."
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="bg-emerald-50 dark:bg-emerald-950/30 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-center font-bold">
@@ -22679,14 +22800,35 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-400"
                         }`}
                       >
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="font-extrabold text-[10px] uppercase">Bước {sIdx + 1}</span>
+                        <div className="flex items-center justify-between mb-1 gap-1 flex-wrap">
+                          <div className="flex items-center gap-1">
+                            <span className="font-extrabold text-[10px] uppercase">Bước {sIdx + 1}</span>
+                            {isWorkflowAutoProposeTechDirectorStep(st) && (
+                              <span className="px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-200 border border-purple-300 dark:border-purple-700 text-[9.5px] font-extrabold">
+                                🚀 Tự động Đề xuất PGĐ KT
+                              </span>
+                            )}
+                          </div>
                           <span className="font-bold text-[10px]">{isDone ? "✓ Xong" : isCurrent ? "⏳ Đang làm" : "Chờ"}</span>
                         </div>
                         <div className="font-bold truncate">{st.title}</div>
                         <div className="text-[10px] mt-0.5 text-slate-500 dark:text-slate-400">
                           {st.dept}: <strong>{st.assignee_name || "Chưa gán"}</strong>
                         </div>
+                        {st.auto_proposal_code && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsWorkflowDetailModalOpen(false);
+                              setActiveSubTab("proposals");
+                              setExternalOpenProposalId(st.auto_proposal_id || st.auto_proposal_code);
+                            }}
+                            className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-100 hover:bg-purple-200 dark:bg-purple-950/80 dark:hover:bg-purple-900 text-purple-900 dark:text-purple-200 border border-purple-300 dark:border-purple-700 text-[10px] font-extrabold cursor-pointer"
+                            title="Mở Tờ trình / Đề xuất đã tự động khởi tạo cho PGĐ Kỹ thuật"
+                          >
+                            <span>📄 Xem Đề xuất [{st.auto_proposal_code}]</span>
+                          </button>
+                        )}
                         {st.deliverables_note && (
                           <div className="mt-1 pt-1 border-t border-emerald-200/50 text-[10px] text-emerald-700 dark:text-emerald-300">
                             <strong>KQ:</strong> {st.deliverables_note}

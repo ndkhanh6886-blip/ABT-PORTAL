@@ -1748,6 +1748,7 @@ export async function POST(req: NextRequest) {
       let newTargetDept = wf.target_dept;
       let newAssigneeName = wf.assignee_name;
       let newCurrentStepIndex = currentIdx;
+      let generatedAutoProposal: any = null;
 
       if (hasNextStep) {
         newCurrentStepIndex = nextIdx;
@@ -1760,9 +1761,227 @@ export async function POST(req: NextRequest) {
         newAssigneeName = steps[nextIdx].assignee_name || newAssigneeName;
         newStatus = "IN_PROGRESS";
 
+        const nextStepTitle = String(steps[nextIdx].title || "");
+        const shouldAutoProposeTechDirector =
+          steps[nextIdx].step_type === "AUTO_PROPOSE_TECH_DIRECTOR" ||
+          Boolean(steps[nextIdx].auto_propose_tech_director) ||
+          /(tạo\s*đề\s*xuất\s*cho\s*pgđ\s*kỹ\s*thuật|đề\s*xuất\s*cho\s*pgđ\s*kỹ\s*thuật|trình\s*pgđ\s*kỹ\s*thuật|chuyển\s*pgđ\s*kỹ\s*thuật)/i.test(
+            nextStepTitle
+          );
+
+        if (shouldAutoProposeTechDirector) {
+          // 1. Resolve PGĐ Kỹ thuật from request body, step config, or personnel directory
+          let techDirectorName = String(
+            body.tech_director_name || steps[nextIdx].tech_director_name || ""
+          ).trim();
+          let techDirectorDept = "Ban Giám Đốc";
+
+          if (!techDirectorName) {
+            const tdRes = await c.query(
+              `SELECT full_name, department, position
+                 FROM personnel
+                WHERE COALESCE(status, 'ACTIVE') != 'INACTIVE'
+                  AND (
+                    position ~* '(pgđ|phó\\s*giám\\s*đốc|giám\\s*đốc).*kỹ\\s*thuật'
+                    OR full_name ~* 'Nguyễn\\s+Quốc\\s+Bảo'
+                  )
+                ORDER BY
+                  (position ~* '(pgđ|phó\\s*giám\\s*đốc).*kỹ\\s*thuật') DESC,
+                  (full_name ~* 'Nguyễn\\s+Quốc\\s+Bảo') DESC,
+                  id ASC
+                LIMIT 1`
+            );
+            if (tdRes.rows.length > 0) {
+              techDirectorName = String(tdRes.rows[0].full_name || "").trim();
+              techDirectorDept = String(tdRes.rows[0].department || "Ban Giám Đốc").trim();
+            } else {
+              techDirectorName = "Nguyễn Quốc Bảo";
+              techDirectorDept = "Nghiên Cứu R&D";
+            }
+          }
+
+          // 2. Load existing workspace_proposals from app_storage
+          const propStoreRes = await c.query(
+            "SELECT value FROM app_storage WHERE key = 'workspace_proposals' FOR UPDATE"
+          );
+          const currentProposals: any[] = Array.isArray(propStoreRes.rows[0]?.value)
+            ? propStoreRes.rows[0].value
+            : [];
+
+          const existingAutoProp = currentProposals.find(
+            (p: any) =>
+              p &&
+              String(p.linkedRefCode || "") === String(wf.workflow_code || "") &&
+              String(p.formValues?.autoStepIndex ?? "") === String(nextIdx)
+          );
+
+          if (existingAutoProp) {
+            generatedAutoProposal = existingAutoProp;
+          } else {
+            const yearStr = String(new Date().getFullYear());
+            let maxSeq = 0;
+            for (const p of currentProposals) {
+              const m = String(p?.proposalCode || "").match(/^TTr-\d{4}-(\d+)$/i);
+              if (m) {
+                const n = parseInt(m[1], 10);
+                if (n > maxSeq) maxSeq = n;
+              }
+            }
+            const nextSeqStr = String(maxSeq + 1).padStart(3, "0");
+            const proposalCode = `TTr-${yearStr}-${nextSeqStr}`;
+            const nowStr = nowVNDateTime();
+            const requesterForProp =
+              steps[nextIdx].assignee_name ||
+              wf.requester_name ||
+              actor ||
+              me.full_name ||
+              "Phòng Application";
+            const requesterDeptForProp = steps[nextIdx].dept || "Application";
+
+            // Build step-by-step history summary from Step 1 .. currentIdx
+            const completedStepsSummary = steps
+              .slice(0, currentIdx + 1)
+              .map((st: any, idx: number) => {
+                const stNote =
+                  idx === currentIdx
+                    ? step_result || st.deliverables_note || "Đã phê duyệt"
+                    : st.deliverables_note || "Đã hoàn tất";
+                const stActor =
+                  idx === currentIdx
+                    ? actor || st.assignee_name || st.dept || ""
+                    : st.completed_by || st.assignee_name || st.dept || "";
+                return `• Bước ${idx + 1} (${st.title}${stActor ? ` — ${stActor}` : ""}): ${stNote}`;
+              })
+              .join("\n");
+
+            const combinedAtts = [...(wf.attachments || []), ...(attachments || [])];
+            const followersList = Array.from(
+              new Set(
+                [
+                  wf.requester_name,
+                  steps[nextIdx].assignee_name,
+                  actor,
+                  ...parseTaskFollowers(wf.followers),
+                ]
+                  .map((x) => String(x || "").trim())
+                  .filter(Boolean)
+              )
+            );
+
+            const newProposal = {
+              id: `prop-auto-${wf.workflow_code}-s${nextIdx + 1}-${Date.now()}`,
+              proposalCode,
+              templateId: "tmpl_executive_memo",
+              templateName: "Tờ trình Ban Giám Đốc / PGĐ Kỹ thuật (Tự động từ Stage-Gate)",
+              category: "EXECUTIVE",
+              title: `[${wf.workflow_code}] ${wf.title}`,
+              priority:
+                wf.priority === "CRITICAL"
+                  ? "URGENT"
+                  : wf.priority === "HIGH"
+                  ? "HIGH"
+                  : "NORMAL",
+              requesterName: requesterForProp,
+              requesterDept: requesterDeptForProp,
+              createdAt: nowStr,
+              updatedAt: nowStr,
+              neededByDate: wf.due_date ? String(wf.due_date).slice(0, 10) : nowStr.slice(0, 10),
+              totalAmount: 0,
+              currency: "VNĐ",
+              summaryReason: [
+                `Tờ trình tự động khởi tạo từ Bước ${nextIdx + 1} của quy trình [${wf.workflow_code}] "${wf.title}" ngay sau khi Bước ${currentIdx + 1} (${steps[currentIdx].title}) được phê duyệt.`,
+                wf.customer_name ? `• Khách hàng / Đơn vị: ${wf.customer_name}` : "",
+                wf.product_info ? `• Sản phẩm / Thiết bị: ${wf.product_info}` : "",
+                wf.description ? `• Nội dung yêu cầu gốc:\n${wf.description}` : "",
+                `• Tiến trình & Kết quả thẩm định / phê duyệt các bước trước:\n${completedStepsSummary}`,
+              ]
+                .filter(Boolean)
+                .join("\n\n"),
+              formValues: {
+                backgroundBasis: `Căn cứ Phiếu phối hợp [${wf.workflow_code}] "${wf.title}" (Khách hàng: ${wf.customer_name || "Nội bộ ABT"} · Sản phẩm: ${wf.product_info || "—"}) đã được Phòng Application đánh giá tính khả thi và được Ban Giám Đốc (${actor || steps[currentIdx].assignee_name || "Ban Giám Đốc"}) phê duyệt tại Bước ${currentIdx + 1}.`,
+                proposedSolution: `Đề xuất PGĐ Kỹ thuật (${techDirectorName}) xem xét phê duyệt và chỉ đạo triển khai kỹ thuật / tạo mã quy cách sản phẩm theo hồ sơ đã thẩm định.`,
+                expectedImpact: step_result || `Triển khai đồng bộ giữa Kinh Doanh, Application và Khối Kỹ thuật – Nhà máy.`,
+                autoWorkflowId: wf.id,
+                autoWorkflowCode: wf.workflow_code,
+                autoStepIndex: nextIdx,
+              },
+              lineItems: [],
+              steps: [
+                {
+                  stepOrder: 1,
+                  stepName: `PGĐ Kỹ thuật phê duyệt & chỉ đạo triển khai (${steps[nextIdx].title})`,
+                  roleType: "DIRECTOR",
+                  dept: techDirectorDept,
+                  approverName: techDirectorName,
+                  status: "PENDING_NOW",
+                  slaHours: Number(steps[nextIdx].sla_hours) || 24,
+                },
+              ],
+              currentStepIndex: 0,
+              status: "PENDING",
+              visibility: "PRIVATE",
+              sharedDepts: Array.from(
+                new Set(
+                  [
+                    wf.requester_dept,
+                    requesterDeptForProp,
+                    techDirectorDept,
+                    "Application",
+                    "Nghiên Cứu R&D",
+                    "Sản Xuất Kit",
+                    "Ban Giám Đốc",
+                  ].filter(Boolean)
+                )
+              ),
+              followers: followersList,
+              executorName: requesterForProp,
+              linkedRefCode: wf.workflow_code,
+              customerName: wf.customer_name || "",
+              attachments: combinedAtts,
+              comments: [],
+              auditLogs: [
+                {
+                  time: nowStr,
+                  actor: actor || "Hệ Thống Stage-Gate",
+                  action: "TỰ ĐỘNG KHỞI TẠO ĐỀ XUẤT TRÌNH PGĐ KỸ THUẬT",
+                  detail: `Tự động tạo Tờ trình [${proposalCode}] gửi PGĐ Kỹ thuật (${techDirectorName}) ngay khi Bước ${currentIdx + 1} (${steps[currentIdx].title}) được phê duyệt.`,
+                },
+              ],
+            };
+
+            const nextProposals = [newProposal, ...currentProposals];
+            await c.query(
+              `INSERT INTO app_storage (key, value, updated_at)
+               VALUES ('workspace_proposals', $1::jsonb, CURRENT_TIMESTAMP)
+               ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = CURRENT_TIMESTAMP`,
+              [JSON.stringify(nextProposals)]
+            );
+            await c.query(
+              `INSERT INTO workspace_proposals_archive (id, proposal_code, payload, deleted, updated_at)
+               VALUES ($1, $2, $3::jsonb, FALSE, CURRENT_TIMESTAMP)
+               ON CONFLICT (id) DO UPDATE
+               SET proposal_code = EXCLUDED.proposal_code,
+                   payload = EXCLUDED.payload,
+                   deleted = FALSE,
+                   updated_at = CURRENT_TIMESTAMP`,
+              [newProposal.id, newProposal.proposalCode, JSON.stringify(newProposal)]
+            );
+            generatedAutoProposal = newProposal;
+          }
+
+          if (generatedAutoProposal) {
+            steps[nextIdx].auto_proposal_id = generatedAutoProposal.id;
+            steps[nextIdx].auto_proposal_code = generatedAutoProposal.proposalCode;
+            steps[nextIdx].tech_director_name = techDirectorName;
+            steps[nextIdx].deliverables_note = `⚡ Đã tự động tạo Đề xuất [${generatedAutoProposal.proposalCode}] gửi PGĐ Kỹ thuật (${techDirectorName})`;
+          }
+        }
+
         currentLogs.push({
           time: nowVNDateTime(),
-          action: `[Nghiệm thu Bước ${currentIdx + 1}: ${steps[currentIdx].title}] ➔ Bàn giao sang Bước ${nextIdx + 1}: ${steps[nextIdx].title} (${newAssigneeName} - ${newTargetDept})`,
+          action: generatedAutoProposal
+            ? `[Nghiệm thu Bước ${currentIdx + 1}: ${steps[currentIdx].title}] ➔ Bàn giao sang Bước ${nextIdx + 1}: ${steps[nextIdx].title} & Tự động khởi tạo Đề xuất [${generatedAutoProposal.proposalCode}] trình PGĐ Kỹ thuật (${steps[nextIdx].tech_director_name})`
+            : `[Nghiệm thu Bước ${currentIdx + 1}: ${steps[currentIdx].title}] ➔ Bàn giao sang Bước ${nextIdx + 1}: ${steps[nextIdx].title} (${newAssigneeName} - ${newTargetDept})`,
           actor: actor || "Hệ Thống"
         });
 
@@ -1866,7 +2085,13 @@ export async function POST(req: NextRequest) {
       );
 
       await logAudit("ADVANCE_STEP", "WORKFLOW", `Chuyển bước quy trình ${wf.workflow_code} sang bước ${newCurrentStepIndex + 1}`);
-      return NextResponse.json({ success: true, steps, current_step_index: newCurrentStepIndex, status: newStatus });
+      return NextResponse.json({
+        success: true,
+        steps,
+        current_step_index: newCurrentStepIndex,
+        status: newStatus,
+        auto_proposal: generatedAutoProposal,
+      });
           });
 }
 
