@@ -101,14 +101,14 @@ export const PROPOSAL_VISIBILITY_META: Record<
   PRIVATE: {
     label: "🔒 Bảo mật theo luồng duyệt (Không công khai)",
     shortLabel: "🔒 Bảo mật theo luồng",
-    desc: "Chỉ Người tạo, Người duyệt các bước, Người theo dõi (CC) và Ban Giám Đốc xem được. Nhân viên khác (kể cả cùng phòng hoặc ngoài phòng) không thấy.",
+    desc: "Chỉ Người tạo, Người duyệt các bước và Người theo dõi (CC) xem được. Phiếu không có bước BGĐ duyệt sẽ không làm phiền màn hình mặc định của BGĐ (BGĐ chỉ xem khi bật chế độ hậu kiểm).",
     badgeCls:
       "bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800"
   },
   DEPT: {
-    label: "🏢 Nội bộ Phòng ban & Người duyệt",
+    label: "🏢 Nội bộ Phòng ban & Phòng phối hợp",
     shortLabel: "🏢 Nội bộ phòng ban",
-    desc: "Nhân sự cùng phòng ban với người trình, các cấp phê duyệt/thực thi, Người theo dõi và Ban Giám Đốc xem được. Phòng ban khác không liên quan không thấy.",
+    desc: "Nhân sự cùng phòng ban (và các phòng ban phối hợp nếu chọn thêm), các cấp phê duyệt/thực thi và Người theo dõi xem được. Không hiển thị làm phiền BGĐ nếu không có bước BGĐ duyệt.",
     badgeCls:
       "bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800"
   },
@@ -210,6 +210,7 @@ export interface ProposalItem {
   currentStepIndex: number;
   status: ProposalStatus;
   visibility?: ProposalVisibility;
+  sharedDepts?: string[];
   followers: string[];
   executorName?: string;
   executedAt?: string;
@@ -1707,11 +1708,12 @@ export function canUserViewProposal(
   }
   if (vis === "DEPT") {
     if (!userDept) return false;
-    return (
-      isSameWorkspaceDept(p.requesterDept, userDept) ||
-      (Boolean(canonicalDepartment(p.requesterDept)) &&
-        canonicalDepartment(p.requesterDept) === canonicalDepartment(userDept))
-    );
+    const sharedDepts = Array.isArray(p.sharedDepts) ? p.sharedDepts : [];
+    const matchesDept = (deptName: string) =>
+      isSameWorkspaceDept(deptName, userDept) ||
+      (Boolean(canonicalDepartment(deptName)) &&
+        canonicalDepartment(deptName) === canonicalDepartment(userDept));
+    return matchesDept(p.requesterDept) || sharedDepts.some((d) => matchesDept(d));
   }
   // vis === "PRIVATE"
   return false;
@@ -1844,6 +1846,8 @@ export function ProposalsApprovalView({
   const [templates, setTemplates] = useState<ProposalTemplate[]>(DEFAULT_PROPOSAL_TEMPLATES);
   const [templatesLoaded, setTemplatesLoaded] = useState<boolean>(false);
   const [subView, setSubView] = useState<"to_approve" | "my_proposals" | "following" | "all" | "leave_tracker" | "templates">("all");
+  // BGĐ mặc định chỉ xem các tờ trình có liên quan đến BGĐ (tránh bị làm phiền bởi tác vụ nội bộ phòng ban); bật lên để hậu kiểm toàn công ty
+  const [directorAuditAll, setDirectorAuditAll] = useState<boolean>(false);
   const [leaveMonthFilter, setLeaveMonthFilter] = useState<string>(() => todayVN().slice(0, 7));
   const [leaveDeptFilter, setLeaveDeptFilter] = useState<string>("all");
   const [leaveTypeFilter, setLeaveTypeFilter] = useState<string>("all");
@@ -2288,6 +2292,7 @@ export function ProposalsApprovalView({
     title: string;
     priority: "NORMAL" | "HIGH" | "URGENT";
     visibility: ProposalVisibility;
+    sharedDepts: string[];
     neededByDate: string;
     totalAmount: number;
     summaryReason: string;
@@ -2307,6 +2312,7 @@ export function ProposalsApprovalView({
     title: "",
     priority: "HIGH",
     visibility: "PRIVATE",
+    sharedDepts: [],
     neededByDate: todayVN(),
     totalAmount: 0,
     summaryReason: "",
@@ -2555,6 +2561,7 @@ export function ProposalsApprovalView({
         : "",
       priority: isLeaveTmpl ? "NORMAL" : "HIGH",
       visibility: resolveDefaultTemplateVisibility(tmpl),
+      sharedDepts: [],
       neededByDate: todayVN(),
       totalAmount: 0,
       summaryReason: isLeaveTmpl && isExecRequester ? "Thông báo lịch nghỉ phép & phân công người nhận bàn giao/ủy quyền." : "",
@@ -2743,6 +2750,7 @@ export function ProposalsApprovalView({
       title: p.title,
       priority: p.priority,
       visibility: getEffectiveProposalVisibility(p, tmpl),
+      sharedDepts: Array.isArray(p.sharedDepts) ? [...p.sharedDepts] : [],
       neededByDate: p.neededByDate || todayVN(),
       totalAmount: p.totalAmount || 0,
       summaryReason: p.summaryReason || "",
@@ -3412,6 +3420,7 @@ export function ProposalsApprovalView({
       currentStepIndex: activeIdx,
       status: finalStatus,
       visibility: formState.visibility || resolveDefaultTemplateVisibility(activeTemplate),
+      sharedDepts: formState.visibility === "DEPT" ? (formState.sharedDepts || []) : [],
       followers: formState.followers,
       executorName: formState.executorName,
       linkedRefCode: formState.linkedRefCode.trim(),
@@ -4438,6 +4447,17 @@ export function ProposalsApprovalView({
     [accessibleProposals, currentStaffName]
   );
 
+  // Tờ trình có liên quan trực tiếp đến BGĐ (BGĐ nằm trong luồng duyệt/tạo/theo dõi/thực thi hoặc có bước roleType === "DIRECTOR")
+  const directorRelevantProposals = useMemo(() => {
+    if (!isDirector) return accessibleProposals;
+    return accessibleProposals.filter((p) => {
+      if (isUserDirectlyInProposalFlow(p, currentStaffName, userDept, false, isManager, personnelList)) {
+        return true;
+      }
+      return (p.steps || []).some((s) => s.roleType === "DIRECTOR" && s.status !== "SKIPPED");
+    });
+  }, [accessibleProposals, isDirector, currentStaffName, userDept, isManager, personnelList]);
+
   const filteredProposals = useMemo(() => {
     let base = accessibleProposals;
     if (subView === "to_approve") {
@@ -4447,6 +4467,9 @@ export function ProposalsApprovalView({
     } else if (subView === "following") {
       base = followingOrExecList;
     } else {
+      if (isDirector && !directorAuditAll) {
+        base = directorRelevantProposals;
+      }
       // Nếu Ban Giám Đốc / Trưởng phòng đang lọc theo một phòng ban cụ thể trên thanh lọc chung (`selectedDept !== "all"`)
       // thì giữ các đơn thuộc phòng đang lọc, các đơn liên quan trực tiếp tới mình hoặc các đơn Công khai toàn công ty
       if (isDirector && selectedDept !== "all") {
@@ -4502,6 +4525,8 @@ export function ProposalsApprovalView({
     myProposalsList,
     followingOrExecList,
     isDirector,
+    directorAuditAll,
+    directorRelevantProposals,
     isManager,
     userDept,
     personnelList,
@@ -5246,8 +5271,33 @@ export function ProposalsApprovalView({
                   : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-700 shadow-2xs"
               }`}
             >
-              📚 Tất cả đề xuất ({accessibleProposals.length})
+              {isDirector && !directorAuditAll
+                ? `🎯 Liên quan BGĐ (${directorRelevantProposals.length})`
+                : `📚 Tất cả đề xuất (${accessibleProposals.length})`}
             </button>
+            {isDirector && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSubView("all");
+                  setDirectorAuditAll((prev) => !prev);
+                }}
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer shrink-0 border ${
+                  directorAuditAll
+                    ? "bg-emerald-600 text-white border-emerald-500 shadow-xs"
+                    : "bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-indigo-400"
+                }`}
+                title={
+                  directorAuditAll
+                    ? "Đang xem toàn bộ tờ trình nội bộ toàn công ty (chế độ hậu kiểm). Bấm để quay về chỉ xem phiếu liên quan BGĐ."
+                    : "Đang ẩn các phiếu nội bộ không cần BGĐ duyệt để tránh làm phiền. Bấm để bật chế độ hậu kiểm toàn công ty."
+                }
+              >
+                {directorAuditAll
+                  ? `🔍 Đang bật Hậu kiểm (${accessibleProposals.length})`
+                  : `🔍 Xem toàn công ty (${accessibleProposals.length})`}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setSubView("to_approve")}
@@ -6842,6 +6892,42 @@ export function ProposalsApprovalView({
                     );
                   })}
                 </div>
+                {formState.visibility === "DEPT" && (departments || []).length > 0 && (
+                  <div className="pt-1.5 border-t border-slate-200/80 dark:border-slate-800/80 space-y-1.5">
+                    <span className="block text-[10px] font-bold text-slate-600 dark:text-slate-400">
+                      🏢 Chia sẻ thêm cho phòng ban phối hợp (tùy chọn — ngoài phòng của người trình):
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(departments || []).map((deptObj: any) => {
+                        const dept = typeof deptObj === "string" ? deptObj : String(deptObj?.name || deptObj?.id || "").trim();
+                        if (!dept) return null;
+                        const active = (formState.sharedDepts || []).includes(dept);
+                        return (
+                          <button
+                            key={dept}
+                            type="button"
+                            onClick={() =>
+                              setFormState((prev) => ({
+                                ...prev,
+                                sharedDepts: active
+                                  ? (prev.sharedDepts || []).filter((d) => d !== dept)
+                                  : [...(prev.sharedDepts || []), dept]
+                              }))
+                            }
+                            className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                              active
+                                ? "bg-amber-600 text-white border-amber-500"
+                                : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-400"
+                            }`}
+                          >
+                            {active ? "✓ " : "+ "}
+                            {dept}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Tiêu đề & Liên kết Khách hàng / NCC / Mã đơn */}

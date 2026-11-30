@@ -491,13 +491,25 @@ export function DeliverySlipListView({
 
   const exportExcel = () => {
     const wb = XLSX.utils.book_new();
+    const chosenRows =
+      selectedSlipIds.length > 0
+        ? allValidSlips.filter((r) => selectedSlipIds.includes(String(r.slip.id)))
+        : rows;
+    const exportRows = chosenRows.length > 0 ? chosenRows : rows;
+    const exportSoCodes = new Set(
+      exportRows.map((r) => String(r.slip.orderCode || r.slip.orderId || "").trim()).filter(Boolean)
+    );
+    const exportSoGroups =
+      selectedSlipIds.length > 0
+        ? soGroups.filter((g) => exportSoCodes.has(g.orderCode))
+        : soGroups;
 
     // Sheet 0: Mỗi phiếu một dòng (tổng tiền, số hóa đơn, thu tiền) — dùng cho Kế toán đối soát
     const outSum: any[][] = [[
       "Mã phiếu", "Ngày giao", "Trạng thái", "Đợt", "Mã đơn SO", "Khách hàng", "Số mặt hàng", "Tổng SL",
       "Thành tiền (gồm VAT)", "Số hóa đơn", "Ngày hóa đơn", "Đã thu", "Còn phải thu", "Người lập", "Người giao",
     ]];
-    rows.forEach(({ slip, date, status: st }) => {
+    exportRows.forEach(({ slip, date, status: st }) => {
       const items: any[] = slip.items || [];
       const f = getFinance ? getFinance(slip) : { amount: 0, invoiceNo: "", invoiceDate: "", paid: 0 };
       outSum.push([
@@ -512,7 +524,7 @@ export function DeliverySlipListView({
     wsSum["!cols"] = [{ wch: 15 }, { wch: 12 }, { wch: 12 }, { wch: 6 }, { wch: 18 }, { wch: 34 }, { wch: 10 }, { wch: 9 }, { wch: 16 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 18 }];
     XLSX.utils.book_append_sheet(wb, wsSum, "Tổng hợp phiếu");
 
-    // Sheet 1: Danh sách chi tiết phiếu giao hàng
+    // Sheet 1: Danh sách chi tiết phiếu giao hàng (kèm Đơn giá & Thành tiền theo từng dòng hàng)
     const outSlips: any[][] = [
       [
         "Mã phiếu",
@@ -524,6 +536,8 @@ export function DeliverySlipListView({
         "Mã hàng",
         "Tên hàng",
         "ĐVT",
+        "Đơn giá",
+        "Thành tiền",
         "Số lô",
         "Hạn dùng",
         "SL giao đợt này",
@@ -532,9 +546,25 @@ export function DeliverySlipListView({
         "Ghi chú phiếu",
       ],
     ];
-    rows.forEach(({ slip, date, status: st }) => {
+    exportRows.forEach(({ slip, date, status: st }) => {
       const items: any[] = slip.items || [];
+      const ord = resolveOrder ? resolveOrder(slip) : null;
+      const oItems: any[] = ord?.items || [];
       (items.length ? items : [{}]).forEach((it: any) => {
+        const code = String(it.productCode || it.product_code || it.code || "").trim();
+        const isGift = Boolean(it.isGift || it.is_gift);
+        const oi =
+          oItems.find(
+            (x: any) =>
+              String(x.productCode || x.product_code || x.code || "").trim() === code &&
+              Boolean(x.isGift || x.is_gift) === isGift
+          ) ||
+          oItems.find((x: any) => String(x.productCode || x.product_code || x.code || "").trim() === code);
+        const qty = Number(it.quantity) || 0;
+        const unitPrice = isGift
+          ? 0
+          : Math.round(Number(it.unitPrice ?? it.price ?? oi?.unitPrice ?? oi?.price) || 0);
+        const lineTotal = Math.round(qty * unitPrice);
         outSlips.push([
           slip.id,
           fmtVN(date),
@@ -542,12 +572,14 @@ export function DeliverySlipListView({
           slip.batchNumber || "",
           slip.orderCode || "",
           slip.customerName || "",
-          it.productCode || "",
+          code,
           it.productName || "",
-          it.unit || "",
+          it.unit || oi?.unit || "",
+          unitPrice,
+          lineTotal,
           String(it.lotNo || "").replace(/\s*\(\s*Tồn[^)]*\)/gi, "").trim(),
           it.expDate || "",
-          Number(it.quantity) || 0,
+          qty,
           slip.creatorName || "",
           slip.dispatcherName || "",
           slip.notes || "",
@@ -565,6 +597,8 @@ export function DeliverySlipListView({
       { wch: 14 },
       { wch: 40 },
       { wch: 8 },
+      { wch: 14 },
+      { wch: 16 },
       { wch: 14 },
       { wch: 12 },
       { wch: 14 },
@@ -591,7 +625,7 @@ export function DeliverySlipListView({
         "Tổng chưa hoàn tất giao",
       ],
     ];
-    soGroups.forEach((group) => {
+    exportSoGroups.forEach((group) => {
       group.itemsBreakdown.forEach((it) => {
         const batchDesc = group.activeSlips
           .map((s) => {
@@ -700,8 +734,14 @@ export function DeliverySlipListView({
             type="button"
             onClick={exportExcel}
             className="px-3 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 cursor-pointer shadow-xs"
+            title={
+              selectedSlipIds.length > 0
+                ? `Xuất Excel cho ${selectedSlipIds.length} phiếu giao hàng đã tích chọn (gồm Đơn giá & Thành tiền)`
+                : "Xuất Excel toàn bộ danh sách phiếu đang lọc (hoặc tích chọn từng phiếu bên dưới để xuất riêng)"
+            }
           >
-            <FileSpreadsheet className="w-4 h-4" /> Xuất Excel
+            <FileSpreadsheet className="w-4 h-4" />{" "}
+            {selectedSlipIds.length > 0 ? `Xuất Excel (${selectedSlipIds.length} phiếu đã chọn)` : "Xuất Excel"}
           </button>
         </div>
       </div>
@@ -911,11 +951,18 @@ export function DeliverySlipListView({
               <span className="text-slate-300">
                 Còn phải thu: <b className="font-mono text-rose-400">{fmtNum(finSummary.remaining)} VNĐ</b>
               </span>
-              {selectedRows.length > 0 && (
+              {selectedSlipIds.length > 0 && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-600/60 text-emerald-300 font-bold">
                   <span>
-                    Đã chọn {selectedRows.length} phiếu ({selectedOrderSet.size} đơn SO) • Cần thu:{" "}
-                    <b className="font-mono text-white">{fmtNum(selectedRemainingSum)} đ</b>
+                    Đã chọn {selectedSlipIds.length} phiếu
+                    {selectedRows.length > 0 ? (
+                      <>
+                        {" "}({selectedOrderSet.size} đơn SO) • Cần thu:{" "}
+                        <b className="font-mono text-white">{fmtNum(selectedRemainingSum)} đ</b>
+                      </>
+                    ) : (
+                      " (sẵn sàng xuất Excel)"
+                    )}
                   </span>
                   <button
                     type="button"
@@ -1208,17 +1255,14 @@ export function DeliverySlipListView({
                                 selectedSlipIds.includes(String(slip.id)) ? "bg-emerald-950/25" : ""
                               }`}
                             >
-                              {onBatchCollectPayment && (
-                                <input
-                                  type="checkbox"
-                                  disabled={!isSlipCollectable(slip, st)}
-                                  checked={selectedSlipIds.includes(String(slip.id))}
-                                  onClick={(e) => e.stopPropagation()}
-                                  onChange={() => toggleSlipSelect(String(slip.id))}
-                                  className="w-3.5 h-3.5 accent-emerald-500 cursor-pointer disabled:opacity-30 shrink-0"
-                                  title="Chọn phiếu giao này để thu tiền gộp"
-                                />
-                              )}
+                              <input
+                                type="checkbox"
+                                checked={selectedSlipIds.includes(String(slip.id))}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={() => toggleSlipSelect(String(slip.id))}
+                                className="w-3.5 h-3.5 accent-emerald-500 cursor-pointer shrink-0"
+                                title="Tích chọn phiếu giao này để xuất Excel hoặc thu tiền gộp"
+                              />
                               <span className="text-[10px] font-bold text-indigo-300 shrink-0">Đợt {batchNo}</span>
                               <span className="font-mono font-bold text-white shrink-0">{slip.id}</span>
                               <span className="font-mono text-slate-400 shrink-0">{fmtVN(date)}</span>
@@ -1329,35 +1373,31 @@ export function DeliverySlipListView({
           <table className="w-full text-left text-xs min-w-[1200px]">
             <thead>
               <tr className="bg-slate-900 text-slate-400 font-bold text-[11px]">
-                {onBatchCollectPayment && (
-                  <th className="p-2.5 w-9 text-center">
-                    {(() => {
-                      const collectableIds = rows
-                        .filter((r) => isSlipCollectable(r.slip, r.status))
-                        .map((r) => String(r.slip.id));
-                      const allChecked =
-                        collectableIds.length > 0 &&
-                        collectableIds.every((id) => selectedSlipIds.includes(id));
-                      return (
-                        <input
-                          type="checkbox"
-                          disabled={collectableIds.length === 0}
-                          checked={allChecked}
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            setSelectedSlipIds((prev) =>
-                              checked
-                                ? Array.from(new Set([...prev, ...collectableIds]))
-                                : prev.filter((id) => !collectableIds.includes(id))
-                            );
-                          }}
-                          className="w-4 h-4 accent-emerald-500 cursor-pointer disabled:opacity-30"
-                          title="Chọn / Bỏ chọn tất cả các phiếu chưa thu đủ đang hiển thị"
-                        />
-                      );
-                    })()}
-                  </th>
-                )}
+                <th className="p-2.5 w-9 text-center">
+                  {(() => {
+                    const visibleIds = rows.map((r) => String(r.slip.id));
+                    const allChecked =
+                      visibleIds.length > 0 &&
+                      visibleIds.every((id) => selectedSlipIds.includes(id));
+                    return (
+                      <input
+                        type="checkbox"
+                        disabled={visibleIds.length === 0}
+                        checked={allChecked}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setSelectedSlipIds((prev) =>
+                            checked
+                              ? Array.from(new Set([...prev, ...visibleIds]))
+                              : prev.filter((id) => !visibleIds.includes(id))
+                          );
+                        }}
+                        className="w-4 h-4 accent-emerald-500 cursor-pointer disabled:opacity-30"
+                        title="Chọn / Bỏ chọn tất cả các phiếu đang hiển thị (để xuất Excel hoặc thu tiền gộp)"
+                      />
+                    );
+                  })()}
+                </th>
                 <th className="p-2.5 whitespace-nowrap">Mã phiếu / Ngày giao</th>
                 <th className="p-2.5">Khách hàng / Đơn SO · Đợt · SL</th>
                 {getFinance && (
@@ -1377,7 +1417,7 @@ export function DeliverySlipListView({
             <tbody className="divide-y divide-slate-800">
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={(getFinance ? 11 : 8) + (onBatchCollectPayment ? 1 : 0)} className="p-6 text-center text-slate-500">
+                  <td colSpan={(getFinance ? 11 : 8) + 1} className="p-6 text-center text-slate-500">
                     Không có phiếu giao nào trong khoảng đã chọn.
                   </td>
                 </tr>
@@ -1399,25 +1439,22 @@ export function DeliverySlipListView({
                       onClick={() => onView(slip)}
                       title="Bấm để xem / in phiếu"
                     >
-                      {onBatchCollectPayment && (
-                        <td
-                          className="p-2.5 text-center align-top"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <input
-                            type="checkbox"
-                            disabled={!canCollectRow}
-                            checked={isChecked}
-                            onChange={() => toggleSlipSelect(String(slip.id))}
-                            className="w-4 h-4 accent-emerald-500 cursor-pointer disabled:opacity-30 mt-0.5"
-                            title={
-                              canCollectRow
-                                ? `Tích chọn phiếu ${slip.id} (${slip.orderCode}) để thu tiền gộp nhiều đơn`
-                                : "Phiếu này đã thu đủ hoặc đã hủy"
-                            }
-                          />
-                        </td>
-                      )}
+                      <td
+                        className="p-2.5 text-center align-top"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleSlipSelect(String(slip.id))}
+                          className="w-4 h-4 accent-emerald-500 cursor-pointer mt-0.5"
+                          title={
+                            canCollectRow
+                              ? `Tích chọn phiếu ${slip.id} (${slip.orderCode}) để xuất Excel hoặc thu tiền gộp`
+                              : `Tích chọn phiếu ${slip.id} (${slip.orderCode}) để xuất Excel`
+                          }
+                        />
+                      </td>
                       <td className="p-2.5 whitespace-nowrap align-top">
                         <div className="font-mono font-bold text-indigo-300">{slip.id}</div>
                         <div className="font-mono text-[11px] text-slate-400 mt-0.5">
