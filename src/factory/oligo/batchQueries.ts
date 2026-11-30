@@ -467,7 +467,388 @@ export async function batchCandidates(tx: Tx, actor: AuthzActor, orgUnitId: stri
       [orgUnitId]
     )
   ).rows;
-  return { sequences, synthesizers, column_lots };
+  await ensureOligoNormProfileSchema(tx);
+  const programs = (
+    await tx.query(
+      `SELECT p.id, p.code, p.name, p.synthesizer_id, a.code AS synthesizer_code, a.name AS synthesizer_name,
+              p.target_scale_code, p.consumption_factor::float AS consumption_factor, p.rule_overrides, p.notes, p.status
+         FROM oligo.synthesis_program p
+         LEFT JOIN asset.asset a ON a.id = p.synthesizer_id
+        WHERE p.status = 'ACTIVE'
+        ORDER BY p.code`
+    )
+  ).rows;
+  const scale_factors = (
+    await tx.query(
+      `SELECT s.code AS scale_code, s.label, s.synth_nmol::float AS synth_nmol,
+              COALESCE(f.factor, 1.0)::float AS factor, f.notes
+         FROM oligo.scale s
+         LEFT JOIN oligo.scale_consumption_factor f ON f.scale_code = s.code
+        WHERE s.status = 'ACTIVE'
+        ORDER BY s.sort_order, s.code`
+    )
+  ).rows;
+  const synth_overrides = (
+    await tx.query(
+      `SELECT sr.synthesizer_id, sr.role, sr.qty::float AS qty
+         FROM oligo.synthesizer_reagent_rule sr`
+    )
+  ).rows;
+  return { sequences, synthesizers, column_lots, programs, scale_factors, synth_overrides };
+}
+
+let normProfileSchemaEnsured = false;
+
+export async function ensureOligoNormProfileSchema(tx: Tx) {
+  if (normProfileSchemaEnsured) return;
+  await tx.query(`
+    CREATE TABLE IF NOT EXISTS oligo.synthesizer_reagent_rule (
+      synthesizer_id uuid NOT NULL REFERENCES oligo.synthesizer(asset_id) ON DELETE CASCADE,
+      role           text NOT NULL REFERENCES oligo.reagent_rule(role) ON DELETE CASCADE,
+      qty            numeric(12,4) NOT NULL CHECK (qty >= 0),
+      notes          text,
+      updated_at     timestamptz NOT NULL DEFAULT now(),
+      updated_by     integer,
+      PRIMARY KEY (synthesizer_id, role)
+    );
+
+    CREATE TABLE IF NOT EXISTS oligo.scale_consumption_factor (
+      scale_code     text PRIMARY KEY REFERENCES oligo.scale(code) ON DELETE CASCADE,
+      factor         numeric(10,4) NOT NULL DEFAULT 1.0 CHECK (factor > 0),
+      notes          text,
+      updated_at     timestamptz NOT NULL DEFAULT now(),
+      updated_by     integer
+    );
+
+    CREATE TABLE IF NOT EXISTS oligo.synthesis_program (
+      id                 uuid PRIMARY KEY DEFAULT uuidv7(),
+      code               text NOT NULL UNIQUE,
+      name               text NOT NULL,
+      synthesizer_id     uuid REFERENCES oligo.synthesizer(asset_id) ON DELETE SET NULL,
+      target_scale_code  text,
+      consumption_factor numeric(10,4) NOT NULL DEFAULT 1.0 CHECK (consumption_factor > 0),
+      rule_overrides     jsonb NOT NULL DEFAULT '{}'::jsonb,
+      notes              text,
+      status             text NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'INACTIVE')),
+      updated_at         timestamptz NOT NULL DEFAULT now(),
+      updated_by         integer
+    );
+  `);
+
+  // Seed default scale consumption factors idempotently
+  await tx.query(`
+    INSERT INTO oligo.scale_consumption_factor (scale_code, factor, notes)
+    SELECT s.code,
+           CASE
+             WHEN s.synth_nmol >= 1000 THEN 2.5
+             WHEN s.synth_nmol >= 500 THEN 1.8
+             WHEN s.code = 'OD20-50' THEN 1.2
+             ELSE 1.0
+           END,
+           CASE
+             WHEN s.synth_nmol >= 1000 THEN 'Thang lớn 1000 nmol (1 µmol): lượng bơm hóa chất mặc định gấp ~2.5 lần thang chuẩn'
+             WHEN s.synth_nmol >= 500 THEN 'Thang trung-lớn 500 nmol: lượng bơm hóa chất mặc định gấp ~1.8 lần thang chuẩn'
+             ELSE 'Thang chuẩn cơ sở (1.0x định mức gốc)'
+           END
+      FROM oligo.scale s
+     ON CONFLICT (scale_code) DO NOTHING
+  `);
+
+  // Seed standard synthesis programs idempotently
+  await tx.query(`
+    INSERT INTO oligo.synthesis_program (code, name, target_scale_code, consumption_factor, notes)
+    VALUES
+      ('STD-100-200NM', 'Chương trình chuẩn 100–200 nmol (Standard Column)', '200NMOL', 1.0, 'Chương trình chạy chuẩn cho thang 50–200 nmol'),
+      ('HIGH-500NM-COL', 'Chương trình High-Load 500 nmol (Tăng thể tích bơm & coupling)', '500NMOL', 1.0, 'Dùng cho thang 500 nmol (đã nhân theo hệ số thang 500 nmol hoặc ghi đè từng hóa chất riêng)'),
+      ('MACRO-1000NM-COL', 'Chương trình Macro 1000 nmol / 1 µmol (Double Coupling / High Volume)', '1UMOL', 1.0, 'Dùng cho thang 1000 nmol / 1 µmol (đã nhân theo hệ số thang 1000 nmol hoặc ghi đè từng hóa chất riêng)')
+    ON CONFLICT (code) DO NOTHING
+  `);
+
+  normProfileSchemaEnsured = true;
+}
+
+export async function getOligoNormProfiles(tx: Tx, actor: AuthzActor) {
+  await authorizeAnywhere(tx, actor, "oligo.view");
+  await ensureOligoNormProfileSchema(tx);
+
+  const synthOverrides = (
+    await tx.query(
+      `SELECT sr.synthesizer_id, a.code AS synthesizer_code, a.name AS synthesizer_name,
+              sr.role, sr.qty::float AS qty, sr.notes, sr.updated_at
+         FROM oligo.synthesizer_reagent_rule sr
+         JOIN asset.asset a ON a.id = sr.synthesizer_id
+        ORDER BY a.code, sr.role`
+    )
+  ).rows;
+
+  const scaleFactors = (
+    await tx.query(
+      `SELECT s.code AS scale_code, s.label, s.synth_nmol::float AS synth_nmol,
+              COALESCE(f.factor, 1.0)::float AS factor, f.notes
+         FROM oligo.scale s
+         LEFT JOIN oligo.scale_consumption_factor f ON f.scale_code = s.code
+        WHERE s.status = 'ACTIVE'
+        ORDER BY s.sort_order, s.code`
+    )
+  ).rows;
+
+  const programs = (
+    await tx.query(
+      `SELECT p.id, p.code, p.name, p.synthesizer_id, a.code AS synthesizer_code, a.name AS synthesizer_name,
+              p.target_scale_code, p.consumption_factor::float AS consumption_factor,
+              p.rule_overrides, p.notes, p.status, p.updated_at
+         FROM oligo.synthesis_program p
+         LEFT JOIN asset.asset a ON a.id = p.synthesizer_id
+        ORDER BY p.status, p.code`
+    )
+  ).rows;
+
+  return { synthOverrides, scaleFactors, programs };
+}
+
+const synthOverrideSchema = z.object({
+  synthesizer_id: z.string().uuid(),
+  overrides: z.array(
+    z.object({
+      role: z.string().trim().min(1),
+      qty: z.number().min(0).nullable(),
+      notes: z.string().trim().max(300).optional().nullable(),
+    })
+  ),
+  reason: z.string().trim().min(2).optional().default("Cập nhật định mức hóa chất riêng theo máy tổng hợp"),
+});
+
+export async function saveSynthesizerRuleOverrides(tx: Tx, actor: AuthzActor, input: unknown) {
+  await authorizeAnywhere(tx, actor, "oligo.reagent.manage");
+  await ensureOligoNormProfileSchema(tx);
+  const data = parseInput(synthOverrideSchema, input);
+  for (const row of data.overrides) {
+    if (row.qty === null || row.qty === undefined || Number.isNaN(Number(row.qty))) {
+      await tx.query(
+        "DELETE FROM oligo.synthesizer_reagent_rule WHERE synthesizer_id = $1 AND role = $2",
+        [data.synthesizer_id, row.role]
+      );
+    } else {
+      await tx.query(
+        `INSERT INTO oligo.synthesizer_reagent_rule (synthesizer_id, role, qty, notes, updated_at, updated_by)
+         VALUES ($1, $2, $3, $4, now(), $5)
+         ON CONFLICT (synthesizer_id, role) DO UPDATE
+           SET qty = EXCLUDED.qty,
+               notes = EXCLUDED.notes,
+               updated_at = now(),
+               updated_by = EXCLUDED.updated_by`,
+        [data.synthesizer_id, row.role, Number(row.qty), row.notes ?? null, actor.userId]
+      );
+    }
+  }
+  await writeAudit(tx, actor, {
+    entityType: "synthesizer_reagent_rule",
+    entityId: data.synthesizer_id,
+    action: "update_machine_rules",
+    changes: { overrides_count: [null, data.overrides.length] },
+    reason: data.reason,
+  });
+  return getOligoNormProfiles(tx, actor);
+}
+
+const scaleFactorsSchema = z.object({
+  factors: z.array(
+    z.object({
+      scale_code: z.string().trim().min(1),
+      factor: z.coerce.number().positive().max(50),
+      notes: z.string().trim().max(300).optional().nullable(),
+    })
+  ),
+  reason: z.string().trim().min(2).optional().default("Cập nhật hệ số tiêu hao hóa chất theo thang tổng hợp (Scale)"),
+});
+
+export async function saveScaleConsumptionFactors(tx: Tx, actor: AuthzActor, input: unknown) {
+  await authorizeAnywhere(tx, actor, "oligo.reagent.manage");
+  await ensureOligoNormProfileSchema(tx);
+  const data = parseInput(scaleFactorsSchema, input);
+  for (const f of data.factors) {
+    await tx.query(
+      `INSERT INTO oligo.scale_consumption_factor (scale_code, factor, notes, updated_at, updated_by)
+       VALUES ($1, $2, $3, now(), $4)
+       ON CONFLICT (scale_code) DO UPDATE
+         SET factor = EXCLUDED.factor,
+             notes = COALESCE(EXCLUDED.notes, oligo.scale_consumption_factor.notes),
+             updated_at = now(),
+             updated_by = EXCLUDED.updated_by`,
+      [f.scale_code, f.factor, f.notes ?? null, actor.userId]
+    );
+  }
+  await writeAudit(tx, actor, {
+    entityType: "oligo_scale_factor",
+    entityId: "ALL",
+    action: "update_scale_factors",
+    changes: { count: [null, data.factors.length] },
+    reason: data.reason,
+  });
+  return getOligoNormProfiles(tx, actor);
+}
+
+const programSchema = z.object({
+  id: z.string().uuid().optional().nullable(),
+  code: z.string().trim().min(2).max(80),
+  name: z.string().trim().min(2).max(160),
+  synthesizer_id: z.string().uuid().optional().nullable(),
+  target_scale_code: z.string().trim().max(40).optional().nullable(),
+  consumption_factor: z.coerce.number().positive().max(50).default(1.0),
+  rule_overrides: z.record(z.string(), z.coerce.number().min(0)).optional().default({}),
+  notes: z.string().trim().max(500).optional().nullable(),
+  status: z.enum(["ACTIVE", "INACTIVE"]).optional().default("ACTIVE"),
+});
+
+export async function saveSynthesisProgram(tx: Tx, actor: AuthzActor, input: unknown) {
+  await authorizeAnywhere(tx, actor, "oligo.reagent.manage");
+  await ensureOligoNormProfileSchema(tx);
+  const d = parseInput(programSchema, input);
+  const cleanOverrides: Record<string, number> = {};
+  for (const [k, v] of Object.entries(d.rule_overrides ?? {})) {
+    if (v != null && Number.isFinite(Number(v)) && Number(v) >= 0) {
+      cleanOverrides[k] = Number(v);
+    }
+  }
+  if (d.id) {
+    await tx.query(
+      `UPDATE oligo.synthesis_program
+          SET code = $2,
+              name = $3,
+              synthesizer_id = $4,
+              target_scale_code = $5,
+              consumption_factor = $6,
+              rule_overrides = $7::jsonb,
+              notes = $8,
+              status = $9,
+              updated_at = now(),
+              updated_by = $10
+        WHERE id = $1`,
+      [
+        d.id,
+        d.code.toUpperCase(),
+        d.name,
+        d.synthesizer_id || null,
+        d.target_scale_code || null,
+        d.consumption_factor,
+        JSON.stringify(cleanOverrides),
+        d.notes ?? null,
+        d.status ?? "ACTIVE",
+        actor.userId,
+      ]
+    );
+  } else {
+    await tx.query(
+      `INSERT INTO oligo.synthesis_program
+         (code, name, synthesizer_id, target_scale_code, consumption_factor, rule_overrides, notes, status, updated_at, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, now(), $9)
+       ON CONFLICT (code) DO UPDATE
+         SET name = EXCLUDED.name,
+             synthesizer_id = EXCLUDED.synthesizer_id,
+             target_scale_code = EXCLUDED.target_scale_code,
+             consumption_factor = EXCLUDED.consumption_factor,
+             rule_overrides = EXCLUDED.rule_overrides,
+             notes = EXCLUDED.notes,
+             status = EXCLUDED.status,
+             updated_at = now(),
+             updated_by = EXCLUDED.updated_by`,
+      [
+        d.code.toUpperCase(),
+        d.name,
+        d.synthesizer_id || null,
+        d.target_scale_code || null,
+        d.consumption_factor,
+        JSON.stringify(cleanOverrides),
+        d.notes ?? null,
+        d.status ?? "ACTIVE",
+        actor.userId,
+      ]
+    );
+  }
+  await writeAudit(tx, actor, {
+    entityType: "oligo_synthesis_program",
+    entityId: d.code.toUpperCase(),
+    action: d.id ? "update" : "create",
+    changes: { code: [null, d.code.toUpperCase()], consumption_factor: [null, d.consumption_factor] },
+  });
+  return getOligoNormProfiles(tx, actor);
+}
+
+export async function deleteSynthesisProgram(tx: Tx, actor: AuthzActor, id: string) {
+  await authorizeAnywhere(tx, actor, "oligo.reagent.manage");
+  await ensureOligoNormProfileSchema(tx);
+  await tx.query("DELETE FROM oligo.synthesis_program WHERE id = $1", [id]);
+  return getOligoNormProfiles(tx, actor);
+}
+
+/**
+ * Resolves the effective reagent consumption options for a batch based on:
+ * 1. Global base reagent rules (`oligo.reagent_rule`)
+ * 2. Synthesizer-specific rule qty overrides (`oligo.synthesizer_reagent_rule`)
+ * 3. Program-specific rule qty overrides & program multiplier (`oligo.synthesis_program`)
+ * 4. Scale-specific multipliers (`oligo.scale_consumption_factor`)
+ */
+export async function resolveConsumptionOptionsForBatch(
+  tx: Tx,
+  params: { synthesizer_id: string; program_name?: string | null }
+): Promise<{
+  scaleFactors: Record<string, number>;
+  programFactor: number;
+  roleQtyOverrides: Record<string, number>;
+}> {
+  await ensureOligoNormProfileSchema(tx);
+
+  const scaleRows = (
+    await tx.query("SELECT scale_code, factor::float AS factor FROM oligo.scale_consumption_factor")
+  ).rows as { scale_code: string; factor: number }[];
+  const scaleFactors: Record<string, number> = {};
+  for (const r of scaleRows) {
+    if (Number.isFinite(r.factor) && r.factor > 0) scaleFactors[r.scale_code] = r.factor;
+  }
+
+  const synthRows = (
+    await tx.query(
+      "SELECT role, qty::float AS qty FROM oligo.synthesizer_reagent_rule WHERE synthesizer_id = $1",
+      [params.synthesizer_id]
+    )
+  ).rows as { role: string; qty: number }[];
+  const roleQtyOverrides: Record<string, number> = {};
+  for (const r of synthRows) {
+    if (Number.isFinite(r.qty) && r.qty >= 0) roleQtyOverrides[r.role] = r.qty;
+  }
+
+  let programFactor = 1.0;
+  const progKey = (params.program_name || "").trim();
+  if (progKey) {
+    const prog = (
+      await tx.query(
+        `SELECT consumption_factor::float AS consumption_factor, rule_overrides
+           FROM oligo.synthesis_program
+          WHERE status = 'ACTIVE'
+            AND (upper(code) = upper($1) OR upper(name) = upper($1))
+            AND (synthesizer_id IS NULL OR synthesizer_id = $2)
+          ORDER BY (synthesizer_id = $2) DESC
+          LIMIT 1`,
+        [progKey, params.synthesizer_id]
+      )
+    ).rows[0] as { consumption_factor: number; rule_overrides: Record<string, number> | null } | undefined;
+
+    if (prog) {
+      if (Number.isFinite(prog.consumption_factor) && prog.consumption_factor > 0) {
+        programFactor = prog.consumption_factor;
+      }
+      if (prog.rule_overrides && typeof prog.rule_overrides === "object") {
+        for (const [role, val] of Object.entries(prog.rule_overrides)) {
+          const n = Number(val);
+          if (Number.isFinite(n) && n >= 0) {
+            roleQtyOverrides[role] = n;
+          }
+        }
+      }
+    }
+  }
+
+  return { scaleFactors, programFactor, roleQtyOverrides };
 }
 
 const timesSchema = z.object({

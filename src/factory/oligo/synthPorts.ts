@@ -11,7 +11,7 @@ import { createStockDocument, stockDocumentMachine } from "../inv/documents";
 import { releaseDemandLotReservations, reserveLot } from "../inv/reservations";
 import { getItem, toBaseQty } from "../master/service";
 import { analyze } from "./analyzer";
-import { autoSyncOligoReagentMappings } from "./batchQueries";
+import { autoSyncOligoReagentMappings, resolveConsumptionOptionsForBatch } from "./batchQueries";
 import { loadCatalog } from "./catalog";
 import { estimateConsumption, type ConsumptionLine, type ReagentRule } from "./consumption";
 
@@ -469,15 +469,25 @@ export async function swapBottle(tx: Tx, actor: AuthzActor, batchId: string, inp
   const { lot } = await checkLotForRole(tx, synth, port.role, data.lot_id);
 
   const seqs = (
-    await tx.query("SELECT s.code, s.raw_sequence, s.normalized_sequence, s.molecule_type FROM oligo.synthesis_position p JOIN oligo.oligo_sequence s ON s.id = p.sequence_id WHERE p.batch_id = $1", [batchId])
+    await tx.query("SELECT s.code, s.raw_sequence, s.normalized_sequence, s.molecule_type, s.scale_code FROM oligo.synthesis_position p JOIN oligo.oligo_sequence s ON s.id = p.sequence_id WHERE p.batch_id = $1", [batchId])
   ).rows;
   const catalog = await loadCatalog(tx);
-  const analysed = seqs.map((s) => ({ code: s.code, molecule_type: s.molecule_type, tokens: analyze(s.normalized_sequence || s.raw_sequence, catalog).tokens, fromCycle: data.cycle }));
+  const analysed = seqs.map((s) => ({
+    code: s.code,
+    molecule_type: s.molecule_type,
+    scale_code: s.scale_code,
+    tokens: analyze(s.normalized_sequence || s.raw_sequence, catalog).tokens,
+    fromCycle: data.cycle,
+  }));
   const maxCycles = Math.max(...analysed.map((a) => a.tokens.length));
   if (data.cycle > maxCycles) throw invalid(`Chu kỳ thay phải từ 2 đến ${maxCycles}.`);
   const rules: ReagentRule[] = (await tx.query("SELECT role, name, basis, qty::float AS qty, uom, item_id, status FROM oligo.reagent_rule")).rows;
   const amidites = new Map((await tx.query("SELECT code, amidite_item_id FROM oligo.modification")).rows.map((r) => [r.code, r.amidite_item_id]));
-  const line = estimateConsumption(analysed, rules, (c) => amidites.get(c) ?? null).find((l) => l.role === port.role);
+  const consumptionOpts = await resolveConsumptionOptionsForBatch(tx, {
+    synthesizer_id: batch.synthesizer_id,
+    program_name: batch.program_name ?? null,
+  });
+  const line = estimateConsumption(analysed, rules, (c) => amidites.get(c) ?? null, consumptionOpts).find((l) => l.role === port.role);
   const item = await getItem(tx, use.item_id);
   const qty = line ? Math.round((await toBaseQty(tx, item, line.qty, line.uom)) * 1e6) / 1e6 : 0;
 

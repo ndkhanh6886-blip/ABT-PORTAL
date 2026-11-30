@@ -13,7 +13,7 @@ import { releaseDemandReservations, reserve, reserveLot } from "../inv/reservati
 import { getItem, toBaseQty } from "../master/service";
 import { raiseDeviation } from "../qms/incidents";
 import { analyze } from "./analyzer";
-import { autoSyncOligoReagentMappings, scoreItemForReagentRole } from "./batchQueries";
+import { autoSyncOligoReagentMappings, resolveConsumptionOptionsForBatch, scoreItemForReagentRole } from "./batchQueries";
 import { loadCatalog } from "./catalog";
 import { estimateConsumption, type ReagentRule } from "./consumption";
 import { recomputeOrdersOf } from "./orders";
@@ -407,9 +407,23 @@ export async function planBatch(tx: Tx, actor: AuthzActor, input: unknown) {
 
   const rules: ReagentRule[] = (await tx.query("SELECT role, name, basis, qty::float AS qty, uom, item_id, status FROM oligo.reagent_rule")).rows;
   const amidites = new Map((await tx.query("SELECT code, amidite_item_id FROM oligo.modification")).rows.map((r) => [r.code, r.amidite_item_id]));
+  const consumptionOpts = await resolveConsumptionOptionsForBatch(tx, {
+    synthesizer_id: data.synthesizer_id,
+    program_name: data.program_name ?? null,
+  });
   let lines;
   try {
-    lines = estimateConsumption(analysed.map((a) => ({ code: a.s.code, molecule_type: a.s.molecule_type, tokens: a.tokens })), rules, (c) => amidites.get(c) ?? null);
+    lines = estimateConsumption(
+      analysed.map((a) => ({
+        code: a.s.code,
+        molecule_type: a.s.molecule_type,
+        scale_code: a.s.scale_code,
+        tokens: a.tokens,
+      })),
+      rules,
+      (c) => amidites.get(c) ?? null,
+      consumptionOpts
+    );
   } catch (e: any) {
     throw invalid(e.message);
   }

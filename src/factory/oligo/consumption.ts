@@ -23,8 +23,21 @@ export interface SequenceForConsumption {
   code: string;
   molecule_type: "DNA" | "RNA";
   tokens: Token[];
+  /** Scale code of the sequence (e.g. 100NMOL, 200NMOL, 500NMOL, 1UMOL). */
+  scale_code?: string | null;
+  /** Explicit scale multiplier for this sequence if provided. */
+  scale_factor?: number | null;
   /** Only cycles from this one on (1 = the 3' token on the column); used to split consumption at a bottle change. */
   fromCycle?: number;
+}
+
+export interface ConsumptionEstimateOptions {
+  /** Multiplier per scale_code (e.g. { "100NMOL": 1, "200NMOL": 1, "500NMOL": 1.8, "1UMOL": 2.5 }). */
+  scaleFactors?: Record<string, number>;
+  /** Overall multiplier from the selected synthesis program (default 1.0). */
+  programFactor?: number;
+  /** Per-role base qty overrides from synthesizer and/or synthesis program (in rule's uom). */
+  roleQtyOverrides?: Record<string, number>;
 }
 
 export interface ConsumptionLine {
@@ -46,9 +59,24 @@ const DEGENERATE: Record<string, string[]> = {
 export function estimateConsumption(
   sequences: SequenceForConsumption[],
   rules: ReagentRule[],
-  amiditeOf: (modificationCode: string) => string | null = () => null
+  amiditeOf: (modificationCode: string) => string | null = () => null,
+  options?: ConsumptionEstimateOptions
 ): ConsumptionLine[] {
-  const active = new Map(rules.filter((r) => r.status === "ACTIVE").map((r) => [r.role, r]));
+  const roleOverrides = options?.roleQtyOverrides ?? {};
+  const progFactor =
+    options?.programFactor != null && Number.isFinite(Number(options.programFactor)) && Number(options.programFactor) > 0
+      ? Number(options.programFactor)
+      : 1;
+  const scaleFactors = options?.scaleFactors ?? {};
+
+  const effectiveRules = rules.map((r) => {
+    const overrideQty = roleOverrides[r.role];
+    return overrideQty != null && Number.isFinite(Number(overrideQty)) && Number(overrideQty) >= 0
+      ? { ...r, qty: Number(overrideQty) }
+      : r;
+  });
+
+  const active = new Map(effectiveRules.filter((r) => r.status === "ACTIVE").map((r) => [r.role, r]));
   const totals = new Map<string, ConsumptionLine>();
   const add = (role: string, qty: number, fallback?: ReagentRule, modCode?: string) => {
     const rule = active.get(role) ?? fallback;
@@ -66,14 +94,22 @@ export function estimateConsumption(
     totals.set(key, cur);
   };
 
-  const perCycle = rules.filter((r) => r.status === "ACTIVE" && r.basis === "PER_CYCLE");
+  const perCycle = effectiveRules.filter((r) => r.status === "ACTIVE" && r.basis === "PER_CYCLE");
   const modDefault = active.get("MOD_DEFAULT");
   for (const s of sequences) {
     const n = s.tokens.length;
     const from = Math.max(1, s.fromCycle ?? 1);
     const cycles = Math.max(0, n - from + 1);
     if (!cycles) continue;
-    for (const r of perCycle) add(r.role, cycles * Number(r.qty));
+    const seqScaleFactor =
+      s.scale_factor != null && Number.isFinite(Number(s.scale_factor)) && Number(s.scale_factor) > 0
+        ? Number(s.scale_factor)
+        : s.scale_code && scaleFactors[s.scale_code] != null && Number(scaleFactors[s.scale_code]) > 0
+          ? Number(scaleFactors[s.scale_code])
+          : 1;
+    const mult = seqScaleFactor * progFactor;
+
+    for (const r of perCycle) add(r.role, cycles * Number(r.qty) * mult);
     s.tokens.forEach((t, idx) => {
       if (n - idx < from) return; // synthesis runs 3' → 5': token idx is coupled at cycle n − idx
       const isPlainBase = !t.entry ? true : t.entry.kind === "BASE" && t.entry.code !== "I";
@@ -83,7 +119,7 @@ export function estimateConsumption(
           const role = s.molecule_type === "RNA" ? (b === "T" || b === "U" ? "rU" : `r${b}`) : b === "T" || b === "U" ? "dT" : `d${b}`;
           const rule = active.get(role);
           if (!rule) throw new Error(`Thiếu định mức amidite "${role}" trong cấu hình.`);
-          add(role, Number(rule.qty) / members.length);
+          add(role, (Number(rule.qty) * mult) / members.length);
         }
         return;
       }
@@ -91,14 +127,14 @@ export function estimateConsumption(
       if (t.entry?.kind === "DYE" && idx !== s.tokens.length - 1) {
         const alkyl = active.get("ALKYL");
         if (!alkyl) throw new Error('Thiếu định mức "ALKYL" trong cấu hình.');
-        add("ALKYL", Number(alkyl.qty));
+        add("ALKYL", Number(alkyl.qty) * mult);
         return;
       }
       const own = active.get(code);
-      if (own) add(code, Number(own.qty));
+      if (own) add(code, Number(own.qty) * mult);
       else {
         if (!modDefault) throw new Error('Thiếu định mức "MOD_DEFAULT" trong cấu hình.');
-        add("MOD_DEFAULT", Number(modDefault.qty), modDefault, code);
+        add("MOD_DEFAULT", Number(modDefault.qty) * mult, modDefault, code);
       }
     });
   }

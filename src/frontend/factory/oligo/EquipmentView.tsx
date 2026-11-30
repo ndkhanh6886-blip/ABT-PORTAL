@@ -525,6 +525,650 @@ function AmiditeRow({ m, label, canManage }: { m: Mod; label: string | undefined
   );
 }
 
+interface SynthOverrideRow {
+  synthesizer_id: string;
+  synthesizer_code: string;
+  synthesizer_name: string;
+  role: string;
+  qty: number;
+  notes?: string | null;
+}
+
+interface ScaleFactorRow {
+  scale_code: string;
+  label: string;
+  synth_nmol: number;
+  factor: number;
+  notes?: string | null;
+}
+
+interface SynthesisProgramRow {
+  id: string;
+  code: string;
+  name: string;
+  synthesizer_id: string | null;
+  synthesizer_code?: string | null;
+  synthesizer_name?: string | null;
+  target_scale_code: string | null;
+  consumption_factor: number;
+  rule_overrides: Record<string, number>;
+  notes?: string | null;
+  status: string;
+}
+
+interface NormProfilesResponse {
+  synthOverrides: SynthOverrideRow[];
+  scaleFactors: ScaleFactorRow[];
+  programs: SynthesisProgramRow[];
+}
+
+function MachineNormOverridesPanel({
+  assets,
+  rules,
+  profiles,
+  canManage,
+}: {
+  assets: Asset[];
+  rules: Rule[];
+  profiles: NormProfilesResponse | undefined;
+  canManage: boolean;
+}) {
+  const qc = useQueryClient();
+  const [selectedSynthId, setSelectedSynthId] = useState<string>(assets[0]?.id ?? "");
+  const [draftQty, setDraftQty] = useState<Record<string, string>>({});
+  const [quickMultiplier, setQuickMultiplier] = useState<string>("1.0");
+  const [savedNote, setSavedNote] = useState<string>("");
+
+  useEffect(() => {
+    if (!selectedSynthId && assets.length > 0) {
+      setSelectedSynthId(assets[0].id);
+    }
+  }, [assets, selectedSynthId]);
+
+  useEffect(() => {
+    if (!selectedSynthId || !profiles) return;
+    const map: Record<string, string> = {};
+    for (const ov of profiles.synthOverrides) {
+      if (ov.synthesizer_id === selectedSynthId) {
+        map[ov.role] = String(ov.qty);
+      }
+    }
+    setDraftQty(map);
+    setSavedNote("");
+  }, [selectedSynthId, profiles]);
+
+  const saveOverrides = useMutation({
+    mutationFn: () => {
+      const overrides = rules.map((r) => {
+        const raw = draftQty[r.role]?.trim() ?? "";
+        return {
+          role: r.role,
+          qty: raw === "" ? null : Number(raw),
+        };
+      });
+      return api("/api/factory/oligo/reagent-rules/profiles", {
+        method: "POST",
+        json: {
+          action: "save_synth_overrides",
+          synthesizer_id: selectedSynthId,
+          overrides,
+          reason: "Cập nhật định mức tiêu hao hóa chất riêng theo máy tổng hợp",
+        },
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["factory", "oligo-norm-profiles"] });
+      qc.invalidateQueries({ queryKey: ["factory", "oligo-batch-candidates"] });
+      setSavedNote("Đã lưu định mức riêng của máy tổng hợp.");
+    },
+  });
+
+  const applyFactorToAll = (factor: number) => {
+    if (!Number.isFinite(factor) || factor <= 0) return;
+    const next: Record<string, string> = {};
+    for (const r of rules) {
+      next[r.role] = String(Math.round(Number(r.qty) * factor * 10000) / 10000);
+    }
+    setDraftQty(next);
+  };
+
+  const selectedSynth = assets.find((a) => a.id === selectedSynthId);
+  const customCount = Object.values(draftQty).filter((v) => v && v.trim() !== "").length;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="p-3 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="Chọn Máy tổng hợp cần cài đặt định mức riêng">
+            <select
+              className={`${inputClass} min-w-[260px] font-semibold`}
+              value={selectedSynthId}
+              onChange={(e) => setSelectedSynthId(e.target.value)}
+            >
+              {assets.map((a) => {
+                const cnt = (profiles?.synthOverrides ?? []).filter((x) => x.synthesizer_id === a.id).length;
+                return (
+                  <option key={a.id} value={a.id}>
+                    {a.code} · {a.name} ({a.column_positions} cột){cnt > 0 ? ` — Đã cấu hình riêng (${cnt} HC)` : " — Đang dùng định mức chuẩn"}
+                  </option>
+                );
+              })}
+            </select>
+          </Field>
+          {canManage && selectedSynth && (
+            <div className="flex flex-wrap items-end gap-1.5">
+              <Field label="Nhân nhanh toàn bộ từ định mức chuẩn">
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    step="0.05"
+                    min="0.1"
+                    max="10"
+                    className={`${inputClass} w-20`}
+                    value={quickMultiplier}
+                    onChange={(e) => setQuickMultiplier(e.target.value)}
+                  />
+                  <Button type="button" variant="ghost" onClick={() => applyFactorToAll(Number(quickMultiplier))}>
+                    ⚡ Áp hệ số {quickMultiplier}x
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setDraftQty({})}
+                    title="Xóa ghi đè để máy này quay về dùng định mức cơ sở chuẩn"
+                  >
+                    ↺ Dùng lại chuẩn chung
+                  </Button>
+                </div>
+              </Field>
+            </div>
+          )}
+        </div>
+        {canManage && selectedSynth && (
+          <div className="flex items-center gap-2">
+            {savedNote && <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">✓ {savedNote}</span>}
+            <Button onClick={() => saveOverrides.mutate()} disabled={saveOverrides.isPending}>
+              {saveOverrides.isPending ? "Đang lưu..." : `💾 Lưu định mức máy ${selectedSynth.code}`}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <p className="text-[11px] text-slate-500">
+        💡 <b>Cơ chế kế thừa thông minh:</b> Ô nào nhập số sẽ áp dụng định mức riêng cho máy <b>{selectedSynth?.code ?? ""}</b> ({customCount}/{rules.length} vai trò đang chỉnh riêng); ô nào <b>để trống</b> sẽ tự động lấy theo <b>Định mức cơ sở (Chuẩn chung)</b>. Mã hàng kho liên kết dùng chung từ bảng chuẩn hoặc cổng hóa chất của máy.
+      </p>
+
+      <ErrorNote error={saveOverrides.error} />
+
+      <Table head={["Vai trò", "Tên hóa chất", "Định mức cơ sở (Chuẩn)", `Định mức riêng của máy ${selectedSynth?.code ?? ""}`, "Đơn vị & Cách tính", "Mã hàng kho đang gắn"]}>
+        {rules.map((r) => {
+          const val = draftQty[r.role] ?? "";
+          const hasCustom = val.trim() !== "";
+          const diffPct = hasCustom && r.qty > 0 ? Math.round(((Number(val) - r.qty) / r.qty) * 100) : 0;
+          return (
+            <tr key={r.role} className={hasCustom ? "bg-sky-50/40 dark:bg-sky-950/20" : ""}>
+              <td className="py-1.5 pr-3 font-mono text-xs font-bold">{r.role}</td>
+              <td className="py-1.5 pr-3 text-xs">{r.display_name ?? r.name}</td>
+              <td className="py-1.5 pr-3 text-xs font-mono text-slate-500">
+                {r.qty} {r.uom}
+              </td>
+              <td className="py-1.5 pr-3 text-xs">
+                {canManage ? (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      placeholder={`Chuẩn: ${r.qty}`}
+                      value={val}
+                      onChange={(e) => setDraftQty((prev) => ({ ...prev, [r.role]: e.target.value }))}
+                      className={`${inputClass} w-28 font-mono ${hasCustom ? "border-sky-500 font-bold text-sky-800 dark:text-sky-300" : ""}`}
+                    />
+                    {hasCustom && diffPct !== 0 && (
+                      <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${diffPct > 0 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
+                        {diffPct > 0 ? `+${diffPct}%` : `${diffPct}%`}
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <span className="font-mono font-bold">{hasCustom ? `${val} ${r.uom}` : `Kế thừa (${r.qty} ${r.uom})`}</span>
+                )}
+              </td>
+              <td className="py-1.5 pr-3 text-xs text-slate-500">
+                {r.uom} / {BASIS[r.basis]}
+              </td>
+              <td className="py-1.5 pr-3 text-xs text-slate-600 dark:text-slate-300">
+                {r.item_id ? `${r.item_code} · ${r.item_name}` : <span className="text-amber-600">Chưa gắn mã hàng</span>}
+              </td>
+            </tr>
+          );
+        })}
+      </Table>
+    </div>
+  );
+}
+
+function ScaleAndProgramNormsPanel({
+  assets,
+  rules,
+  profiles,
+  canManage,
+}: {
+  assets: Asset[];
+  rules: Rule[];
+  profiles: NormProfilesResponse | undefined;
+  canManage: boolean;
+}) {
+  const qc = useQueryClient();
+  const [scaleMap, setScaleMap] = useState<Record<string, { factor: string; notes: string }>>({});
+  const [scaleSavedMsg, setScaleSavedMsg] = useState("");
+  const [editingProg, setEditingProg] = useState<{
+    id?: string | null;
+    code: string;
+    name: string;
+    synthesizer_id: string;
+    target_scale_code: string;
+    consumption_factor: string;
+    rule_overrides: Record<string, string>;
+    notes: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!profiles?.scaleFactors) return;
+    const next: Record<string, { factor: string; notes: string }> = {};
+    for (const sf of profiles.scaleFactors) {
+      next[sf.scale_code] = {
+        factor: String(sf.factor ?? 1),
+        notes: sf.notes ?? "",
+      };
+    }
+    setScaleMap(next);
+  }, [profiles?.scaleFactors]);
+
+  const saveScales = useMutation({
+    mutationFn: () => {
+      const factors = (profiles?.scaleFactors ?? []).map((sf) => ({
+        scale_code: sf.scale_code,
+        factor: Number(scaleMap[sf.scale_code]?.factor || sf.factor || 1),
+        notes: scaleMap[sf.scale_code]?.notes || sf.notes || null,
+      }));
+      return api("/api/factory/oligo/reagent-rules/profiles", {
+        method: "POST",
+        json: { action: "save_scale_factors", factors },
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["factory", "oligo-norm-profiles"] });
+      qc.invalidateQueries({ queryKey: ["factory", "oligo-batch-candidates"] });
+      setScaleSavedMsg("Đã lưu hệ số tiêu hao theo Thang tổng hợp (Scale).");
+    },
+  });
+
+  const saveProg = useMutation({
+    mutationFn: () => {
+      if (!editingProg) throw new Error("Chưa có dữ liệu chương trình");
+      const cleanOverrides: Record<string, number> = {};
+      for (const [role, raw] of Object.entries(editingProg.rule_overrides)) {
+        if (raw && raw.trim() !== "" && !Number.isNaN(Number(raw))) {
+          cleanOverrides[role] = Number(raw);
+        }
+      }
+      return api("/api/factory/oligo/reagent-rules/profiles", {
+        method: "POST",
+        json: {
+          action: "save_program",
+          id: editingProg.id || null,
+          code: editingProg.code,
+          name: editingProg.name,
+          synthesizer_id: editingProg.synthesizer_id || null,
+          target_scale_code: editingProg.target_scale_code || null,
+          consumption_factor: Number(editingProg.consumption_factor || 1),
+          rule_overrides: cleanOverrides,
+          notes: editingProg.notes || null,
+        },
+      });
+    },
+    onSuccess: () => {
+      setEditingProg(null);
+      qc.invalidateQueries({ queryKey: ["factory", "oligo-norm-profiles"] });
+      qc.invalidateQueries({ queryKey: ["factory", "oligo-batch-candidates"] });
+    },
+  });
+
+  const deleteProg = useMutation({
+    mutationFn: (id: string) =>
+      api("/api/factory/oligo/reagent-rules/profiles", {
+        method: "POST",
+        json: { action: "delete_program", id },
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["factory", "oligo-norm-profiles"] });
+      qc.invalidateQueries({ queryKey: ["factory", "oligo-batch-candidates"] });
+    },
+  });
+
+  const sampleDaQty = rules.find((r) => r.role === "dA")?.qty ?? 0.55;
+  const sampleAcnQty = rules.find((r) => r.role === "ACN")?.qty ?? 4.0;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Phần 1: Hệ số tiêu hao theo Thang tổng hợp (Scale 100 / 200 / 500 / 1000 nmol) */}
+      <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+              1️⃣ HỆ SỐ TIÊU HAO THEO THANG TỔNG HỢP (SCALE MULTIPLIER: 100 / 200 / 500 / 1000 nmol)
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Khi xếp trình tự có thang lớn (VD: <b>500 nmol</b> hoặc <b>1000 nmol / 1 µmol</b>) vào cột máy, lượng hóa chất giữ chỗ trên mỗi chu kỳ / mỗi lần ghép của cột đó sẽ tự động nhân với hệ số của thang tương ứng.
+            </p>
+          </div>
+          {canManage && (
+            <div className="flex items-center gap-2">
+              {scaleSavedMsg && <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">✓ {scaleSavedMsg}</span>}
+              <Button onClick={() => saveScales.mutate()} disabled={saveScales.isPending}>
+                {saveScales.isPending ? "Đang lưu..." : "💾 Lưu hệ số Thang (Scale)"}
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <ErrorNote error={saveScales.error} />
+
+        <Table head={["Mã thang (Scale)", "Tên hiển thị", "Cỡ tổng hợp (nmol)", "Hệ số nhân tiêu hao", "Ví dụ quy đổi Amidite dA / lần ghép", "Ví dụ quy đổi ACN / chu kỳ", "Ghi chú vận hành"]}>
+          {(profiles?.scaleFactors ?? []).map((sf) => {
+            const curFactor = Number(scaleMap[sf.scale_code]?.factor ?? sf.factor ?? 1);
+            return (
+              <tr key={sf.scale_code} className={curFactor > 1 ? "bg-amber-50/40 dark:bg-amber-950/20" : ""}>
+                <td className="py-1.5 pr-3 font-mono text-xs font-bold">{sf.scale_code}</td>
+                <td className="py-1.5 pr-3 text-xs font-semibold">{sf.label}</td>
+                <td className="py-1.5 pr-3 text-xs font-mono">{sf.synth_nmol} nmol</td>
+                <td className="py-1.5 pr-3 text-xs">
+                  {canManage ? (
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        step="0.05"
+                        min="0.1"
+                        max="50"
+                        className={`${inputClass} w-24 font-mono font-bold`}
+                        value={scaleMap[sf.scale_code]?.factor ?? String(sf.factor)}
+                        onChange={(e) =>
+                          setScaleMap((prev) => ({
+                            ...prev,
+                            [sf.scale_code]: { factor: e.target.value, notes: prev[sf.scale_code]?.notes ?? sf.notes ?? "" },
+                          }))
+                        }
+                      />
+                      <span className="text-xs font-bold text-slate-500">× chuẩn</span>
+                    </div>
+                  ) : (
+                    <span className="font-mono font-bold">{curFactor}×</span>
+                  )}
+                </td>
+                <td className="py-1.5 pr-3 text-xs font-mono text-sky-700 dark:text-sky-300">
+                  {(Math.round(sampleDaQty * curFactor * 1000) / 1000).toLocaleString("vi-VN")} mL
+                </td>
+                <td className="py-1.5 pr-3 text-xs font-mono text-sky-700 dark:text-sky-300">
+                  {(Math.round(sampleAcnQty * curFactor * 1000) / 1000).toLocaleString("vi-VN")} mL
+                </td>
+                <td className="py-1.5 pr-3 text-xs">
+                  {canManage ? (
+                    <input
+                      type="text"
+                      className={`${inputClass} w-full min-w-[220px]`}
+                      value={scaleMap[sf.scale_code]?.notes ?? sf.notes ?? ""}
+                      onChange={(e) =>
+                        setScaleMap((prev) => ({
+                          ...prev,
+                          [sf.scale_code]: { factor: prev[sf.scale_code]?.factor ?? String(sf.factor), notes: e.target.value },
+                        }))
+                      }
+                      placeholder="Ghi chú chương trình bơm theo thang..."
+                    />
+                  ) : (
+                    <span className="text-slate-500">{sf.notes || "—"}</span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </Table>
+      </div>
+
+      {/* Phần 2: Danh mục Chương trình chạy máy tổng hợp (Synthesis Programs) */}
+      <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+              2️⃣ DANH MỤC CHƯƠNG TRÌNH CHẠY MÁY TỔNG HỢP (SYNTHESIS PROGRAMS)
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Khai báo các chương trình chạy máy (VD: chương trình chuẩn 100–200 nmol, chương trình Double-Coupling / High-Volume cho 500 &amp; 1000 nmol). Mỗi chương trình có thể đặt <b>hệ số nhân thêm</b> hoặc <b>định mức mL riêng cho từng hóa chất</b>.
+            </p>
+          </div>
+          {canManage && !editingProg && (
+            <Button
+              onClick={() =>
+                setEditingProg({
+                  id: null,
+                  code: "",
+                  name: "",
+                  synthesizer_id: "",
+                  target_scale_code: "",
+                  consumption_factor: "1.0",
+                  rule_overrides: {},
+                  notes: "",
+                })
+              }
+            >
+              + Thêm chương trình chạy máy
+            </Button>
+          )}
+        </div>
+
+        {editingProg && (
+          <form
+            className="p-3.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveProg.mutate();
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-sky-800 dark:text-sky-300">
+                {editingProg.id ? `✏️ Chỉnh sửa chương trình: ${editingProg.code}` : "➕ Thêm Chương trình chạy máy tổng hợp mới"}
+              </span>
+              <Button type="button" variant="ghost" onClick={() => setEditingProg(null)}>
+                Đóng
+              </Button>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end">
+              <Field label="Mã chương trình *">
+                <input
+                  className={`${inputClass} font-mono uppercase`}
+                  placeholder="VD: HIGH-500NM-COL"
+                  value={editingProg.code}
+                  onChange={(e) => setEditingProg({ ...editingProg, code: e.target.value })}
+                  required
+                />
+              </Field>
+              <Field label="Tên chương trình *">
+                <input
+                  className={inputClass}
+                  placeholder="VD: Chương trình High-Load 500 nmol"
+                  value={editingProg.name}
+                  onChange={(e) => setEditingProg({ ...editingProg, name: e.target.value })}
+                  required
+                />
+              </Field>
+              <Field label="Áp dụng cho Máy tổng hợp">
+                <select
+                  className={inputClass}
+                  value={editingProg.synthesizer_id}
+                  onChange={(e) => setEditingProg({ ...editingProg, synthesizer_id: e.target.value })}
+                >
+                  <option value="">🌐 Dùng chung mọi máy tổng hợp</option>
+                  {assets.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.code} · {a.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Thang (Scale) khuyến nghị">
+                <select
+                  className={inputClass}
+                  value={editingProg.target_scale_code}
+                  onChange={(e) => setEditingProg({ ...editingProg, target_scale_code: e.target.value })}
+                >
+                  <option value="">— Mọi thang —</option>
+                  {(profiles?.scaleFactors ?? []).map((sf) => (
+                    <option key={sf.scale_code} value={sf.scale_code}>
+                      {sf.scale_code} ({sf.label})
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Hệ số nhân thêm của chương trình">
+                <input
+                  type="number"
+                  step="0.05"
+                  min="0.1"
+                  max="20"
+                  className={`${inputClass} font-mono font-bold`}
+                  value={editingProg.consumption_factor}
+                  onChange={(e) => setEditingProg({ ...editingProg, consumption_factor: e.target.value })}
+                  required
+                />
+              </Field>
+            </div>
+
+            <div>
+              <div className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                Định mức riêng của chương trình cho từng hóa chất (Tùy chọn — bỏ trống nếu dùng định mức máy / chuẩn nhân hệ số):
+              </div>
+              <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                {rules.map((r) => (
+                  <div key={r.role} className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col gap-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-mono font-bold text-sky-700 dark:text-sky-400">{r.role}</span>
+                      <span className="text-slate-400">Chuẩn: {r.qty} {r.uom}</span>
+                    </div>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      placeholder={`Mặc định (${r.qty})`}
+                      className={`${inputClass} text-xs font-mono`}
+                      value={editingProg.rule_overrides[r.role] ?? ""}
+                      onChange={(e) =>
+                        setEditingProg({
+                          ...editingProg,
+                          rule_overrides: { ...editingProg.rule_overrides, [r.role]: e.target.value },
+                        })
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <input
+                className={`${inputClass} flex-1 min-w-[240px]`}
+                placeholder="Ghi chú thông số bơm / thời gian coupling của chương trình..."
+                value={editingProg.notes}
+                onChange={(e) => setEditingProg({ ...editingProg, notes: e.target.value })}
+              />
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="ghost" onClick={() => setEditingProg(null)}>
+                  Hủy
+                </Button>
+                <Button type="submit" disabled={saveProg.isPending}>
+                  {saveProg.isPending ? "Đang lưu..." : "💾 Lưu chương trình"}
+                </Button>
+              </div>
+            </div>
+            <ErrorNote error={saveProg.error} />
+          </form>
+        )}
+
+        <Table head={["Mã chương trình", "Tên chương trình chạy máy", "Máy áp dụng", "Thang khuyến nghị", "Hệ số chương trình", "Định mức hóa chất ghi đè riêng", "Thao tác"]}>
+          {(profiles?.programs ?? []).map((p) => {
+            const ovEntries = Object.entries(p.rule_overrides ?? {});
+            return (
+              <tr key={p.id}>
+                <td className="py-1.5 pr-3 font-mono text-xs font-bold text-sky-700 dark:text-sky-400">{p.code}</td>
+                <td className="py-1.5 pr-3 text-xs font-medium">
+                  <div>{p.name}</div>
+                  {p.notes && <div className="text-[11px] text-slate-400">{p.notes}</div>}
+                </td>
+                <td className="py-1.5 pr-3 text-xs">
+                  {p.synthesizer_code ? `${p.synthesizer_code} · ${p.synthesizer_name}` : "🌐 Mọi máy"}
+                </td>
+                <td className="py-1.5 pr-3 text-xs font-mono">{p.target_scale_code || "Mọi thang"}</td>
+                <td className="py-1.5 pr-3 text-xs font-mono font-bold">{p.consumption_factor}×</td>
+                <td className="py-1.5 pr-3 text-xs">
+                  {ovEntries.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {ovEntries.map(([k, v]) => (
+                        <span key={k} className="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 font-mono text-[10px]">
+                          {k}: {v}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-slate-400">Theo định mức máy / chuẩn × hệ số thang</span>
+                  )}
+                </td>
+                <td className="py-1.5 pr-3 text-right whitespace-nowrap">
+                  {canManage && (
+                    <div className="inline-flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          const strOverrides: Record<string, string> = {};
+                          for (const [k, v] of Object.entries(p.rule_overrides ?? {})) {
+                            strOverrides[k] = String(v);
+                          }
+                          setEditingProg({
+                            id: p.id,
+                            code: p.code,
+                            name: p.name,
+                            synthesizer_id: p.synthesizer_id ?? "",
+                            target_scale_code: p.target_scale_code ?? "",
+                            consumption_factor: String(p.consumption_factor ?? 1),
+                            rule_overrides: strOverrides,
+                            notes: p.notes ?? "",
+                          });
+                        }}
+                      >
+                        Sửa
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        className="text-rose-600"
+                        onClick={() => {
+                          if (window.confirm(`Xóa chương trình chạy máy ${p.code}?`)) {
+                            deleteProg.mutate(p.id);
+                          }
+                        }}
+                      >
+                        Xóa
+                      </Button>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </Table>
+      </div>
+    </div>
+  );
+}
+
 /** Synthesizers of the Oligo department and the consumption rules (OligoFlow model) that size reservations. */
 export function EquipmentView({
   canManageAssets, canManageRules, canManageCatalog, canOperate, section = "all",
@@ -533,6 +1177,7 @@ export function EquipmentView({
   const [editingSynth, setEditingSynth] = useState<Asset | null>(null);
   const [showAddSynth, setShowAddSynth] = useState(false);
   const [showAddRule, setShowAddRule] = useState(false);
+  const [ruleTab, setRuleTab] = useState<"base" | "by_machine" | "by_program_scale">("base");
   const qc = useQueryClient();
   const deleteSynth = useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
@@ -558,6 +1203,11 @@ export function EquipmentView({
     queryFn: () => api<Asset[]>("/api/factory/assets?type=SYNTHESIZER&dept=P-OLIGO"),
   });
   const rules = useQuery({ queryKey: ["factory", "oligo-reagent-rules"], queryFn: () => api<Rule[]>("/api/factory/oligo/reagent-rules") });
+  const normProfiles = useQuery({
+    queryKey: ["factory", "oligo-norm-profiles"],
+    enabled: section !== "machines",
+    queryFn: () => api<NormProfilesResponse>("/api/factory/oligo/reagent-rules/profiles"),
+  });
   return (
     <div className="flex flex-col gap-3">
       {section !== "rules" && (
@@ -663,22 +1313,87 @@ export function EquipmentView({
       {section !== "machines" && (
       <>
       <Card
-        title="Định mức hóa chất tổng hợp"
+        title="Định mức hóa chất tổng hợp (Chuẩn chung · Theo Máy tổng hợp · Theo Chương trình & Thang Scale)"
         actions={
-          canManageRules ? (
+          canManageRules && ruleTab === "base" ? (
             <Button variant="ghost" onClick={() => setShowAddRule((v) => !v)}>
               {showAddRule ? "Đóng form" : "+ Thêm vai trò định mức"}
             </Button>
           ) : null
         }
       >
-        <p className="text-[11px] text-slate-500 mb-2">Dùng để giữ chỗ khi lập mẻ; lượng thực tế nhập khi kết thúc mẻ. Mỗi vai trò phải gắn một mã hàng trong kho NVL. Amidite của modification gắn ở bảng dưới. Máy có cổng hóa chất thì lấy từ chai đang lắp trên cổng.</p>
-        {canManageRules && showAddRule && <NewRule />}
-        <ErrorNote error={rules.error} />
-        {rules.data && (
-          <Table head={["Vai trò", "Tên hiển thị", "Định mức", "Mã hàng kho", ""]}>
-            {rules.data.map((r) => <RuleRow key={r.role} r={r} canManage={canManageRules} />)}
-          </Table>
+        <div className="flex flex-wrap items-center gap-1.5 mb-3 p-1 rounded-xl bg-slate-100/80 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+          <button
+            type="button"
+            onClick={() => setRuleTab("base")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+              ruleTab === "base"
+                ? "bg-sky-700 text-white shadow-sm"
+                : "text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700"
+            }`}
+          >
+            🌐 1. Định mức cơ sở (Chuẩn chung &amp; Gắn mã kho)
+          </button>
+          <button
+            type="button"
+            onClick={() => setRuleTab("by_machine")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+              ruleTab === "by_machine"
+                ? "bg-sky-700 text-white shadow-sm"
+                : "text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700"
+            }`}
+          >
+            🖥️ 2. Định mức riêng theo từng Máy tổng hợp
+            {(normProfiles.data?.synthOverrides?.length ?? 0) > 0 && (
+              <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400/20 text-amber-200 border border-amber-400/40">
+                {new Set(normProfiles.data?.synthOverrides.map((x) => x.synthesizer_id)).size} máy
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setRuleTab("by_program_scale")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+              ruleTab === "by_program_scale"
+                ? "bg-sky-700 text-white shadow-sm"
+                : "text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700"
+            }`}
+          >
+            ⚙️ 3. Chương trình chạy máy &amp; Hệ số Thang (Scale 100 / 200 / 500 / 1000 nmol)
+          </button>
+        </div>
+
+        {ruleTab === "base" && (
+          <>
+            <p className="text-[11px] text-slate-500 mb-2">
+              Định mức chuẩn cơ sở dùng làm gốc và để gắn mã hàng kho NVL cho từng vai trò hóa chất. Khi lập mẻ trên máy cụ thể hoặc chạy thang lớn (500 / 1000 nmol), hệ thống tự động kết hợp định mức riêng của Máy + Chương trình chạy máy + Hệ số Thang tổng hợp để giữ chỗ chính xác; lượng thực tế nhập khi kết thúc mẻ.
+            </p>
+            {canManageRules && showAddRule && <NewRule />}
+            <ErrorNote error={rules.error} />
+            {rules.data && (
+              <Table head={["Vai trò", "Tên hiển thị", "Định mức cơ sở (Thang chuẩn)", "Mã hàng kho", ""]}>
+                {rules.data.map((r) => <RuleRow key={r.role} r={r} canManage={canManageRules} />)}
+              </Table>
+            )}
+          </>
+        )}
+
+        {ruleTab === "by_machine" && rules.data && (
+          <MachineNormOverridesPanel
+            assets={assets.data ?? []}
+            rules={rules.data}
+            profiles={normProfiles.data}
+            canManage={canManageRules}
+          />
+        )}
+
+        {ruleTab === "by_program_scale" && rules.data && (
+          <ScaleAndProgramNormsPanel
+            assets={assets.data ?? []}
+            rules={rules.data}
+            profiles={normProfiles.data}
+            canManage={canManageRules}
+          />
         )}
       </Card>
       <Card title="Amidite của modification">

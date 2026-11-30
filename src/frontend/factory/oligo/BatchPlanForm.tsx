@@ -28,6 +28,28 @@ interface Candidates {
   }[];
   synthesizers: { id: string; code: string; name: string; status: string; next_calibration_due: string | null; column_positions: number; supported_scales: string[] }[];
   column_lots: { id: string; code: string; expiry_date: string | null; item_code: string; item_name: string; available: number }[];
+  programs?: {
+    id: string;
+    code: string;
+    name: string;
+    synthesizer_id: string | null;
+    synthesizer_code?: string | null;
+    target_scale_code: string | null;
+    consumption_factor: number;
+    rule_overrides?: Record<string, number>;
+    notes?: string | null;
+  }[];
+  scale_factors?: {
+    scale_code: string;
+    label: string;
+    synth_nmol: number;
+    factor: number;
+  }[];
+  synth_overrides?: {
+    synthesizer_id: string;
+    role: string;
+    qty: number;
+  }[];
 }
 
 /**
@@ -75,6 +97,56 @@ export function BatchPlanForm({ onCreated, onClose }: { onCreated: (id: string) 
   const fits = (scale: string) => !synth || !synth.supported_scales.length || synth.supported_scales.includes(scale);
   const full = !!synth && picked.length >= synth.column_positions;
   const allSequences = useMemo(() => cand.data?.sequences ?? [], [cand.data]);
+
+  const availablePrograms = useMemo(() => {
+    const list = cand.data?.programs ?? [];
+    return list.filter((p) => !p.synthesizer_id || p.synthesizer_id === synthId);
+  }, [cand.data?.programs, synthId]);
+
+  const pickedSequences = useMemo(
+    () => allSequences.filter((s) => picked.includes(s.id)),
+    [allSequences, picked]
+  );
+
+  // Tự động gợi ý chương trình chạy máy phù hợp với Thang tổng hợp lớn nhất trong các trình tự đã chọn
+  useEffect(() => {
+    if (!availablePrograms.length) return;
+    const isStandardCode = !program || availablePrograms.some((p) => p.code === program);
+    if (!isStandardCode) return;
+
+    const scalesInBatch = new Set(pickedSequences.map((s) => s.scale_code));
+    let targetProg = availablePrograms.find((p) => p.synthesizer_id === synthId && p.target_scale_code && scalesInBatch.has(p.target_scale_code));
+    if (!targetProg) {
+      if (scalesInBatch.has("1UMOL")) {
+        targetProg = availablePrograms.find((p) => p.target_scale_code === "1UMOL" || p.code.includes("1000"));
+      } else if (scalesInBatch.has("500NMOL") || scalesInBatch.has("OD50-100")) {
+        targetProg = availablePrograms.find((p) => p.target_scale_code === "500NMOL" || p.code.includes("500"));
+      } else if (pickedSequences.length > 0 || !program) {
+        targetProg = availablePrograms.find((p) => p.target_scale_code === "200NMOL" || p.code.includes("100-200")) ?? availablePrograms[0];
+      }
+    }
+    if (targetProg && targetProg.code !== program) {
+      setProgram(targetProg.code);
+    }
+  }, [pickedSequences, availablePrograms, synthId]);
+
+  const scaleFactorByCode = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const sf of cand.data?.scale_factors ?? []) {
+      map[sf.scale_code] = sf.factor;
+    }
+    return map;
+  }, [cand.data?.scale_factors]);
+
+  const synthCustomRuleCount = useMemo(
+    () => (cand.data?.synth_overrides ?? []).filter((x) => x.synthesizer_id === synthId).length,
+    [cand.data?.synth_overrides, synthId]
+  );
+
+  const activeProgramObj = useMemo(
+    () => availablePrograms.find((p) => p.code.toUpperCase() === program.trim().toUpperCase()),
+    [availablePrograms, program]
+  );
 
   // Danh sách các Đơn Oligo đang có trình tự chờ tổng hợp
   const orderGroups = useMemo(() => {
@@ -355,11 +427,66 @@ export function BatchPlanForm({ onCreated, onClose }: { onCreated: (id: string) 
           </Field>
         </div>
         <div className={(units.data?.length ?? 0) > 1 ? "lg:col-span-2" : "lg:col-span-3"}>
-          <Field label="3. Chương trình chạy máy">
-            <input className={inputClass} value={program} onChange={(e) => setProgram(e.target.value)} placeholder="VD: STD-200NM-COL" />
+          <Field label="3. Chương trình chạy máy (Định mức theo Scale)">
+            <div className="flex items-center gap-1">
+              <select
+                className={`${inputClass} flex-1 min-w-0`}
+                value={availablePrograms.some((p) => p.code === program) ? program : "__CUSTOM__"}
+                onChange={(e) => {
+                  if (e.target.value !== "__CUSTOM__") setProgram(e.target.value);
+                }}
+                title="Chọn chương trình chạy máy để tự động áp dụng định mức hóa chất theo máy và thang tổng hợp"
+              >
+                {availablePrograms.map((p) => (
+                  <option key={p.id} value={p.code}>
+                    {p.code} — {p.name} ({p.consumption_factor}×)
+                  </option>
+                ))}
+                <option value="__CUSTOM__">✍️ Tự gõ mã chương trình khác...</option>
+              </select>
+              {(!availablePrograms.length || !availablePrograms.some((p) => p.code === program)) && (
+                <input
+                  className={`${inputClass} w-36 font-mono`}
+                  value={program}
+                  onChange={(e) => setProgram(e.target.value)}
+                  placeholder="VD: STD-200NM"
+                />
+              )}
+            </div>
           </Field>
         </div>
       </div>
+
+      {/* Thanh tóm tắt chế độ tính định mức hóa chất đang áp dụng cho mẻ */}
+      {synth && (
+        <div className="px-3 py-1.5 rounded-lg bg-sky-50/80 dark:bg-sky-950/40 border border-sky-200/80 dark:border-sky-800/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700 dark:text-slate-300">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold text-sky-800 dark:text-sky-300">⚗️ Chế độ tính định mức hóa chất:</span>
+            <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-medium">
+              🖥️ Máy <b>{synth.code}</b>: {synthCustomRuleCount > 0 ? `Định mức riêng (${synthCustomRuleCount} hóa chất)` : "Định mức cơ sở chuẩn"}
+            </span>
+            {activeProgramObj && (
+              <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-medium">
+                ⚙️ Chương trình <b>{activeProgramObj.code}</b>: hệ số <b>{activeProgramObj.consumption_factor}×</b>
+                {Object.keys(activeProgramObj.rule_overrides ?? {}).length > 0
+                  ? ` (+${Object.keys(activeProgramObj.rule_overrides ?? {}).length} HC ghi đè)`
+                  : ""}
+              </span>
+            )}
+            {pickedSequences.length > 0 && (
+              <span className="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-300 font-medium">
+                ⚖️ Hệ số Thang (Scale):{" "}
+                {Array.from(new Set(pickedSequences.map((s) => s.scale_code)))
+                  .map((sc) => `${sc} (${scaleFactorByCode[sc] ?? 1}×)`)
+                  .join(", ")}
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] text-slate-500">
+            Cấu hình chi tiết tại tab <b>Định mức hóa chất</b>
+          </span>
+        </div>
+      )}
 
       {showPortsConfig && synthId && (
         <SynthPortsPanel
