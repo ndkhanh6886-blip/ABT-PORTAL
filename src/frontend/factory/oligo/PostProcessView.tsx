@@ -9,6 +9,7 @@ import { printWithReprint } from "./labels";
 import { PoolAliquotForm } from "./PoolAliquotForm";
 import { StepLogForm, StepTable, type FrozenStep, type StepLog } from "./StepLogForm";
 import { ColumnsView } from "./ColumnsView";
+import { CollapsibleSequenceText } from "./CollapsibleOligoSeq";
 import { SopConfigView, type StepField } from "./SopConfigView";
 import { FORMAT, PURIFICATION, SEQ_STATUS } from "./shared";
 
@@ -1295,9 +1296,12 @@ export function PostProcessView({
 
                     {/* 3. Nucleotide Sequence String (5' -> 3') */}
                     <td className="py-3 pr-3 max-w-[230px]">
-                      <div className="font-mono text-xs text-slate-700 dark:text-slate-300 break-all leading-relaxed">
-                        {r.raw_sequence || r.normalized_sequence || "—"}
-                      </div>
+                      <CollapsibleSequenceText
+                        sequence={r.normalized_sequence || r.raw_sequence || ""}
+                        rawSequence={r.raw_sequence}
+                        baseCount={r.base_count}
+                        modifications={r.modifications}
+                      />
                     </td>
 
                     {/* 4. Inline SOP Workflow Selector Dropdown */}

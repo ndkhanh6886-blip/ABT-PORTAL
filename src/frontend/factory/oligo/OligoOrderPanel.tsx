@@ -9,6 +9,7 @@ import { Button, Card, ErrorNote, Field, inputClass, StatusBadge, Table } from "
 import { printOrderCoa } from "../coa";
 import { OrderDeliverySection } from "./DeliveryView";
 import { LabelPreview } from "./LabelPreview";
+import { CollapsibleSequenceText } from "./CollapsibleOligoSeq";
 import { FORMAT, ORDER_STATUS, PRODUCT, PURIFICATION, SEQ_STATUS, useScales } from "./shared";
 
 interface PriceLine {
@@ -1807,25 +1808,13 @@ export function OligoOrderPanel({
                           spellCheck={false}
                         />
                       ) : (
-                        <>
-                          <div>{s.normalized_sequence}</div>
-                          {s.raw_sequence !== s.normalized_sequence && (
-                            <div className="font-sans text-[11px] text-slate-400">nhập: {s.raw_sequence}</div>
-                          )}
-                          <div className="font-sans text-[11px] text-slate-500 mt-0.5">
-                            Dài: <b>{s.base_count} nt</b>
-                            {s.modifications.length > 0 && (
-                              <span className="text-sky-700 dark:text-sky-400 font-semibold">
-                                {" "}· Mod: {s.modifications.join(", ")}
-                              </span>
-                            )}
-                          </div>
-                          {s.warnings.map((w, i) => (
-                            <div key={i} className="font-sans text-[11px] text-amber-700 dark:text-amber-400">
-                              ⚠ {w}
-                            </div>
-                          ))}
-                        </>
+                        <CollapsibleSequenceText
+                          sequence={s.normalized_sequence}
+                          rawSequence={s.raw_sequence}
+                          baseCount={s.base_count}
+                          modifications={s.modifications}
+                          warnings={s.warnings}
+                        />
                       )}
                     </td>
                     <td className="py-2 pr-3 text-xs whitespace-nowrap">

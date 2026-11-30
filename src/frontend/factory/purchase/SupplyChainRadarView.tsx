@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Clock, Flame, PackageCheck, RefreshCw, ShoppingCart, Truck, Zap } from "lucide-react";
 import { api, fmtDate, fmtQty } from "../api";
 import { Button, Card, Empty, ErrorNote, StatusBadge, Table } from "../ui";
+import { CollapsibleOligoSpecBadge } from "../oligo/CollapsibleOligoSeq";
 
 interface SupplyChainOverview {
   can_approve_transfer?: boolean;
@@ -469,11 +470,7 @@ export function SupplyChainRadarView({
                   <td className="py-2 pr-3">
                     <div className="font-mono font-semibold">{l.item_code}</div>
                     <div className="text-[11px] text-slate-500">{l.item_name}</div>
-                    {oligoSeqMatch && (
-                      <div className="mt-1 px-2 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-[10px] font-mono text-purple-900 dark:text-purple-200 max-w-md break-all">
-                        🧬 {oligoSeqMatch[1]}
-                      </div>
-                    )}
+                    {oligoSeqMatch && <CollapsibleOligoSpecBadge rawSpec={oligoSeqMatch[1]} />}
                     {l.line_notes && (
                       <div className="text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 mt-0.5">
                         {String(l.line_notes).replace(/\[OLIGO_SEQ:\s*[^\]]+\]\s*/i, "")}

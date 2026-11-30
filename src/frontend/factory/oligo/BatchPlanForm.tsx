@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fmtDate, fmtQty } from "../api";
 import { Button, Empty, ErrorNote, Field, inputClass, Table } from "../ui";
 import { SynthPortsPanel } from "./SynthPortsPanel";
+import { CollapsibleSequenceText } from "./CollapsibleOligoSeq";
 import { PURIFICATION, useOligoUnits } from "./shared";
 
 interface Candidates {
@@ -709,7 +710,9 @@ export function BatchPlanForm({ onCreated, onClose }: { onCreated: (id: string) 
                 <td className="py-1.5 pr-3 text-xs">{s.scale_code}</td>
                 <td className="py-1.5 pr-3 text-xs">{PURIFICATION[s.purification as keyof typeof PURIFICATION]}</td>
                 <td className="py-1.5 pr-3 text-right">{s.base_count}</td>
-                <td className="py-1.5 pr-3 font-mono text-[11px] break-all max-w-80">{s.normalized_sequence}</td>
+                <td className="py-1.5 pr-3">
+                  <CollapsibleSequenceText sequence={s.normalized_sequence} baseCount={s.base_count} />
+                </td>
               </tr>
             );
           })}

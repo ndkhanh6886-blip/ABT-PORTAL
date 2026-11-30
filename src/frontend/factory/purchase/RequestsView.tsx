@@ -6,6 +6,7 @@ import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate, fmtQty } from "../api";
 import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
 import { CatalogItemCombobox, type CatalogMasterItemOption } from "../warehouse/CatalogItemCombobox";
+import { CollapsibleOligoSpecBadge } from "../oligo/CollapsibleOligoSeq";
 
 export const PR_STATUS: Record<string, [string, string]> = {
   DRAFT: ["PENDING_QC", "Nháp"],
@@ -699,11 +700,7 @@ function RequestDetail({ id, onClose }: { id: string; onClose: () => void }) {
                     <div>
                       <b>{l.item_code}</b> — {l.item_name}
                     </div>
-                    {oligoMatch && (
-                      <div className="mt-1 px-2 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-[10px] font-mono text-purple-900 dark:text-purple-200 max-w-md break-all">
-                        🧬 {oligoMatch[1]}
-                      </div>
-                    )}
+                    {oligoMatch && <CollapsibleOligoSpecBadge rawSpec={oligoMatch[1]} />}
                   </td>
                   <td className="py-2 pr-3 whitespace-nowrap font-semibold">{fmtQty(l.qty)} {l.uom}</td>
                   <td className="py-2 pr-3 whitespace-nowrap font-bold">
