@@ -390,9 +390,20 @@ export async function GET(req: NextRequest) {
     const proposalsRaw = storageMap.get("workspace_proposals");
     const proposalsList: any[] = Array.isArray(proposalsRaw) ? proposalsRaw : [];
     const proposalByCode = new Map<string, any>();
+    const proposalById = new Map<string, any>();
     for (const p of proposalsList) {
       if (p?.proposalCode) proposalByCode.set(String(p.proposalCode).toUpperCase(), p);
+      if (p?.id) proposalById.set(String(p.id).toUpperCase(), p);
     }
+    const normCompare = (v: any) =>
+      String(v || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/Đ/g, "D")
+        .replace(/\s*\(.*?\)/g, "")
+        .toLowerCase()
+        .trim();
     const elnStatusByCode = new Map<string, string>();
     for (const e of rdExpRes.rows) {
       if (e?.code) elnStatusByCode.set(String(e.code).toUpperCase(), String(e.status || "").toUpperCase());
@@ -447,10 +458,11 @@ export async function GET(req: NextRequest) {
     }
 
     const feed: any[] = [];
+    const emittedProposalSubmitKeys = new Set<string>();
     for (const rawN of storedList) {
       if (!rawN) continue;
-      const titleText = String(rawN.title || "");
-      const msgText = String(rawN.message || "");
+      let titleText = String(rawN.title || "");
+      let msgText = String(rawN.message || "");
       const combinedLower = `${titleText} ${msgText}`.toLowerCase();
       let evKey = rawN.eventKey;
 
@@ -465,20 +477,108 @@ export async function GET(req: NextRequest) {
       }
 
       // Đồng bộ trạng thái đề xuất thực tế từ workspace_proposals cho thông báo trình duyệt cũ
+      const metaPropId = String(rawN?.metadata?.proposalId || rawN?.targetId || "").toUpperCase();
       const matchedPropCode = extractCodes(`${titleText} ${msgText}`).find((c) => proposalByCode.has(c));
-      const liveProp = matchedPropCode ? proposalByCode.get(matchedPropCode) : undefined;
+      let liveProp = (metaPropId && proposalById.get(metaPropId)) || (matchedPropCode ? proposalByCode.get(matchedPropCode) : undefined);
+
+      // Kiểm tra nếu thông báo là "📝 Trình duyệt [MÃ]" nhưng mã đó trên máy chủ thuộc về một người đề xuất khác
+      // (do máy chủ đã tự động cấp lại mã mới dedupeProposalCodes cho đơn bị trùng mã lúc gửi):
+      const isProposalSubmitNotice = titleText.includes("Trình duyệt [");
+      const senderNameNorm = normCompare(rawN?.sender?.name || rawN?.creator || "");
+      const quotedTitleMatch = msgText.match(/vừa trình duyệt\s+"([^"]+)"/i);
+      const quotedPropTitleNorm = normCompare(quotedTitleMatch?.[1] || "");
+
+      if (
+        isProposalSubmitNotice &&
+        liveProp &&
+        senderNameNorm &&
+        normCompare(liveProp.requesterName) &&
+        normCompare(liveProp.requesterName) !== senderNameNorm
+      ) {
+        // Mã trong thông báo đã thuộc về người khác! Tìm đúng đơn thật của senderNameNorm đã được cấp mã mới trên máy chủ
+        const recodedProp = proposalsList.find(
+          (p) =>
+            p &&
+            normCompare(p.requesterName) === senderNameNorm &&
+            ((quotedPropTitleNorm && normCompare(p.title) === quotedPropTitleNorm) ||
+              (Array.isArray(p.auditLogs) &&
+                matchedPropCode &&
+                p.auditLogs.some((log: any) => String(log?.detail || "").toUpperCase().includes(matchedPropCode))))
+        );
+        if (recodedProp) {
+          liveProp = recodedProp;
+          if (matchedPropCode && recodedProp.proposalCode) {
+            titleText = titleText.replace(matchedPropCode, recodedProp.proposalCode);
+            msgText = msgText.replace(matchedPropCode, recodedProp.proposalCode);
+          }
+        } else {
+          // Không tìm thấy đơn tương ứng (thông báo mồ côi do trùng mã cũ) -> bỏ qua để không mở nhầm sang đơn của người khác
+          continue;
+        }
+      }
+
       let syncedMetadata = rawN.metadata && typeof rawN.metadata === "object" ? { ...rawN.metadata } : undefined;
+      let syncedLink = rawN.link ? { ...rawN.link } : undefined;
+      let syncedAssignee = rawN.assignee;
       if (liveProp) {
+        const realCode = String(liveProp.proposalCode || matchedPropCode || "");
+        // Khử trùng nếu cùng 1 đơn đề xuất có 2 thông báo "Trình duyệt" (1 bản mã cũ trước khi recode và 1 bản mã mới sau khi recode)
+        if (isProposalSubmitNotice && realCode) {
+          const submitKey = `${liveProp.id || realCode}`;
+          if (emittedProposalSubmitKeys.has(submitKey)) {
+            continue;
+          }
+          emittedProposalSubmitKeys.add(submitKey);
+        }
+
         const steps: any[] = Array.isArray(liveProp.steps) ? liveProp.steps : [];
-        const activeStep = steps[Number(liveProp.currentStepIndex ?? 0)] ?? steps.find((s) => s.status === "PENDING_NOW");
+        const activeStepIdx =
+          steps.findIndex((s) => s?.status === "PENDING_NOW") >= 0
+            ? steps.findIndex((s) => s?.status === "PENDING_NOW")
+            : Number(liveProp.currentStepIndex ?? 0);
+        const activeStep = steps[activeStepIdx] ?? steps.find((s) => s?.status === "PENDING_NOW");
+        const isStillPending = liveProp.status === "PENDING";
+        const currentApprover = isStillPending ? activeStep?.approverName || undefined : undefined;
+
+        syncedAssignee = currentApprover;
+        if (syncedLink && realCode) {
+          syncedLink.itemId = realCode;
+        }
         syncedMetadata = {
           ...(syncedMetadata || {}),
           entityType: "proposal",
+          proposalId: liveProp.id,
+          code: realCode,
           status: liveProp.status,
-          isPendingApproval: liveProp.status === "PENDING",
-          approverName: activeStep?.approverName || undefined,
+          isPendingApproval: isStillPending,
+          approverName: currentApprover,
           requesterName: liveProp.requesterName || undefined,
         };
+
+        // Cập nhật dòng trạng thái cuối câu của thông báo "Trình duyệt" theo đúng tiến độ thực tế hiện tại của phiếu
+        if (isProposalSubmitNotice) {
+          if (liveProp.status === "APPROVED" || liveProp.status === "EXECUTED") {
+            msgText = msgText.replace(
+              /Đang chờ\s+[^.]+\s+phê duyệt\s*\(Bước\s*\d+\/\d+\)\.?/i,
+              `Đã được phê duyệt hoàn tất.`
+            );
+          } else if (liveProp.status === "REJECTED") {
+            msgText = msgText.replace(
+              /Đang chờ\s+[^.]+\s+phê duyệt\s*\(Bước\s*\d+\/\d+\)\.?/i,
+              `Đã từ chối phê duyệt.`
+            );
+          } else if (liveProp.status === "RETURNED") {
+            msgText = msgText.replace(
+              /Đang chờ\s+[^.]+\s+phê duyệt\s*\(Bước\s*\d+\/\d+\)\.?/i,
+              `Đang chờ người trình bổ sung / chỉnh sửa.`
+            );
+          } else if (isStillPending && currentApprover) {
+            msgText = msgText.replace(
+              /Đang chờ\s+[^.]+\s+phê duyệt\s*\(Bước\s*\d+\/\d+\)\.?/i,
+              `Đang chờ ${currentApprover} phê duyệt (Bước ${activeStepIdx + 1}/${steps.length || 1}).`
+            );
+          }
+        }
       }
 
       const hasExplicitNamedRecipients =
@@ -505,6 +605,10 @@ export async function GET(req: NextRequest) {
           : mRule.targetRoles;
         feed.push({
           ...rawN,
+          title: titleText,
+          message: msgText,
+          assignee: syncedAssignee,
+          link: syncedLink,
           eventKey: evKey,
           metadata: syncedMetadata,
           targetRoles: cleanedRoles,
@@ -532,6 +636,10 @@ export async function GET(req: NextRequest) {
           : rawN.targetRoles;
         feed.push({
           ...rawN,
+          title: titleText,
+          message: msgText,
+          assignee: syncedAssignee,
+          link: syncedLink,
           eventKey: evKey,
           metadata: syncedMetadata,
           targetRoles: cleanedRoles,

@@ -21,6 +21,7 @@ import {
 import type { AuthorizedUser } from "@/backend/services/authz";
 import { syncCatalogSuppliersAndProducts } from "@/backend/services/supplierCatalogSync";
 import { withoutDeletedOrders } from "@/backend/services/deletedOrders";
+import { dedupeWeeklyScheduleList } from "@/backend/services/workspaceTasks";
 
 /** Keys holding secrets or per-user permissions: readable / writable by administrators only. */
 function isSensitiveKey(key: string) {
@@ -188,7 +189,17 @@ export async function GET(request: NextRequest) {
       for (const row of res.rows) {
         if (row.key === CATALOG_KEY) continue; // danh mục đọc từ bảng catalog_items bên dưới
         if (!allowedBy(me, keyPolicy(row.key).read)) continue;
-        result[row.key] = readableData(me, row.key, row.data);
+        let rowData = row.data;
+        if (row.key === "unified_weekly_schedule" && Array.isArray(rowData)) {
+          const cleaned = dedupeWeeklyScheduleList(rowData);
+          if (cleaned.length !== rowData.length) {
+            rowData = cleaned;
+            query("UPDATE app_storage SET data = $1::jsonb, updated_at = now() WHERE key = 'unified_weekly_schedule'", [
+              JSON.stringify(cleaned),
+            ]).catch(() => {});
+          }
+        }
+        result[row.key] = readableData(me, row.key, rowData);
         versions[row.key] = row.version || 1;
       }
       if ((!keys || keys.includes(CATALOG_KEY)) && allowedBy(me, keyPolicy(CATALOG_KEY).read)) {
@@ -211,7 +222,18 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ data: null, version: 0 });
     }
 
-    return NextResponse.json({ data: readableData(me, key, res.rows[0].data), version: res.rows[0].version || 1 });
+    let singleRowData = res.rows[0].data;
+    if (key === "unified_weekly_schedule" && Array.isArray(singleRowData)) {
+      const cleaned = dedupeWeeklyScheduleList(singleRowData);
+      if (cleaned.length !== singleRowData.length) {
+        singleRowData = cleaned;
+        await query("UPDATE app_storage SET data = $1::jsonb, updated_at = now() WHERE key = 'unified_weekly_schedule'", [
+          JSON.stringify(cleaned),
+        ]).catch(() => {});
+      }
+    }
+
+    return NextResponse.json({ data: readableData(me, key, singleRowData), version: res.rows[0].version || 1 });
   } catch (error: any) {
     console.error("[Storage API GET Error]:", error);
     return apiErrorResponse(error);
@@ -266,7 +288,10 @@ export async function POST(request: NextRequest) {
     if (isEnvelope && body.patch && typeof body.patch === "object") {
       const result = await withTransaction(async (c) => {
         const cur = await c.query("SELECT data, version FROM app_storage WHERE key = $1 FOR UPDATE", [key]);
-        const current = cur.rows[0]?.data ?? null;
+        let current = cur.rows[0]?.data ?? null;
+        if (key === "unified_weekly_schedule" && Array.isArray(current)) {
+          current = dedupeWeeklyScheduleList(current);
+        }
         const patch = body.patch as StoragePatch;
         let droppedDeletes = 0;
         if (patch.kind === "array") {
@@ -287,18 +312,24 @@ export async function POST(request: NextRequest) {
           }
           // Một lần lưu không được xóa quá nửa danh sách (>= 10 bản ghi): thường do tab cũ / dữ liệu tải lỗi
           else if (!BULK_DELETE_ALLOWED_KEYS.has(key) && Array.isArray(current) && current.length >= 10) {
-            const dels = Array.isArray(patch.deletes) ? patch.deletes.length : 0;
-            if (dels >= 10 && dels >= current.length * 0.5) {
+            const currentIds = new Set(current.map((item: any) => itemIdentity(item)).filter(Boolean) as string[]);
+            const effectiveDels = Array.isArray(patch.deletes)
+              ? patch.deletes.filter((delKey) => currentIds.has(String(delKey))).length
+              : 0;
+            if (effectiveDels >= 10 && effectiveDels >= current.length * 0.5) {
               await logAudit(
                 "GUARD", "STORAGE",
-                `${key}: chặn lần lưu xóa ${dels}/${current.length} bản ghi.`,
+                `${key}: chặn lần lưu xóa ${effectiveDels}/${current.length} bản ghi.`,
                 me.username, me.full_name
               ).catch(() => {});
-              throw new HttpError(409, `Lần lưu này sẽ xóa ${dels}/${current.length} bản ghi nên đã bị chặn. Vui lòng tải lại trang rồi thao tác lại.`);
+              throw new HttpError(409, `Lần lưu này sẽ xóa ${effectiveDels}/${current.length} bản ghi nên đã bị chặn. Vui lòng tải lại trang rồi thao tác lại.`);
             }
           }
         }
         let next = applyStoragePatch(current, patch);
+        if (key === "unified_weekly_schedule" && Array.isArray(next)) {
+          next = dedupeWeeklyScheduleList(next);
+        }
         if (key === "sales_contracts") next = stripNestedContractExtra(next);
         if (EMBEDDED_FILE_KEYS.has(key)) next = externalizeDataUrls(next).value;
         let recoded: Array<[string, string, string]> = [];
@@ -309,15 +340,12 @@ export async function POST(request: NextRequest) {
         if (droppedDeletes > 0 || recoded.length > 0) {
           await logAudit(
             "GUARD", "STORAGE",
-            `${key}: ${droppedDeletes > 0 ? `chặn lệnh xóa ${droppedDeletes} đơn trong một lần lưu. ` : ""}${recoded.map(([a, b]) => `cấp lại mã ${a} -> ${b}`).join(", ")}`,
+            `${key}: ${droppedDeletes > 0 ? `giữ lại ${droppedDeletes} đơn mới trên máy chủ (bỏ lệnh xóa hàng loạt từ bộ nhớ cũ). ` : ""}${recoded.map(([a, b]) => `cấp lại mã ${a} -> ${b}`).join(", ")}`,
             me.username, me.full_name
           ).catch(() => {});
         }
-        // Lần lưu đòi xóa nhiều đơn cùng lúc (danh sách trên máy này đã cũ): không lưu gì và BÁO cho người dùng.
-        // Trước đây chỉ bỏ lệnh xóa rồi lưu phần còn lại và trả "thành công": người đang xóa 1 đơn thấy "Đã xóa" nhưng đơn quay lại.
-        if (droppedDeletes > 0) {
-          throw new HttpError(409, `Lần lưu này sẽ xóa ${droppedDeletes} đề xuất cùng lúc (danh sách trên máy này đã cũ) nên đã bị chặn, chưa có thay đổi nào được lưu. Vui lòng tải lại trang rồi thao tác lại.`);
-        }
+        // Khi trình duyệt gửi kèm >1 lệnh xóa (thường do tab đó đang giữ danh sách cũ thiếu đơn mới của người khác):
+        // limitProposalDeletes(patch) đã tự động giữ lại toàn bộ các đơn đó (patch.deletes = []), và phần upserts (duyệt đơn / thêm đơn mới) vẫn được lưu an toàn!
         const up = await c.query(
           `INSERT INTO app_storage (key, data, version, updated_at)
            VALUES ($1, $2, 1, now())
@@ -366,6 +394,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Data is required" }, { status: 400 });
     }
     if (key === "sales_contracts") data = stripNestedContractExtra(data);
+    if (key === "unified_weekly_schedule" && Array.isArray(data)) data = dedupeWeeklyScheduleList(data);
     if (EMBEDDED_FILE_KEYS.has(key)) data = externalizeDataUrls(data).value;
 
     // Optimistic Concurrency Control (OCC): Check version if provided

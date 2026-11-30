@@ -1776,7 +1776,7 @@ export interface ProposalsApprovalViewProps {
   supplierList: any[];
   productList: any[];
   proposals: ProposalItem[];
-  onSaveProposals: (nextList: ProposalItem[]) => Promise<void>;
+  onSaveProposals: (nextList: ProposalItem[]) => Promise<ProposalItem[] | void>;
   onPreviewAttachment: (att: Attachment) => void;
   onCreateTaskFromProposal: (proposal: ProposalItem) => void;
   onViewWeeklyScheduleFromProposal?: (proposal: ProposalItem) => void;
@@ -3399,12 +3399,14 @@ export function ProposalsApprovalView({
       ? proposals.map((p) => (p.id === existing.id ? newProposal : p))
       : [newProposal, ...proposals];
 
-    await onSaveProposals(nextList);
+    const savedResult = await onSaveProposals(nextList);
+    const effectiveProposal =
+      (Array.isArray(savedResult) ? savedResult.find((p) => p.id === newProposal.id) : null) || newProposal;
     setIsFormModalOpen(false);
-    setSelectedProposal(newProposal);
+    setSelectedProposal(effectiveProposal);
 
     if (submitMode === "PENDING") {
-      const currentStep = stepsList[activeIdx];
+      const currentStep = (effectiveProposal.steps || stepsList)[activeIdx];
       const handoverPerson = String(formState.formValues?.handoverStaff || "").trim();
       const targetApprovers = Array.from(
         new Set(
@@ -3418,19 +3420,32 @@ export function ProposalsApprovalView({
       if (formState.sendBellNotify && targetApprovers.length > 0) {
         notifyActivity({
           title: isExecutiveLeave
-            ? `🏛️ Ủy quyền / Vắng mặt [${newProposal.proposalCode}]`
-            : `📝 Trình duyệt [${newProposal.proposalCode}]`,
+            ? `🏛️ Ủy quyền / Vắng mặt [${effectiveProposal.proposalCode}]`
+            : `📝 Trình duyệt [${effectiveProposal.proposalCode}]`,
           message: isExecutiveLeave
-            ? `${newProposal.requesterName} (${newProposal.requesterDept}) đã ghi nhận lịch vắng mặt & bàn giao/ủy quyền: "${newProposal.title}".`
-            : `${newProposal.requesterName} (${newProposal.requesterDept}) vừa trình duyệt "${newProposal.title}"${
-                newProposal.totalAmount > 0 ? ` — Số tiền: ${formatMoneyVND(newProposal.totalAmount)}` : ""
+            ? `${effectiveProposal.requesterName} (${effectiveProposal.requesterDept}) đã ghi nhận lịch vắng mặt & bàn giao/ủy quyền: "${effectiveProposal.title}".`
+            : `${effectiveProposal.requesterName} (${effectiveProposal.requesterDept}) vừa trình duyệt "${effectiveProposal.title}"${
+                effectiveProposal.totalAmount > 0 ? ` — Số tiền: ${formatMoneyVND(effectiveProposal.totalAmount)}` : ""
               }. Đang chờ ${currentStep?.approverName || "Anh/Chị"} phê duyệt (Bước ${activeIdx + 1}/${stepsList.length}).`,
-          type: newProposal.priority === "URGENT" ? "warning" : "info",
+          type: effectiveProposal.priority === "URGENT" ? "warning" : "info",
           category: "task",
           sender: { name: currentStaffName },
           targetEmployeeNames: targetApprovers,
+          assignee: isExecutiveLeave ? undefined : currentStep?.approverName || undefined,
+          creator: effectiveProposal.requesterName,
+          targetId: effectiveProposal.id,
+          orderCode: effectiveProposal.proposalCode,
+          metadata: {
+            entityType: "proposal",
+            proposalId: effectiveProposal.id,
+            code: effectiveProposal.proposalCode,
+            status: effectiveProposal.status,
+            isPendingApproval: !isExecutiveLeave && effectiveProposal.status === "PENDING",
+            approverName: isExecutiveLeave ? undefined : currentStep?.approverName || undefined,
+            requesterName: effectiveProposal.requesterName,
+          },
           targetDept: isExecutiveLeave ? "Ban Giám Đốc" : (currentStep?.dept || "all"),
-          link: { tab: "workspace", subTab: "proposals", itemId: newProposal.proposalCode }
+          link: { tab: "workspace", subTab: "proposals", itemId: effectiveProposal.proposalCode }
         });
       }
 
@@ -3441,16 +3456,16 @@ export function ProposalsApprovalView({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               title: isExecutiveLeave
-                ? `[ỦY QUYỀN / LỊCH VẮNG MẶT BGĐ] ${newProposal.proposalCode}: ${newProposal.title}`
-                : `[ĐỀ XUẤT CẦN DUYỆT] ${newProposal.proposalCode}: ${newProposal.title}`,
-              date_label: formatDayVN(newProposal.neededByDate),
-              time_slot: newProposal.priority === "URGENT" ? "🚨 KHẨN CẤP" : "Đề xuất phê duyệt",
+                ? `[ỦY QUYỀN / LỊCH VẮNG MẶT BGĐ] ${effectiveProposal.proposalCode}: ${effectiveProposal.title}`
+                : `[ĐỀ XUẤT CẦN DUYỆT] ${effectiveProposal.proposalCode}: ${effectiveProposal.title}`,
+              date_label: formatDayVN(effectiveProposal.neededByDate),
+              time_slot: effectiveProposal.priority === "URGENT" ? "🚨 KHẨN CẤP" : "Đề xuất phê duyệt",
               location: `Điều hành → Đề Xuất & Phê Duyệt`,
-              host_name: newProposal.requesterName,
+              host_name: effectiveProposal.requesterName,
               attendees: targetApprovers,
-              agenda: `Loại đề xuất: ${newProposal.templateName}${
-                newProposal.totalAmount > 0 ? ` | Số tiền: ${formatMoneyVND(newProposal.totalAmount)}` : ""
-              }\nLý do: ${newProposal.summaryReason}`,
+              agenda: `Loại đề xuất: ${effectiveProposal.templateName}${
+                effectiveProposal.totalAmount > 0 ? ` | Số tiền: ${formatMoneyVND(effectiveProposal.totalAmount)}` : ""
+              }\nLý do: ${effectiveProposal.summaryReason}`,
               mode: "invite",
               create_group: false,
               send_direct: true
@@ -3462,10 +3477,10 @@ export function ProposalsApprovalView({
 
     showToast(
       submitMode === "DRAFT"
-        ? `Đã lưu nháp đề xuất [${newProposal.proposalCode}]`
+        ? `Đã lưu nháp đề xuất [${effectiveProposal.proposalCode}]`
         : isExecutiveLeave
-        ? `🏛️ Đã ghi nhận lịch vắng mặt & ủy quyền [${newProposal.proposalCode}] (Có hiệu lực ngay, không cần chờ duyệt)!`
-        : `🚀 Đã gửi trình duyệt đề xuất [${newProposal.proposalCode}] thành công!`,
+        ? `🏛️ Đã ghi nhận lịch vắng mặt & ủy quyền [${effectiveProposal.proposalCode}] (Có hiệu lực ngay, không cần chờ duyệt)!`
+        : `🚀 Đã gửi trình duyệt đề xuất [${effectiveProposal.proposalCode}] thành công!`,
       "success"
     );
   };
@@ -3721,6 +3736,8 @@ export function ProposalsApprovalView({
 
     const cleanTargets = Array.from(new Set(notifyTargets.filter((n) => n && !isSamePerson(n, currentStaffName))));
     if (notifyTitle && cleanTargets.length > 0) {
+      const nextActiveStep = stepsCopy[nextStepIdx];
+      const nextPendingApprover = nextStatus === "PENDING" ? nextActiveStep?.approverName : undefined;
       notifyActivity({
         title: notifyTitle,
         message: notifyMsg,
@@ -3728,6 +3745,19 @@ export function ProposalsApprovalView({
         category: "task",
         sender: { name: currentStaffName },
         targetEmployeeNames: cleanTargets,
+        assignee: nextPendingApprover || undefined,
+        creator: proposal.requesterName,
+        targetId: proposal.id,
+        orderCode: proposal.proposalCode,
+        metadata: {
+          entityType: "proposal",
+          proposalId: proposal.id,
+          code: proposal.proposalCode,
+          status: nextStatus,
+          isPendingApproval: nextStatus === "PENDING",
+          approverName: nextPendingApprover || undefined,
+          requesterName: proposal.requesterName,
+        },
         targetDept: proposal.requesterDept || "all",
         link: { tab: "workspace", subTab: "proposals", itemId: proposal.proposalCode }
       });

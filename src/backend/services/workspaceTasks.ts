@@ -314,3 +314,54 @@ export function getTaskAccess(actor: TaskActor, task: TaskRecord | null | undefi
   if (actor.full_name && assignees.some(a => sameStaffName(a, actor.full_name))) return "progress";
   return "view";
 }
+
+/**
+ * Lịch công tác "Từ ngày → Đến ngày" (bản cũ) từng lưu thành mỗi ngày một thẻ nhưng thẻ nào cũng có endDate = ngày cuối.
+ * Thẻ kéo dài (endDate > date) mà trong khoảng (date, endDate] đã có thẻ riêng cùng nội dung -> thu thẻ đó về đúng ngày của nó.
+ */
+export function collapseRangeScheduleCopiesServer(list: any[]): any[] {
+  if (!Array.isArray(list)) return [];
+  const sigOf = (s: any) =>
+    `${String(s?.time || "").trim()}|${canonStaffName(s?.actor || "")}|${canonStaffName(s?.title || "")}|${canonStaffName(s?.location || "")}`;
+  const datesBySig = new Map<string, Set<string>>();
+  for (const s of list) {
+    if (!s || typeof s !== "object" || !s.date) continue;
+    const sig = sigOf(s);
+    if (!datesBySig.has(sig)) datesBySig.set(sig, new Set());
+    datesBySig.get(sig)!.add(String(s.date).slice(0, 10));
+  }
+  return list.map((s) => {
+    if (!s || typeof s !== "object" || !s.date || !s.endDate) return s;
+    const start = String(s.date).slice(0, 10);
+    const end = String(s.endDate).slice(0, 10);
+    if (end <= start) return s;
+    const dates = datesBySig.get(sigOf(s));
+    const hasSplitCopies = dates ? Array.from(dates).some((d) => d > start && d <= end) : false;
+    return hasSplitCopies ? { ...s, endDate: start } : s;
+  });
+}
+
+/**
+ * Khử trùng lặp danh sách Lịch công tác tuần (`unified_weekly_schedule`) đồng nhất giữa Client và Server:
+ * Mỗi chữ ký `ngày | khung giờ | người thực hiện | tiêu đề | địa điểm` chỉ giữ lại 1 bản ghi duy nhất.
+ */
+export function dedupeWeeklyScheduleList(rawList: any): any[] {
+  if (!Array.isArray(rawList)) return [];
+  const seen = new Set<string>();
+  const result: any[] = [];
+  const normalized = collapseRangeScheduleCopiesServer(rawList);
+  for (const s of normalized) {
+    if (!s || typeof s !== "object") continue;
+    const dateOrDay = s.date ? String(s.date).slice(0, 10) : String(s.day || "").trim();
+    const timeStr = String(s.time || "").trim();
+    const actorStr = canonStaffName(s.actor || "");
+    const titleStr = canonStaffName(s.title || "");
+    const locStr = canonStaffName(s.location || "");
+    const sig = `${dateOrDay}|${timeStr}|${actorStr}|${titleStr}|${locStr}`;
+    if (seen.has(sig)) continue;
+    seen.add(sig);
+    result.push(s);
+  }
+  return result;
+}
+

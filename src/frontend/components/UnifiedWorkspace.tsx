@@ -6012,7 +6012,8 @@ export const UnifiedWorkspace: React.FC = () => {
     ) {
       setSelectedDept(defaultDeptForRole);
       setActiveSubTab("proposals");
-      const targetPropId = String(extractedCode || rawId || rawCode || "").trim();
+      const metaPropId = String(notif?.metadata?.proposalId || notif?.metadata?.code || "").trim();
+      const targetPropId = String(metaPropId || extractedCode || rawId || rawCode || "").trim();
       setProposals((prev) => {
         const rec = reconcileProposalsWithNotifications(prev, rawPayload);
         return rec.added ? rec.list : prev;
@@ -11216,7 +11217,8 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
     [currentTodayIso, rolePerspective]
   );
 
-  const saveProposalsToStorage = async (nextList: ProposalItem[]) => {
+  const saveProposalsToStorage = async (nextList: ProposalItem[]): Promise<ProposalItem[]> => {
+    let finalList = nextList;
     setProposals(nextList);
     await syncApprovedBusinessTripsToWeeklySchedule(nextList);
     try {
@@ -11231,17 +11233,27 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
       // Máy chủ cấp lại mã cho đơn trùng mã (người khác vừa lập cùng mã): tải lại danh sách để hiện đúng mã ngay
       const json = res.ok ? await res.clone().json().catch(() => ({})) : {};
       if (Array.isArray(json?.recoded) && json.recoded.length > 0) {
+        const recodeMap = new Map<string, string>();
+        for (const r of json.recoded) {
+          if (r?.id && r?.to) recodeMap.set(String(r.id), String(r.to));
+        }
+        finalList = nextList.map((p) => (recodeMap.has(String(p.id)) ? { ...p, proposalCode: recodeMap.get(String(p.id))! } : p));
         const fresh = await fetch("/api/storage?key=workspace_proposals", { headers: { "x-no-cache": "1" } }).then(r => r.json()).catch(() => null);
         const list = Array.isArray(fresh) ? fresh : Array.isArray(fresh?.data) ? fresh.data : null;
         if (list) {
+          finalList = list;
           setProposals(list);
           try { localStorage.setItem("workspace_proposals", JSON.stringify(list)); } catch {}
+        } else {
+          setProposals(finalList);
+          try { localStorage.setItem("workspace_proposals", JSON.stringify(finalList)); } catch {}
         }
         window.dispatchEvent(new CustomEvent("tbr:proposal-recoded", { detail: json.recoded }));
       }
     } catch (err) {
       console.warn("Could not save proposals:", err);
     }
+    return finalList;
   };
 
   useEffect(() => {

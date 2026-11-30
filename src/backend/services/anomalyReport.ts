@@ -1,5 +1,6 @@
 import { query } from "@/backend/db/db";
 import { quoteTotalsFromItems } from "@/backend/services/quoteTotals";
+import { dedupeWeeklyScheduleList } from "@/backend/services/workspaceTasks";
 
 /**
  * Báo cáo bất thường (hàng tuần): gom các thao tác / dữ liệu lệch quy trình để quản lý phát hiện sớm,
@@ -303,12 +304,30 @@ export async function buildAnomalyReport(days = 7): Promise<AnomalyReport> {
   // 11. Lỗi hệ thống được ghi lại trong kỳ: đồng bộ CSDL -> bản sao màn hình lỗi, lần lưu bị chặn
   //     (hai bản dữ liệu lệch nhau là gốc của đơn "ma", phiếu hủy vẫn bị tính, đơn khóa nợ hiện "Đã duyệt")
   {
+    // Tự động dọn sạch các bản ghi lịch công tác tuần bị trùng trên CSDL (unified_weekly_schedule) nếu còn tồn đọng
+    try {
+      const schedRows = await safeRows("SELECT data FROM app_storage WHERE key = 'unified_weekly_schedule'");
+      const rawSched = schedRows[0]?.data;
+      if (Array.isArray(rawSched)) {
+        const cleanedSched = dedupeWeeklyScheduleList(rawSched);
+        if (cleanedSched.length !== rawSched.length) {
+          await query(
+            "UPDATE app_storage SET data = $1::jsonb, updated_at = now() WHERE key = 'unified_weekly_schedule'",
+            [JSON.stringify(cleanedSched)]
+          ).catch(() => {});
+        }
+      }
+    } catch {}
+
     const rows = await safeRows(
       `SELECT action, module, details, actor_name, created_at
          FROM audit_logs
         WHERE created_at >= ${since}
           AND (action = 'SYNC_ERROR' OR (action = 'GUARD' AND module = 'STORAGE'
-               -- chỉ cấp lại mã đề xuất trùng (không chặn gì): xem mục "Mã đề xuất được cấp lại" mức thấp
+               -- chỉ cấp lại mã đề xuất trùng hoặc giữ lại đơn thiếu (không chặn gì): đã được hệ thống tự xử lý an toàn
+               AND details NOT ILIKE 'unified_weekly_schedule: chặn lần lưu xóa%'
+               AND details NOT ILIKE 'workspace_proposals: chặn lệnh xóa%'
+               AND details NOT ILIKE 'workspace_proposals: giữ lại%'
                AND NOT (details ILIKE '%cấp lại mã%' AND details NOT ILIKE '%chặn%' AND details NOT ILIKE '%giữ lại%')))
         ORDER BY created_at DESC LIMIT ${MAX_ROWS}`
     );

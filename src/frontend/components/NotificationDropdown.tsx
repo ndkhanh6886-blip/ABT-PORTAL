@@ -264,8 +264,8 @@ export const NotificationDropdown: React.FC = () => {
             activePersonNames.some((meName) => senderNorm === meName || senderNorm.includes(meName) || meName.includes(senderNorm));
 
         // Xác định người duyệt đích danh của bước hiện tại (nếu có):
-        // 1. meta.approverName hoặc n.assignee
-        // 2. "Đang chờ <Tên> phê duyệt" hoặc "Chờ duyệt: <Tên>" trong nội dung thông báo
+        // 1. Ưu tiên tuyệt đối meta.approverName / n.assignee (đã đồng bộ trực tiếp với bước PENDING_NOW hiện tại của phiếu)
+        // 2. Chỉ dùng tên tách từ nội dung thông báo khi chưa có meta.approverName / n.assignee
         const fullTextRaw = `${n.title || ""} ${n.message || ""}`;
         const waitingPersonMatch =
             fullTextRaw.match(/Đang chờ\s+([^.(·\n]+?)\s+phê duyệt/i) ||
@@ -276,15 +276,12 @@ export const NotificationDropdown: React.FC = () => {
                 ? parsedApproverFromText
                 : "";
 
-        const explicitStepApprovers = Array.from(
-            new Set(
-                [
-                    normName(meta.approverName),
-                    normName(n.assignee),
-                    validParsedApprover,
-                ].filter(Boolean)
-            )
-        );
+        const liveApprover = normName(meta.approverName) || normName(n.assignee);
+        const explicitStepApprovers = liveApprover
+            ? [liveApprover]
+            : validParsedApprover
+            ? [validParsedApprover]
+            : [];
 
         let isNeedMyApproval = false;
         if (selectedEmployeeFilter === "all") {
