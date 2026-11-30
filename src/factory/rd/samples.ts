@@ -98,9 +98,9 @@ function mapCategoryToSampleType(
   const c = (category || "").trim();
   if (c === "Bệnh phẩm") return "SWAB";
   if (c === "Vi khuẩn chuẩn" || c === "Virus chuẩn") return "STRAIN";
-  if (c === "DNA chuẩn") return "DNA";
+  if (c === "DNA chuẩn" || c === "DNA") return "DNA";
   if (c === "RNA") return "RNA";
-  if (c === "Plasmid chứng dương") return "PLASMID";
+  if (c === "Plasmid chứng dương" || c === "Plasmid") return "PLASMID";
   if (c === "Panel ngoại kiểm" || c === "Panel ngoại kiểm / Chuẩn quốc tế") return "CONTROL_PANEL";
   return "OTHER";
 }
@@ -234,13 +234,40 @@ export async function createSample(
   }
 
   if (d.action === "BULK_IMPORT" && Array.isArray(d.samples)) {
+    // Dọn dẹp các dòng "Mẫu không tên" (SMP-IMP-*) bị sinh lỗi từ lần nhập sai tiêu đề trước đó
+    await tx.query("SAVEPOINT sp_clean_unnamed_samples");
+    try {
+      await tx.query(
+        `DELETE FROM rd.sample_event
+          WHERE sample_id IN (
+            SELECT id FROM rd.sample WHERE org_unit_id = $1 AND name = 'Mẫu không tên' AND code LIKE 'SMP-IMP-%'
+          )`,
+        [orgUnitId]
+      );
+      await tx.query(
+        `DELETE FROM rd.sample
+          WHERE org_unit_id = $1 AND name = 'Mẫu không tên' AND code LIKE 'SMP-IMP-%'`,
+        [orgUnitId]
+      );
+      await tx.query("RELEASE SAVEPOINT sp_clean_unnamed_samples");
+    } catch {
+      await tx.query("ROLLBACK TO SAVEPOINT sp_clean_unnamed_samples").catch(() => {});
+    }
+
     const imported: SampleRow[] = [];
+    const seenCodeInBatch = new Map<string, number>();
+
     for (const item of d.samples) {
-      const code = (item.code || item.id || "").trim() || (await nextNumber(tx, "RD_SAMPLE"));
+      const baseCode = (item.code || item.id || "").trim() || (await nextNumber(tx, "RD_SAMPLE"));
+      const prevCount = seenCodeInBatch.get(baseCode.toUpperCase()) ?? 0;
+      seenCodeInBatch.set(baseCode.toUpperCase(), prevCount + 1);
+      const finalCode = prevCount === 0 ? baseCode : `${baseCode}-${prevCount + 1}`;
+
       const rawVol = Math.max(0, Number(item.volume ?? item.initial_volume ?? 1));
       const initVol = rawVol > 0 ? rawVol : 1;
       const uom = normalizeUom(item.unit || item.uom || "mL");
-      const category = item.category || "Bệnh phẩm";
+      const rawCat = String(item.category || "Bệnh phẩm").trim();
+      const category = rawCat.toLowerCase() === "plasmid" ? "Plasmid chứng dương" : rawCat || "Bệnh phẩm";
       const sampleType = mapCategoryToSampleType(category, item.sample_type);
       const concentration = item.concentration || (item.reference_ct ? `Ct = ${item.reference_ct}` : "Chưa xác định");
       const qcStatus = item.status || item.qcStatus || (rawVol <= 0 ? "Hết mẫu" : "Đạt tiêu chuẩn");
@@ -273,27 +300,71 @@ export async function createSample(
             ],
       };
 
-      const existing = await tx.query(`SELECT id FROM rd.sample WHERE code = $1`, [code]);
-      const finalCode = existing.rows[0] ? `${code}-${Math.floor(100 + Math.random() * 900)}` : code;
-
-      const sample = await insertRecord<SampleRow>(tx, actor, "rd.sample", "rd_sample", {
-        code: finalCode,
-        org_unit_id: orgUnitId,
-        project_id: d.project_id ?? null,
-        sample_type: sampleType,
-        name: item.name || "Mẫu không tên",
-        source: item.source || "Không rõ",
-        biosafety_level: "BSL2",
-        target_pathogen: item.target || item.target_pathogen || "Chưa xác định",
-        reference_ct: parseReferenceCt(concentration, null),
-        collected_at: collectedAt,
-        box_position: boxPos,
-        initial_volume: initVol,
-        current_volume: rawVol,
-        uom,
-        status: rawVol <= 0 ? "DEPLETED" : "STORED",
-        metadata: meta as any,
-      });
+      const existing = (await tx.query(`SELECT id FROM rd.sample WHERE upper(code) = upper($1) LIMIT 1`, [finalCode])).rows[0];
+      let sample: SampleRow;
+      if (existing) {
+        sample = (
+          await tx.query(
+            `UPDATE rd.sample
+                SET org_unit_id = $2,
+                    project_id = COALESCE($3, project_id),
+                    sample_type = $4,
+                    name = $5,
+                    source = $6,
+                    target_pathogen = $7,
+                    reference_ct = $8,
+                    collected_at = $9,
+                    box_position = $10,
+                    initial_volume = $11,
+                    current_volume = $12,
+                    uom = $13,
+                    status = $14,
+                    metadata = $15::jsonb,
+                    version = COALESCE(version, 1) + 1,
+                    updated_at = now(),
+                    updated_by = $16
+              WHERE id = $1
+              RETURNING *`,
+            [
+              existing.id,
+              orgUnitId,
+              d.project_id ?? null,
+              sampleType,
+              item.name || "Mẫu không tên",
+              item.source || "Không rõ",
+              item.target || item.target_pathogen || "Chưa xác định",
+              parseReferenceCt(concentration, null),
+              collectedAt,
+              boxPos,
+              initVol,
+              rawVol,
+              uom,
+              rawVol <= 0 ? "DEPLETED" : "STORED",
+              JSON.stringify(meta),
+              actor.userId,
+            ]
+          )
+        ).rows[0];
+      } else {
+        sample = await insertRecord<SampleRow>(tx, actor, "rd.sample", "rd_sample", {
+          code: finalCode,
+          org_unit_id: orgUnitId,
+          project_id: d.project_id ?? null,
+          sample_type: sampleType,
+          name: item.name || "Mẫu không tên",
+          source: item.source || "Không rõ",
+          biosafety_level: "BSL2",
+          target_pathogen: item.target || item.target_pathogen || "Chưa xác định",
+          reference_ct: parseReferenceCt(concentration, null),
+          collected_at: collectedAt,
+          box_position: boxPos,
+          initial_volume: initVol,
+          current_volume: rawVol,
+          uom,
+          status: rawVol <= 0 ? "DEPLETED" : "STORED",
+          metadata: meta as any,
+        });
+      }
       imported.push(sample);
     }
     return { imported: imported.length, items: imported } as any;
@@ -895,6 +966,20 @@ export async function recordSampleEvent(tx: Tx, actor: AuthzActor, sampleId: str
 export async function listSamples(tx: Tx, actor: AuthzActor, projectId?: string) {
   await ensureSampleSchema(tx);
   await authorizeAnywhere(tx, actor, "rd.view");
+
+  // Tự động dọn dẹp các dòng "Mẫu không tên" (SMP-IMP-*) bị sinh lỗi do lệch chữ hoa/thường tiêu đề Excel trước đây
+  await tx.query("SAVEPOINT sp_purge_unnamed_imp");
+  try {
+    await tx.query(
+      `DELETE FROM rd.sample_event
+        WHERE sample_id IN (SELECT id FROM rd.sample WHERE name = 'Mẫu không tên' AND code LIKE 'SMP-IMP-%')`
+    );
+    await tx.query(`DELETE FROM rd.sample WHERE name = 'Mẫu không tên' AND code LIKE 'SMP-IMP-%'`);
+    await tx.query("RELEASE SAVEPOINT sp_purge_unnamed_imp");
+  } catch {
+    await tx.query("ROLLBACK TO SAVEPOINT sp_purge_unnamed_imp").catch(() => {});
+  }
+
   const rows = (
     await tx.query(
       `SELECT s.*, s.initial_volume::float AS initial_volume, s.current_volume::float AS current_volume,
@@ -907,7 +992,9 @@ export async function listSamples(tx: Tx, actor: AuthzActor, projectId?: string)
          LEFT JOIN master.warehouse w ON w.id = s.warehouse_id
          LEFT JOIN master.location loc ON loc.id = s.location_id
         WHERE ($1::uuid IS NULL OR s.project_id = $1)
-        ORDER BY s.created_at DESC LIMIT 300`,
+          AND s.status <> 'DISPOSED'
+          AND NOT (s.name = 'Mẫu không tên' AND s.code LIKE 'SMP-IMP-%')
+        ORDER BY s.code ASC, s.created_at DESC LIMIT 1000`,
       [projectId ?? null]
     )
   ).rows;

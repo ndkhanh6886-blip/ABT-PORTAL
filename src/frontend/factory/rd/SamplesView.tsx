@@ -314,19 +314,20 @@ Hệ thống Quản trị R&D & Biobank ABT - Xác nhận điện tử.`;
   const handleExportSamplesExcel = () => {
     try {
       const exportData = samples.map((s) => ({
-        "Mã Mẫu": s.id,
-        "Tên Mẫu": s.name,
-        "Phân Loại": s.category,
-        "Tác Nhân Đích": s.target,
-        "Nồng Độ / Mật Độ": s.concentration,
-        "Thể Tích Hiện Tại": s.volume,
-        "Đơn Vị": s.unit,
-        "Vị Trí Bảo Quản": s.location,
-        "Nguồn Gốc": s.source,
-        "Ngày Thu Nhận": s.date,
-        "Trạng Thái QC": s.status,
-        "Trạng Thái Sinh Trưởng": s.growthStatus || "Stock",
-        "Số Lần Rã Đông": `${s.freezeThawCount}/${s.maxFreezeThaw}`,
+        "Mã mẫu": s.id,
+        "Tên mẫu": s.name,
+        "Phân loại": s.category,
+        "Tác nhân đích": s.target,
+        "Nồng độ": s.concentration,
+        "Thể tích/Số lượng": s.volume,
+        "Đơn vị": s.unit,
+        "Vị trí lưu trữ": s.location,
+        "Ngày lưu mẫu": s.date,
+        "Trạng thái": s.status,
+        "Nguồn mẫu": s.source,
+        growthStatus: s.growthStatus || "Stock",
+        coaName: s.coaName || "",
+        "Số lần rã đông": `${s.freezeThawCount}/${s.maxFreezeThaw}`,
       }));
 
       const ws = XLSX.utils.json_to_sheet(exportData);
@@ -437,7 +438,7 @@ Hệ thống Quản trị R&D & Biobank ABT - Xác nhận điện tử.`;
     onError: (e: any) => showToast(e.message, "err"),
   });
 
-  // Bulk Excel Import Handler
+  // Bulk Excel Import Handler (Hỗ trợ không phân biệt chữ hoa/thường, dấu cách và cả định dạng file danh_sach_nguon_mau.xlsx)
   const handleImportSamplesListExcel = (file: File) => {
     const reader = new FileReader();
     reader.onload = async (e) => {
@@ -446,42 +447,150 @@ Hệ thống Quản trị R&D & Biobank ABT - Xác nhận điện tử.`;
         const workbook = XLSX.read(data, { type: "array" });
         const firstSheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[firstSheetName];
-        const jsonData = XLSX.utils.sheet_to_json(worksheet) as any[];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: "" }) as any[];
 
         if (jsonData.length === 0) {
           showToast("File Excel trống hoặc không đúng cấu trúc!", "err");
           return;
         }
 
-        const parsedSamples = jsonData.map((row, idx) => {
-          const id = row["Mã Mẫu"] || row["ID"] || row["Mã"] || `SMP-IMP-${Date.now().toString().slice(-3)}-${idx + 1}`;
-          const name = row["Tên Mẫu"] || row["Tên"] || row["Name"] || "Mẫu không tên";
-          const category = row["Phân Loại"] || row["Loại"] || row["Category"] || "Bệnh phẩm";
-          const target = row["Tác Nhân Đích"] || row["Đích"] || row["Target"] || "Chưa xác định";
-          const concentration = row["Nồng Độ / Mật Độ"] || row["Nồng Độ"] || row["Concentration"] || "Chưa xác định";
-          const volume = parseFloat(row["Thể Tích Hiện Tại"] ?? row["Thể Tích"] ?? row["Volume"] ?? "1.0") || 0;
-          const unit = row["Đơn Vị"] || row["Unit"] || "ml";
-          const location = row["Vị Trí Bảo Quản"] || row["Vị Trí"] || row["Location"] || "Chưa phân bổ";
-          const source = row["Nguồn Gốc"] || row["Nguồn"] || row["Source"] || "Không rõ";
-          const date = row["Ngày Thu Nhận"] || row["Ngày"] || row["Date"] || todayVN();
-          const status = row["Trạng Thái QC"] || row["Trạng Thái"] || row["Status"] || (volume <= 0 ? "Hết mẫu" : "Đạt tiêu chuẩn");
-          const growthStatus = row["Trạng Thái Sinh Trưởng"] || "Stock";
+        const normalizeHeaderKey = (k: string) =>
+          String(k || "")
+            .trim()
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/đ/g, "d")
+            .replace(/[^a-z0-9]+/g, "");
 
-          return {
-            id: String(id).trim(),
-            name: String(name).trim(),
-            category: String(category).trim(),
-            target: String(target).trim(),
-            concentration: String(concentration).trim(),
-            volume,
-            unit: String(unit).trim(),
-            location: String(location).trim(),
-            source: String(source).trim(),
-            date: String(date).trim(),
-            status: String(status).trim(),
-            growthStatus: String(growthStatus).trim(),
-          };
-        });
+        const pickField = (row: Record<string, any>, aliases: string[]): any => {
+          const normalizedAliases = aliases.map(normalizeHeaderKey);
+          for (const key of Object.keys(row)) {
+            const nk = normalizeHeaderKey(key);
+            if (normalizedAliases.includes(nk)) {
+              const val = row[key];
+              if (val !== undefined && val !== null && String(val).trim() !== "") {
+                return val;
+              }
+            }
+          }
+          return undefined;
+        };
+
+        const parseExcelDateToIso = (rawVal: any): string => {
+          if (rawVal === undefined || rawVal === null || String(rawVal).trim() === "") return todayVN();
+          if (typeof rawVal === "number" && rawVal > 20000 && rawVal < 80000) {
+            const utcDays = Math.floor(rawVal - 25569);
+            const d = new Date(utcDays * 86400 * 1000);
+            if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+          }
+          const s = String(rawVal).trim();
+          if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+          const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+          if (dmy) {
+            return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+          }
+          return todayVN();
+        };
+
+        const normalizeCategoryLabel = (rawCat: any): string => {
+          const c = String(rawCat || "").trim();
+          if (!c) return "Bệnh phẩm";
+          const lower = c.toLowerCase();
+          if (lower === "plasmid" || lower.includes("plasmid")) return "Plasmid chứng dương";
+          if (lower.includes("vi khuan")) return "Vi khuẩn chuẩn";
+          if (lower.includes("virus")) return "Virus chuẩn";
+          if (lower === "dna" || lower.includes("dna chuan")) return "DNA chuẩn";
+          if (lower === "rna" || lower.includes("rna")) return "RNA";
+          if (lower.includes("ngoai kiem") || lower.includes("panel")) return "Panel ngoại kiểm";
+          if (lower.includes("benh pham")) return "Bệnh phẩm";
+          return c;
+        };
+
+        const parsedSamples = jsonData
+          .map((row, idx) => {
+            const rawId = pickField(row, ["Mã mẫu", "Mã Mẫu", "Ma mau", "Code", "Sample Code", "ID", "Mã"]);
+            const rawName = pickField(row, ["Tên mẫu", "Tên Mẫu", "Ten mau", "Tên", "Name", "Sample Name"]);
+            const rawCat = pickField(row, ["Phân loại", "Phân Loại", "Phan loai", "Loại", "Loại mẫu", "Category", "Sample Type"]);
+            const rawTarget = pickField(row, ["Tác nhân đích", "Tác Nhân Đích", "Tac nhan dich", "Đích", "Target", "Target Pathogen"]);
+            const rawConc = pickField(row, ["Nồng độ", "Nồng Độ", "Nồng Độ / Mật Độ", "Nong do", "Concentration", "Ct"]);
+            const rawVol = pickField(row, [
+              "Thể tích/Số lượng",
+              "Thể tích / Số lượng",
+              "The tich/So luong",
+              "Thể Tích Hiện Tại",
+              "Thể Tích",
+              "The tich",
+              "Số lượng",
+              "So luong",
+              "Volume",
+              "Qty",
+            ]);
+            const rawUnit = pickField(row, ["Đơn vị", "Đơn Vị", "Don vi", "ĐVT", "Unit", "UOM"]);
+            const rawLoc = pickField(row, [
+              "Vị trí lưu trữ",
+              "Vị Trí Lưu Trữ",
+              "Vi tri luu tru",
+              "Vị Trí Bảo Quản",
+              "Vị trí bảo quản",
+              "Vị Trí",
+              "Location",
+              "Box Position",
+            ]);
+            const rawDate = pickField(row, [
+              "Ngày lưu mẫu",
+              "Ngày Lưu Mẫu",
+              "Ngay luu mau",
+              "Ngày Thu Nhận",
+              "Ngày thu nhận",
+              "Ngày",
+              "Date",
+              "Collected At",
+            ]);
+            const rawStatus = pickField(row, ["Trạng thái", "Trạng Thái", "Trang thai", "Trạng Thái QC", "Status", "QC Status"]);
+            const rawSource = pickField(row, ["Nguồn mẫu", "Nguồn Mẫu", "Nguon mau", "Nguồn Gốc", "Nguồn gốc", "Nguồn", "Source"]);
+            const rawGrowth = pickField(row, ["growthStatus", "Trạng Thái Sinh Trưởng", "Trang thai sinh truong", "Sinh trưởng"]);
+            const rawCoa = pickField(row, ["coaName", "COA", "Tên file COA", "Ten file COA"]);
+
+            if (!rawId && !rawName && !rawTarget) return null;
+
+            const id = rawId || `SMP-IMP-${Date.now().toString().slice(-3)}-${idx + 1}`;
+            const name = rawName || rawTarget || "Mẫu không tên";
+            const category = normalizeCategoryLabel(rawCat);
+            const target = rawTarget || "Chưa xác định";
+            const concentration = rawConc || "Chưa xác định";
+            const parsedVol = rawVol !== undefined ? parseFloat(String(rawVol).replace(",", ".")) : 1;
+            const volume = !Number.isNaN(parsedVol) && parsedVol >= 0 ? parsedVol : 1;
+            const unit = rawUnit || "ml";
+            const location = rawLoc || "Chưa phân bổ";
+            const source = rawSource || "Không rõ";
+            const date = parseExcelDateToIso(rawDate);
+            const status = rawStatus || (volume <= 0 ? "Hết mẫu" : "Đạt tiêu chuẩn");
+            const growthStatus = rawGrowth || "Stock";
+            const coaName = rawCoa ? String(rawCoa).trim() : null;
+
+            return {
+              id: String(id).trim(),
+              name: String(name).trim(),
+              category: String(category).trim(),
+              target: String(target).trim(),
+              concentration: String(concentration).trim(),
+              volume,
+              unit: String(unit).trim(),
+              location: String(location).trim(),
+              source: String(source).trim(),
+              date: String(date).trim(),
+              status: String(status).trim(),
+              growthStatus: String(growthStatus).trim(),
+              coaName,
+            };
+          })
+          .filter(Boolean);
+
+        if (parsedSamples.length === 0) {
+          showToast("Không tìm thấy dòng dữ liệu mẫu hợp lệ trong file Excel!", "err");
+          return;
+        }
 
         await createMut.mutateAsync({
           action: "BULK_IMPORT",
@@ -1112,9 +1221,9 @@ Hệ thống Quản trị R&D & Biobank ABT - Xác nhận điện tử.`;
                 </div>
               </div>
               <div className="p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/20 space-y-1">
-                <span className="text-[10px] font-bold text-emerald-400 uppercase">DNA / RNA</span>
+                <span className="text-[10px] font-bold text-emerald-400 uppercase">DNA / RNA / Plasmid</span>
                 <div className="text-2xl font-bold text-emerald-400">
-                  {samples.filter((s) => s.category.includes("DNA") || s.category.includes("RNA")).length}
+                  {samples.filter((s) => s.category.includes("DNA") || s.category.includes("RNA") || s.category.includes("Plasmid")).length}
                 </div>
               </div>
             </div>
@@ -1157,6 +1266,7 @@ Hệ thống Quản trị R&D & Biobank ABT - Xác nhận điện tử.`;
                   <option value="RNA">RNA (Reference RNA)</option>
                   <option value="Plasmid chứng dương">Plasmid chứng dương</option>
                   <option value="Panel ngoại kiểm">Panel ngoại kiểm / Chuẩn quốc tế</option>
+                  <option value="Khác">Khác</option>
                 </select>
               </div>
 
