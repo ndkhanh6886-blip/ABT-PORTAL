@@ -172,7 +172,16 @@ async function recordFromGet(url: URL, res: Response) {
       if (key === "data_reset_epoch" && json?.data?.epoch && !knownEpoch()) {
         setKnownEpoch(String(json.data.epoch));
       }
-      if (json && "data" in json) recordBase(key, json.data, json.version, true);
+      if (json && "data" in json) {
+        recordBase(key, json.data, json.version, true);
+        // Khi tải trực tiếp 1 key đơn lẻ (VD: ?key=workspace_proposals với x-no-cache: 1),
+        // xóa các bản ghi đệm gộp (?keys=...) có chứa key này để lần F5 kế tiếp không đọc phải bản gộp cũ.
+        for (const [ck, cv] of apiMemoryCache.entries()) {
+          if (cv.url.startsWith("/api/storage?keys=") && cv.url.includes(key)) {
+            apiMemoryCache.delete(ck);
+          }
+        }
+      }
       return;
     }
     if (json && json.data && typeof json.data === "object") {
@@ -445,12 +454,7 @@ function isCacheableApiGet(url: URL): boolean {
     return action === "overview" || action === "po_payments" || !url.searchParams.has("action");
   }
   if (p === "/api/storage") {
-    const k = url.searchParams.get("key") || "";
-    const ks = url.searchParams.get("keys") || "";
-    if (k === "data_reset_epoch" || k === "workspace_proposals" || ks.includes("workspace_proposals")) {
-      return false;
-    }
-    return true;
+    return url.searchParams.get("key") !== "data_reset_epoch";
   }
   if (p === "/api/portal/customer") {
     return action === "list_incidents";

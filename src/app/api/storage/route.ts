@@ -177,60 +177,63 @@ async function syncSalesContractsTable(rawList: any) {
 }
 
 let lastProposalRecoveryCheckAt = 0;
+let proposalRecoveryInFlight: Promise<void> | null = null;
 
-async function ensureRecoveredWorkspaceProposals(rawProposals: any): Promise<any[]> {
-  const currentList = Array.isArray(rawProposals) ? rawProposals : [];
+function triggerBackgroundProposalRecovery(rawProposals: any): void {
   const now = Date.now();
-  if (now - lastProposalRecoveryCheckAt < 60_000 && currentList.length > 0) {
-    return currentList;
+  if (proposalRecoveryInFlight || now - lastProposalRecoveryCheckAt < 120_000) {
+    return;
   }
   lastProposalRecoveryCheckAt = now;
-  try {
-    const [auxStorageRes, chatRes] = await Promise.all([
-      query(
-        "SELECT key, data FROM app_storage WHERE key = ANY($1::text[])",
-        [["workspace_proposals_archive", "deleted_workspace_proposals", "tbr_activity_notifications", "workspace_proposal_templates"]]
-      ),
-      query(
-        "SELECT sender_name, sender_dept, content, created_at FROM chat_messages WHERE content LIKE '%[ĐỀ XUẤT CẦN DUYỆT]%' ORDER BY id DESC LIMIT 120"
-      ).catch(() => ({ rows: [] as any[] })),
-    ]);
-    const auxMap: Record<string, any> = {};
-    for (const r of auxStorageRes.rows) {
-      auxMap[r.key] = r.data;
+  const currentList = Array.isArray(rawProposals) ? rawProposals : [];
+  proposalRecoveryInFlight = (async () => {
+    try {
+      const [auxStorageRes, chatRes] = await Promise.all([
+        query(
+          "SELECT key, data FROM app_storage WHERE key = ANY($1::text[])",
+          [["workspace_proposals_archive", "deleted_workspace_proposals", "tbr_activity_notifications", "workspace_proposal_templates"]]
+        ),
+        query(
+          "SELECT sender_name, sender_dept, content, created_at FROM chat_messages WHERE content LIKE '%[ĐỀ XUẤT CẦN DUYỆT]%' ORDER BY id DESC LIMIT 120"
+        ).catch(() => ({ rows: [] as any[] })),
+      ]);
+      const auxMap: Record<string, any> = {};
+      for (const r of auxStorageRes.rows) {
+        auxMap[r.key] = r.data;
+      }
+      const { list, recoveredCount } = recoverMissingNonLeaveProposals({
+        currentList,
+        archiveList: auxMap.workspace_proposals_archive,
+        deletedList: auxMap.deleted_workspace_proposals,
+        notificationsList: auxMap.tbr_activity_notifications,
+        templatesList: auxMap.workspace_proposal_templates,
+        chatRows: chatRes.rows,
+      });
+      if (recoveredCount > 0) {
+        const nextArchive = mergeProposalsIntoArchive(
+          auxMap.workspace_proposals_archive,
+          list,
+          auxMap.deleted_workspace_proposals
+        );
+        await query(
+          `INSERT INTO app_storage (key, data, version, updated_at)
+           VALUES ('workspace_proposals', $1::jsonb, 1, now())
+           ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, version = COALESCE(app_storage.version, 1) + 1, updated_at = now()`,
+          [JSON.stringify(list)]
+        ).catch(() => {});
+        await query(
+          `INSERT INTO app_storage (key, data, version, updated_at)
+           VALUES ('workspace_proposals_archive', $1::jsonb, 1, now())
+           ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, version = COALESCE(app_storage.version, 1) + 1, updated_at = now()`,
+          [JSON.stringify(nextArchive)]
+        ).catch(() => {});
+      }
+    } catch (err) {
+      console.warn("[Storage API] triggerBackgroundProposalRecovery warning:", err);
+    } finally {
+      proposalRecoveryInFlight = null;
     }
-    const { list, recoveredCount } = recoverMissingNonLeaveProposals({
-      currentList,
-      archiveList: auxMap.workspace_proposals_archive,
-      deletedList: auxMap.deleted_workspace_proposals,
-      notificationsList: auxMap.tbr_activity_notifications,
-      templatesList: auxMap.workspace_proposal_templates,
-      chatRows: chatRes.rows,
-    });
-    if (recoveredCount > 0) {
-      const nextArchive = mergeProposalsIntoArchive(
-        auxMap.workspace_proposals_archive,
-        list,
-        auxMap.deleted_workspace_proposals
-      );
-      await query(
-        `INSERT INTO app_storage (key, data, version, updated_at)
-         VALUES ('workspace_proposals', $1::jsonb, 1, now())
-         ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, version = COALESCE(app_storage.version, 1) + 1, updated_at = now()`,
-        [JSON.stringify(list)]
-      ).catch(() => {});
-      await query(
-        `INSERT INTO app_storage (key, data, version, updated_at)
-         VALUES ('workspace_proposals_archive', $1::jsonb, 1, now())
-         ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, version = COALESCE(app_storage.version, 1) + 1, updated_at = now()`,
-        [JSON.stringify(nextArchive)]
-      ).catch(() => {});
-    }
-    return list;
-  } catch (err) {
-    console.warn("[Storage API] ensureRecoveredWorkspaceProposals warning:", err);
-    return currentList;
-  }
+  })();
 }
 
 export async function GET(request: NextRequest) {
@@ -263,7 +266,7 @@ export async function GET(request: NextRequest) {
             ]).catch(() => {});
           }
         } else if (row.key === PROTECTED_PROPOSAL_KEY) {
-          rowData = await ensureRecoveredWorkspaceProposals(rowData);
+          triggerBackgroundProposalRecovery(rowData);
         }
         result[row.key] = readableData(me, row.key, rowData);
         versions[row.key] = row.version || 1;
@@ -298,7 +301,7 @@ export async function GET(request: NextRequest) {
         ]).catch(() => {});
       }
     } else if (key === PROTECTED_PROPOSAL_KEY) {
-      singleRowData = await ensureRecoveredWorkspaceProposals(singleRowData);
+      triggerBackgroundProposalRecovery(singleRowData);
     }
 
     return NextResponse.json({ data: readableData(me, key, singleRowData), version: res.rows[0].version || 1 });

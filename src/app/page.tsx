@@ -14,29 +14,60 @@ import { DepartmentWorkTasksBar } from "@/frontend/components/DepartmentWorkTask
 
 // Modules kept mounted in hidden tabs (visitedTabs): React.memo so switching the main tab does not re-render every
 // visited module (Kinh doanh ~42k lines, Điều hành ~19k…). They still re-render on their own state / context changes.
-const SalesFullABT = React.memo(dynamic(() => import("@/frontend/components/SalesFullABT").then(m => m.SalesFullABT), { ssr: false }));
-const WarehouseModule = React.memo(dynamic(() => import("@/frontend/components/WarehouseModule").then(m => m.WarehouseModule), { ssr: false }));
-const ApplicationFullABT = React.memo(dynamic(() => import("@/frontend/components/ApplicationFullABT").then(m => m.ApplicationFullABT), { ssr: false }));
-const ProcurementModule = React.memo(dynamic(() => import("@/frontend/components/ProcurementModule").then(m => m.ProcurementModule), { ssr: false }));
-const LegalModule = React.memo(dynamic(() => import("@/frontend/components/LegalModule").then(m => m.LegalModule), { ssr: false }));
-const SettingsModule = React.memo(dynamic(() => import("@/frontend/components/SettingsModule").then(m => m.SettingsModule), { ssr: false }));
-const UnifiedWorkspace = React.memo(dynamic(() => import("@/frontend/components/UnifiedWorkspace").then(m => m.UnifiedWorkspace), { ssr: false }));
-const EnterpriseChatModule = React.memo(dynamic(() => import("@/frontend/components/EnterpriseChatModule").then(m => m.EnterpriseChatModule), { ssr: false }));
-const ZaloOperationsHub = React.memo(dynamic(() => import("@/frontend/components/ZaloOperationsHub").then(m => m.ZaloOperationsHub), { ssr: false }));
-const FloatingChatWidget = dynamic(() => import("@/frontend/components/FloatingChatWidget").then(m => m.FloatingChatWidget), { ssr: false });
+function importWithRetry<T>(loader: () => Promise<T>, retries = 2): Promise<T> {
+  return loader().catch((err) => {
+    if (retries > 0) {
+      return new Promise<T>((resolve) => setTimeout(resolve, 1200)).then(() =>
+        importWithRetry(loader, retries - 1)
+      );
+    }
+    if (typeof window !== "undefined") {
+      try {
+        const lastReload = Number(sessionStorage.getItem("abt_chunk_reload_at") || "0");
+        if (Date.now() - lastReload > 15_000) {
+          sessionStorage.setItem("abt_chunk_reload_at", String(Date.now()));
+          window.location.reload();
+        }
+      } catch {}
+    }
+    throw err;
+  });
+}
 
-const FactoryWarehouseModule = dynamic(() => import("@/frontend/factory/warehouse/FactoryWarehouseModule").then(m => m.FactoryWarehouseModule), { ssr: false });
-const FactorySettingsModule = dynamic(() => import("@/frontend/factory/settings/FactorySettingsModule").then(m => m.FactorySettingsModule), { ssr: false });
-const FactoryPurchaseModule = dynamic(() => import("@/frontend/factory/purchase/FactoryPurchaseModule").then(m => m.FactoryPurchaseModule), { ssr: false });
-const FactoryOrdersModule = dynamic(() => import("@/frontend/factory/orders/FactoryOrdersModule").then(m => m.FactoryOrdersModule), { ssr: false });
-const FactoryOligoModule = dynamic(() => import("@/frontend/factory/oligo/FactoryOligoModule").then(m => m.FactoryOligoModule), { ssr: false });
-const FactoryQaModule = dynamic(() => import("@/frontend/factory/qa/FactoryQaModule").then(m => m.FactoryQaModule), { ssr: false });
-const FactoryRdModule = dynamic(() => import("@/frontend/factory/rd/FactoryRdModule").then(m => m.FactoryRdModule), { ssr: false });
-const FactoryDeviceModule = dynamic(() => import("@/frontend/factory/device/FactoryDeviceModule"), { ssr: false });
-const FactoryItModule = dynamic(() => import("@/frontend/factory/it/FactoryItModule"), { ssr: false });
-const FactoryKitModule = dynamic(() => import("@/frontend/factory/kit/FactoryKitModule"), { ssr: false });
-const FactoryAnalyticsModule = dynamic(() => import("@/frontend/factory/analytics/FactoryAnalyticsModule"), { ssr: false });
-const FactoryExcelImportModule = dynamic(() => import("@/frontend/factory/import/FactoryExcelImportModule"), { ssr: false });
+function TabLoadingFallback() {
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "55vh", color: "#475569", fontSize: 13 }}>
+      <div style={{ textAlign: "center" }}>
+        <div style={{ width: 28, height: 28, border: "2.5px solid #e2e8f0", borderTopColor: "#2563eb", borderRadius: "50%", animation: "spin 0.8s linear infinite", margin: "0 auto 10px" }} />
+        <div>Đang tải phân hệ...</div>
+      </div>
+    </div>
+  );
+}
+
+const SalesFullABT = React.memo(dynamic(() => importWithRetry(() => import("@/frontend/components/SalesFullABT").then(m => m.SalesFullABT)), { ssr: false, loading: () => <TabLoadingFallback /> }));
+const WarehouseModule = React.memo(dynamic(() => importWithRetry(() => import("@/frontend/components/WarehouseModule").then(m => m.WarehouseModule)), { ssr: false, loading: () => <TabLoadingFallback /> }));
+const ApplicationFullABT = React.memo(dynamic(() => importWithRetry(() => import("@/frontend/components/ApplicationFullABT").then(m => m.ApplicationFullABT)), { ssr: false, loading: () => <TabLoadingFallback /> }));
+const ProcurementModule = React.memo(dynamic(() => importWithRetry(() => import("@/frontend/components/ProcurementModule").then(m => m.ProcurementModule)), { ssr: false, loading: () => <TabLoadingFallback /> }));
+const LegalModule = React.memo(dynamic(() => importWithRetry(() => import("@/frontend/components/LegalModule").then(m => m.LegalModule)), { ssr: false, loading: () => <TabLoadingFallback /> }));
+const SettingsModule = React.memo(dynamic(() => importWithRetry(() => import("@/frontend/components/SettingsModule").then(m => m.SettingsModule)), { ssr: false, loading: () => <TabLoadingFallback /> }));
+const UnifiedWorkspace = React.memo(dynamic(() => importWithRetry(() => import("@/frontend/components/UnifiedWorkspace").then(m => m.UnifiedWorkspace)), { ssr: false, loading: () => <TabLoadingFallback /> }));
+const EnterpriseChatModule = React.memo(dynamic(() => importWithRetry(() => import("@/frontend/components/EnterpriseChatModule").then(m => m.EnterpriseChatModule)), { ssr: false, loading: () => <TabLoadingFallback /> }));
+const ZaloOperationsHub = React.memo(dynamic(() => importWithRetry(() => import("@/frontend/components/ZaloOperationsHub").then(m => m.ZaloOperationsHub)), { ssr: false, loading: () => <TabLoadingFallback /> }));
+const FloatingChatWidget = dynamic(() => importWithRetry(() => import("@/frontend/components/FloatingChatWidget").then(m => m.FloatingChatWidget)), { ssr: false });
+
+const FactoryWarehouseModule = dynamic(() => importWithRetry(() => import("@/frontend/factory/warehouse/FactoryWarehouseModule").then(m => m.FactoryWarehouseModule)), { ssr: false, loading: () => <TabLoadingFallback /> });
+const FactorySettingsModule = dynamic(() => importWithRetry(() => import("@/frontend/factory/settings/FactorySettingsModule").then(m => m.FactorySettingsModule)), { ssr: false, loading: () => <TabLoadingFallback /> });
+const FactoryPurchaseModule = dynamic(() => importWithRetry(() => import("@/frontend/factory/purchase/FactoryPurchaseModule").then(m => m.FactoryPurchaseModule)), { ssr: false, loading: () => <TabLoadingFallback /> });
+const FactoryOrdersModule = dynamic(() => importWithRetry(() => import("@/frontend/factory/orders/FactoryOrdersModule").then(m => m.FactoryOrdersModule)), { ssr: false, loading: () => <TabLoadingFallback /> });
+const FactoryOligoModule = dynamic(() => importWithRetry(() => import("@/frontend/factory/oligo/FactoryOligoModule").then(m => m.FactoryOligoModule)), { ssr: false, loading: () => <TabLoadingFallback /> });
+const FactoryQaModule = dynamic(() => importWithRetry(() => import("@/frontend/factory/qa/FactoryQaModule").then(m => m.FactoryQaModule)), { ssr: false, loading: () => <TabLoadingFallback /> });
+const FactoryRdModule = dynamic(() => importWithRetry(() => import("@/frontend/factory/rd/FactoryRdModule").then(m => m.FactoryRdModule)), { ssr: false, loading: () => <TabLoadingFallback /> });
+const FactoryDeviceModule = dynamic(() => importWithRetry(() => import("@/frontend/factory/device/FactoryDeviceModule")), { ssr: false, loading: () => <TabLoadingFallback /> });
+const FactoryItModule = dynamic(() => importWithRetry(() => import("@/frontend/factory/it/FactoryItModule")), { ssr: false, loading: () => <TabLoadingFallback /> });
+const FactoryKitModule = dynamic(() => importWithRetry(() => import("@/frontend/factory/kit/FactoryKitModule")), { ssr: false, loading: () => <TabLoadingFallback /> });
+const FactoryAnalyticsModule = dynamic(() => importWithRetry(() => import("@/frontend/factory/analytics/FactoryAnalyticsModule")), { ssr: false, loading: () => <TabLoadingFallback /> });
+const FactoryExcelImportModule = dynamic(() => importWithRetry(() => import("@/frontend/factory/import/FactoryExcelImportModule")), { ssr: false, loading: () => <TabLoadingFallback /> });
 
 const VALID_TABS: MainTab[] = [
   "workspace", "sales", "warehouse", "application", "procurement", "legal", "chat", "zalo", "settings",
@@ -57,7 +88,7 @@ export default function Home() {
     }
     return "workspace";
   });
-  const [visitedTabs, setVisitedTabs] = useState<Record<string, boolean>>({});
+  const [visitedTabs, setVisitedTabs] = useState<Record<string, boolean>>(() => ({ [activeTab]: true }));
   const { user, loading, can } = useAuth();
   const [mounted, setMounted] = useState(false);
 
