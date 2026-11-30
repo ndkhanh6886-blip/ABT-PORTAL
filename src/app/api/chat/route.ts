@@ -1552,20 +1552,40 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, channel: created });
     }
 
-    // 2.2 Broadcast Meeting Invitation / Reminder via Chat (Group + Direct Messages to Attendees)
+    // 2.2 Broadcast Meeting Invitation / Reminder / Work Notification via Chat (Group + Direct Messages to Attendees)
     if (action === "broadcast_meeting") {
       const {
         title,
         content,
+        agenda,
+        date_label,
+        time_slot,
+        location,
+        host_name,
         attendees,
         department,
+        sender_role_label,
+        related_work,
         send_direct = true,
         create_group = false,
         existing_channel_id
       } = body;
 
-      if (!content || !String(content).trim()) {
-        return NextResponse.json({ error: "Nội dung thông báo lịch họp không được để trống" }, { status: 400 });
+      const resolvedContent = String(
+        content ||
+          [
+            title ? `📌 ${title}` : "",
+            host_name ? `👤 Người gửi: ${host_name}` : "",
+            date_label ? `📅 Thời hạn: ${date_label}${time_slot ? ` (${time_slot})` : ""}` : "",
+            location ? `📍 Phân hệ: ${location}` : "",
+            agenda ? `📝 Nội dung:\n${agenda}` : ""
+          ]
+            .filter(Boolean)
+            .join("\n")
+      ).trim();
+
+      if (!resolvedContent) {
+        return NextResponse.json({ error: "Nội dung thông báo không được để trống" }, { status: 400 });
       }
 
       const senderName = ident.name || "Điều phối";
@@ -1653,15 +1673,16 @@ export async function POST(req: NextRequest) {
         if (groupChannel?.id) {
           const msgRes = await query(
             `INSERT INTO chat_messages (
-               channel_id, channel_code, sender_name, sender_role, sender_dept, content, is_pinned
-             ) VALUES ($1, $2, $3, $4, $5, $6, TRUE) RETURNING *`,
+               channel_id, channel_code, sender_name, sender_role, sender_dept, content, is_pinned, related_work
+             ) VALUES ($1, $2, $3, $4, $5, $6, TRUE, $7) RETURNING *`,
             [
               groupChannel.id,
               groupChannel.channel_code || "",
               senderName,
-              "Chủ trì cuộc họp",
+              String(sender_role_label || "Chủ trì cuộc họp").trim(),
               senderDept,
-              String(content).trim()
+              resolvedContent,
+              related_work ? JSON.stringify(related_work) : null
             ]
           );
           const createdMsg = msgRes.rows[0];
@@ -1718,15 +1739,16 @@ export async function POST(req: NextRequest) {
             if (dmChannel?.id) {
               const dmMsgRes = await query(
                 `INSERT INTO chat_messages (
-                   channel_id, channel_code, sender_name, sender_role, sender_dept, content
-                 ) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+                   channel_id, channel_code, sender_name, sender_role, sender_dept, content, related_work
+                 ) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
                 [
                   dmChannel.id,
                   dmChannel.channel_code || "",
                   senderName,
-                  "Thông báo lịch họp",
+                  String(sender_role_label || "Thông báo lịch họp").trim(),
                   senderDept,
-                  String(content).trim()
+                  resolvedContent,
+                  related_work ? JSON.stringify(related_work) : null
                 ]
               );
               await query("UPDATE chat_channels SET last_message_at = CURRENT_TIMESTAMP WHERE id = $1", [dmChannel.id]);

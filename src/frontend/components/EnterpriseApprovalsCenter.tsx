@@ -483,6 +483,7 @@ export const EnterpriseApprovalsCenter: React.FC<EnterpriseApprovalsCenterProps>
 
   const handleSendComment = async () => {
     if (!selectedReq || !commentInput.trim()) return;
+    const cleanComment = commentInput.trim();
     setSubmitting(true);
     try {
       const res = await fetch("/api/approvals", {
@@ -491,11 +492,65 @@ export const EnterpriseApprovalsCenter: React.FC<EnterpriseApprovalsCenterProps>
         body: JSON.stringify({
           action: "add_comment",
           id: selectedReq.id,
-          comment: commentInput.trim(),
+          comment: cleanComment,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Không gửi được bình luận");
+
+      const senderName = currentUser?.full_name || currentUser?.username || "Nhân viên";
+      const stageNames = Array.isArray(selectedReq.stages)
+        ? selectedReq.stages.flatMap((s: any) => [s?.approver_name, s?.decided_by_name]).filter(Boolean)
+        : [];
+      const commentAuthors = Array.isArray(selectedReq.comments)
+        ? selectedReq.comments.map((c: any) => c?.author_name || c?.author).filter(Boolean)
+        : [];
+      const rawTargets = [
+        selectedReq.requester_name,
+        ...stageNames,
+        ...(Array.isArray(selectedReq.followers) ? selectedReq.followers : []),
+        ...commentAuthors,
+      ];
+      const targetNames = Array.from(
+        new Set(
+          rawTargets
+            .map((n: any) => String(n || "").trim())
+            .filter((n: string) => n && n.toLowerCase() !== senderName.toLowerCase())
+        )
+      );
+
+      if (targetNames.length > 0) {
+        notifyActivity({
+          title: `💬 Tin nhắn mới trong đề xuất [${selectedReq.request_code}]`,
+          message: `${senderName} vừa nhắn trong đề xuất "${selectedReq.title}" (${selectedReq.request_code}): "${cleanComment.slice(0, 120)}${cleanComment.length > 120 ? "..." : ""}" — Bấm để vào xem và trả lời.`,
+          type: "info",
+          category: "task",
+          sender: { name: senderName },
+          targetEmployeeNames: targetNames,
+          link: { tab: "workspace", subTab: "proposals", itemId: String(selectedReq.request_code || selectedReq.id) },
+        });
+
+        fetch("/api/chat?action=broadcast_meeting", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: `Thảo luận đề xuất ${selectedReq.request_code}`,
+            content: `💬 [TIN NHẮN MỚI TRONG ĐỀ XUẤT ${selectedReq.request_code}]\n📄 Tờ trình: ${selectedReq.title}\n👤 ${senderName}: "${cleanComment}"\n👉 Bấm vào thẻ đề xuất bên dưới để mở xem chi tiết và trả lời.`,
+            attendees: targetNames,
+            department: selectedReq.requester_dept || "Điều hành",
+            sender_role_label: "Thảo luận Đề xuất",
+            related_work: {
+              type: "PROPOSAL",
+              code: String(selectedReq.request_code || selectedReq.id),
+              title: selectedReq.title,
+              subTab: "proposals",
+            },
+            send_direct: true,
+            create_group: false,
+          }),
+        }).catch(() => {});
+      }
+
       setCommentInput("");
       await loadData();
     } catch (err: any) {

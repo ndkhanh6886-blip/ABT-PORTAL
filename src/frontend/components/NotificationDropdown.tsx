@@ -191,7 +191,7 @@ export const NotificationDropdown: React.FC = () => {
         markAsRead(item.id);
 
         const combinedText = `${item.title || ""} ${item.message || ""}`;
-        const codeMatch = combinedText.match(/\b((?:WF|TASK|PR|PO|BG|SO|HD|DXNP|DX|DNTT|DNTU|QT|TTR|DXM)-[A-Z0-9-]+)\b/i);
+        const codeMatch = combinedText.match(/\b((?:WF\d*|TSK|TASK|PR\d*|PO\d*|BG\d*|SO\d*|HD\d*|DX[A-Z0-9]*|DNTT|DNTU|QTHU|DNXHD|DKTC|QT|TTR|TBNP)-[A-Z0-9-]+)\b/i);
         const extractedCode = codeMatch ? codeMatch[1] : "";
         const meetingTitleMatch = (item.title || "").match(/(?:Thông báo lịch họp|Nhắc lịch họp)\s*:\s*(.+)$/i);
         const quoteMatch =
@@ -224,9 +224,10 @@ export const NotificationDropdown: React.FC = () => {
             !isPlannerNotif && (
                 rawTab === "proposals" ||
                 item.link?.subTab === "proposals" ||
-                /^(?:DXNP|DX|DNTT|DNTU|QT|TTR|DXM)-/i.test(extractedCode) ||
+                /^(?:DX[A-Z0-9]*|DNTT|DNTU|QTHU|DNXHD|DKTC|QT|TTR|TBNP)-/i.test(extractedCode) ||
                 titleLower.includes("trình duyệt") ||
-                titleLower.includes("nghỉ phép")
+                titleLower.includes("nghỉ phép") ||
+                titleLower.includes("trong đề xuất")
             );
         const isWorkflowNotif =
             !isProposalNotif && !isPlannerNotif && (

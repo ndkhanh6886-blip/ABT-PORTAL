@@ -5974,7 +5974,7 @@ export const UnifiedWorkspace: React.FC = () => {
     const subTab = String(rawPayload.subTab || notif?.link?.subTab || "").trim();
     const fullText = `${rawCode} ${rawId} ${rawTitle} ${rawMsg}`.toLowerCase();
 
-    const codeMatch = `${rawCode} ${rawId} ${rawTitle} ${rawMsg}`.match(/\b((?:WF\d*|TSK|TASK|DXNP|DX|DNTT|DNTU|QT|TTR|DXM)-[A-Z0-9-]+)\b/i);
+    const codeMatch = `${rawCode} ${rawId} ${rawTitle} ${rawMsg}`.match(/\b((?:WF\d*|TSK|TASK|DX[A-Z0-9]*|DNTT|DNTU|QTHU|DNXHD|DKTC|QT|TTR|TBNP)-[A-Z0-9-]+)\b/i);
     const extractedCode = (codeMatch ? codeMatch[1] : rawCode || rawId).toUpperCase();
     const quoteMatches = Array.from(`${rawTitle} ${rawMsg}`.matchAll(/"([^"]{3,140})"/g)).map((m) => m[1].trim());
 
@@ -5989,9 +5989,10 @@ export const UnifiedWorkspace: React.FC = () => {
 
     if (
       subTab === "proposals" ||
-      /^(?:DXNP|DX|DNTT|DNTU|QT|TTR|DXM)-/i.test(extractedCode) ||
+      /^(?:DX[A-Z0-9]*|DNTT|DNTU|QTHU|DNXHD|DKTC|QT|TTR|TBNP)-/i.test(extractedCode) ||
       fullText.includes("trình duyệt") ||
-      fullText.includes("nghỉ phép")
+      fullText.includes("nghỉ phép") ||
+      fullText.includes("trong đề xuất")
     ) {
       setSelectedDept(defaultDeptForRole);
       setActiveSubTab("proposals");
@@ -8771,41 +8772,86 @@ export const UnifiedWorkspace: React.FC = () => {
         "success"
       );
 
+      const senderName = user?.name || currentStaffName || "Nhân viên";
+      const tfAny = taskForm as any;
       const assignees = taskForm.assignee_name
-        ? taskForm.assignee_name.split(",").map((s: string) => s.trim()).filter(Boolean)
+        ? String(taskForm.assignee_name).split(/[,;\n]+/).map((s: string) => s.trim()).filter(Boolean)
         : [];
-      const recipients = Array.from(
-        new Set([
-          ...assignees,
-          ...parseTaskFollowersList(taskForm.followers),
-          ...(wf?.requester_name ? [wf.requester_name] : []),
-          ...(wf?.assignee_name ? [wf.assignee_name] : [])
-        ].filter((n) => n && n !== (user?.name || currentStaffName)))
-      );
+      const wfStepAssignees = Array.isArray(wf?.steps)
+        ? wf.steps.flatMap((st: any) => [
+            ...String(st?.assignee_name || "").split(/[,;\n]+/),
+            ...(Array.isArray(st?.assignees) ? st.assignees : []),
+            st?.completed_by || ""
+          ])
+        : [];
+      const prevLogAuthors = Array.isArray(tfAny.logs)
+        ? tfAny.logs.map((l: any) => l?.author || l?.actor || "").filter(Boolean)
+        : [];
+      const rawTaskRecipients = [
+        ...assignees,
+        ...(tfAny.created_by ? [tfAny.created_by] : []),
+        ...parseTaskFollowersList(taskForm.followers),
+        ...prevLogAuthors,
+        ...(wf?.requester_name ? [wf.requester_name] : []),
+        ...String(wf?.assignee_name || "").split(/[,;\n]+/),
+        ...wfStepAssignees,
+        ...parseTaskFollowersList(wf?.followers)
+      ];
+      const recipients: string[] = [];
+      for (const rawName of rawTaskRecipients) {
+        const cleaned = String(rawName || "").replace(/\s*\(.*?\)/g, "").trim();
+        if (!cleaned || cleaned === "Hệ Thống" || sameStaffName(cleaned, senderName)) continue;
+        if (!recipients.some((ex) => sameStaffName(ex, cleaned))) {
+          recipients.push(cleaned);
+        }
+      }
 
+      const taskCodeOrId = tfAny.task_code || taskForm.id;
       notifyActivity({
         title: options?.reopenToInProgress
-          ? "Chỉ đạo làm tiếp công việc"
+          ? `💬 Chỉ đạo làm tiếp công việc [${taskCodeOrId}]`
           : isDirective
-          ? "Chỉ đạo mới trên công việc"
-          : "Trao đổi mới trên công việc",
-        message: `${user?.name || currentStaffName} đã ${
+          ? `💬 Chỉ đạo mới trên công việc [${taskCodeOrId}]`
+          : `💬 Tin nhắn mới trong công việc [${taskCodeOrId}]`,
+        message: `${senderName} đã ${
           options?.reopenToInProgress
             ? "chỉ đạo triển khai tiếp"
             : isDirective
             ? "gửi chỉ đạo"
-            : "phản hồi"
-        } tại công việc "${taskForm.title}": "${text.slice(0, 120)}"`,
+            : "nhắn trao đổi"
+        } tại công việc "${taskForm.title}": "${text.slice(0, 120)}${text.length > 120 ? "..." : ""}" — Bấm để vào xem và trả lời.`,
         type: options?.reopenToInProgress ? "warning" : "info",
         category: "task",
-        sender: { name: user?.name || currentStaffName },
+        sender: { name: senderName },
         targetEmployeeNames: recipients,
         targetDept: taskForm.department,
         taskId: taskForm.id,
         workflowId: wf?.id,
         workflowCode: wf?.workflow_code,
-        link: { tab: "workspace", subTab: "tasks", itemId: String(taskForm.id || taskForm.title) }
+        link: { tab: "workspace", subTab: "tasks", itemId: String(taskForm.id || tfAny.task_code || taskForm.title) }
       });
+
+      if (recipients.length > 0) {
+        fetch("/api/chat?action=broadcast_meeting", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: `Trao đổi công việc ${tfAny.task_code || taskForm.title}`,
+            content: `💬 [TIN NHẮN MỚI TRONG CÔNG VIỆC ${tfAny.task_code || ""}]\n📌 Công việc: ${taskForm.title}\n👤 ${senderName}: "${text}"\n👉 Bấm vào thẻ công việc bên dưới để mở xem chi tiết và trả lời.`,
+            attendees: recipients,
+            department: taskForm.department || "Điều hành",
+            sender_role_label: isDirective ? "Chỉ đạo Công việc" : "Trao đổi Công việc",
+            related_work: {
+              type: "TASK",
+              code: String(tfAny.task_code || taskForm.id || ""),
+              title: taskForm.title,
+              subTab: "tasks"
+            },
+            send_direct: true,
+            create_group: false
+          })
+        }).catch(() => {});
+      }
     } catch {
       showToast("Lỗi kết nối máy chủ", "error");
     }
@@ -8813,6 +8859,7 @@ export const UnifiedWorkspace: React.FC = () => {
 
   const handlePostWorkflowComment = async () => {
     if ((!workflowCommentText.trim() && workflowCommentAttachments.length === 0) || !selectedWorkflowDetail) return;
+    const cleanMsgText = workflowCommentText.trim() || `Đã đính kèm ${workflowCommentAttachments.length} tệp tài liệu`;
     try {
       const res = await fetch("/api/workflows?action=workflow_comment", {
         method: "POST",
@@ -8820,40 +8867,100 @@ export const UnifiedWorkspace: React.FC = () => {
         body: JSON.stringify({
           id: selectedWorkflowDetail.id,
           author: currentStaffName || "Nhân viên",
-          text: workflowCommentText.trim(),
+          text: cleanMsgText,
           attachments: workflowCommentAttachments
         })
       });
       const data = await res.json();
       if (data.success) {
-        const newComments = [
-          ...(selectedWorkflowDetail.comments || []),
-          {
-            author: currentStaffName || "Nhân viên",
-            text: workflowCommentText.trim(),
-            time: "Vừa xong",
-            attachments: workflowCommentAttachments
-          }
-        ];
+        const newComments = Array.isArray(data.comments) && data.comments.length > 0
+          ? data.comments
+          : [
+              ...(selectedWorkflowDetail.comments || []),
+              {
+                author: currentStaffName || "Nhân viên",
+                text: cleanMsgText,
+                time: "Vừa xong",
+                attachments: workflowCommentAttachments
+              }
+            ];
         setSelectedWorkflowDetail({ ...selectedWorkflowDetail, comments: newComments });
+        setWorkflows((prev: any[]) =>
+          prev.map((w: any) => (w.id === selectedWorkflowDetail.id ? { ...w, comments: newComments } : w))
+        );
         setWorkflowCommentText("");
         setWorkflowCommentAttachments([]);
         showToast("Đã gửi phản hồi trao đổi", "success");
 
-        const isRequester = currentStaffName === selectedWorkflowDetail.requester_name;
-        const targetEmployee = isRequester ? selectedWorkflowDetail.assignee_name : selectedWorkflowDetail.requester_name;
+        const stepPeople = Array.isArray(selectedWorkflowDetail.steps)
+          ? selectedWorkflowDetail.steps.flatMap((st: any) => [
+              ...String(st?.assignee_name || "").split(/[,;\n]+/),
+              ...(Array.isArray(st?.assignees) ? st.assignees : []),
+              st?.completed_by || ""
+            ])
+          : [];
+        const commentAuthors = Array.isArray(selectedWorkflowDetail.comments)
+          ? selectedWorkflowDetail.comments.map((c: any) => c?.author || "")
+          : [];
+        const linkedTasksPeople = (tasks || [])
+          .filter((t: any) => t?.related_workflow_code && t.related_workflow_code === selectedWorkflowDetail.workflow_code)
+          .flatMap((t: any) => [
+            ...String(t?.assignee_name || "").split(/[,;\n]+/),
+            ...parseTaskFollowersList(t?.followers)
+          ]);
+        const rawWfCandidates = [
+          selectedWorkflowDetail.requester_name || "",
+          ...String(selectedWorkflowDetail.assignee_name || "").split(/[,;\n]+/),
+          ...stepPeople,
+          ...parseTaskFollowersList(selectedWorkflowDetail.followers),
+          ...commentAuthors,
+          ...linkedTasksPeople
+        ];
+        const wfRecipients: string[] = [];
+        for (const rawName of rawWfCandidates) {
+          const cleaned = String(rawName || "").replace(/\s*\(.*?\)/g, "").trim();
+          if (!cleaned || cleaned === "Hệ Thống" || sameStaffName(cleaned, currentStaffName)) continue;
+          if (!wfRecipients.some((ex) => sameStaffName(ex, cleaned))) {
+            wfRecipients.push(cleaned);
+          }
+        }
+
+        const isRequester = sameStaffName(currentStaffName, selectedWorkflowDetail.requester_name);
+        const previewMsg = cleanMsgText.slice(0, 120) + (cleanMsgText.length > 120 ? "..." : "");
         notifyActivity({
-          title: "Trao đổi liên phòng ban mới",
-          message: `${currentStaffName} đã gửi trao đổi trong phiếu "${selectedWorkflowDetail.title}" (${selectedWorkflowDetail.workflow_code}): "${workflowCommentText.trim().slice(0, 60)}${workflowCommentText.trim().length > 60 ? '...' : ''}"`,
+          title: `💬 Tin nhắn mới trong quy trình [${selectedWorkflowDetail.workflow_code}]`,
+          message: `${currentStaffName} vừa nhắn trong quy trình "${selectedWorkflowDetail.title}" (${selectedWorkflowDetail.workflow_code}): "${previewMsg}" — Bấm để vào xem và trả lời.`,
           type: "info",
-          category: "task",
+          category: "workflow",
           sender: { name: currentStaffName },
-          targetEmployeeNames: targetEmployee ? [targetEmployee] : [],
+          targetEmployeeNames: wfRecipients,
           targetDept: isRequester ? selectedWorkflowDetail.target_dept : selectedWorkflowDetail.requester_dept,
           workflowId: selectedWorkflowDetail.id,
           workflowCode: selectedWorkflowDetail.workflow_code,
           link: { tab: "workspace", subTab: "workflows", itemId: String(selectedWorkflowDetail.workflow_code || selectedWorkflowDetail.id) }
         });
+
+        if (wfRecipients.length > 0) {
+          fetch("/api/chat?action=broadcast_meeting", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              title: `Trao đổi quy trình ${selectedWorkflowDetail.workflow_code}`,
+              content: `💬 [TIN NHẮN MỚI TRONG QUY TRÌNH ${selectedWorkflowDetail.workflow_code}]\n🔄 Quy trình: ${selectedWorkflowDetail.title}\n👤 ${currentStaffName} (${userDept || "ABT"}): "${cleanMsgText}"\n👉 Bấm vào thẻ quy trình bên dưới để mở xem chi tiết và trả lời.`,
+              attendees: wfRecipients,
+              department: selectedWorkflowDetail.target_dept || selectedWorkflowDetail.requester_dept || "Liên phòng ban",
+              sender_role_label: "Thảo luận Quy trình",
+              related_work: {
+                type: "WORKFLOW",
+                code: String(selectedWorkflowDetail.workflow_code || selectedWorkflowDetail.id || ""),
+                title: selectedWorkflowDetail.title,
+                subTab: "workflows"
+              },
+              send_direct: true,
+              create_group: false
+            })
+          }).catch(() => {});
+        }
       }
     } catch (e) {
       showToast("Lỗi khi gửi phản hồi", "error");

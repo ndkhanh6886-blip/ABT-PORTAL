@@ -834,6 +834,49 @@ export const FloatingChatWidget: React.FC<FloatingChatWidgetProps> = ({ activeTa
                             {renderChatTextWithLinks(cleanedContent, isMe)}
                           </div>
                         )}
+                        {m.related_work && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const rw = m.related_work as any;
+                              const targetTab = (rw.target_tab || "workspace") as MainTab;
+                              const resolvedSubTab =
+                                rw.subTab ||
+                                (rw.type === "PROPOSAL" ? "proposals" : rw.type === "WORKFLOW" ? "workflows" : "tasks");
+                              const detailPayload = {
+                                id: String(rw.code || ""),
+                                code: String(rw.code || ""),
+                                title: String(rw.title || ""),
+                                subTab: resolvedSubTab,
+                                timestamp: Date.now()
+                              };
+                              try {
+                                localStorage.setItem("workspace_open_task_detail", JSON.stringify(detailPayload));
+                                window.dispatchEvent(new CustomEvent("workspace-open-detail", { detail: detailPayload }));
+                              } catch {}
+                              setActiveTab(targetTab);
+                              window.dispatchEvent(
+                                new CustomEvent("tbr-navigate", {
+                                  detail: { tab: targetTab, subTab: resolvedSubTab, itemId: rw.code }
+                                })
+                              );
+                              setIsOpen(false);
+                            }}
+                            className="mt-1 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 border border-indigo-200 dark:border-indigo-800 text-[10px] font-bold text-indigo-700 dark:text-indigo-300 transition-colors cursor-pointer max-w-[85%]"
+                            title="Bấm để mở trực tiếp Đề xuất / Quy trình / Công việc này"
+                          >
+                            <ExternalLink className="w-3 h-3 shrink-0" />
+                            <span className="truncate">
+                              {m.related_work.type === "TASK"
+                                ? "Công việc"
+                                : m.related_work.type === "WORKFLOW"
+                                ? "Quy trình"
+                                : m.related_work.type === "PROPOSAL"
+                                ? "Đề xuất"
+                                : "Hồ sơ"}: {m.related_work.code} — {m.related_work.title} ↗
+                            </span>
+                          </button>
+                        )}
                         {Array.isArray(m.attachments) && m.attachments.length > 0 && (
                           <div className="mt-1 flex flex-wrap gap-1.5 max-w-[85%]">
                             {m.attachments.map((att: any, aIdx: number) => {

@@ -127,7 +127,7 @@ interface ChatMessage {
   sender_dept?: string;
   content: string;
   attachments?: Array<{ name: string; url: string; size?: number; type?: string; uploaded_at?: string }>;
-  related_work?: { type: "TASK" | "WORKFLOW"; code: string; title: string };
+  related_work?: { type: "TASK" | "WORKFLOW" | "PROPOSAL" | string; code: string; title: string; subTab?: string; target_tab?: string };
   reactions?: Record<string, string[]>;
   is_pinned?: boolean;
   reply_to?: {
@@ -3025,10 +3025,53 @@ export const EnterpriseChatModule: React.FC = () => {
 
                           {/* Related Work Badge */}
                           {msg.related_work && (
-                            <div className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const rw = msg.related_work as any;
+                                const targetTab =
+                                  rw.target_tab ||
+                                  (rw.type === "KIT_ORDER" ? "factory-kit" :
+                                   rw.type === "OLIGO_BATCH" ? "factory-oligo" :
+                                   rw.type === "DEVICE_ORDER" ? "factory-device" :
+                                   rw.type === "RD_PROJECT" ? "factory-rd" :
+                                   rw.type === "QA_NCR" ? "factory-qa" :
+                                   rw.type === "INTAKE_ORDER" ? "factory-orders" :
+                                   rw.type === "LEGAL" ? "legal" : "workspace");
+                                const resolvedSubTab =
+                                  rw.subTab ||
+                                  (rw.type === "PROPOSAL" ? "proposals" : rw.type === "WORKFLOW" ? "workflows" : "tasks");
+                                const detailPayload = {
+                                  id: String(rw.code || ""),
+                                  code: String(rw.code || ""),
+                                  title: String(rw.title || ""),
+                                  subTab: resolvedSubTab,
+                                  timestamp: Date.now()
+                                };
+                                try {
+                                  localStorage.setItem("workspace_open_task_detail", JSON.stringify(detailPayload));
+                                  window.dispatchEvent(new CustomEvent("workspace-open-detail", { detail: detailPayload }));
+                                } catch {}
+                                window.dispatchEvent(
+                                  new CustomEvent("tbr-navigate", {
+                                    detail: { tab: targetTab, subTab: resolvedSubTab, itemId: rw.code }
+                                  })
+                                );
+                              }}
+                              className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 border border-indigo-200 dark:border-indigo-800 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 transition-colors cursor-pointer"
+                              title="Bấm để mở trực tiếp Đề xuất / Quy trình / Công việc này để xem và trả lời"
+                            >
                               <Briefcase className="w-3 h-3" />
-                              <span>{msg.related_work.type === "TASK" ? "Công việc" : "Quy trình"}: {msg.related_work.code} - {msg.related_work.title}</span>
-                            </div>
+                              <span>
+                                {msg.related_work.type === "TASK"
+                                  ? "Công việc"
+                                  : msg.related_work.type === "WORKFLOW"
+                                  ? "Quy trình"
+                                  : msg.related_work.type === "PROPOSAL"
+                                  ? "Đề xuất"
+                                  : "Hồ sơ"}: {msg.related_work.code} - {msg.related_work.title} ↗
+                              </span>
+                            </button>
                           )}
 
                           {/* Attachments */}
@@ -3205,10 +3248,28 @@ export const EnterpriseChatModule: React.FC = () => {
                                rw.type === "QA_NCR" ? "factory-qa" :
                                rw.type === "INTAKE_ORDER" ? "factory-orders" :
                                rw.type === "LEGAL" ? "legal" : "workspace");
-                            window.dispatchEvent(new CustomEvent("tbr-navigate", { detail: { tab: targetTab } }));
+                            const resolvedSubTab =
+                              rw.subTab ||
+                              (rw.type === "PROPOSAL" ? "proposals" : rw.type === "WORKFLOW" ? "workflows" : "tasks");
+                            const detailPayload = {
+                              id: String(rw.code || ""),
+                              code: String(rw.code || ""),
+                              title: String(rw.title || ""),
+                              subTab: resolvedSubTab,
+                              timestamp: Date.now()
+                            };
+                            try {
+                              localStorage.setItem("workspace_open_task_detail", JSON.stringify(detailPayload));
+                              window.dispatchEvent(new CustomEvent("workspace-open-detail", { detail: detailPayload }));
+                            } catch {}
+                            window.dispatchEvent(
+                              new CustomEvent("tbr-navigate", {
+                                detail: { tab: targetTab, subTab: resolvedSubTab, itemId: rw.code }
+                              })
+                            );
                           }}
                           className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 border border-indigo-200 dark:border-indigo-800 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 transition-colors cursor-pointer"
-                          title="Bấm để mở trực tiếp phân hệ xử lý hồ sơ / lệnh sản xuất này"
+                          title="Bấm để mở trực tiếp Đề xuất / Quy trình / Công việc này để xem và trả lời"
                         >
                           <Briefcase className="w-3 h-3 shrink-0" />
                           <span>
@@ -3216,6 +3277,8 @@ export const EnterpriseChatModule: React.FC = () => {
                               ? "Công việc"
                               : msg.related_work.type === "WORKFLOW"
                               ? "Quy trình"
+                              : msg.related_work.type === "PROPOSAL"
+                              ? "Đề xuất"
                               : "Hồ sơ Kỹ thuật"}
                             : {msg.related_work.code} — {msg.related_work.title} ↗
                           </span>

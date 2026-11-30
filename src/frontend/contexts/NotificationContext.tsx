@@ -904,7 +904,7 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
             }
         }
 
-        const extractedCodeMatch = `${title || ""} ${message || ""}`.match(/\b((?:WF\d*|TSK|TASK|PR\d*|PO\d*|BG\d*|SO\d*|HD\d*|DXNP|DX|DNTT|DNTU|QT|TTR|DXM)-[A-Z0-9-]+)\b/i);
+        const extractedCodeMatch = `${title || ""} ${message || ""}`.match(/\b((?:WF\d*|TSK|TASK|PR\d*|PO\d*|BG\d*|SO\d*|HD\d*|DX[A-Z0-9]*|DNTT|DNTU|QTHU|DNXHD|DKTC|QT|TTR|TBNP)-[A-Z0-9-]+)\b/i);
         const autoItemId = link?.itemId
             || (params.taskId ? String(params.taskId) : undefined)
             || (params.workflowId ? String(params.workflowId) : undefined)

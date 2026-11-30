@@ -19,6 +19,7 @@ import {
   Users,
 } from "lucide-react";
 import { useAuth } from "@/frontend/contexts/AuthContext";
+import { useNotification } from "@/frontend/contexts/NotificationContext";
 import { todayVN } from "@/backend/services/dates";
 import { formatDayVN, DateInputVN } from "@/frontend/components/DateInputVN";
 import { uploadSingleFileSmart } from "@/frontend/components/AttachmentPicker";
@@ -170,6 +171,7 @@ export function DepartmentWorkTasksBar({
   defaultExpanded = false,
 }: DepartmentWorkTasksBarProps) {
   const { user } = useAuth();
+  const { notifyActivity } = useNotification();
   const currentStaffName = String((user as any)?.full_name || (user as any)?.name || (user as any)?.username || "").trim();
   const currentUsername = String((user as any)?.username || "").trim();
   const normalizedDept = normalizeWorkspaceDept(deptCode) || deptCode;
@@ -412,6 +414,7 @@ export function DepartmentWorkTasksBar({
 
   const handleSendComment = async () => {
     if (!form.id || !commentText.trim()) return;
+    const cleanText = commentText.trim();
     setSaving(true);
     try {
       const res = await fetch("/api/workflows?action=task_comment", {
@@ -419,12 +422,67 @@ export function DepartmentWorkTasksBar({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: form.id,
-          text: commentText.trim(),
+          text: cleanText,
           author: currentStaffName,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
+        const assignees = form.assignee_name
+          ? String(form.assignee_name).split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean)
+          : [];
+        const logAuthors = Array.isArray(form.logs)
+          ? form.logs.map((l: any) => l?.author || l?.actor || "").filter(Boolean)
+          : [];
+        const rawRecipients = [
+          ...assignees,
+          form.created_by_name || form.created_by || "",
+          ...(Array.isArray(form.followers) ? form.followers : parseTaskFollowers(form.followers)),
+          ...logAuthors,
+        ];
+        const recipients: string[] = [];
+        for (const r of rawRecipients) {
+          const cleaned = String(r || "").replace(/\s*\(.*?\)/g, "").trim();
+          if (!cleaned || cleaned === "Hệ Thống" || sameStaffName(cleaned, currentStaffName)) continue;
+          if (!recipients.some((ex) => sameStaffName(ex, cleaned))) {
+            recipients.push(cleaned);
+          }
+        }
+
+        if (recipients.length > 0) {
+          notifyActivity({
+            title: `💬 Tin nhắn mới trong công việc [${form.task_code || form.id}]`,
+            message: `${currentStaffName} vừa nhắn tại công việc "${form.title}": "${cleanText.slice(0, 120)}${cleanText.length > 120 ? "..." : ""}" — Bấm để vào xem và trả lời.`,
+            type: "info",
+            category: "task",
+            sender: { name: currentStaffName },
+            targetEmployeeNames: recipients,
+            targetDept: form.department,
+            taskId: form.id,
+            link: { tab: "workspace", subTab: "tasks", itemId: String(form.id || form.task_code || form.title) },
+          });
+
+          fetch("/api/chat?action=broadcast_meeting", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              title: `Trao đổi công việc ${form.task_code || form.title}`,
+              content: `💬 [TIN NHẮN MỚI TRONG CÔNG VIỆC ${form.task_code || ""}]\n📌 Công việc: ${form.title}\n👤 ${currentStaffName}: "${cleanText}"\n👉 Bấm vào thẻ công việc bên dưới để mở xem chi tiết và trả lời.`,
+              attendees: recipients,
+              department: form.department || normalizedDept || "Điều hành",
+              sender_role_label: "Trao đổi Công việc",
+              related_work: {
+                type: "TASK",
+                code: String(form.task_code || form.id || ""),
+                title: form.title,
+                subTab: "tasks",
+              },
+              send_direct: true,
+              create_group: false,
+            }),
+          }).catch(() => {});
+        }
+
         setCommentText("");
         setForm((prev) => ({ ...prev, logs: data.logs || prev.logs }));
         await loadTasks();

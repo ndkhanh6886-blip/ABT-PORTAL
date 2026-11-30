@@ -3921,11 +3921,12 @@ export function ProposalsApprovalView({
     e.preventDefault();
     if (!selectedProposal || (!commentInput.trim() && commentAttachments.length === 0)) return;
     const nowStr = nowVNDateTime();
+    const commentTextClean = commentInput.trim();
     const newCmt = {
       id: `cmt-${Date.now()}`,
       author: currentStaffName,
       dept: userDept,
-      text: commentInput.trim() || `Đã tải lên ${commentAttachments.length} tệp đính kèm`,
+      text: commentTextClean || `Đã tải lên ${commentAttachments.length} tệp đính kèm`,
       time: nowStr,
       attachments: commentAttachments.length > 0 ? commentAttachments : undefined
     };
@@ -3937,6 +3938,7 @@ export function ProposalsApprovalView({
     ];
     const updated: ProposalItem = {
       ...selectedProposal,
+      updatedAt: nowStr,
       attachments: mergedAtts,
       comments: [...(selectedProposal.comments || []), newCmt]
     };
@@ -3946,6 +3948,80 @@ export function ProposalsApprovalView({
     setCommentInput("");
     setCommentAttachments([]);
     showToast("Đã gửi thảo luận & tệp đính kèm vào tờ trình!", "success");
+
+    // Tập hợp toàn bộ nhân sự liên quan của tờ trình để gửi thông báo (Chuông + Tin nhắn Chat nội bộ)
+    const handoverRaw = String(
+      selectedProposal.formValues?.handoverStaff || selectedProposal.formValues?.handover_person || ""
+    ).trim();
+    const companionList = String(selectedProposal.formValues?.companions || "")
+      .split(/[,;\n]+/)
+      .map((s) => cleanStaffDisplayName(s))
+      .filter(Boolean);
+    const resolvedStepNames = (selectedProposal.steps || []).flatMap((st) => {
+      if (!st) return [];
+      const names: string[] = [];
+      if (st.approverName) {
+        if (isGenericRoleApproverLabel(st.approverName)) {
+          const resolvedHead = getDefaultDeptHead(st.dept || selectedProposal.requesterDept);
+          if (resolvedHead && !isGenericRoleApproverLabel(resolvedHead)) names.push(resolvedHead);
+        } else {
+          names.push(st.approverName);
+        }
+      }
+      if (st.decidedBy) names.push(st.decidedBy);
+      return names;
+    });
+    const rawCandidateNames = [
+      selectedProposal.requesterName,
+      selectedProposal.executorName || "",
+      ...resolvedStepNames,
+      ...(selectedProposal.followers || []),
+      ...(selectedProposal.comments || []).map((c) => c.author),
+      ...(handoverRaw ? [handoverRaw] : []),
+      ...companionList
+    ];
+    const uniqueRecipients: string[] = [];
+    for (const rawName of rawCandidateNames) {
+      const cleaned = cleanStaffDisplayName(rawName);
+      if (!cleaned || isGenericRoleApproverLabel(cleaned) || isSamePerson(cleaned, currentStaffName)) continue;
+      if (!uniqueRecipients.some((existing) => isSamePerson(existing, cleaned))) {
+        uniqueRecipients.push(cleaned);
+      }
+    }
+
+    const previewText = newCmt.text.slice(0, 140) + (newCmt.text.length > 140 ? "..." : "");
+    if (uniqueRecipients.length > 0) {
+      notifyActivity({
+        title: `💬 Tin nhắn mới trong đề xuất [${selectedProposal.proposalCode}]`,
+        message: `${currentStaffName} vừa nhắn trong đề xuất "${selectedProposal.title}" (${selectedProposal.proposalCode}): "${previewText}" — Bấm để vào xem và trả lời.`,
+        type: "info",
+        category: "task",
+        sender: { name: currentStaffName },
+        targetEmployeeNames: uniqueRecipients,
+        targetDept: selectedProposal.requesterDept || "all",
+        link: { tab: "workspace", subTab: "proposals", itemId: selectedProposal.proposalCode }
+      });
+
+      fetch("/api/chat?action=broadcast_meeting", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: `Thảo luận đề xuất ${selectedProposal.proposalCode}`,
+          content: `💬 [TIN NHẮN MỚI TRONG ĐỀ XUẤT ${selectedProposal.proposalCode}]\n📄 Tờ trình: ${selectedProposal.title}\n👤 ${currentStaffName} (${userDept || "ABT"}): "${newCmt.text}"\n👉 Bấm vào thẻ đề xuất bên dưới để mở xem chi tiết và trả lời.`,
+          attendees: uniqueRecipients,
+          department: selectedProposal.requesterDept || userDept || "Điều hành",
+          sender_role_label: "Thảo luận Đề xuất",
+          related_work: {
+            type: "PROPOSAL",
+            code: selectedProposal.proposalCode,
+            title: selectedProposal.title,
+            subTab: "proposals"
+          },
+          send_direct: true,
+          create_group: false
+        })
+      }).catch(() => {});
+    }
   };
 
   // Thêm / Bỏ Người theo dõi (Followers — Chỉ theo dõi tiến độ & nhận thông báo, không có chức năng phê duyệt)
