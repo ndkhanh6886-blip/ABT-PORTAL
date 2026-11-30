@@ -298,30 +298,41 @@ export async function createInternalOrderManual(tx: Tx, actor: AuthzActor, input
 
   // Nếu tạo Đơn nội bộ cho Phòng Tổng hợp Oligo, tự động khởi tạo và liên kết Đơn Oligo tương ứng
   if (d.target_module === "OLIGO") {
-    const dispatchActor: AuthzActor = actor;
+    const dispatchActor: AuthzActor = { ...actor, isSystem: true };
     const firstLine = (
       await tx.query("SELECT * FROM intake.internal_order_line WHERE order_id = $1 ORDER BY line_no LIMIT 1", [order.id])
     ).rows[0];
     const dueDate = reqDate >= vnToday() ? reqDate : addDays(vnToday(), 7);
-    const oligoOrder = await createOligoOrder(tx, dispatchActor, {
-      org_unit_id: unit.id,
-      internal_order_id: order.id,
-      customer_label: d.customer_name?.trim() || unit.name,
-      due_date: dueDate,
-      notes: d.notes || `Đơn Tổng hợp Oligo nội bộ (${unit.name})`,
-    });
+    const oligoOrder = await createOligoOrder(
+      tx,
+      dispatchActor,
+      {
+        org_unit_id: unit.id,
+        internal_order_id: order.id,
+        customer_label: d.customer_name?.trim() || unit.name,
+        due_date: dueDate,
+        notes: d.notes || `Đơn Tổng hợp Oligo nội bộ (${unit.name})`,
+      },
+      { trustedSystem: true }
+    );
     const prefix = firstLine?.kd_item_code || "OLI-SET";
     const userSeqs = d.oligo_sequences_text?.trim();
     if (userSeqs) {
-      await addSequences(tx, dispatchActor, oligoOrder.id, {
-        text: userSeqs,
-        defaults: {
-          scale_code: "200NMOL",
-          purification: "OPC",
-          format: "LYOPHILIZED",
-          target_pathogen: firstLine?.kd_item_name || prefix,
+      await addSequences(
+        tx,
+        dispatchActor,
+        oligoOrder.id,
+        {
+          text: userSeqs,
+          defaults: {
+            scale_code: "200NMOL",
+            purification: "OPC",
+            format: "LYOPHILIZED",
+            target_pathogen: firstLine?.kd_item_name || prefix,
+          },
         },
-      });
+        { trustedSystem: true }
+      );
     }
   }
 
@@ -715,7 +726,7 @@ const addOligoSequencesSchema = z.object({
   order_id: z.string().uuid(),
   sequences_text: z.string().trim().min(3, "Vui lòng nhập ít nhất 1 trình tự Primer/Probe (5'→3')"),
   scale_code: z.enum(["25NMOL", "50NMOL", "100NMOL", "200NMOL", "250NMOL", "500NMOL", "1000NMOL"]).default("200NMOL"),
-  purification: z.enum(["DESALT", "OPC", "HPLC", "PAGE"]).default("OPC"),
+  purification: z.enum(["DESALT", "OPC", "HPLC", "PAGE", "PCR_GEL", "PLASMID_DESALT"]).default("OPC"),
   format: z.enum(["LYOPHILIZED", "LIQUID_100UM", "LIQUID_10UM"]).default("LYOPHILIZED"),
 });
 

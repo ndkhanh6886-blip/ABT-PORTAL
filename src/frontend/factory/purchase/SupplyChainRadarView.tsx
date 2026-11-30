@@ -62,6 +62,8 @@ interface SupplyChainOverview {
     linked_po_status?: string | null;
     linked_mo_code?: string | null;
     linked_mo_status?: string | null;
+    linked_oligo_code?: string | null;
+    linked_oligo_status?: string | null;
   }[];
   mrp_shortage_radar: {
     item_id: string;
@@ -175,6 +177,31 @@ export function SupplyChainRadarView({
     },
   });
 
+  const dispatchToOligoMut = useMutation({
+    mutationFn: (pr_line_id: string) =>
+      api<{
+        internal_order_code: string;
+        oligo_order_code: string;
+        seq_name: string;
+        sequence: string;
+        scale_code: string;
+        purification: string;
+        qty: number;
+        item_code: string;
+        to_warehouse: string;
+      }>("/api/factory/purchase/ops", {
+        method: "POST",
+        idempotent: true,
+        json: { op: "dispatch_pr_line_to_oligo", pr_line_id },
+      }),
+    onSuccess: (res) => {
+      setToast(
+        `🧬 Đã phân luồng SX nội bộ sang Phòng Tổng hợp Oligo: Đơn Oligo ${res.oligo_order_code} (Đơn NB ${res.internal_order_code}) — Trình tự ${res.seq_name} (${res.scale_code} · ${res.purification})!`
+      );
+      refreshAll();
+    },
+  });
+
   const approveTransferMut = useMutation({
     mutationFn: (document_id: string) =>
       api<{ code: string }>("/api/factory/inv/ops", {
@@ -253,6 +280,7 @@ export function SupplyChainRadarView({
           overview.error ??
           fulfillFromHubMut.error ??
           dispatchToProductionMut.error ??
+          dispatchToOligoMut.error ??
           fastTrackApproveMut.error ??
           directPoMut.error
         }
@@ -398,12 +426,21 @@ export function SupplyChainRadarView({
                 otherBranchAvail > 0 &&
                 Boolean(l.other_branch_warehouse_id) &&
                 Boolean(l.other_branch_warehouse_code);
+              const isOligoSequenceLine =
+                l.item_type === "OLIGO_SERVICE" ||
+                /\[OLIGO_SEQ:/i.test(String(l.line_notes || "")) ||
+                /^\[OLIGO\]/i.test(String(l.item_name || ""));
+              const oligoSeqMatch = String(l.line_notes || "").match(/\[OLIGO_SEQ:\s*([^\]]+)\]/i);
+              const isWaitingForOligo =
+                !isLineFulfilled &&
+                (Boolean(l.linked_oligo_code) || /đang chờ p\.oligo tổng hợp/i.test(String(l.line_notes || "")));
               const canProduceInHouse =
-                Boolean(l.has_kit_bom) ||
-                Boolean(l.is_manufacturable) ||
-                l.item_type === "SEMI_FINISHED" ||
-                l.item_type === "FINISHED_KIT" ||
-                /^(BTP|ST|DD|MM|MIX|IC|BUF)/i.test(l.item_code);
+                !isOligoSequenceLine &&
+                (Boolean(l.has_kit_bom) ||
+                  Boolean(l.is_manufacturable) ||
+                  l.item_type === "SEMI_FINISHED" ||
+                  l.item_type === "FINISHED_KIT" ||
+                  /^(BTP|ST|DD|MM|MIX|IC|BUF)/i.test(l.item_code));
               const isWaitingForProduction =
                 !isLineFulfilled &&
                 (Boolean(l.linked_mo_code) || /đang chờ p\.sx pha chế/i.test(String(l.line_notes || "")));
@@ -432,9 +469,14 @@ export function SupplyChainRadarView({
                   <td className="py-2 pr-3">
                     <div className="font-mono font-semibold">{l.item_code}</div>
                     <div className="text-[11px] text-slate-500">{l.item_name}</div>
+                    {oligoSeqMatch && (
+                      <div className="mt-1 px-2 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-[10px] font-mono text-purple-900 dark:text-purple-200 max-w-md break-all">
+                        🧬 {oligoSeqMatch[1]}
+                      </div>
+                    )}
                     {l.line_notes && (
                       <div className="text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 mt-0.5">
-                        {l.line_notes}
+                        {String(l.line_notes).replace(/\[OLIGO_SEQ:\s*[^\]]+\]\s*/i, "")}
                       </div>
                     )}
                   </td>
@@ -480,6 +522,11 @@ export function SupplyChainRadarView({
                       <StatusBadge status="RELEASED" label={`🛒 Đang đặt mua PO (${l.linked_po_code})`} />
                     ) : isLineFulfilled ? (
                       <StatusBadge status="RELEASED" label="✅ Đã cấp hoàn tất" />
+                    ) : isWaitingForOligo ? (
+                      <StatusBadge
+                        status="QUARANTINE"
+                        label={`🧬 Đang chờ P.Oligo tổng hợp (${l.linked_oligo_code || "P.Oligo"})`}
+                      />
                     ) : isWaitingForProduction ? (
                       <StatusBadge
                         status="QUARANTINE"
@@ -521,6 +568,14 @@ export function SupplyChainRadarView({
                             🧪 Cấp từ Kho SX ({l.other_branch_warehouse_code}: {fmtQty(Math.min(l.qty_open, otherBranchAvail))})
                           </Button>
                         )}
+                        {isOligoSequenceLine && !isWaitingForOligo && (
+                          <Button
+                            onClick={() => dispatchToOligoMut.mutate(l.pr_line_id)}
+                            disabled={dispatchToOligoMut.isPending}
+                          >
+                            🧬 SX Nội bộ: Chuyển P.Oligo tổng hợp
+                          </Button>
+                        )}
                         {canProduceInHouse && !canFulfillFromHub && !canFulfillFromBranch && !isWaitingForProduction && (
                           <Button
                             onClick={() => dispatchToProductionMut.mutate(l.pr_line_id)}
@@ -538,9 +593,9 @@ export function SupplyChainRadarView({
                             ✅ Duyệt Nhanh PR
                           </Button>
                         )}
-                        {l.pr_status === "APPROVED" && !isWaitingForProduction && (
+                        {l.pr_status === "APPROVED" && !isWaitingForProduction && !isWaitingForOligo && (
                           <Button variant="ghost" onClick={onGoInbox}>
-                            🛒 Tạo PO mua hàng →
+                            {isOligoSequenceLine ? "🛒 Mua ngoài: Đặt PO NCC →" : "🛒 Tạo PO mua hàng →"}
                           </Button>
                         )}
                       </div>

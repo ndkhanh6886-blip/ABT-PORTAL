@@ -7,6 +7,7 @@ import { parseInput } from "../core/records";
 import { runTransition } from "../core/stateMachine";
 import { canActorApproveCentralWarehouseTransfer, dispatchInterWarehouseFefo, ensureWarehouseOpsSchema } from "../inv/warehouseOps";
 import { createInternalOrderManual, dispatchInternalOrderLineToProduction } from "../intake/orderDispatchOps";
+import { addSequences } from "../oligo/orders";
 import { createRequest, prMachine } from "./requests";
 import { createOrder, poMachine, syncRequestStatus } from "./orders";
 import "./permissions";
@@ -81,7 +82,9 @@ export async function getSupplyChainOverview(tx: Tx, actor: AuthzActor) {
               po_info.po_code AS linked_po_code,
               po_info.po_status AS linked_po_status,
               mo_info.mo_code AS linked_mo_code,
-              mo_info.mo_status AS linked_mo_status
+              mo_info.mo_status AS linked_mo_status,
+              oligo_info.oligo_order_code AS linked_oligo_code,
+              oligo_info.oligo_order_status AS linked_oligo_status
          FROM purchase.purchase_request_line l
          JOIN purchase.purchase_request pr ON pr.id = l.pr_id
          JOIN core.org_unit o ON o.id = pr.org_unit_id
@@ -123,6 +126,15 @@ export async function getSupplyChainOverview(tx: Tx, actor: AuthzActor) {
             ORDER BY kpo.created_at DESC NULLS LAST, io.created_at DESC
             LIMIT 1
          ) mo_info ON true
+         LEFT JOIN LATERAL (
+           SELECT oo.code AS oligo_order_code, oo.status AS oligo_order_status
+             FROM intake.internal_order io
+             JOIN intake.internal_order_line iol ON iol.order_id = io.id AND iol.item_id = l.item_id
+             JOIN oligo.oligo_order oo ON oo.internal_order_id = io.id AND oo.status <> 'CANCELLED'
+            WHERE io.kd_so_code = pr.code AND io.status <> 'CANCELLED'
+            ORDER BY oo.created_at DESC
+            LIMIT 1
+         ) oligo_info ON true
         WHERE pr.status IN ('DRAFT', 'SUBMITTED', 'PENDING_BOD', 'APPROVED', 'ORDERED')
           AND EXISTS (
             SELECT 1 FROM purchase.purchase_request_line l_open
@@ -494,6 +506,219 @@ export async function dispatchPrLineToProduction(tx: Tx, actor: AuthzActor, inpu
     internal_order_code: internalOrder.code,
     production_order_code: productionOrderCode,
     warning: dispatchWarning,
+    qty: qtyToProduce,
+    item_code: line.item_code,
+    to_warehouse: line.target_warehouse_code,
+  };
+}
+
+const dispatchPrLineToOligoSchema = z.object({
+  pr_line_id: z.string().uuid(),
+});
+
+function parseOligoSpecFromPrLine(itemCode: string, itemName: string, notes: string | null): {
+  seqName: string;
+  sequence: string;
+  scale_code: string;
+  purification: string;
+  format: string;
+  role: string;
+} {
+  const rawNotes = String(notes || "");
+  const tagMatch = rawNotes.match(/\[OLIGO_SEQ:\s*([^\]]+)\]/i);
+  const kv: Record<string, string> = {};
+  if (tagMatch) {
+    for (const part of tagMatch[1].split("|")) {
+      const eqIdx = part.indexOf("=");
+      if (eqIdx > 0) {
+        const k = part.slice(0, eqIdx).trim().toLowerCase();
+        const v = part.slice(eqIdx + 1).trim();
+        kv[k] = v;
+      }
+    }
+  }
+
+  const cleanItemName = String(itemName || itemCode || "Oligo-1")
+    .replace(/^\[OLIGO\]\s*/i, "")
+    .replace(/\s*\([^)]*\)\s*$/, "")
+    .trim();
+
+  const seqName = kv.name || cleanItemName || itemCode || "Oligo-1";
+  let sequence = (kv.seq || kv.sequence || "").trim();
+  if (!sequence) {
+    const seqInNotes = rawNotes.match(/(?:5['’]?\s*(?:->|→)\s*3['’]?|Trình tự|Seq)\s*[:=]\s*([A-Za-z0-9[\]/+_-]{6,})/i);
+    if (seqInNotes) {
+      sequence = seqInNotes[1].trim();
+    } else {
+      const bareSeq = rawNotes.match(/\b([ACGTUacgtu]{10,}|\[[A-Za-z0-9]+\][ACGTURYKMSWBDHVNacgturykmswbdhvn]{8,}\[[A-Za-z0-9]+\])/);
+      if (bareSeq) sequence = bareSeq[1].trim();
+    }
+  }
+  if (!sequence) {
+    throw invalid(
+      `Dòng vật tư "${itemCode} — ${itemName}" chưa có chuỗi trình tự 5'→3' hợp lệ để chuyển Phòng Tổng hợp Oligo.`
+    );
+  }
+
+  const validScales = ["25NMOL", "50NMOL", "100NMOL", "200NMOL", "250NMOL", "500NMOL", "1000NMOL"];
+  const rawScale = String(kv.scale || "200NMOL").toUpperCase().replace(/\s+/g, "");
+  const scale_code = validScales.includes(rawScale) ? rawScale : "200NMOL";
+
+  const validPurifs = ["DESALT", "OPC", "HPLC", "PAGE", "PCR_GEL", "PLASMID_DESALT"];
+  const rawPurif = String(kv.purif || kv.purification || "OPC").toUpperCase().trim();
+  const purification = validPurifs.includes(rawPurif) ? rawPurif : "OPC";
+
+  const rawFormat = String(kv.format || "LYOPHILIZED").toUpperCase().trim();
+  const format = rawFormat.startsWith("LIQUID") || rawFormat.includes("DUNG") ? "LIQUID" : "LYOPHILIZED";
+
+  const rawRole = String(kv.role || "PRIMER").toUpperCase().trim();
+  const role = ["PRIMER", "PROBE", "TEMPLATE", "AMPLICON_LINEAR", "AMPLICON_PLASMID", "POSITIVE_CONTROL"].includes(rawRole)
+    ? rawRole
+    : "PRIMER";
+
+  return { seqName, sequence, scale_code, purification, format, role };
+}
+
+/**
+ * Khi dòng đề nghị cấp/mua (PR) là trình tự Primer / Probe / Amplicon (Oligo):
+ * Bộ phận Cung ứng bấm 1-Click phân luồng sản xuất nội bộ sang Phòng Tổng hợp Oligo (`P-OLIGO`)
+ * để tự động tạo (hoặc gộp vào) Đơn Nội Bộ (`IO-...`) và Đơn Tổng hợp Oligo (`OO-...`).
+ */
+export async function dispatchPrLineToOligo(tx: Tx, actor: AuthzActor, input: unknown) {
+  await authorizeAnywhereOneOf(tx, actor, [
+    "purchase.po.manage",
+    "purchase.pr.approve",
+    "intake.order.view",
+    "oligo.order.manage",
+  ]);
+  const d = parseInput(dispatchPrLineToOligoSchema, input);
+
+  const line = (
+    await tx.query(
+      `SELECT l.id, l.pr_id, l.item_id, l.uom, l.notes, (l.qty - l.qty_ordered)::float AS qty_open,
+              pr.code AS pr_code, pr.reason, pr.needed_by::text AS needed_by,
+              o.name AS requester_org_name, w.code AS target_warehouse_code,
+              i.code AS item_code, i.name AS item_name, i.base_uom, i.kd_item_code
+         FROM purchase.purchase_request_line l
+         JOIN purchase.purchase_request pr ON pr.id = l.pr_id
+         JOIN core.org_unit o ON o.id = pr.org_unit_id
+         JOIN master.warehouse w ON w.id = pr.target_warehouse_id
+         JOIN master.item i ON i.id = l.item_id
+        WHERE l.id = $1 FOR UPDATE OF l`,
+      [d.pr_line_id]
+    )
+  ).rows[0];
+  if (!line) throw notFound("Dòng đề nghị cấp/mua Oligo");
+
+  const spec = parseOligoSpecFromPrLine(line.item_code, line.item_name, line.notes);
+  const seqLineText = `${spec.seqName}; ${spec.sequence}; ${spec.scale_code}; ${spec.purification}; ${spec.format}; ${spec.role}`;
+  const qtyToProduce = Math.max(1, Number(line.qty_open) || 1);
+
+  // Kiểm tra xem PR này đã có Đơn Nội Bộ + Đơn Oligo đang mở tại P-OLIGO chưa để gộp chung vào 1 đơn OO-...
+  const existingOligoOrder = (
+    await tx.query(
+      `SELECT io.id AS internal_order_id, io.code AS internal_order_code,
+              oo.id AS oligo_order_id, oo.code AS oligo_order_code
+         FROM intake.internal_order io
+         JOIN core.org_unit u ON u.id = io.org_unit_id AND u.module_key = 'OLIGO'
+         JOIN oligo.oligo_order oo ON oo.internal_order_id = io.id AND oo.status NOT IN ('CANCELLED', 'COMPLETED', 'DELIVERED')
+        WHERE io.kd_so_code = $1 AND io.status <> 'CANCELLED'
+        ORDER BY oo.created_at DESC
+        LIMIT 1`,
+      [line.pr_code]
+    )
+  ).rows[0];
+
+  let internalOrderCode = "";
+  let oligoOrderCode = "";
+
+  if (existingOligoOrder) {
+    internalOrderCode = existingOligoOrder.internal_order_code;
+    oligoOrderCode = existingOligoOrder.oligo_order_code;
+
+    const maxLineNo = Number(
+      (
+        await tx.query("SELECT COALESCE(max(line_no), 0)::int AS m FROM intake.internal_order_line WHERE order_id = $1", [
+          existingOligoOrder.internal_order_id,
+        ])
+      ).rows[0]?.m ?? 0
+    );
+    const kdCode = line.kd_item_code || line.item_code;
+    await tx.query(
+      `INSERT INTO intake.internal_order_line
+         (order_id, line_no, kd_line_index, kd_item_code, kd_item_name, kd_unit, item_id, qty, transfer_price)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0)`,
+      [
+        existingOligoOrder.internal_order_id,
+        maxLineNo + 1,
+        maxLineNo,
+        kdCode,
+        line.item_name,
+        line.base_uom || line.uom || "Ống",
+        line.item_id,
+        qtyToProduce,
+      ]
+    );
+
+    await addSequences(
+      tx,
+      { ...actor, isSystem: true },
+      existingOligoOrder.oligo_order_id,
+      {
+        text: seqLineText,
+        defaults: {
+          scale_code: spec.scale_code,
+          purification: spec.purification as any,
+          format: spec.format as any,
+          oligo_role: spec.role as any,
+          target_pathogen: line.pr_code,
+        },
+      },
+      { trustedSystem: true }
+    );
+  } else {
+    const internalOrder = await createInternalOrderManual(tx, actor, {
+      target_module: "OLIGO",
+      kd_po_code: `PO-${line.pr_code}-OLIGO`,
+      kd_so_code: line.pr_code,
+      ship_mode: "TO_KD",
+      customer_name: `${line.requester_org_name} (${line.target_warehouse_code})`,
+      requested_date: line.needed_by || undefined,
+      notes: `[Tổng hợp Oligo nội bộ cấp cho ${line.requester_org_name} theo ${line.pr_code}] ${line.reason || ""}`.trim(),
+      auto_accept: true,
+      lines: [
+        {
+          item_id: line.item_id,
+          qty: qtyToProduce,
+          transfer_price: 0,
+        },
+      ],
+      oligo_sequences_text: seqLineText,
+    });
+    internalOrderCode = internalOrder.code;
+    const oo = (
+      await tx.query("SELECT code FROM oligo.oligo_order WHERE internal_order_id = $1 ORDER BY created_at DESC LIMIT 1", [
+        internalOrder.id,
+      ])
+    ).rows[0];
+    oligoOrderCode = oo?.code || internalOrder.code;
+  }
+
+  const tagNote = `[🧬 Đang chờ P.Oligo tổng hợp (${oligoOrderCode} · Đơn NB ${internalOrderCode})]`;
+  const cleanedPrevNotes = String(line.notes || "")
+    .replace(/\[🧬 Đang chờ P\.Oligo[^\]]*\]/g, "")
+    .trim();
+  const mergedNotes = cleanedPrevNotes ? `${cleanedPrevNotes} ${tagNote}`.slice(0, 500) : tagNote;
+
+  await tx.query("UPDATE purchase.purchase_request_line SET notes = $2 WHERE id = $1", [line.id, mergedNotes]);
+
+  return {
+    internal_order_code: internalOrderCode,
+    oligo_order_code: oligoOrderCode,
+    seq_name: spec.seqName,
+    sequence: spec.sequence,
+    scale_code: spec.scale_code,
+    purification: spec.purification,
     qty: qtyToProduce,
     item_code: line.item_code,
     to_warehouse: line.target_warehouse_code,

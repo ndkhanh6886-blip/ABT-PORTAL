@@ -48,16 +48,22 @@ interface Option {
 type CatalogMasterItem = CatalogMasterItemOption;
 
 interface Line {
-  mode: "CATALOG" | "NEW";
+  mode: "CATALOG" | "NEW" | "OLIGO";
   item_id: string;
   label: string;
   new_item_code: string;
   new_item_name: string;
-  item_type: "RAW_MATERIAL" | "REAGENT" | "CONSUMABLE" | "COMPONENT";
+  item_type: "RAW_MATERIAL" | "REAGENT" | "CONSUMABLE" | "COMPONENT" | "OLIGO_SERVICE";
   qty: string;
   uom: string;
   est_price: string;
   notes: string;
+  oligo_name?: string;
+  oligo_sequence?: string;
+  oligo_role?: "PRIMER" | "PROBE" | "AMPLICON_LINEAR" | "AMPLICON_PLASMID";
+  oligo_scale?: "25NMOL" | "50NMOL" | "100NMOL" | "200NMOL" | "250NMOL" | "500NMOL" | "1000NMOL";
+  oligo_purification?: "DESALT" | "OPC" | "HPLC" | "PAGE" | "PCR_GEL" | "PLASMID_DESALT";
+  oligo_format?: "LYOPHILIZED" | "LIQUID_100UM" | "LIQUID_10UM";
 }
 
 const PR_UOM_GROUPS: Array<{ group: string; items: Array<{ code: string; label: string }> }> = [
@@ -127,18 +133,65 @@ const PR_UOM_GROUPS: Array<{ group: string; items: Array<{ code: string; label: 
 ];
 const ALL_PR_UOM_CODES = PR_UOM_GROUPS.flatMap((g) => g.items.map((i) => i.code));
 
-function emptyLine(mode: "CATALOG" | "NEW" = "CATALOG"): Line {
+function emptyLine(mode: "CATALOG" | "NEW" | "OLIGO" = "CATALOG", idx = 1): Line {
   return {
     mode,
     item_id: "",
     label: "",
     new_item_code: "",
     new_item_name: "",
-    item_type: "RAW_MATERIAL",
+    item_type: mode === "OLIGO" ? "OLIGO_SERVICE" : "RAW_MATERIAL",
     qty: "1",
-    uom: "Hộp",
+    uom: mode === "OLIGO" ? "Ống" : "Hộp",
     est_price: "",
     notes: "",
+    oligo_name: mode === "OLIGO" ? `PRIMER-${idx}` : "",
+    oligo_sequence: "",
+    oligo_role: "PRIMER",
+    oligo_scale: "200NMOL",
+    oligo_purification: "OPC",
+    oligo_format: "LYOPHILIZED",
+  };
+}
+
+function countOligoBases(seq?: string): number {
+  if (!seq) return 0;
+  return seq
+    .replace(/\[[^\]]*\]/g, "")
+    .replace(/\/[^/]*\//g, "")
+    .replace(/[^A-Za-z]/g, "").length;
+}
+
+function buildOligoLinePayload(l: Line) {
+  const seqName = (l.oligo_name || l.new_item_name || "Oligo-1").trim();
+  const seqStr = (l.oligo_sequence || "").trim().replace(/\s+/g, "");
+  const role = l.oligo_role || "PRIMER";
+  const scale = l.oligo_scale || "200NMOL";
+  const purif = l.oligo_purification || "OPC";
+  const format = l.oligo_format || "LYOPHILIZED";
+  const roleLabel =
+    role === "PROBE"
+      ? "Probe"
+      : role === "AMPLICON_PLASMID"
+      ? "Amplicon Plasmid"
+      : role === "AMPLICON_LINEAR"
+      ? "Amplicon Linear"
+      : "Primer";
+  const purifLabel =
+    purif === "PCR_GEL"
+      ? "Kit PCR/Gel"
+      : purif === "PLASMID_DESALT"
+      ? "Tách chiết Plasmid+Desalt"
+      : purif;
+  const itemName = `[OLIGO] ${seqName} (${roleLabel} · ${scale} · ${purifLabel})`;
+  const tag = `[OLIGO_SEQ: name=${seqName} | seq=${seqStr} | role=${role} | scale=${scale} | purif=${purif} | format=${format}]`;
+  const notes = l.notes.trim() ? `${tag} ${l.notes.trim()}` : tag;
+  return {
+    item_id: null,
+    new_item_code: l.new_item_code.trim() || null,
+    new_item_name: itemName.slice(0, 250),
+    item_type: "OLIGO_SERVICE" as const,
+    notes: notes.slice(0, 500),
   };
 }
 
@@ -190,7 +243,9 @@ function NewRequestForm({ onDone }: { onDone: () => void }) {
   const validLines = lines.filter((l) => {
     const q = Number(String(l.qty || "").replace(",", "."));
     if (!(q > 0)) return false;
-    return l.mode === "CATALOG" ? Boolean(l.item_id) : Boolean(l.new_item_name.trim() || l.new_item_code.trim());
+    if (l.mode === "CATALOG") return Boolean(l.item_id);
+    if (l.mode === "OLIGO") return Boolean((l.oligo_name || "").trim() && countOligoBases(l.oligo_sequence) >= 4);
+    return Boolean(l.new_item_name.trim() || l.new_item_code.trim());
   });
 
   const create = useMutation({
@@ -206,16 +261,27 @@ function NewRequestForm({ onDone }: { onDone: () => void }) {
           purpose_entity_type: head.purpose_entity_type,
           purpose_entity_id: head.purpose_entity_id,
           auto_submit: true,
-          lines: validLines.map((l) => ({
-            item_id: l.mode === "CATALOG" ? l.item_id : null,
-            new_item_code: l.mode === "NEW" ? l.new_item_code.trim() || null : null,
-            new_item_name: l.mode === "NEW" ? l.new_item_name.trim() || null : null,
-            item_type: l.mode === "NEW" ? l.item_type : null,
-            qty: Number(l.qty.replace(",", ".")),
-            uom: l.uom || "Hộp",
-            est_price: l.est_price ? Number(l.est_price) : null,
-            notes: l.notes.trim() || null,
-          })),
+          lines: validLines.map((l) => {
+            if (l.mode === "OLIGO") {
+              const oligoPayload = buildOligoLinePayload(l);
+              return {
+                ...oligoPayload,
+                qty: Number(l.qty.replace(",", ".")),
+                uom: l.uom || "Ống",
+                est_price: l.est_price ? Number(l.est_price) : null,
+              };
+            }
+            return {
+              item_id: l.mode === "CATALOG" ? l.item_id : null,
+              new_item_code: l.mode === "NEW" ? l.new_item_code.trim() || null : null,
+              new_item_name: l.mode === "NEW" ? l.new_item_name.trim() || null : null,
+              item_type: l.mode === "NEW" ? l.item_type : null,
+              qty: Number(l.qty.replace(",", ".")),
+              uom: l.uom || "Hộp",
+              est_price: l.est_price ? Number(l.est_price) : null,
+              notes: l.notes.trim() || null,
+            };
+          }),
         },
       }),
     onSuccess: () => {
@@ -310,22 +376,50 @@ function NewRequestForm({ onDone }: { onDone: () => void }) {
               </span>
             ) : null}
           </span>
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="secondary" onClick={() => setLines((prev) => [...prev, emptyLine("CATALOG")])}>+ Thêm từ DS có sẵn</Button>
-            <Button type="button" variant="secondary" onClick={() => setLines((prev) => [...prev, emptyLine("NEW")])}>✨ + Gõ mã/tên mới</Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="secondary" onClick={() => setLines((prev) => [...prev, emptyLine("CATALOG", prev.length + 1)])}>+ Thêm từ DS có sẵn</Button>
+            <Button type="button" variant="secondary" onClick={() => setLines((prev) => [...prev, emptyLine("NEW", prev.length + 1)])}>✨ + Gõ mã/tên mới</Button>
+            <button
+              type="button"
+              onClick={() => setLines((prev) => [...prev, emptyLine("OLIGO", prev.length + 1)])}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-2xs cursor-pointer transition-colors"
+            >
+              🧬 + Gõ trình tự Oligo (Primer / Probe / Amplicon)
+            </button>
           </div>
         </div>
         {lines.length > 0 && (
-          <Table head={["Nguồn", "Mã & Tên Vật tư / Hóa chất *", "Số lượng *", "ĐVT *", "Đơn giá ước tính (VND)", "Ghi chú", ""]}>
+          <Table head={["Nguồn", "Mã & Tên Vật tư / Trình tự Oligo (5'→3') *", "Số lượng *", "ĐVT *", "Đơn giá ước tính (VND)", "Ghi chú", ""]}>
             {lines.map((l, i) => (
-              <tr key={i}>
+              <tr key={i} className="align-top">
                 <td className="py-2 pr-2 w-36">
-                  <select className={inputClass} value={l.mode} onChange={(e) => setL(i, { mode: e.target.value as "CATALOG" | "NEW" })}>
+                  <select
+                    className={inputClass}
+                    value={l.mode}
+                    onChange={(e) => {
+                      const mode = e.target.value as "CATALOG" | "NEW" | "OLIGO";
+                      setL(i, {
+                        mode,
+                        ...(mode === "OLIGO"
+                          ? {
+                              uom: "Ống",
+                              item_type: "OLIGO_SERVICE",
+                              oligo_name: l.oligo_name || `PRIMER-${i + 1}`,
+                              oligo_role: l.oligo_role || "PRIMER",
+                              oligo_scale: l.oligo_scale || "200NMOL",
+                              oligo_purification: l.oligo_purification || "OPC",
+                              oligo_format: l.oligo_format || "LYOPHILIZED",
+                            }
+                          : {}),
+                      });
+                    }}
+                  >
                     <option value="CATALOG">📚 DS có sẵn</option>
                     <option value="NEW">✨ Mã/tên mới</option>
+                    <option value="OLIGO">🧬 Trình tự Oligo</option>
                   </select>
                 </td>
-                <td className="py-2 pr-2 min-w-[280px]">
+                <td className="py-2 pr-2 min-w-[300px]">
                   {l.mode === "CATALOG" ? (
                     <CatalogItemCombobox
                       value={l.item_id}
@@ -351,6 +445,112 @@ function NewRequestForm({ onDone }: { onDone: () => void }) {
                         });
                       }}
                     />
+                  ) : l.mode === "OLIGO" ? (
+                    <div className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/80 bg-purple-50/50 dark:bg-purple-950/25 flex flex-col gap-1.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
+                        <div className="sm:col-span-4">
+                          <label className="block text-[10px] font-bold text-purple-900 dark:text-purple-200 mb-0.5">
+                            Tên trình tự *
+                          </label>
+                          <input
+                            className={`${inputClass} font-semibold`}
+                            placeholder={`VD: PRIMER-F${i + 1}`}
+                            value={l.oligo_name ?? ""}
+                            onChange={(e) => setL(i, { oligo_name: e.target.value })}
+                            required={l.mode === "OLIGO"}
+                          />
+                        </div>
+                        <div className="sm:col-span-8">
+                          <label className="block text-[10px] font-bold text-purple-900 dark:text-purple-200 mb-0.5">
+                            Trình tự 5&apos; → 3&apos; ({countOligoBases(l.oligo_sequence)} nt) *
+                          </label>
+                          <input
+                            className={`${inputClass} font-mono`}
+                            placeholder="VD: GAGTGTGGATTCGCACTCCT hoặc [FAM]...[BHQ1]"
+                            value={l.oligo_sequence ?? ""}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              const isMod = /\[[^\]]+\]/.test(val) || /\/[^/]+\//.test(val);
+                              setL(i, {
+                                oligo_sequence: val,
+                                ...(isMod && (!l.oligo_role || l.oligo_role === "PRIMER")
+                                  ? { oligo_role: "PROBE", oligo_purification: "HPLC" }
+                                  : {}),
+                              });
+                            }}
+                            spellCheck={false}
+                            required={l.mode === "OLIGO"}
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-12 gap-1.5">
+                        <div className="sm:col-span-4">
+                          <select
+                            className={inputClass}
+                            value={l.oligo_role || "PRIMER"}
+                            onChange={(e) => {
+                              const role = e.target.value as NonNullable<Line["oligo_role"]>;
+                              const defaultPurif: NonNullable<Line["oligo_purification"]> =
+                                role === "PROBE"
+                                  ? "HPLC"
+                                  : role === "AMPLICON_LINEAR"
+                                  ? "PCR_GEL"
+                                  : role === "AMPLICON_PLASMID"
+                                  ? "PLASMID_DESALT"
+                                  : "OPC";
+                              setL(i, { oligo_role: role, oligo_purification: defaultPurif });
+                            }}
+                          >
+                            <option value="PRIMER">🧬 Primer (Mồi)</option>
+                            <option value="PROBE">🔬 Probe (Đầu dò)</option>
+                            <option value="AMPLICON_LINEAR">🧪 Amplicon Linear (Mạch thẳng)</option>
+                            <option value="AMPLICON_PLASMID">🧬 Amplicon Plasmid (Gắn vector)</option>
+                          </select>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <select
+                            className={inputClass}
+                            value={l.oligo_scale || "200NMOL"}
+                            onChange={(e) => setL(i, { oligo_scale: e.target.value as NonNullable<Line["oligo_scale"]> })}
+                          >
+                            <option value="25NMOL">25 nmol</option>
+                            <option value="50NMOL">50 nmol</option>
+                            <option value="100NMOL">100 nmol</option>
+                            <option value="200NMOL">200 nmol</option>
+                            <option value="250NMOL">250 nmol</option>
+                            <option value="500NMOL">500 nmol</option>
+                            <option value="1000NMOL">1000 nmol</option>
+                          </select>
+                        </div>
+                        <div className="sm:col-span-3">
+                          <select
+                            className={inputClass}
+                            value={l.oligo_purification || "OPC"}
+                            onChange={(e) =>
+                              setL(i, { oligo_purification: e.target.value as NonNullable<Line["oligo_purification"]> })
+                            }
+                          >
+                            <option value="DESALT">DESALT (Khử muối)</option>
+                            <option value="OPC">OPC (Cartridge)</option>
+                            <option value="HPLC">HPLC</option>
+                            <option value="PAGE">PAGE</option>
+                            <option value="PCR_GEL">Kit PCR / Gel (Amplicon Linear)</option>
+                            <option value="PLASMID_DESALT">Tách chiết Plasmid + Khử muối</option>
+                          </select>
+                        </div>
+                        <div className="sm:col-span-3">
+                          <select
+                            className={inputClass}
+                            value={l.oligo_format || "LYOPHILIZED"}
+                            onChange={(e) => setL(i, { oligo_format: e.target.value as NonNullable<Line["oligo_format"]> })}
+                          >
+                            <option value="LYOPHILIZED">Đông khô</option>
+                            <option value="LIQUID_100UM">Dung dịch 100 µM</option>
+                            <option value="LIQUID_10UM">Dung dịch 10 µM</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
                       <div className="sm:col-span-4">
@@ -443,10 +643,38 @@ interface PrDetail {
 function RequestDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const qc = useQueryClient();
   const pr = useQuery({ queryKey: ["factory", "pr", id], queryFn: () => api<PrDetail>(`/api/factory/purchase/requests/${id}`) });
+  const [dispatchNotice, setDispatchNotice] = useState<string | null>(null);
+  const dispatchToOligoMut = useMutation({
+    mutationFn: (pr_line_id: string) =>
+      api<{
+        internal_order_code: string;
+        oligo_order_code: string;
+        seq_name: string;
+        scale_code: string;
+        purification: string;
+      }>("/api/factory/purchase/ops", {
+        method: "POST",
+        idempotent: true,
+        json: { op: "dispatch_pr_line_to_oligo", pr_line_id },
+      }),
+    onSuccess: (res) => {
+      setDispatchNotice(
+        `🧬 Đã phân luồng SX nội bộ sang Phòng Tổng hợp Oligo: Đơn Oligo ${res.oligo_order_code} (Đơn NB ${res.internal_order_code}) — Trình tự ${res.seq_name} (${res.scale_code} · ${res.purification})!`
+      );
+      qc.invalidateQueries({ queryKey: ["factory", "pr", id] });
+      qc.invalidateQueries({ queryKey: ["factory", "prs"] });
+      qc.invalidateQueries({ queryKey: ["factory", "supply-chain-ops"] });
+    },
+  });
   const p = pr.data;
   return (
     <Card title={p ? `Đề nghị ${p.code}` : "Đề nghị mua"} actions={<Button variant="ghost" onClick={onClose}>Đóng</Button>}>
-      <ErrorNote error={pr.error} />
+      <ErrorNote error={pr.error ?? dispatchToOligoMut.error} />
+      {dispatchNotice && (
+        <div className="mb-2 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+          {dispatchNotice}
+        </div>
+      )}
       {p && (
         <div className="flex flex-col gap-3">
           <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -454,39 +682,61 @@ function RequestDetail({ id, onClose }: { id: string; onClose: () => void }) {
             {p.approver_name && <> · Duyệt: {p.approver_name}</>} · Cần trước: {fmtDate(p.needed_by)} · Ước tính: {fmtQty(p.est_total)} đ{p.requires_bod && " (vượt ngưỡng, cần BGĐ)"}
           </p>
           <p className="text-xs">Lý do: {p.reason}</p>
-          <Table head={["#", "Vật tư", "Số lượng yêu cầu", "Đã cấp / Đã đặt", "Tiến độ từng dòng (Số Lot · Ngày cấp · Lệnh P.SX · PO)", "Đơn giá ước tính"]}>
+          <Table head={["#", "Vật tư / Trình tự Oligo", "Số lượng yêu cầu", "Đã cấp / Đã đặt", "Tiến độ từng dòng & Phân luồng (P.Oligo · P.SX · PO Mua ngoài)", "Đơn giá ước tính"]}>
             {p.lines.map((l) => {
               const reqQty = Number(l.qty) || 0;
               const ordQty = Number(l.qty_ordered) || 0;
               const isFulfilled = ordQty >= reqQty && reqQty > 0;
+              const rawNotes = String(l.notes || "");
+              const oligoMatch = rawNotes.match(/\[OLIGO_SEQ:\s*([^\]]+)\]/i);
+              const isOligoLine = Boolean(oligoMatch) || /^\[OLIGO\]/i.test(String(l.item_name || ""));
+              const isWaitingForOligo = /đang chờ p\.oligo tổng hợp/i.test(rawNotes);
+              const displayNotes = rawNotes.replace(/\[OLIGO_SEQ:\s*[^\]]+\]\s*/i, "").trim();
               return (
                 <tr key={l.id} className={isFulfilled ? "bg-emerald-50/40 dark:bg-emerald-950/15" : ""}>
                   <td className="py-2 pr-3">{l.line_no}</td>
                   <td className="py-2 pr-3">
-                    <b>{l.item_code}</b> — {l.item_name}
+                    <div>
+                      <b>{l.item_code}</b> — {l.item_name}
+                    </div>
+                    {oligoMatch && (
+                      <div className="mt-1 px-2 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-[10px] font-mono text-purple-900 dark:text-purple-200 max-w-md break-all">
+                        🧬 {oligoMatch[1]}
+                      </div>
+                    )}
                   </td>
                   <td className="py-2 pr-3 whitespace-nowrap font-semibold">{fmtQty(l.qty)} {l.uom}</td>
                   <td className="py-2 pr-3 whitespace-nowrap font-bold">
                     {fmtQty(l.qty_ordered)} / {fmtQty(l.qty)} {l.uom}
                   </td>
                   <td className="py-2 pr-3 text-xs">
-                    {l.linked_po_code ? (
-                      <span className="font-bold text-sky-700 dark:text-sky-400">
-                        🛒 Đang đặt mua PO: {l.linked_po_code} ({l.linked_po_status})
-                      </span>
-                    ) : l.linked_mo_code && !isFulfilled ? (
-                      <span className="font-bold text-amber-700 dark:text-amber-300">
-                        ⏳ Đang chờ P.SX pha chế ({l.linked_mo_code} · {l.linked_mo_status || "IN_PROGRESS"})
-                      </span>
-                    ) : isFulfilled ? (
-                      <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                        {l.notes || "✅ Đã cấp hoàn tất"}
-                      </span>
-                    ) : l.notes ? (
-                      <span className="font-semibold text-indigo-700 dark:text-indigo-300">{l.notes}</span>
-                    ) : (
-                      <span className="text-slate-400">⏳ Chờ Kho / Cung ứng điều phối</span>
-                    )}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {l.linked_po_code ? (
+                        <span className="font-bold text-sky-700 dark:text-sky-400">
+                          🛒 Đang đặt mua PO: {l.linked_po_code} ({l.linked_po_status})
+                        </span>
+                      ) : l.linked_mo_code && !isFulfilled ? (
+                        <span className="font-bold text-amber-700 dark:text-amber-300">
+                          ⏳ Đang chờ P.SX pha chế ({l.linked_mo_code} · {l.linked_mo_status || "IN_PROGRESS"})
+                        </span>
+                      ) : isFulfilled ? (
+                        <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                          {displayNotes || "✅ Đã cấp hoàn tất"}
+                        </span>
+                      ) : displayNotes ? (
+                        <span className="font-semibold text-indigo-700 dark:text-indigo-300">{displayNotes}</span>
+                      ) : (
+                        <span className="text-slate-400">⏳ Chờ Kho / Cung ứng điều phối</span>
+                      )}
+                      {isOligoLine && !isFulfilled && !l.linked_po_code && !isWaitingForOligo && (
+                        <Button
+                          onClick={() => dispatchToOligoMut.mutate(l.id)}
+                          disabled={dispatchToOligoMut.isPending}
+                        >
+                          🧬 SX Nội bộ: Chuyển P.Oligo tổng hợp
+                        </Button>
+                      )}
+                    </div>
                   </td>
                   <td className="py-2 pr-3">{l.est_price ? `${fmtQty(l.est_price)} đ` : "—"}</td>
                 </tr>

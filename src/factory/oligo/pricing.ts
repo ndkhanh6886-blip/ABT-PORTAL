@@ -905,6 +905,15 @@ export async function ensureOligoPricingSchema(tx: Tx): Promise<void> {
       [JSON.stringify(DEFAULT_PRICE_CONFIG)]
     );
 
+    await tx.query(`
+      ALTER TABLE oligo.oligo_sequence DROP CONSTRAINT IF EXISTS oligo_sequence_purification_check;
+      ALTER TABLE oligo.oligo_sequence ADD CONSTRAINT oligo_sequence_purification_check
+        CHECK (purification IN ('DESALT', 'OPC', 'HPLC', 'PAGE', 'PCR_GEL', 'PLASMID_DESALT'));
+      ALTER TABLE oligo.post_process DROP CONSTRAINT IF EXISTS post_process_purification_check;
+      ALTER TABLE oligo.post_process ADD CONSTRAINT post_process_purification_check
+        CHECK (purification IN ('DESALT', 'OPC', 'HPLC', 'PAGE', 'PCR_GEL', 'PLASMID_DESALT'));
+    `);
+
     // Tự động tính giá cho các trình tự hiện có chưa có giá
     const unpricedSeqs = (
       await tx.query(

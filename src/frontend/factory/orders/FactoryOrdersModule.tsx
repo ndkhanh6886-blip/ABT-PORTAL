@@ -281,9 +281,9 @@ function NewInternalOrderForm({ onDone }: { onDone: (createdId: string) => void 
       name: string;
       sequence: string;
       scale_code: "25NMOL" | "50NMOL" | "100NMOL" | "200NMOL" | "250NMOL" | "500NMOL" | "1000NMOL";
-      purification: "DESALT" | "OPC" | "HPLC" | "PAGE";
+      purification: "DESALT" | "OPC" | "HPLC" | "PAGE" | "PCR_GEL" | "PLASMID_DESALT";
       format: "LYOPHILIZED" | "LIQUID_100UM" | "LIQUID_10UM";
-      role?: "PRIMER" | "PROBE" | "TEMPLATE";
+      role?: "PRIMER" | "PROBE" | "TEMPLATE" | "AMPLICON_LINEAR" | "AMPLICON_PLASMID";
     }[]
   >([
     {
@@ -742,7 +742,7 @@ function NewInternalOrderForm({ onDone }: { onDone: (createdId: string) => void 
                             scale_code: (["25NMOL", "50NMOL", "100NMOL", "200NMOL", "250NMOL", "500NMOL", "1000NMOL"].includes(r.scale_code)
                               ? r.scale_code
                               : "200NMOL") as any,
-                            purification: (["DESALT", "OPC", "HPLC", "PAGE"].includes(r.purification)
+                            purification: (["DESALT", "OPC", "HPLC", "PAGE", "PCR_GEL", "PLASMID_DESALT"].includes(r.purification)
                               ? r.purification
                               : "OPC") as any,
                             format: (r.format === "LIQUID" ? "LIQUID_100UM" : "LYOPHILIZED") as any,
@@ -829,9 +829,9 @@ function NewInternalOrderForm({ onDone }: { onDone: (createdId: string) => void 
                         <Field label="Phân loại">
                           <select
                             className={inputClass}
-                            value={rowRole}
+                            value={rowRole === "TEMPLATE" ? "AMPLICON_LINEAR" : rowRole}
                             onChange={(e) => {
-                              const v = e.target.value as "PRIMER" | "PROBE" | "TEMPLATE";
+                              const v = e.target.value as "PRIMER" | "PROBE" | "TEMPLATE" | "AMPLICON_LINEAR" | "AMPLICON_PLASMID";
                               setOligoRows((prev) =>
                                 prev.map((r, i) =>
                                   i === idx
@@ -839,11 +839,13 @@ function NewInternalOrderForm({ onDone }: { onDone: (createdId: string) => void 
                                         ...r,
                                         role: v,
                                         purification:
-                                          v === "TEMPLATE" && r.purification === "OPC"
-                                            ? "PAGE"
-                                            : v === "PROBE" && r.purification === "OPC"
+                                          v === "AMPLICON_LINEAR" || v === "TEMPLATE"
+                                            ? "PCR_GEL"
+                                            : v === "AMPLICON_PLASMID"
+                                            ? "PLASMID_DESALT"
+                                            : v === "PROBE"
                                             ? "HPLC"
-                                            : r.purification,
+                                            : "OPC",
                                       }
                                     : r
                                 )
@@ -852,7 +854,8 @@ function NewInternalOrderForm({ onDone }: { onDone: (createdId: string) => void 
                           >
                             <option value="PRIMER">🧬 Primer (Mồi)</option>
                             <option value="PROBE">🔬 Probe (Đầu dò)</option>
-                            <option value="TEMPLATE">🧪 Amplicon / PC</option>
+                            <option value="AMPLICON_LINEAR">🧪 Amplicon Linear (Kit PCR/Gel)</option>
+                            <option value="AMPLICON_PLASMID">🧬 Amplicon Plasmid (Tách chiết + Khử muối)</option>
                           </select>
                         </Field>
                       </div>
@@ -891,6 +894,8 @@ function NewInternalOrderForm({ onDone }: { onDone: (createdId: string) => void 
                               <option value="OPC">OPC</option>
                               <option value="HPLC">HPLC</option>
                               <option value="PAGE">PAGE</option>
+                              <option value="PCR_GEL">Kit PCR / Gel</option>
+                              <option value="PLASMID_DESALT">Tách chiết Plasmid + Khử muối</option>
                             </select>
                             <select
                               className={inputClass}
@@ -968,18 +973,37 @@ function NewInternalOrderForm({ onDone }: { onDone: (createdId: string) => void 
                       setOligoRows((prev) => [
                         ...prev,
                         {
-                          name: `AMPLICON-PC-${prev.length + 1}`,
+                          name: `AMPLICON-LINEAR-${prev.length + 1}`,
                           sequence: "",
                           scale_code: "200NMOL",
-                          purification: "PAGE",
+                          purification: "PCR_GEL",
                           format: "LYOPHILIZED",
-                          role: "TEMPLATE",
+                          role: "AMPLICON_LINEAR",
                         },
                       ])
                     }
                     className="px-3 py-1.5 rounded-lg border border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 text-xs font-bold hover:bg-amber-100 cursor-pointer"
                   >
-                    + Thêm trình tự Amplicon / Chứng dương (PAGE)
+                    + Thêm Amplicon Linear (Kit PCR/Gel)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOligoRows((prev) => [
+                        ...prev,
+                        {
+                          name: `AMPLICON-PLASMID-${prev.length + 1}`,
+                          sequence: "",
+                          scale_code: "200NMOL",
+                          purification: "PLASMID_DESALT",
+                          format: "LYOPHILIZED",
+                          role: "AMPLICON_PLASMID",
+                        },
+                      ])
+                    }
+                    className="px-3 py-1.5 rounded-lg border border-teal-400 dark:border-teal-700 bg-teal-50 dark:bg-teal-950/30 text-teal-800 dark:text-teal-300 text-xs font-bold hover:bg-teal-100 cursor-pointer"
+                  >
+                    + Thêm Amplicon Plasmid (Tách chiết + Khử muối)
                   </button>
                 </div>
               </div>

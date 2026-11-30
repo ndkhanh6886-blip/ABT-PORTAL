@@ -22,9 +22,18 @@ import {
 registerPermissions([{ code: "oligo.order.manage", description: "Lập đơn Oligo, nhập / sửa / tách / gộp trình tự" }]);
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-export const PURIFICATIONS = ["DESALT", "OPC", "HPLC", "PAGE"] as const;
+export const PURIFICATIONS = ["DESALT", "OPC", "HPLC", "PAGE", "PCR_GEL", "PLASMID_DESALT"] as const;
 export const FORMATS = ["LYOPHILIZED", "LIQUID"] as const;
-export const OLIGO_ROLES = ["PRIMER", "PROBE", "POSITIVE_CONTROL", "TEMPLATE", "BLOCKER", "OTHER"] as const;
+export const OLIGO_ROLES = [
+  "PRIMER",
+  "PROBE",
+  "POSITIVE_CONTROL",
+  "TEMPLATE",
+  "AMPLICON_LINEAR",
+  "AMPLICON_PLASMID",
+  "BLOCKER",
+  "OTHER",
+] as const;
 export type OligoRole = (typeof OLIGO_ROLES)[number];
 
 export function inferOligoRole(
@@ -38,23 +47,40 @@ export function inferOligoRole(
     if ((OLIGO_ROLES as readonly string[]).includes(r)) {
       return r as OligoRole;
     }
-    if (r === "AMPLICON" || r === "AMPLICON_LINEAR" || r === "AMPLICON_PLASMID" || r === "PC" || r.includes("AMPLICON") || r.includes("CHUNG DUONG") || r.includes("CHỨNG DƯƠNG")) {
-      return "TEMPLATE";
+    if (r === "AMPLICON_PLASMID" || r.includes("PLASMID") || r === "CIRCLEDNA") {
+      return "AMPLICON_PLASMID";
+    }
+    if (
+      r === "AMPLICON" ||
+      r === "AMPLICON_LINEAR" ||
+      r === "LINEARDNA" ||
+      r === "PC" ||
+      r.includes("AMPLICON") ||
+      r.includes("CHUNG DUONG") ||
+      r.includes("CHỨNG DƯƠNG")
+    ) {
+      return "AMPLICON_LINEAR";
     }
     if (r.includes("PROBE") || r.includes("DAU DO") || r.includes("ĐẦU DÒ")) {
       return "PROBE";
     }
   }
   const pt = (explicitProductType || a.product_type || "").toUpperCase();
-  if (pt === "AMPLICON" || pt === "AMPLICON_LINEAR" || pt === "AMPLICON_PLASMID") {
-    return "TEMPLATE";
+  if (pt === "AMPLICON_PLASMID") {
+    return "AMPLICON_PLASMID";
+  }
+  if (pt === "AMPLICON" || pt === "AMPLICON_LINEAR") {
+    return "AMPLICON_LINEAR";
   }
   if (pt === "PROBE") {
     return "PROBE";
   }
   const n = (name || "").toUpperCase();
+  if (n.includes("PLASMID")) {
+    return "AMPLICON_PLASMID";
+  }
   if (n.includes("AMPLICON") || n.endsWith("-PC") || n.endsWith("_PC")) {
-    return "TEMPLATE";
+    return "AMPLICON_LINEAR";
   }
   return "PRIMER";
 }
@@ -227,8 +253,22 @@ async function parseLines(tx: Tx, text: string, defaults: z.infer<typeof linesSc
     const line = i + 1;
     const sc = scale ? scales.get(scale.toUpperCase().replace(/\s+/g, "")) : defaults.scale_code;
     if (!sc) return void errors.push({ line, message: `Thang "${scale}" không có trong cấu hình (thang ngoài bảng không tự đoán).` });
-    const pu = (purification || defaults.purification).toUpperCase();
-    if (!(PURIFICATIONS as readonly string[]).includes(pu)) return void errors.push({ line, message: `Tinh sạch "${purification}" không hợp lệ (DESALT, OPC, HPLC, PAGE).` });
+    const rawPu = (purification || defaults.purification).toUpperCase().trim();
+    const pu =
+      rawPu === "KIT PCR/GEL" || rawPu === "KIT PCR / GEL" || rawPu === "PCR/GEL" || rawPu === "PCR_GEL"
+        ? "PCR_GEL"
+        : rawPu === "TÁCH CHIẾT PLASMID + KHỬ MUỐI" ||
+          rawPu === "TACH CHIET PLASMID + KHU MUOI" ||
+          rawPu === "PLASMID+DESALT" ||
+          rawPu === "PLASMID_DESALT"
+        ? "PLASMID_DESALT"
+        : rawPu;
+    if (!(PURIFICATIONS as readonly string[]).includes(pu)) {
+      return void errors.push({
+        line,
+        message: `Tinh sạch "${purification}" không hợp lệ (DESALT, OPC, HPLC, PAGE, PCR_GEL, PLASMID_DESALT).`,
+      });
+    }
     const fo = (format || defaults.format).toUpperCase();
     const foNorm =
       fo === "DONG KHO" || fo === "ĐÔNG KHÔ"
@@ -255,9 +295,23 @@ async function parseLines(tx: Tx, text: string, defaults: z.infer<typeof linesSc
   return out;
 }
 
-export function productTypeOf(a: ReturnType<typeof analyze>, role?: OligoRole | string | null): string {
+export function productTypeOf(
+  a: ReturnType<typeof analyze>,
+  role?: OligoRole | string | null,
+  purification?: string | null
+): string {
   const r = (role || "").toUpperCase();
-  if (r === "TEMPLATE" || r === "POSITIVE_CONTROL" || a.product_type === "AMPLICON") return "AMPLICON_LINEAR";
+  const pu = (purification || "").toUpperCase();
+  if (r === "AMPLICON_PLASMID" || pu === "PLASMID_DESALT") return "AMPLICON_PLASMID";
+  if (
+    r === "AMPLICON_LINEAR" ||
+    r === "TEMPLATE" ||
+    r === "POSITIVE_CONTROL" ||
+    pu === "PCR_GEL" ||
+    a.product_type === "AMPLICON"
+  ) {
+    return "AMPLICON_LINEAR";
+  }
   return a.product_type === "PROBE" ? "PROBE" : "PRIMER";
 }
 
@@ -284,7 +338,7 @@ export async function insertSequence(
   const code = await nextNumber(tx, "OLIGO_SEQUENCE");
   const a = fields.a;
   const role = inferOligoRole(fields.name, a, fields.oligo_role);
-  const prodType = productTypeOf(a, role);
+  const prodType = productTypeOf(a, role, fields.purification);
   const cfg = await loadPriceConfig(tx);
   let pricingType = "auto";
   let pricePct = 100;

@@ -50,16 +50,22 @@ interface PrOption {
 type CatalogMasterItem = CatalogMasterItemOption;
 
 interface PrDraftLine {
-  mode: "CATALOG" | "NEW";
+  mode: "CATALOG" | "NEW" | "OLIGO";
   item_id: string;
   label: string;
   new_item_code: string;
   new_item_name: string;
-  item_type: "RAW_MATERIAL" | "REAGENT" | "CONSUMABLE" | "COMPONENT";
+  item_type: "RAW_MATERIAL" | "REAGENT" | "CONSUMABLE" | "COMPONENT" | "OLIGO_SERVICE";
   qty: string;
   uom: string;
   est_price: string;
   notes: string;
+  oligo_name?: string;
+  oligo_sequence?: string;
+  oligo_role?: "PRIMER" | "PROBE" | "AMPLICON_LINEAR" | "AMPLICON_PLASMID";
+  oligo_scale?: "25NMOL" | "50NMOL" | "100NMOL" | "200NMOL" | "250NMOL" | "500NMOL" | "1000NMOL";
+  oligo_purification?: "DESALT" | "OPC" | "HPLC" | "PAGE" | "PCR_GEL" | "PLASMID_DESALT";
+  oligo_format?: "LYOPHILIZED" | "LIQUID_100UM" | "LIQUID_10UM";
 }
 
 const DEFAULT_UOM_GROUPS: Array<{ group: string; items: Array<{ code: string; label: string }> }> = [
@@ -130,18 +136,65 @@ const DEFAULT_UOM_GROUPS: Array<{ group: string; items: Array<{ code: string; la
 
 const DEFAULT_UOM_SUGGESTIONS = DEFAULT_UOM_GROUPS.flatMap((g) => g.items.map((i) => i.code));
 
-function createEmptyPrLine(mode: "CATALOG" | "NEW" = "CATALOG"): PrDraftLine {
+function createEmptyPrLine(mode: "CATALOG" | "NEW" | "OLIGO" = "CATALOG", idx = 1): PrDraftLine {
   return {
     mode,
     item_id: "",
     label: "",
     new_item_code: "",
     new_item_name: "",
-    item_type: "RAW_MATERIAL",
+    item_type: mode === "OLIGO" ? "OLIGO_SERVICE" : "RAW_MATERIAL",
     qty: "1",
-    uom: "Hộp",
+    uom: mode === "OLIGO" ? "Ống" : "Hộp",
     est_price: "",
     notes: "",
+    oligo_name: mode === "OLIGO" ? `PRIMER-${idx}` : "",
+    oligo_sequence: "",
+    oligo_role: "PRIMER",
+    oligo_scale: "200NMOL",
+    oligo_purification: "OPC",
+    oligo_format: "LYOPHILIZED",
+  };
+}
+
+function countOligoBasesSimple(seq?: string): number {
+  if (!seq) return 0;
+  return seq
+    .replace(/\[[^\]]*\]/g, "")
+    .replace(/\/[^/]*\//g, "")
+    .replace(/[^A-Za-z]/g, "").length;
+}
+
+function buildOligoPrLinePayload(l: PrDraftLine) {
+  const seqName = (l.oligo_name || l.new_item_name || "Oligo-1").trim();
+  const seqStr = (l.oligo_sequence || "").trim().replace(/\s+/g, "");
+  const role = l.oligo_role || "PRIMER";
+  const scale = l.oligo_scale || "200NMOL";
+  const purif = l.oligo_purification || "OPC";
+  const format = l.oligo_format || "LYOPHILIZED";
+  const roleLabel =
+    role === "PROBE"
+      ? "Probe"
+      : role === "AMPLICON_PLASMID"
+      ? "Amplicon Plasmid"
+      : role === "AMPLICON_LINEAR"
+      ? "Amplicon Linear"
+      : "Primer";
+  const purifLabel =
+    purif === "PCR_GEL"
+      ? "Kit PCR/Gel"
+      : purif === "PLASMID_DESALT"
+      ? "Tách chiết Plasmid+Desalt"
+      : purif;
+  const itemName = `[OLIGO] ${seqName} (${roleLabel} · ${scale} · ${purifLabel})`;
+  const tag = `[OLIGO_SEQ: name=${seqName} | seq=${seqStr} | role=${role} | scale=${scale} | purif=${purif} | format=${format}]`;
+  const notes = l.notes.trim() ? `${tag} ${l.notes.trim()}` : tag;
+  return {
+    item_id: null,
+    new_item_code: l.new_item_code.trim() || null,
+    new_item_name: itemName.slice(0, 250),
+    item_type: "OLIGO_SERVICE" as const,
+    notes: notes.slice(0, 500),
   };
 }
 
@@ -503,6 +556,9 @@ export function DeptMaterialActionBar({
     const q = Number(String(l.qty || "").replace(",", "."));
     if (!(q > 0)) return false;
     if (l.mode === "CATALOG") return Boolean(l.item_id);
+    if (l.mode === "OLIGO") {
+      return Boolean((l.oligo_name || "").trim() && countOligoBasesSimple(l.oligo_sequence) >= 4);
+    }
     return Boolean(l.new_item_name.trim() || l.new_item_code.trim());
   });
 
@@ -519,16 +575,27 @@ export function DeptMaterialActionBar({
           purpose_entity_type: prPurposeEntityType,
           purpose_entity_id: prPurposeEntityId,
           auto_submit: true,
-          lines: validPrLines.map((l) => ({
-            item_id: l.mode === "CATALOG" ? l.item_id : null,
-            new_item_code: l.mode === "NEW" ? l.new_item_code.trim() || null : null,
-            new_item_name: l.mode === "NEW" ? l.new_item_name.trim() || null : null,
-            item_type: l.mode === "NEW" ? l.item_type : null,
-            qty: Number(l.qty.replace(",", ".")),
-            uom: l.uom || "Hộp",
-            est_price: l.est_price ? Number(l.est_price) : null,
-            notes: l.notes.trim() || null,
-          })),
+          lines: validPrLines.map((l) => {
+            if (l.mode === "OLIGO") {
+              const oligoPayload = buildOligoPrLinePayload(l);
+              return {
+                ...oligoPayload,
+                qty: Number(l.qty.replace(",", ".")),
+                uom: l.uom || "Ống",
+                est_price: l.est_price ? Number(l.est_price) : null,
+              };
+            }
+            return {
+              item_id: l.mode === "CATALOG" ? l.item_id : null,
+              new_item_code: l.mode === "NEW" ? l.new_item_code.trim() || null : null,
+              new_item_name: l.mode === "NEW" ? l.new_item_name.trim() || null : null,
+              item_type: l.mode === "NEW" ? l.item_type : null,
+              qty: Number(l.qty.replace(",", ".")),
+              uom: l.uom || "Hộp",
+              est_price: l.est_price ? Number(l.est_price) : null,
+              notes: l.notes.trim() || null,
+            };
+          }),
         },
       }),
     onSuccess: () => {
@@ -1404,7 +1471,7 @@ export function DeptMaterialActionBar({
           actions={<Button variant="ghost" onClick={() => setPanel("none")}>Đóng</Button>}
         >
           <div className="mb-3 p-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/80 text-[11px] text-amber-900 dark:text-amber-200">
-            💡 <b>Một đầu mối đề nghị duy nhất:</b> Nhân viên chỉ cần kê khai tất cả các mã vật tư/hóa chất/bán thành phẩm đang thiếu vào phiếu này. Khi chuyển về <b>Phòng Cung ứng &amp; Kho</b>, hệ thống sẽ tự động kiểm tra tồn kho để: <b>(1) Cấp từ Kho Tổng (KHO-TONG)</b> nếu có sẵn, <b>(2) Luân chuyển từ Kho nhánh khác (VD: KHO-KIT)</b>, <b>(3) Chuyển P.Sản xuất pha chế</b>, hoặc <b>(4) Tạo PO mua ngoài</b>.
+            💡 <b>Một đầu mối đề nghị duy nhất:</b> Nhân viên chỉ cần kê khai tất cả các mã vật tư/hóa chất/bán thành phẩm hoặc <b>gõ trình tự Oligo (Primer / Probe / Amplicon 5&apos;→3&apos;)</b> đang cần vào phiếu này. Khi chuyển về <b>Phòng Cung ứng &amp; Kho</b>, hệ thống sẽ tự động kiểm tra tồn kho để: <b>(1) Cấp từ Kho Tổng (KHO-TONG)</b> nếu có sẵn, <b>(2) Luân chuyển từ Kho nhánh khác (VD: KHO-KIT)</b>, <b>(3) Phân luồng SX nội bộ cho P.Oligo tổng hợp / P.Sản xuất pha chế</b>, hoặc <b>(4) Tạo PO mua ngoài</b>.
           </div>
           <form
             className="flex flex-col gap-3.5 text-xs"
@@ -1522,17 +1589,24 @@ export function DeptMaterialActionBar({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setPrLines((prev) => [...prev, createEmptyPrLine("CATALOG")])}
+                    onClick={() => setPrLines((prev) => [...prev, createEmptyPrLine("CATALOG", prev.length + 1)])}
                     className="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white shadow-2xs cursor-pointer transition-colors"
                   >
                     + Thêm dòng chọn từ DS có sẵn
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPrLines((prev) => [...prev, createEmptyPrLine("NEW")])}
+                    onClick={() => setPrLines((prev) => [...prev, createEmptyPrLine("NEW", prev.length + 1)])}
                     className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-2xs cursor-pointer transition-colors"
                   >
                     ✨ + Gõ mã mới / Tên nguyên liệu mới
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPrLines((prev) => [...prev, createEmptyPrLine("OLIGO", prev.length + 1)])}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-2xs cursor-pointer transition-colors"
+                  >
+                    🧬 + Gõ trình tự Oligo (Primer / Probe / Amplicon)
                   </button>
                 </div>
               </div>
@@ -1545,7 +1619,7 @@ export function DeptMaterialActionBar({
                     <tr className="bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 font-bold border-b border-slate-200 dark:border-slate-700">
                       <th className="py-2 px-2.5 w-8 text-center">#</th>
                       <th className="py-2 px-2.5 w-36">Nguồn chọn</th>
-                      <th className="py-2 px-2.5 min-w-[280px]">Mã &amp; Tên Nguyên vật liệu / Hóa chất *</th>
+                      <th className="py-2 px-2.5 min-w-[320px]">Mã &amp; Tên Nguyên vật liệu / Trình tự Oligo (5&apos;→3&apos;) *</th>
                       <th className="py-2 px-2.5 w-24 text-center">Số lượng *</th>
                       <th className="py-2 px-2.5 w-28 text-center">ĐVT *</th>
                       <th className="py-2 px-2.5 w-36 text-right">Đơn giá dự kiến</th>
@@ -1562,12 +1636,26 @@ export function DeptMaterialActionBar({
                             className={inputClass}
                             value={l.mode}
                             onChange={(e) => {
-                              const mode = e.target.value as "CATALOG" | "NEW";
-                              updatePrLine(idx, { mode });
+                              const mode = e.target.value as "CATALOG" | "NEW" | "OLIGO";
+                              updatePrLine(idx, {
+                                mode,
+                                ...(mode === "OLIGO"
+                                  ? {
+                                      uom: "Ống",
+                                      item_type: "OLIGO_SERVICE",
+                                      oligo_name: l.oligo_name || `PRIMER-${idx + 1}`,
+                                      oligo_role: l.oligo_role || "PRIMER",
+                                      oligo_scale: l.oligo_scale || "200NMOL",
+                                      oligo_purification: l.oligo_purification || "OPC",
+                                      oligo_format: l.oligo_format || "LYOPHILIZED",
+                                    }
+                                  : {}),
+                              });
                             }}
                           >
                             <option value="CATALOG">📚 DS có sẵn</option>
                             <option value="NEW">✨ Gõ mã/tên mới</option>
+                            <option value="OLIGO">🧬 Trình tự Oligo</option>
                           </select>
                         </td>
                         <td className="py-2 px-2.5">
@@ -1600,6 +1688,136 @@ export function DeptMaterialActionBar({
                                 });
                               }}
                             />
+                          ) : l.mode === "OLIGO" ? (
+                            <div className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/80 bg-purple-50/50 dark:bg-purple-950/25 flex flex-col gap-1.5">
+                              <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
+                                <div className="sm:col-span-4">
+                                  <label className="block text-[10px] font-bold text-purple-900 dark:text-purple-200 mb-0.5">
+                                    Tên trình tự *
+                                  </label>
+                                  <input
+                                    className={`${inputClass} font-semibold`}
+                                    placeholder={`VD: PRIMER-F${idx + 1} / PROBE-1`}
+                                    value={l.oligo_name ?? ""}
+                                    onChange={(e) => updatePrLine(idx, { oligo_name: e.target.value })}
+                                    required={l.mode === "OLIGO"}
+                                  />
+                                </div>
+                                <div className="sm:col-span-8">
+                                  <label className="block text-[10px] font-bold text-purple-900 dark:text-purple-200 mb-0.5">
+                                    Trình tự 5&apos; → 3&apos; ({countOligoBasesSimple(l.oligo_sequence)} nt) *
+                                  </label>
+                                  <input
+                                    className={`${inputClass} font-mono`}
+                                    placeholder="VD: GAGTGTGGATTCGCACTCCT hoặc [FAM]CCAYTCRTCCBGCRGGBTR[BHQ1]"
+                                    value={l.oligo_sequence ?? ""}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      const isMod = /\[[^\]]+\]/.test(val) || /\/[^/]+\//.test(val);
+                                      updatePrLine(idx, {
+                                        oligo_sequence: val,
+                                        ...(isMod && (!l.oligo_role || l.oligo_role === "PRIMER")
+                                          ? { oligo_role: "PROBE", oligo_purification: "HPLC" }
+                                          : {}),
+                                      });
+                                    }}
+                                    spellCheck={false}
+                                    required={l.mode === "OLIGO"}
+                                  />
+                                </div>
+                              </div>
+                              <div className="grid grid-cols-2 sm:grid-cols-12 gap-1.5">
+                                <div className="sm:col-span-4">
+                                  <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
+                                    Phân loại
+                                  </label>
+                                  <select
+                                    className={inputClass}
+                                    value={l.oligo_role || "PRIMER"}
+                                    onChange={(e) => {
+                                      const role = e.target.value as NonNullable<PrDraftLine["oligo_role"]>;
+                                      const defaultPurif: NonNullable<PrDraftLine["oligo_purification"]> =
+                                        role === "PROBE"
+                                          ? "HPLC"
+                                          : role === "AMPLICON_LINEAR"
+                                          ? "PCR_GEL"
+                                          : role === "AMPLICON_PLASMID"
+                                          ? "PLASMID_DESALT"
+                                          : "OPC";
+                                      updatePrLine(idx, { oligo_role: role, oligo_purification: defaultPurif });
+                                    }}
+                                  >
+                                    <option value="PRIMER">🧬 Primer (Mồi)</option>
+                                    <option value="PROBE">🔬 Probe (Đầu dò)</option>
+                                    <option value="AMPLICON_LINEAR">🧪 Amplicon Linear (Mạch thẳng)</option>
+                                    <option value="AMPLICON_PLASMID">🧬 Amplicon Plasmid (Gắn vector)</option>
+                                  </select>
+                                </div>
+                                <div className="sm:col-span-2">
+                                  <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
+                                    Scale
+                                  </label>
+                                  <select
+                                    className={inputClass}
+                                    value={l.oligo_scale || "200NMOL"}
+                                    onChange={(e) =>
+                                      updatePrLine(idx, {
+                                        oligo_scale: e.target.value as NonNullable<PrDraftLine["oligo_scale"]>,
+                                      })
+                                    }
+                                  >
+                                    <option value="25NMOL">25 nmol</option>
+                                    <option value="50NMOL">50 nmol</option>
+                                    <option value="100NMOL">100 nmol</option>
+                                    <option value="200NMOL">200 nmol</option>
+                                    <option value="250NMOL">250 nmol</option>
+                                    <option value="500NMOL">500 nmol</option>
+                                    <option value="1000NMOL">1000 nmol</option>
+                                  </select>
+                                </div>
+                                <div className="sm:col-span-3">
+                                  <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
+                                    Tinh sạch
+                                  </label>
+                                  <select
+                                    className={inputClass}
+                                    value={l.oligo_purification || "OPC"}
+                                    onChange={(e) =>
+                                      updatePrLine(idx, {
+                                        oligo_purification: e.target.value as NonNullable<
+                                          PrDraftLine["oligo_purification"]
+                                        >,
+                                      })
+                                    }
+                                  >
+                                    <option value="DESALT">DESALT (Khử muối)</option>
+                                    <option value="OPC">OPC (Cartridge)</option>
+                                    <option value="HPLC">HPLC</option>
+                                    <option value="PAGE">PAGE</option>
+                                    <option value="PCR_GEL">Kit PCR / Gel (Amplicon Linear)</option>
+                                    <option value="PLASMID_DESALT">Tách chiết Plasmid + Khử muối</option>
+                                  </select>
+                                </div>
+                                <div className="sm:col-span-3">
+                                  <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
+                                    Định dạng
+                                  </label>
+                                  <select
+                                    className={inputClass}
+                                    value={l.oligo_format || "LYOPHILIZED"}
+                                    onChange={(e) =>
+                                      updatePrLine(idx, {
+                                        oligo_format: e.target.value as NonNullable<PrDraftLine["oligo_format"]>,
+                                      })
+                                    }
+                                  >
+                                    <option value="LYOPHILIZED">Đông khô</option>
+                                    <option value="LIQUID_100UM">Dung dịch 100 µM</option>
+                                    <option value="LIQUID_10UM">Dung dịch 10 µM</option>
+                                  </select>
+                                </div>
+                              </div>
+                            </div>
                           ) : (
                             <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
                               <div className="sm:col-span-4">

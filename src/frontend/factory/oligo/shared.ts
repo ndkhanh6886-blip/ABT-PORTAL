@@ -10,7 +10,14 @@ export interface Scale {
 }
 export const useScales = () => useQuery({ queryKey: ["factory", "oligo-scales"], queryFn: () => api<Scale[]>("/api/factory/oligo/scales"), staleTime: 300_000 });
 
-export const PURIFICATION = { DESALT: "Desalt", OPC: "OPC", HPLC: "HPLC", PAGE: "PAGE" } as const;
+export const PURIFICATION = {
+  DESALT: "Desalt",
+  OPC: "OPC",
+  HPLC: "HPLC",
+  PAGE: "PAGE",
+  PCR_GEL: "Kit PCR / Gel",
+  PLASMID_DESALT: "Tách chiết Plasmid + Khử muối",
+} as const;
 export const FORMAT = { LYOPHILIZED: "Đông khô", LIQUID: "Dung dịch" } as const;
 export const PRODUCT = { PRIMER: "Primer", PROBE: "Probe", AMPLICON_LINEAR: "Amplicon", AMPLICON_PLASMID: "Plasmid" } as const;
 export const SEQ_STATUS: Record<string, [string, string]> = {

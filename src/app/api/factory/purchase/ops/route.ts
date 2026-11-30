@@ -2,6 +2,7 @@ import { factoryRoute } from "@/factory/http";
 import { invalid } from "@/factory/core/errors";
 import {
   createDirectReplenishmentPo,
+  dispatchPrLineToOligo,
   dispatchPrLineToProduction,
   fastTrackApprovePr,
   fulfillPrLineFromCentralHub,
@@ -20,6 +21,8 @@ export const POST = factoryRoute(async (tx, { actor, body: rawBody }) => {
       return fulfillPrLineFromCentralHub(tx, actor, body);
     case "dispatch_pr_line_to_production":
       return dispatchPrLineToProduction(tx, actor, body);
+    case "dispatch_pr_line_to_oligo":
+      return dispatchPrLineToOligo(tx, actor, body);
     case "fast_track_approve_pr":
       return fastTrackApprovePr(tx, actor, body);
     case "create_direct_replenish_po":

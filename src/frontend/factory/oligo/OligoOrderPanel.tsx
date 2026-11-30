@@ -481,40 +481,62 @@ export async function parseOligoSequenceExcelFile(
   return { rows, text };
 }
 
+export type OligoRowRoleOption = "PRIMER" | "PROBE" | "TEMPLATE" | "AMPLICON_LINEAR" | "AMPLICON_PLASMID";
+
 export interface OligoSequenceRowDraft {
   name: string;
   sequence: string;
   scale_code: string;
   purification: string;
   format: string;
-  role?: "PRIMER" | "PROBE" | "TEMPLATE";
+  role?: OligoRowRoleOption;
 }
 
-export function inferRowRoleFromSeqAndName(name: string, sequence: string, explicitRole?: string): "PRIMER" | "PROBE" | "TEMPLATE" {
+export function inferRowRoleFromSeqAndName(name: string, sequence: string, explicitRole?: string): OligoRowRoleOption {
   const r = String(explicitRole || "").trim().toUpperCase();
-  if (r === "TEMPLATE" || r === "AMPLICON" || r === "POSITIVE_CONTROL" || r === "PC" || r.includes("AMPLICON") || r.includes("CHỨNG DƯƠNG") || r.includes("CHUNG DUONG")) {
-    return "TEMPLATE";
+  if (r === "AMPLICON_PLASMID" || r.includes("PLASMID")) {
+    return "AMPLICON_PLASMID";
+  }
+  if (r === "AMPLICON_LINEAR" || r === "TEMPLATE" || r === "AMPLICON" || r === "POSITIVE_CONTROL" || r === "PC" || r.includes("AMPLICON") || r.includes("CHỨNG DƯƠNG") || r.includes("CHUNG DUONG")) {
+    return "AMPLICON_LINEAR";
   }
   if (r === "PROBE" || r.includes("PROBE")) return "PROBE";
   if (r === "PRIMER" || r.includes("PRIMER")) return "PRIMER";
   const nUp = String(name || "").toUpperCase();
   const { bases, hasMod } = countCleanNucleotides(sequence);
   if (hasMod || /PRB|PROBE/i.test(nUp)) return "PROBE";
-  if (bases > 60 || /AMPLICON|TEMPLATE|\bPC\b|CHUNG[-_ ]?DUONG/i.test(nUp)) return "TEMPLATE";
+  if (/PLASMID/i.test(nUp)) return "AMPLICON_PLASMID";
+  if (bases > 60 || /AMPLICON|TEMPLATE|\bPC\b|CHUNG[-_ ]?DUONG/i.test(nUp)) return "AMPLICON_LINEAR";
   return "PRIMER";
 }
 
 export function createEmptyOligoSequenceRow(
   idx = 1,
-  defaults: { scale_code?: string; purification?: string; format?: string; role?: "PRIMER" | "PROBE" | "TEMPLATE" } = {}
+  defaults: { scale_code?: string; purification?: string; format?: string; role?: OligoRowRoleOption } = {}
 ): OligoSequenceRowDraft {
+  const role = defaults.role || "PRIMER";
+  const defaultPurif =
+    role === "AMPLICON_PLASMID"
+      ? "PLASMID_DESALT"
+      : role === "AMPLICON_LINEAR" || role === "TEMPLATE"
+      ? "PCR_GEL"
+      : role === "PROBE"
+      ? "HPLC"
+      : "OPC";
   return {
-    name: defaults.role === "TEMPLATE" ? `Amplicon-PC-${idx}` : defaults.role === "PROBE" ? `Probe-${idx}` : `Oligo-${idx}`,
+    name:
+      role === "AMPLICON_PLASMID"
+        ? `Amplicon-Plasmid-${idx}`
+        : role === "AMPLICON_LINEAR" || role === "TEMPLATE"
+        ? `Amplicon-Linear-${idx}`
+        : role === "PROBE"
+        ? `Probe-${idx}`
+        : `Oligo-${idx}`,
     sequence: "",
     scale_code: defaults.scale_code || "200NMOL",
-    purification: defaults.purification || (defaults.role === "TEMPLATE" ? "PAGE" : defaults.role === "PROBE" ? "HPLC" : "OPC"),
+    purification: defaults.purification || defaultPurif,
     format: defaults.format || "LYOPHILIZED",
-    role: defaults.role || "PRIMER",
+    role,
   };
 }
 
@@ -845,20 +867,23 @@ export function OligoSequenceRowsEditor({
                     <td className="py-1.5 px-2">
                       <select
                         className={inputClass}
-                        value={effectiveRole}
+                        value={effectiveRole === "TEMPLATE" ? "AMPLICON_LINEAR" : effectiveRole}
                         onChange={(e) => {
-                          const nextRole = e.target.value as "PRIMER" | "PROBE" | "TEMPLATE";
+                          const nextRole = e.target.value as OligoRowRoleOption;
                           updateRow(idx, {
                             role: nextRole,
-                            ...(nextRole === "TEMPLATE" && r.purification === "OPC" ? { purification: "PAGE" } : {}),
-                            ...(nextRole === "PROBE" && r.purification === "OPC" ? { purification: "HPLC" } : {}),
+                            ...(nextRole === "AMPLICON_LINEAR" || nextRole === "TEMPLATE" ? { purification: "PCR_GEL" } : {}),
+                            ...(nextRole === "AMPLICON_PLASMID" ? { purification: "PLASMID_DESALT" } : {}),
+                            ...(nextRole === "PROBE" && (r.purification === "OPC" || r.purification === "PCR_GEL" || r.purification === "PLASMID_DESALT") ? { purification: "HPLC" } : {}),
+                            ...(nextRole === "PRIMER" && (r.purification === "PCR_GEL" || r.purification === "PLASMID_DESALT") ? { purification: "OPC" } : {}),
                           });
                         }}
                         aria-label={`Phân loại dòng ${idx + 1}`}
                       >
                         <option value="PRIMER">🧬 Primer (Mồi)</option>
                         <option value="PROBE">🔬 Probe (Đầu dò)</option>
-                        <option value="TEMPLATE">🧪 Amplicon / PC</option>
+                        <option value="AMPLICON_LINEAR">🧪 Amplicon Linear (Kit PCR/Gel)</option>
+                        <option value="AMPLICON_PLASMID">🧬 Amplicon Plasmid (Tách chiết + Khử muối)</option>
                       </select>
                     </td>
                     <td className="py-1.5 px-2">
@@ -875,7 +900,8 @@ export function OligoSequenceRowsEditor({
                             sequence: val,
                             role: detectedRole,
                             ...(isMod && r.purification === "OPC" ? { purification: "HPLC" } : {}),
-                            ...(detectedRole === "TEMPLATE" && r.purification === "OPC" ? { purification: "PAGE" } : {}),
+                            ...((detectedRole === "AMPLICON_LINEAR" || detectedRole === "TEMPLATE") && r.purification === "OPC" ? { purification: "PCR_GEL" } : {}),
+                            ...(detectedRole === "AMPLICON_PLASMID" && r.purification === "OPC" ? { purification: "PLASMID_DESALT" } : {}),
                           });
                         }}
                         spellCheck={false}
@@ -1020,12 +1046,24 @@ export function OligoSequenceRowsEditor({
             onClick={() =>
               onChange((prev) => [
                 ...prev,
-                createEmptyOligoSequenceRow(prev.length + 1, { ...defaults, role: "TEMPLATE", purification: "PAGE" }),
+                createEmptyOligoSequenceRow(prev.length + 1, { ...defaults, role: "AMPLICON_LINEAR", purification: "PCR_GEL" }),
               ])
             }
             className="px-3 py-1.5 rounded-xl border border-amber-400 dark:border-amber-700 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-900 dark:text-amber-200 font-bold text-xs cursor-pointer"
           >
-            + Thêm trình tự Amplicon / Chứng dương (PAGE)
+            + Thêm Amplicon Linear (Kit PCR/Gel)
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onChange((prev) => [
+                ...prev,
+                createEmptyOligoSequenceRow(prev.length + 1, { ...defaults, role: "AMPLICON_PLASMID", purification: "PLASMID_DESALT" }),
+              ])
+            }
+            className="px-3 py-1.5 rounded-xl border border-teal-400 dark:border-teal-700 bg-teal-50/80 dark:bg-teal-950/40 hover:bg-teal-100 text-teal-900 dark:text-teal-200 font-bold text-xs cursor-pointer"
+          >
+            + Thêm Amplicon Plasmid (Tách chiết + Khử muối)
           </button>
           <button
             type="button"
