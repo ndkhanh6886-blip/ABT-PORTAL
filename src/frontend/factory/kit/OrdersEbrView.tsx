@@ -252,10 +252,30 @@ export function OrdersEbrView({
     if (focusOrderId) {
       didAutoSelectRef.current = true;
       setViewMode("EBR");
-      setSelectedOrderId(focusOrderId);
-      onClearFocusOrder?.();
+      const target = String(focusOrderId).trim();
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(target);
+      if (isUuid && orders.some((o) => o.id === target)) {
+        setSelectedOrderId(target);
+        onClearFocusOrder?.();
+      } else if (orders.length > 0) {
+        const matched = orders.find(
+          (o) =>
+            String(o.id) === target ||
+            String(o.code || "").toUpperCase() === target.toUpperCase() ||
+            String(o.lot_code || "").toUpperCase() === target.toUpperCase()
+        );
+        if (matched?.id) {
+          setSelectedOrderId(matched.id);
+        } else if (isUuid) {
+          setSelectedOrderId(target);
+        }
+        onClearFocusOrder?.();
+      } else if (isUuid) {
+        setSelectedOrderId(target);
+        onClearFocusOrder?.();
+      }
     }
-  }, [focusOrderId, onClearFocusOrder]);
+  }, [focusOrderId, orders, onClearFocusOrder]);
 
   useEffect(() => {
     setStepExpandOverrides({});

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, fmtDate } from "../api";
 import { Button, Card, Empty, ErrorNote, inputClass, StatusBadge, Table } from "../ui";
@@ -22,12 +22,38 @@ interface Row {
   started_at: string | null;
 }
 
-export function BatchesView({ canManage, canApplyRules }: { canManage: boolean; canApplyRules: boolean }) {
+export function BatchesView({
+  canManage,
+  canApplyRules,
+  focusId,
+  focusCode,
+}: {
+  canManage: boolean;
+  canApplyRules: boolean;
+  focusId?: string;
+  focusCode?: string;
+}) {
   const [selected, setSelected] = useState<string | null>(null);
   const [showPlan, setShowPlan] = useState(true);
   const [status, setStatus] = useState("");
   const [orderFilter, setOrderFilter] = useState("");
   const list = useQuery({ queryKey: ["factory", "oligo-batches", status], queryFn: () => api<Row[]>(`/api/factory/oligo/batches${status ? `?status=${status}` : ""}`) });
+
+  useEffect(() => {
+    if (!focusId && !focusCode) return;
+    const targetId = String(focusId || "").trim();
+    const targetCode = String(focusCode || focusId || "").trim().toUpperCase();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
+    if (isUuid) {
+      setSelected(targetId);
+      return;
+    }
+    const rows = list.data ?? [];
+    if (rows.length > 0) {
+      const matched = rows.find((r) => String(r.id) === targetId || String(r.code || "").toUpperCase() === targetCode);
+      if (matched?.id) setSelected(matched.id);
+    }
+  }, [focusId, focusCode, list.data]);
 
   const allOrders = useMemo(() => {
     const set = new Set<string>();

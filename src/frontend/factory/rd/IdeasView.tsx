@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate } from "../api";
@@ -245,11 +245,15 @@ export function IdeasView({
   canEvaluate,
   canApprove,
   canManageProject,
+  focusId,
+  focusCode,
 }: {
   canPropose: boolean;
   canEvaluate: boolean;
   canApprove: boolean;
   canManageProject: boolean;
+  focusId?: string;
+  focusCode?: string;
 }) {
   const qc = useQueryClient();
   const ctx = useRdContext("rd.view");
@@ -273,6 +277,24 @@ export function IdeasView({
     queryKey: ["factory", "rd", "ideas", status],
     queryFn: () => api<any[]>(`/api/factory/rd/ideas${status ? `?status=${status}` : ""}`),
   });
+
+  useEffect(() => {
+    if (!focusId && !focusCode) return;
+    const targetId = String(focusId || "").trim();
+    const targetCode = String(focusCode || focusId || "").trim().toUpperCase();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
+    if (isUuid) {
+      setSelected(targetId);
+      return;
+    }
+    const rows = list.data ?? [];
+    if (rows.length > 0) {
+      const matched = rows.find(
+        (r) => String(r.id) === targetId || String(r.code || "").toUpperCase() === targetCode
+      );
+      if (matched?.id) setSelected(matched.id);
+    }
+  }, [focusId, focusCode, list.data]);
 
   const createIdeaMut = useMutation({
     mutationFn: () =>

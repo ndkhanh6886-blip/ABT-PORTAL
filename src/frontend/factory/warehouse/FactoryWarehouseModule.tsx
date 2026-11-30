@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Boxes, FileStack, ListTree, Network, Warehouse } from "lucide-react";
 import { api, useFactoryMe } from "../api";
@@ -35,6 +35,44 @@ export function FactoryWarehouseModule() {
   // warehouse & optional lot status chosen on the hub ("Chi tiết →" / "Biệt trữ BT" / "Kệ A1")
   const [stockWarehouse, setStockWarehouse] = useState("");
   const [stockStatus, setStockStatus] = useState("");
+  const [focusLotId, setFocusLotId] = useState("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const validSubTabs: SubTab[] = ["hub", "stock", "documents", "items", "warehouses"];
+    const applyPayload = (payload: any) => {
+      if (!payload || (payload.tab && payload.tab !== "factory-warehouse")) return;
+      let nextSub = String(payload.subTab || "").trim() as SubTab;
+      const idStr = String(payload.id || payload.itemId || "").trim();
+      const codeStr = String(payload.code || "").trim();
+      if (!validSubTabs.includes(nextSub)) {
+        nextSub = "stock";
+      }
+      setTab(nextSub);
+      if (idStr || codeStr) {
+        setFocusLotId(idStr || codeStr);
+      }
+    };
+    const raw = window.sessionStorage.getItem("factory_open_notification_detail");
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.tab || parsed.tab === "factory-warehouse") {
+          window.sessionStorage.removeItem("factory_open_notification_detail");
+          applyPayload(parsed);
+        }
+      } catch {}
+    }
+    const handleOpenDetail = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail && (!detail.tab || detail.tab === "factory-warehouse")) {
+        window.sessionStorage.removeItem("factory_open_notification_detail");
+        applyPayload(detail);
+      }
+    };
+    window.addEventListener("factory-open-notification-detail", handleOpenDetail);
+    return () => window.removeEventListener("factory-open-notification-detail", handleOpenDetail);
+  }, []);
   const active = visible.find((t) => t.key === tab)?.key ?? visible[0]?.key;
 
   if (me.isLoading) return <div className="text-sm text-slate-400 p-6">Đang tải…</div>;
@@ -73,6 +111,7 @@ export function FactoryWarehouseModule() {
           warehouses={warehouses.data ?? []}
           initialWarehouseId={stockWarehouse}
           initialStatus={stockStatus}
+          focusLotId={focusLotId}
         />
       )}
       {active === "documents" && <DocumentsView warehouses={warehouses.data ?? []} canCreate={perms.has("inv.document.create") && perms.has("inv.document.post")} />}

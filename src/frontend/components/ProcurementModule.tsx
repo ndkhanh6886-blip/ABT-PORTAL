@@ -303,6 +303,18 @@ export const ProcurementModule: React.FC = () => {
   const companyConfig = useCompanyConfig();
   const [subTab, setSubTab] = useState<"orders" | "pr" | "suppliers" | "payables" | "restock" | "lookup">("orders");
   const [alertSubView, setAlertSubView] = useState<"restock" | "near_expiry">("restock");
+
+  useEffect(() => {
+    const handleNav = (e: any) => {
+      if (e.detail && e.detail.tab === "procurement") {
+        if (e.detail.subTab && ["orders", "pr", "suppliers", "payables", "restock", "lookup"].includes(e.detail.subTab)) {
+          setSubTab(e.detail.subTab);
+        }
+      }
+    };
+    window.addEventListener("tbr-navigate" as any, handleNav);
+    return () => window.removeEventListener("tbr-navigate" as any, handleNav);
+  }, []);
   const mainSectionRef = useRef<HTMLDivElement>(null);
   const scrollToMainSection = () => {
     setTimeout(() => {

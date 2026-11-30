@@ -147,10 +147,12 @@ export function StockView({
   warehouses,
   initialWarehouseId = "",
   initialStatus = "",
+  focusLotId = "",
 }: {
   warehouses: { id: string; code: string; name: string; owner_name?: string; owner_module_key?: string }[];
   initialWarehouseId?: string;
   initialStatus?: string;
+  focusLotId?: string;
 }) {
   const me = useFactoryMe();
   const perms = new Set(me.data?.permissions ?? []);
@@ -166,6 +168,18 @@ export function StockView({
   const [page, setPage] = useState(1);
   const [lotId, setLotId] = useState<string | null>(null);
   const [lotMode, setLotMode] = useState<LotPanelMode>("VIEW");
+
+  React.useEffect(() => {
+    if (!focusLotId) return;
+    const target = String(focusLotId).trim();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(target);
+    if (isUuid) {
+      setLotId(target);
+      setLotMode("VIEW");
+    } else {
+      setQ(target);
+    }
+  }, [focusLotId]);
   const [whereUsedItemCode, setWhereUsedItemCode] = useState<string | null>(null);
 
   const params = new URLSearchParams({ page: String(page), page_size: "50" });

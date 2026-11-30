@@ -168,10 +168,14 @@ export function BomRoutingView({
   options,
   onRefreshOptions,
   onJumpToOrder,
+  focusId,
+  focusEntityType,
 }: {
   options: KitOptions;
   onRefreshOptions: () => void;
   onJumpToOrder?: (orderId: string) => void;
+  focusId?: string;
+  focusEntityType?: string;
 }) {
   const me = useFactoryMe();
   const isAdminRouting = Boolean(me.data?.is_root || me.data?.is_admin);
@@ -1232,6 +1236,23 @@ export function BomRoutingView({
   useEffect(() => {
     loadList();
   }, [loadList]);
+
+  useEffect(() => {
+    if (!focusId) return;
+    const target = String(focusId).trim();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(target);
+    if (focusEntityType === "kit_routing" || /^RT/i.test(target)) {
+      setSubTab("routing");
+      const matched = routings.find((r) => String(r.id) === target || String(r.code || "").toUpperCase() === target.toUpperCase());
+      if (matched?.id) setSelectedRoutingId(matched.id);
+      else if (isUuid) setSelectedRoutingId(target);
+    } else {
+      setSubTab("bom");
+      const matched = boms.find((b) => String(b.id) === target || String(b.code || "").toUpperCase() === target.toUpperCase());
+      if (matched?.id) setSelectedBomId(matched.id);
+      else if (isUuid) setSelectedBomId(target);
+    }
+  }, [focusId, focusEntityType, boms, routings]);
 
   useEffect(() => {
     if (selectedBomId) loadBomDetail(selectedBomId, lineSearch, lineBoxFilter);

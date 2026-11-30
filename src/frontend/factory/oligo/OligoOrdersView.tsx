@@ -201,9 +201,13 @@ function foldOrderSearch(raw: string | null | undefined): string {
 export function OligoOrdersView({
   canManage,
   canDeliver = false,
+  focusId,
+  focusCode,
 }: {
   canManage: boolean;
   canDeliver?: boolean;
+  focusId?: string;
+  focusCode?: string;
 }) {
   const [selected, setSelected] = useState<string | null>(() => {
     if (typeof window !== "undefined") {
@@ -270,6 +274,28 @@ export function OligoOrdersView({
   });
 
   const allOrders = list.data ?? [];
+
+  useEffect(() => {
+    if (!focusId && !focusCode) return;
+    const targetId = String(focusId || "").trim();
+    const targetCode = String(focusCode || focusId || "").trim().toUpperCase();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
+    if (allOrders.length > 0) {
+      const matched = allOrders.find(
+        (o) =>
+          String(o.id) === targetId ||
+          String(o.code || "").toUpperCase() === targetCode ||
+          String(o.internal_order_id || "") === targetId ||
+          String(o.internal_order_code || "").toUpperCase() === targetCode ||
+          String(o.kd_po_code || "").toUpperCase() === targetCode
+      );
+      if (matched?.id) {
+        setSelected(matched.id);
+        return;
+      }
+    }
+    if (isUuid) setSelected(targetId);
+  }, [focusId, focusCode, allOrders]);
   const todayYmd = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
   const next7Ymd = new Date(Date.now() + (7 + 7 * 24) * 3600_000).toISOString().slice(0, 10);
 

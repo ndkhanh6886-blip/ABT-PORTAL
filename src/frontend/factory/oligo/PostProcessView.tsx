@@ -814,7 +814,17 @@ const FILTERS: [string, string][] = [
   ["FAILED", "Lỗi"],
 ];
 
-export function PostProcessView({ canManage, canLabel }: { canManage: boolean; canLabel: boolean }) {
+export function PostProcessView({
+  canManage,
+  canLabel,
+  focusId,
+  focusCode,
+}: {
+  canManage: boolean;
+  canLabel: boolean;
+  focusId?: string;
+  focusCode?: string;
+}) {
   const qc = useQueryClient();
   const [subView, setSubView] = useState<"PROCESSING" | "COMPLETED" | "SOP" | "HPLC_COLUMNS">("PROCESSING");
   const [stepModalRow, setStepModalRow] = useState<{ row: Row; mode: "CURRENT_STEP" | "HISTORY" } | null>(null);
@@ -837,6 +847,21 @@ export function PostProcessView({ canManage, canLabel }: { canManage: boolean; c
     queryKey: ["factory", "oligo-post", effectiveStatus],
     queryFn: () => api<Row[]>(`/api/factory/oligo/post${effectiveStatus ? `?status=${effectiveStatus}` : ""}`),
   });
+
+  useEffect(() => {
+    if (!focusId && !focusCode) return;
+    const targetId = String(focusId || "").trim();
+    const targetCode = String(focusCode || focusId || "").trim().toUpperCase();
+    const rows = list.data ?? [];
+    if (rows.length > 0) {
+      const matched = rows.find(
+        (r) => String(r.id) === targetId || String(r.code || "").toUpperCase() === targetCode
+      );
+      if (matched) {
+        setStepModalRow({ row: matched, mode: "HISTORY" });
+      }
+    }
+  }, [focusId, focusCode, list.data]);
   const sopQ = useQuery({
     queryKey: ["factory", "oligo-sop"],
     queryFn: () => api<{ workflows: SopWorkflowOption[]; methods: { id: string; fields: StepField[] }[] }>("/api/factory/oligo/sop"),

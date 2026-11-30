@@ -129,21 +129,100 @@ function inferFactoryCategory(type: string, link?: string | null): string {
 }
 
 function extractCodes(text: string): string[] {
-  const matches = text.match(/\b(?:WF\d*|TSK|TASK|PR\d*|PO\d*|BG\d*|SO\d*|HD\d*|DXNP|DX|DNTT|DNTU|QT|TTR|DXM|EXP|PRJ)-[A-Z0-9-]+\b/gi);
+  const matches = text.match(/\b(?:WF\d*|TSK|TASK|PR\d*|PO\d*|BG\d*|SO\d*|HD\d*|DXNP|DX|DNTT|DNTU|QT|TTR|DXM|EXP\d*|PRJ\d*|IDEA\d*|TT\d*|OLI\d*|BAT\d*|SEQ\d*|KIT\d*|BOM\d*|RT\d*|QCT\d*|NCR\d*|DEV\d*|ECO\d*|DMO\d*|SVC\d*|SUB\d*|NOI\d*|LOT\d*|GR\d*)-[A-Z0-9-]+\b/gi);
   return matches ? matches.map((m) => m.toUpperCase()) : [];
 }
 
-function extractTabFromLinkUrl(linkUrl?: string | null): { tab: string; itemId?: string } | undefined {
+function extractTabFromLinkUrl(linkUrl?: string | null): { tab: string; subTab?: string; itemId?: string } | undefined {
   if (!linkUrl) return undefined;
   try {
     const u = new URL(linkUrl, "http://localhost");
     const tab = u.searchParams.get("tab");
+    const subTab = u.searchParams.get("sub") || u.searchParams.get("subTab") || undefined;
     const itemId = u.searchParams.get("id") || u.searchParams.get("lot") || u.searchParams.get("code") || undefined;
-    if (tab) return { tab, itemId };
+    if (tab) return { tab, subTab, itemId };
   } catch {
     // ignore malformed URL
   }
   return undefined;
+}
+
+function inferFactoryDeepLink(
+  type?: string | null,
+  entityType?: string | null,
+  title?: string | null
+): { tab: string; subTab: string } {
+  const t = String(type || "").toUpperCase();
+  const et = String(entityType || "").toLowerCase();
+  const tl = String(title || "").toLowerCase();
+
+  if (et === "rd_experiment" || t.startsWith("RD_EXPERIMENT") || tl.includes("eln") || tl.includes("nhật ký thí nghiệm")) {
+    return { tab: "factory-rd", subTab: "eln" };
+  }
+  if (et === "rd_idea" || t.startsWith("RD_IDEA") || tl.includes("ý tưởng")) {
+    return { tab: "factory-rd", subTab: "ideas" };
+  }
+  if (et === "rd_tech_transfer" || t.startsWith("RD_TECH_TRANSFER") || tl.includes("chuyển giao công nghệ")) {
+    return { tab: "factory-rd", subTab: "transfer" };
+  }
+  if (et === "rd_project" || et === "rd_project_gate" || t.startsWith("RD_PROJECT") || tl.includes("cổng giai đoạn") || tl.includes("đề tài")) {
+    return { tab: "factory-rd", subTab: "projects" };
+  }
+  if (et === "synthesis_batch" || t.startsWith("SYNTHESIS_BATCH") || tl.includes("mẻ tổng hợp")) {
+    return { tab: "factory-oligo", subTab: "batches" };
+  }
+  if (et === "oligo_sequence" || t.startsWith("OLIGO_SEQUENCE") || tl.includes("trình tự")) {
+    return { tab: "factory-oligo", subTab: "post" };
+  }
+  if (et === "oligo_order" || t.startsWith("OLIGO_ORDER")) {
+    return { tab: "factory-oligo", subTab: "orders" };
+  }
+  if (et === "kit_bom" || et === "kit_routing" || t.startsWith("KIT_BOM") || t.startsWith("KIT_ROUTING") || tl.includes("bom kit") || tl.includes("routing")) {
+    return { tab: "factory-kit", subTab: "bom" };
+  }
+  if (et === "kit_production_order" || et === "kit_production_step" || t.startsWith("KIT_PRODUCTION") || t.startsWith("KIT_IPC") || t.startsWith("KIT_QA")) {
+    return { tab: "factory-kit", subTab: "orders" };
+  }
+  if (et === "device_eco" || et === "device_model_revision" || t.startsWith("DEVICE_ECO") || t.startsWith("DEVICE_MODEL")) {
+    return { tab: "factory-device", subTab: "models" };
+  }
+  if (et === "device_subcontract_order" || t.startsWith("DEVICE_SUBCONTRACT") || tl.includes("gia công")) {
+    return { tab: "factory-device", subTab: "subcontract" };
+  }
+  if (et === "device_service_ticket" || et === "asset_event" || t.startsWith("DEVICE_SERVICE") || t.startsWith("ASSET_EVENT")) {
+    return { tab: "factory-device", subTab: "service" };
+  }
+  if (et === "device_order" || et === "device_unit" || t.startsWith("DEVICE_ORDER") || t.startsWith("DEVICE_UNIT") || t.startsWith("DEVICE_FQC")) {
+    return { tab: "factory-device", subTab: "assembly" };
+  }
+  if (et === "ncr" || t.startsWith("NCR_")) {
+    return { tab: "factory-qa", subTab: "ncr" };
+  }
+  if (et === "deviation" || t === "QMS_DEVIATION" || tl.includes("sai lệch")) {
+    return { tab: "factory-qa", subTab: "incidents" };
+  }
+  if (et === "qms_controlled_document" || t.startsWith("QMS_CONTROLLED_DOCUMENT")) {
+    return { tab: "factory-qa", subTab: "methods" };
+  }
+  if (et === "qc_test" || et === "goods_receipt" || t.startsWith("QC_") || t === "IQC_PENDING") {
+    return { tab: "factory-qa", subTab: "tests" };
+  }
+  if (et === "purchase_request" || t.startsWith("PURCHASE_REQUEST") || tl.includes("pr kỹ thuật") || tl.includes("pr nhà máy")) {
+    return { tab: "factory-purchase", subTab: "requests" };
+  }
+  if (t.startsWith("FACTORY_PO") || et === "purchase_order") {
+    return { tab: "factory-purchase", subTab: "orders" };
+  }
+  if (t.startsWith("MRP_")) {
+    return { tab: "factory-purchase", subTab: "radar" };
+  }
+  if (et === "lot" || t.startsWith("LOT_") || t.startsWith("FEFO_") || t.startsWith("FINISHED_LOT") || t.startsWith("INV_")) {
+    return { tab: "factory-warehouse", subTab: "stock" };
+  }
+  if (et === "internal_order" || t.startsWith("INTERNAL_ORDER")) {
+    return { tab: "factory-orders", subTab: "orders" };
+  }
+  return { tab: "factory-rd", subTab: "projects" };
 }
 
 const TASK_STATUS_VI: Record<string, string> = {
@@ -449,6 +528,12 @@ export async function GET(req: NextRequest) {
         ].filter(Boolean))
       );
 
+      const inferredFactory = inferFactoryDeepLink(fn.type, fn.entity_type, fn.title);
+      const codeFromTitle = extractCodes(`${fn.title || ""} ${fn.body || ""}`)[0];
+      const resolvedTab = parsedLink?.tab || inferredFactory.tab;
+      const resolvedSubTab = parsedLink?.subTab || inferredFactory.subTab;
+      const resolvedItemId = parsedLink?.itemId || fn.entity_id || codeFromTitle || undefined;
+
       feed.push({
         id: `FN-${fn.id}`,
         title: fn.title,
@@ -462,10 +547,19 @@ export async function GET(req: NextRequest) {
         targetRoles: mRule.targetRoles,
         targetEmployeeNames: targetEmpNames.length > 0 ? targetEmpNames : undefined,
         targetEmployeeIds: mRule.targetEmployeeIds.length > 0 ? mRule.targetEmployeeIds : undefined,
-        targetId: fn.entity_id || fn.id,
-        link: parsedLink
-          ? { tab: parsedLink.tab, itemId: parsedLink.itemId || fn.entity_id || undefined }
-          : { tab: "factory-rd", itemId: fn.entity_id || undefined },
+        targetId: fn.entity_id || codeFromTitle || fn.id,
+        orderCode: codeFromTitle || undefined,
+        metadata: {
+          entityType: fn.entity_type || undefined,
+          entityId: fn.entity_id || undefined,
+          code: codeFromTitle || undefined,
+          noticeType: fn.type || undefined,
+        },
+        link: {
+          tab: resolvedTab,
+          subTab: resolvedSubTab,
+          itemId: resolvedItemId,
+        },
         linkUrl: fn.link || undefined,
       });
     }
@@ -622,7 +716,9 @@ export async function GET(req: NextRequest) {
         recipientDept: p.dept_name || (isSw ? "Kỹ thuật – Thiết bị" : "Nghiên cứu R&D"),
         targetRoles: mRule.targetRoles,
         targetId: p.code,
-        link: { tab: isSw ? "factory-it" : "factory-rd", itemId: p.id },
+        orderCode: p.code,
+        metadata: { entityType: "rd_project", entityId: p.id, code: p.code },
+        link: { tab: isSw ? "factory-it" : "factory-rd", subTab: "projects", itemId: p.id },
       });
     }
 
@@ -646,8 +742,10 @@ export async function GET(req: NextRequest) {
         targetEmployeeIds: mRule.targetEmployeeIds.length > 0 ? mRule.targetEmployeeIds : undefined,
         recipientDept: "Nghiên cứu R&D",
         targetRoles: mRule.targetRoles,
-        targetId: e.code,
-        link: { tab: "factory-rd", itemId: e.id },
+        targetId: e.id,
+        orderCode: e.code,
+        metadata: { entityType: "rd_experiment", entityId: e.id, code: e.code },
+        link: { tab: "factory-rd", subTab: "eln", itemId: e.id },
       });
     }
 

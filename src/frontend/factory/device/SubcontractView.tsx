@@ -110,7 +110,7 @@ interface SubOrderDetail {
   }[];
 }
 
-export function SubcontractView() {
+export function SubcontractView({ focusId, focusCode }: { focusId?: string; focusCode?: string } = {}) {
   const qc = useQueryClient();
   const opts = useDeviceOptions();
   const sub = useQuery({
@@ -119,6 +119,22 @@ export function SubcontractView() {
   });
 
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!focusId && !focusCode) return;
+    const targetId = String(focusId || "").trim();
+    const targetCode = String(focusCode || focusId || "").trim().toUpperCase();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
+    if (isUuid) {
+      setSelectedOrderId(targetId);
+      return;
+    }
+    const rows = sub.data?.orders ?? [];
+    if (rows.length > 0) {
+      const matched = rows.find((o) => String(o.id) === targetId || String(o.code || "").toUpperCase() === targetCode);
+      if (matched?.id) setSelectedOrderId(matched.id);
+    }
+  }, [focusId, focusCode, sub.data?.orders]);
   const [showPartForm, setShowPartForm] = useState(false);
   const [editingPartId, setEditingPartId] = useState<string | null>(null);
   const [showVendorForm, setShowVendorForm] = useState(false);

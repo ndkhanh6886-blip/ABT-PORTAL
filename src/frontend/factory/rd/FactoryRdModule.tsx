@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowRightLeft,
@@ -37,6 +37,70 @@ export function FactoryRdModule() {
   const perms = new Set(me.data?.permissions ?? []);
   const isRoot = Boolean(me.data?.is_root);
   const [tab, setTab] = useState<SubTab>("projects");
+  const [focusItemId, setFocusItemId] = useState<string>("");
+  const [focusItemCode, setFocusItemCode] = useState<string>("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const validSubTabs: SubTab[] = ["ideas", "projects", "eln", "samples", "transfer", "prep", "equipment"];
+    const applyPayload = (payload: any) => {
+      if (!payload || (payload.tab && payload.tab !== "factory-rd")) return;
+      let nextSub = String(payload.subTab || "").trim() as SubTab;
+      const idStr = String(payload.id || payload.itemId || "").trim();
+      const codeStr = String(payload.code || "").trim();
+      const entityType = String(payload.entityType || "").toLowerCase();
+      const titleLower = String(payload.title || "").toLowerCase();
+      if (!validSubTabs.includes(nextSub)) {
+        if (entityType === "rd_experiment" || /^EXP\d*-/i.test(codeStr || idStr) || titleLower.includes("eln") || titleLower.includes("nhật ký thí nghiệm")) {
+          nextSub = "eln";
+        } else if (entityType === "rd_idea" || /^IDEA\d*-/i.test(codeStr || idStr) || titleLower.includes("ý tưởng")) {
+          nextSub = "ideas";
+        } else if (entityType === "rd_tech_transfer" || /^TT\d*-/i.test(codeStr || idStr) || titleLower.includes("chuyển giao")) {
+          nextSub = "transfer";
+        } else if (entityType === "rd_project" || entityType === "rd_project_gate" || /^PRJ\d*-/i.test(codeStr || idStr)) {
+          nextSub = "projects";
+        }
+      }
+      if (validSubTabs.includes(nextSub)) {
+        setTab(nextSub);
+      }
+      if (idStr || codeStr) {
+        setFocusItemId(idStr || codeStr);
+        setFocusItemCode(codeStr || idStr);
+      }
+    };
+
+    const raw = window.sessionStorage.getItem("factory_open_notification_detail");
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.tab || parsed.tab === "factory-rd") {
+          window.sessionStorage.removeItem("factory_open_notification_detail");
+          applyPayload(parsed);
+        }
+      } catch {}
+    }
+
+    const handleOpenDetail = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail && (!detail.tab || detail.tab === "factory-rd")) {
+        window.sessionStorage.removeItem("factory_open_notification_detail");
+        applyPayload(detail);
+      }
+    };
+    const handleTbrNav = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail && detail.tab === "factory-rd") {
+        applyPayload(detail);
+      }
+    };
+    window.addEventListener("factory-open-notification-detail", handleOpenDetail);
+    window.addEventListener("tbr-navigate", handleTbrNav);
+    return () => {
+      window.removeEventListener("factory-open-notification-detail", handleOpenDetail);
+      window.removeEventListener("tbr-navigate", handleTbrNav);
+    };
+  }, []);
 
   const tabs: { key: SubTab; label: string; icon: React.ElementType }[] = [
     { key: "ideas", label: "1. Phễu ý tưởng", icon: Lightbulb },
@@ -84,6 +148,8 @@ export function FactoryRdModule() {
           canEvaluate={perms.has("rd.idea.evaluate")}
           canApprove={perms.has("rd.idea.approve")}
           canManageProject={perms.has("rd.project.manage")}
+          focusId={focusItemId}
+          focusCode={focusItemCode}
         />
       )}
       {tab === "projects" && (
@@ -92,6 +158,8 @@ export function FactoryRdModule() {
           canReviewGate={perms.has("rd.gate.review")}
           canEdit={isRoot || perms.has("rd.project.edit")}
           canDelete={isRoot || perms.has("rd.project.delete")}
+          focusId={focusItemId}
+          focusCode={focusItemCode}
         />
       )}
       {tab === "eln" && (
@@ -99,6 +167,8 @@ export function FactoryRdModule() {
           canWrite={perms.has("rd.eln.write")}
           canEdit={isRoot || perms.has("rd.eln.edit")}
           canDelete={isRoot || perms.has("rd.eln.delete")}
+          focusId={focusItemId}
+          focusCode={focusItemCode}
         />
       )}
       {tab === "samples" && (
@@ -108,6 +178,8 @@ export function FactoryRdModule() {
         <TransferView
           canManage={perms.has("rd.transfer.manage")}
           canAccept={perms.has("rd.transfer.accept")}
+          focusId={focusItemId}
+          focusCode={focusItemCode}
         />
       )}
       {tab === "prep" && (

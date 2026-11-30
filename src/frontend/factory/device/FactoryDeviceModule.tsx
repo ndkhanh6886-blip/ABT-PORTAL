@@ -35,6 +35,8 @@ export function FactoryDeviceModule() {
   const perms = new Set(me.data?.permissions ?? []);
   const [tab, setTab] = useState<TabKey>("rd_transfer");
   const [initialPoId, setInitialPoId] = useState<string | null>(null);
+  const [focusItemId, setFocusItemId] = useState<string>("");
+  const [focusItemCode, setFocusItemCode] = useState<string>("");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -44,6 +46,36 @@ export function FactoryDeviceModule() {
       setInitialPoId(pendingPoId);
       setTab("po_mrp");
     }
+    const validSubTabs: TabKey[] = ["rd_transfer", "models", "po_mrp", "assembly", "subcontract", "service", "incidents"];
+    const applyPayload = (payload: any) => {
+      if (!payload || (payload.tab && payload.tab !== "factory-device")) return;
+      let nextSub = String(payload.subTab || "").trim() as TabKey;
+      const idStr = String(payload.id || payload.itemId || "").trim();
+      const codeStr = String(payload.code || "").trim();
+      const entityType = String(payload.entityType || "").toLowerCase();
+      const titleLower = String(payload.title || "").toLowerCase();
+      if (!validSubTabs.includes(nextSub)) {
+        if (entityType === "device_eco" || entityType === "device_model_revision" || /^ECO\d*-/i.test(codeStr || idStr)) nextSub = "models";
+        else if (entityType === "device_subcontract_order" || /^SUB\d*-/i.test(codeStr || idStr) || titleLower.includes("gia công")) nextSub = "subcontract";
+        else if (entityType === "device_service_ticket" || entityType === "asset_event" || /^SVC\d*-/i.test(codeStr || idStr)) nextSub = "service";
+        else nextSub = "assembly";
+      }
+      if (validSubTabs.includes(nextSub)) setTab(nextSub);
+      if (idStr || codeStr) {
+        setFocusItemId(idStr || codeStr);
+        setFocusItemCode(codeStr || idStr);
+      }
+    };
+    const raw = window.sessionStorage.getItem("factory_open_notification_detail");
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.tab || parsed.tab === "factory-device") {
+          window.sessionStorage.removeItem("factory_open_notification_detail");
+          applyPayload(parsed);
+        }
+      } catch {}
+    }
     const handleOpenDevicePo = (e: Event) => {
       const custom = e as CustomEvent<{ poId?: string }>;
       if (custom.detail?.poId) {
@@ -51,8 +83,19 @@ export function FactoryDeviceModule() {
       }
       setTab("po_mrp");
     };
+    const handleOpenDetail = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail && (!detail.tab || detail.tab === "factory-device")) {
+        window.sessionStorage.removeItem("factory_open_notification_detail");
+        applyPayload(detail);
+      }
+    };
     window.addEventListener("factory-open-device-po", handleOpenDevicePo);
-    return () => window.removeEventListener("factory-open-device-po", handleOpenDevicePo);
+    window.addEventListener("factory-open-notification-detail", handleOpenDetail);
+    return () => {
+      window.removeEventListener("factory-open-device-po", handleOpenDevicePo);
+      window.removeEventListener("factory-open-notification-detail", handleOpenDetail);
+    };
   }, []);
 
   const tabs: { key: TabKey; label: string; icon: React.ElementType }[] = [
@@ -112,10 +155,10 @@ export function FactoryDeviceModule() {
           }}
         />
       )}
-      {tab === "assembly" && <AssemblyDhrView />}
-      {tab === "subcontract" && <SubcontractView />}
-      {tab === "service" && <ServiceTicketsView />}
-      {tab === "incidents" && <IncidentsView moduleKey="DEVICE" canReport={perms.has("qms.deviation.report")} />}
+      {tab === "assembly" && <AssemblyDhrView focusId={focusItemId} focusCode={focusItemCode} />}
+      {tab === "subcontract" && <SubcontractView focusId={focusItemId} focusCode={focusItemCode} />}
+      {tab === "service" && <ServiceTicketsView focusId={focusItemId} focusCode={focusItemCode} />}
+      {tab === "incidents" && <IncidentsView moduleKey="DEVICE" canReport={perms.has("qms.deviation.report")} focusId={focusItemId} focusCode={focusItemCode} />}
     </div>
   );
 }

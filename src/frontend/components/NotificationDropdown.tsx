@@ -191,8 +191,10 @@ export const NotificationDropdown: React.FC = () => {
         markAsRead(item.id);
 
         const combinedText = `${item.title || ""} ${item.message || ""}`;
-        const codeMatch = combinedText.match(/\b((?:WF\d*|TSK|TASK|PR\d*|PO\d*|BG\d*|SO\d*|HD\d*|DX[A-Z0-9]*|DNTT|DNTU|QTHU|DNXHD|DKTC|QT|TTR|TBNP)-[A-Z0-9-]+)\b/i);
-        const extractedCode = codeMatch ? codeMatch[1] : "";
+        const codeMatch = combinedText.match(
+            /\b((?:WF\d*|TSK|TASK|PR\d*|PO\d*|BG\d*|SO\d*|HD\d*|DX[A-Z0-9]*|DNTT|DNTU|QTHU|DNXHD|DKTC|QT|TTR|TBNP|EXP\d*|PRJ\d*|IDEA\d*|TT\d*|OLI\d*|BAT\d*|SEQ\d*|KIT\d*|BOM\d*|RT\d*|QCT\d*|NCR\d*|DEV\d*|ECO\d*|DMO\d*|SVC\d*|SUB\d*|NOI\d*|LOT\d*|GR\d*)-[A-Z0-9-]+)\b/i
+        );
+        const extractedCode = codeMatch ? codeMatch[1] : String(item.metadata?.code || "");
         const meetingTitleMatch = (item.title || "").match(/(?:Thông báo lịch họp|Nhắc lịch họp)\s*:\s*(.+)$/i);
         const quoteMatch =
             combinedText.match(/"([^"]{3,120})"/) ||
@@ -200,11 +202,13 @@ export const NotificationDropdown: React.FC = () => {
         const extractedTitle = meetingTitleMatch ? meetingTitleMatch[1].trim() : quoteMatch ? quoteMatch[1] : "";
 
         let linkUrlTab = "";
+        let linkUrlSubTab = "";
         let linkUrlItemId = "";
         if (item.linkUrl && typeof window !== "undefined") {
             try {
                 const parsed = new URL(item.linkUrl, window.location.origin);
                 linkUrlTab = parsed.searchParams.get("tab") || "";
+                linkUrlSubTab = parsed.searchParams.get("sub") || parsed.searchParams.get("subTab") || "";
                 linkUrlItemId = parsed.searchParams.get("id") || parsed.searchParams.get("lot") || parsed.searchParams.get("code") || "";
             } catch {}
         }
@@ -213,15 +217,17 @@ export const NotificationDropdown: React.FC = () => {
         const titleLower = combinedText.toLowerCase();
         const isFactoryDirectTab = /^(?:factory-|internal-orders)/i.test(rawTab);
         const isPlannerNotif =
-            item.category === "plan" ||
-            item.link?.subTab === "planner" ||
-            item.link?.subTab === "plans" ||
-            titleLower.includes("thông báo lịch họp") ||
-            titleLower.includes("nhắc lịch họp") ||
-            titleLower.includes("[mời họp]") ||
-            titleLower.includes("[nhắc họp]");
+            !isFactoryDirectTab && (
+                item.category === "plan" ||
+                item.link?.subTab === "planner" ||
+                item.link?.subTab === "plans" ||
+                titleLower.includes("thông báo lịch họp") ||
+                titleLower.includes("nhắc lịch họp") ||
+                titleLower.includes("[mời họp]") ||
+                titleLower.includes("[nhắc họp]")
+            );
         const isProposalNotif =
-            !isPlannerNotif && (
+            !isFactoryDirectTab && !isPlannerNotif && (
                 rawTab === "proposals" ||
                 item.link?.subTab === "proposals" ||
                 /^(?:DX[A-Z0-9]*|DNTT|DNTU|QTHU|DNXHD|DKTC|QT|TTR|TBNP)-/i.test(extractedCode) ||
@@ -230,7 +236,7 @@ export const NotificationDropdown: React.FC = () => {
                 titleLower.includes("trong đề xuất")
             );
         const isWorkflowNotif =
-            !isProposalNotif && !isPlannerNotif && (
+            !isFactoryDirectTab && !isProposalNotif && !isPlannerNotif && (
                 item.category === "workflow" ||
                 rawTab === "workflows" ||
                 item.link?.subTab === "workflows" ||
@@ -241,11 +247,46 @@ export const NotificationDropdown: React.FC = () => {
                 titleLower.includes("stage-gate")
             );
 
-        let targetTab = rawTab;
-        let targetSubTab = item.link?.subTab === "plans" ? "planner" : (item.link?.subTab || (isPlannerNotif ? "planner" : isProposalNotif ? "proposals" : undefined));
+        let targetTab = rawTab === "internal-orders" ? "factory-orders" : rawTab;
+        let targetSubTab =
+            item.link?.subTab === "plans"
+                ? "planner"
+                : item.link?.subTab || linkUrlSubTab || (isPlannerNotif ? "planner" : isProposalNotif ? "proposals" : undefined);
 
         if (isFactoryDirectTab) {
-            targetTab = rawTab;
+            targetTab = rawTab === "internal-orders" ? "factory-orders" : rawTab;
+            if (!targetSubTab) {
+                const et = String(item.metadata?.entityType || "").toLowerCase();
+                if (targetTab === "factory-rd") {
+                    if (et === "rd_experiment" || /^EXP\d*-/i.test(extractedCode) || titleLower.includes("eln") || titleLower.includes("nhật ký thí nghiệm")) targetSubTab = "eln";
+                    else if (et === "rd_idea" || /^IDEA\d*-/i.test(extractedCode) || titleLower.includes("ý tưởng")) targetSubTab = "ideas";
+                    else if (et === "rd_tech_transfer" || /^TT\d*-/i.test(extractedCode) || titleLower.includes("chuyển giao")) targetSubTab = "transfer";
+                    else targetSubTab = "projects";
+                } else if (targetTab === "factory-qa") {
+                    if (et === "ncr" || /^NCR\d*-/i.test(extractedCode) || titleLower.includes("ncr")) targetSubTab = "ncr";
+                    else if (et === "deviation" || /^DEV\d*-/i.test(extractedCode) || titleLower.includes("sai lệch")) targetSubTab = "incidents";
+                    else if (et === "qms_controlled_document") targetSubTab = "methods";
+                    else targetSubTab = "tests";
+                } else if (targetTab === "factory-kit") {
+                    if (et === "kit_bom" || et === "kit_routing" || titleLower.includes("bom") || titleLower.includes("routing")) targetSubTab = "bom";
+                    else targetSubTab = "orders";
+                } else if (targetTab === "factory-oligo") {
+                    if (et === "synthesis_batch" || /^BAT\d*-/i.test(extractedCode) || titleLower.includes("mẻ tổng hợp")) targetSubTab = "batches";
+                    else if (et === "oligo_sequence" || /^SEQ\d*-/i.test(extractedCode) || titleLower.includes("trình tự")) targetSubTab = "post";
+                    else targetSubTab = "orders";
+                } else if (targetTab === "factory-device") {
+                    if (et === "device_eco" || et === "device_model_revision" || /^ECO\d*-/i.test(extractedCode)) targetSubTab = "models";
+                    else if (et === "device_subcontract_order" || /^SUB\d*-/i.test(extractedCode) || titleLower.includes("gia công")) targetSubTab = "subcontract";
+                    else if (et === "device_service_ticket" || et === "asset_event" || /^SVC\d*-/i.test(extractedCode)) targetSubTab = "service";
+                    else targetSubTab = "assembly";
+                } else if (targetTab === "factory-purchase") {
+                    if (et === "purchase_request" || /^PR\d*-/i.test(extractedCode) || titleLower.includes("pr ")) targetSubTab = "requests";
+                    else if (/^PO\d*-/i.test(extractedCode)) targetSubTab = "orders";
+                    else targetSubTab = "radar";
+                } else if (targetTab === "factory-warehouse") {
+                    targetSubTab = "stock";
+                }
+            }
         } else if (!targetTab || targetTab === "tasks" || targetTab === "workflows" || targetTab === "proposals" || targetTab === "planner" || targetTab === "plans") {
             if (targetTab === "tasks" || targetTab === "workflows" || targetTab === "proposals") {
                 targetSubTab = targetTab;
@@ -260,22 +301,36 @@ export const NotificationDropdown: React.FC = () => {
                 targetTab = "warehouse";
             } else if (item.category === "order" || item.category === "quote") {
                 targetTab = "sales";
+                if (!targetSubTab) {
+                    targetSubTab = /^BG\d*-/i.test(extractedCode) || item.category === "quote" || titleLower.includes("báo giá") ? "quotations" : "orders";
+                }
             } else if (item.category === "procurement") {
                 targetTab = "procurement";
+                if (!targetSubTab) {
+                    targetSubTab = /^PR\d*-/i.test(extractedCode) || titleLower.includes("đề xuất mua") || titleLower.includes("(pr)") ? "pr" : "orders";
+                }
             } else if (item.category === "application") {
                 targetTab = "application";
+                if (!targetSubTab && (titleLower.includes("sự cố") || titleLower.includes("incident"))) {
+                    targetSubTab = "issues";
+                }
             } else {
                 targetTab = "workspace";
                 targetSubTab = isWorkflowNotif ? "workflows" : item.category === "plan" ? "planner" : item.category === "daily" ? "reports" : "tasks";
             }
         } else if (targetTab === "workspace" && !targetSubTab) {
             targetSubTab = isPlannerNotif ? "planner" : isProposalNotif ? "proposals" : isWorkflowNotif ? "workflows" : "tasks";
+        } else if (targetTab === "sales" && !targetSubTab) {
+            targetSubTab = /^BG\d*-/i.test(extractedCode) || item.category === "quote" || titleLower.includes("báo giá") ? "quotations" : "orders";
+        } else if (targetTab === "procurement" && !targetSubTab) {
+            targetSubTab = /^PR\d*-/i.test(extractedCode) || titleLower.includes("đề xuất mua") || titleLower.includes("(pr)") ? "pr" : "orders";
         }
 
         const resolvedItemId =
             item.taskId ||
             item.workflowId ||
             item.workflowCode ||
+            item.metadata?.entityId ||
             item.targetId ||
             item.orderCode ||
             item.link?.itemId ||
@@ -285,7 +340,9 @@ export const NotificationDropdown: React.FC = () => {
 
         const detailPayload = {
             id: resolvedItemId ? String(resolvedItemId) : "",
-            code: String(item.workflowCode || item.orderCode || extractedCode || item.link?.itemId || ""),
+            code: String(item.workflowCode || item.orderCode || extractedCode || item.metadata?.code || item.link?.itemId || ""),
+            entityType: String(item.metadata?.entityType || ""),
+            tab: targetTab,
             title: extractedTitle || item.title || "",
             message: item.message || "",
             subTab: targetSubTab || (isWorkflowNotif ? "workflows" : "tasks"),
@@ -296,6 +353,12 @@ export const NotificationDropdown: React.FC = () => {
         if (typeof window !== "undefined") {
             localStorage.setItem("workspace_open_task_detail", JSON.stringify(detailPayload));
             window.dispatchEvent(new CustomEvent("workspace-open-detail", { detail: detailPayload }));
+            if (isFactoryDirectTab) {
+                window.sessionStorage.setItem("factory_open_notification_detail", JSON.stringify(detailPayload));
+                setTimeout(() => {
+                    window.dispatchEvent(new CustomEvent("factory-open-notification-detail", { detail: detailPayload }));
+                }, 80);
+            }
         }
 
         navigateTo(targetTab, targetSubTab, detailPayload.id || detailPayload.code || undefined);

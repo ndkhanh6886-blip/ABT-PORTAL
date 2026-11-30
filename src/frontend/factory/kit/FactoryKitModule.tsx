@@ -27,8 +27,53 @@ export default function FactoryKitModule() {
   const perms = new Set(me.data?.permissions ?? []);
   const [tab, setTab] = useState<TabKey>("orders");
   const [focusOrderId, setFocusOrderId] = useState<string>("");
+  const [focusBomOrRoutingId, setFocusBomOrRoutingId] = useState<string>("");
+  const [focusEntityType, setFocusEntityType] = useState<string>("");
   const [options, setOptions] = useState<KitOptions>(EMPTY_OPTIONS);
   const [error, setError] = useState<unknown>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const validSubTabs: TabKey[] = ["orders", "bom", "quality", "equipment"];
+    const applyPayload = (payload: any) => {
+      if (!payload || (payload.tab && payload.tab !== "factory-kit")) return;
+      let nextSub = String(payload.subTab || "").trim() as TabKey;
+      const idStr = String(payload.id || payload.itemId || "").trim();
+      const codeStr = String(payload.code || "").trim();
+      const entityType = String(payload.entityType || "").toLowerCase();
+      const titleLower = String(payload.title || "").toLowerCase();
+      if (!validSubTabs.includes(nextSub)) {
+        if (entityType === "kit_bom" || entityType === "kit_routing" || titleLower.includes("bom") || titleLower.includes("routing")) nextSub = "bom";
+        else nextSub = "orders";
+      }
+      if (validSubTabs.includes(nextSub)) setTab(nextSub);
+      if (nextSub === "bom") {
+        setFocusBomOrRoutingId(idStr || codeStr);
+        setFocusEntityType(entityType);
+      } else if (idStr || codeStr) {
+        setFocusOrderId(idStr || codeStr);
+      }
+    };
+    const raw = window.sessionStorage.getItem("factory_open_notification_detail");
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.tab || parsed.tab === "factory-kit") {
+          window.sessionStorage.removeItem("factory_open_notification_detail");
+          applyPayload(parsed);
+        }
+      } catch {}
+    }
+    const handleOpenDetail = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail && (!detail.tab || detail.tab === "factory-kit")) {
+        window.sessionStorage.removeItem("factory_open_notification_detail");
+        applyPayload(detail);
+      }
+    };
+    window.addEventListener("factory-open-notification-detail", handleOpenDetail);
+    return () => window.removeEventListener("factory-open-notification-detail", handleOpenDetail);
+  }, []);
 
   const lastOptionsLoadRef = useRef(0);
   const loadOptions = useCallback(async () => {
@@ -104,6 +149,8 @@ export default function FactoryKitModule() {
         <BomRoutingView
           options={options}
           onRefreshOptions={loadOptions}
+          focusId={focusBomOrRoutingId}
+          focusEntityType={focusEntityType}
           onJumpToOrder={(orderId: string) => {
             setFocusOrderId(orderId);
             setTab("orders");

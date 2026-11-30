@@ -904,7 +904,7 @@ const QC_CATEGORY_LABEL: Record<string, { label: string; badge: string }> = {
   FQC: { label: "FQC — Thành phẩm Kit / Oligo / Thiết bị", badge: "RELEASED" },
 };
 
-export function QcTestsView() {
+export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCode?: string } = {}) {
   const qc = useQueryClient();
   const me = useFactoryMe();
   const [status, setStatus] = useState("");
@@ -955,6 +955,35 @@ export function QcTestsView() {
     queryKey: ["factory", "specs"],
     queryFn: () => api<any[]>("/api/factory/qms/specs"),
   });
+
+  useEffect(() => {
+    if (!focusId && !focusCode) return;
+    const targetId = String(focusId || "").trim();
+    const targetCode = String(focusCode || focusId || "").trim().toUpperCase();
+    const rows = list.data ?? [];
+    if (rows.length > 0) {
+      const matched = rows.find(
+        (r) =>
+          String(r.id) === targetId ||
+          String(r.code || "").toUpperCase() === targetCode ||
+          String(r.entity_id || "") === targetId ||
+          String(r.lot_code || "").toUpperCase() === targetCode ||
+          String(r.device_serial_no || "").toUpperCase() === targetCode
+      );
+      if (matched?.id) {
+        setSelected(matched.id);
+        setSelectedSource("list");
+        setSelectedAnchorId(matched.id);
+        return;
+      }
+    }
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
+    if (isUuid && rows.some((r) => r.id === targetId)) {
+      setSelected(targetId);
+      setSelectedSource("list");
+      setSelectedAnchorId(targetId);
+    }
+  }, [focusId, focusCode, list.data]);
 
   useEffect(() => {
     if (qaOps.data?.coa_template || qaOps.data?.qc_forms_config || qaOps.data?.qa_personnel) {

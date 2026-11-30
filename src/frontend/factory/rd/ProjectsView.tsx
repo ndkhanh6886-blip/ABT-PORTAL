@@ -3312,6 +3312,8 @@ export function ProjectsView({
   canDelete = false,
   domainLock,
   ownerModule = "RD",
+  focusId,
+  focusCode,
 }: {
   canManage: boolean;
   canReviewGate: boolean;
@@ -3319,6 +3321,8 @@ export function ProjectsView({
   canDelete?: boolean;
   domainLock?: string;
   ownerModule?: "RD" | "DEVICE" | "IT";
+  focusId?: string;
+  focusCode?: string;
 }) {
   const qc = useQueryClient();
   const ctx = useRdContext("rd.view");
@@ -3581,6 +3585,25 @@ export function ProjectsView({
   });
 
   const allProjects = list.data ?? [];
+
+  useEffect(() => {
+    if (!focusId && !focusCode) return;
+    const targetId = String(focusId || "").trim();
+    const targetCode = String(focusCode || focusId || "").trim().toUpperCase();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
+    if (allProjects.length > 0) {
+      const matched = allProjects.find(
+        (r) => String(r.id) === targetId || String(r.code || "").toUpperCase() === targetCode
+      );
+      if (matched?.id) {
+        setSelected(matched.id);
+        return;
+      }
+    }
+    if (isUuid) {
+      setSelected(targetId);
+    }
+  }, [focusId, focusCode, allProjects]);
 
   // Build unique R&D staff list from roster + project leaders + WBS assignees
   const staffOptions = Array.from(

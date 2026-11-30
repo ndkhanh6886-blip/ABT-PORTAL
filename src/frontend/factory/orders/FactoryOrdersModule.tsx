@@ -2969,6 +2969,32 @@ export function FactoryOrdersModule() {
       window.sessionStorage.removeItem("factory_open_internal_order_id");
       setSelected(pendingId);
     }
+    const applyPayload = (payload: any) => {
+      if (!payload || (payload.tab && payload.tab !== "factory-orders" && payload.tab !== "internal-orders")) return;
+      const idStr = String(payload.id || payload.itemId || payload.code || "").trim();
+      if (idStr) {
+        setSelected(idStr);
+      }
+    };
+    const raw = window.sessionStorage.getItem("factory_open_notification_detail");
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.tab || parsed.tab === "factory-orders" || parsed.tab === "internal-orders") {
+          window.sessionStorage.removeItem("factory_open_notification_detail");
+          applyPayload(parsed);
+        }
+      } catch {}
+    }
+    const handleOpenDetail = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail && (!detail.tab || detail.tab === "factory-orders" || detail.tab === "internal-orders")) {
+        window.sessionStorage.removeItem("factory_open_notification_detail");
+        applyPayload(detail);
+      }
+    };
+    window.addEventListener("factory-open-notification-detail", handleOpenDetail);
+    return () => window.removeEventListener("factory-open-notification-detail", handleOpenDetail);
   }, []);
 
   const list = useQuery({
@@ -3031,6 +3057,19 @@ export function FactoryOrdersModule() {
     : DEFAULT_QC_FORMS_CONFIG;
 
   const allRows = list.data ?? [];
+
+  useEffect(() => {
+    if (!selected || allRows.length === 0) return;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(selected);
+    if (!isUuid) {
+      const matched = allRows.find(
+        (r) =>
+          String(r.code || "").toUpperCase() === selected.toUpperCase() ||
+          String(r.kd_po_code || "").toUpperCase() === selected.toUpperCase()
+      );
+      if (matched?.id) setSelected(matched.id);
+    }
+  }, [selected, allRows]);
   const filtered = allRows.filter((r) => !moduleFilter || r.module_key === moduleFilter);
 
   const countByMod = {

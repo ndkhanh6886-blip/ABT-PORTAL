@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate, fmtQty } from "../api";
@@ -500,7 +500,7 @@ function RequestDetail({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-export function RequestsView() {
+export function RequestsView({ focusId, focusCode }: { focusId?: string; focusCode?: string } = {}) {
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [status, setStatus] = useState("");
@@ -509,6 +509,22 @@ export function RequestsView() {
     queryKey: ["factory", "prs", status],
     queryFn: () => api<{ id: string; code: string; status: string; org_unit_name: string; warehouse_code: string; requester_name: string; needed_by: string | null; est_total: string; line_count: number; reason: string }[]>(`/api/factory/purchase/requests${status ? `?status=${status}` : ""}`),
   });
+
+  useEffect(() => {
+    if (!focusId && !focusCode) return;
+    const targetId = String(focusId || "").trim();
+    const targetCode = String(focusCode || focusId || "").trim().toUpperCase();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
+    if (isUuid) {
+      setSelected(targetId);
+      return;
+    }
+    const rows = list.data ?? [];
+    if (rows.length > 0) {
+      const matched = rows.find((r) => String(r.id) === targetId || String(r.code || "").toUpperCase() === targetCode);
+      if (matched?.id) setSelected(matched.id);
+    }
+  }, [focusId, focusCode, list.data]);
   const departments = Array.from(new Set((list.data ?? []).map((r) => r.org_unit_name).filter(Boolean)));
   const filteredRows = (list.data ?? []).filter((r) => !deptFilter || r.org_unit_name === deptFilter);
 

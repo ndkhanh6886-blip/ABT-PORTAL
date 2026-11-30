@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate } from "../api";
@@ -138,10 +138,14 @@ export function IncidentsView({
   canReport,
   presetCode,
   moduleKey = "ALL",
+  focusId,
+  focusCode,
 }: {
   canReport: boolean;
   presetCode?: string;
   moduleKey?: IncidentModuleKey;
+  focusId?: string;
+  focusCode?: string;
 }) {
   const qc = useQueryClient();
   const [status, setStatus] = useState("ACTIVE");
@@ -156,6 +160,22 @@ export function IncidentsView({
         `/api/factory/qms/deviations?status=${status}&q=${encodeURIComponent(q)}&module_key=${encodeURIComponent(scopeFilter)}`
       ),
   });
+
+  useEffect(() => {
+    if (!focusId && !focusCode) return;
+    const targetId = String(focusId || "").trim();
+    const targetCode = String(focusCode || focusId || "").trim().toUpperCase();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
+    if (isUuid) {
+      setOpen(targetId);
+      return;
+    }
+    const rows = list.data ?? [];
+    if (rows.length > 0) {
+      const matched = rows.find((r) => String(r.id) === targetId || String(r.code || "").toUpperCase() === targetCode);
+      if (matched?.id) setOpen(matched.id);
+    }
+  }, [focusId, focusCode, list.data]);
   const refresh = () => {
     setShowReport(false);
     ["deviations", "ncrs", "ncr"].forEach((k) => qc.invalidateQueries({ queryKey: ["factory", k] }));

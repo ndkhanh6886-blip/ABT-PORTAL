@@ -81,7 +81,7 @@ interface ServiceData {
   }[];
 }
 
-export function ServiceTicketsView() {
+export function ServiceTicketsView({ focusId, focusCode }: { focusId?: string; focusCode?: string } = {}) {
   const qc = useQueryClient();
   const opts = useDeviceOptions();
   const [serviceMode, setServiceMode] = useState<"INTERNAL_LAB" | "CUSTOMER_RMA">("INTERNAL_LAB");
@@ -91,6 +91,20 @@ export function ServiceTicketsView() {
   });
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!focusId && !focusCode) return;
+    const targetId = String(focusId || "").trim();
+    const targetCode = String(focusCode || focusId || "").trim().toUpperCase();
+    const rows = svc.data?.tickets ?? [];
+    if (rows.length > 0) {
+      const matched = rows.find((t) => String(t.id) === targetId || String(t.code || "").toUpperCase() === targetCode);
+      if (matched?.id) {
+        setServiceMode("CUSTOMER_RMA");
+        setSelectedId(matched.id);
+      }
+    }
+  }, [focusId, focusCode, svc.data?.tickets]);
   const [showCreate, setShowCreate] = useState(false);
 
   const [form, setForm] = useState({

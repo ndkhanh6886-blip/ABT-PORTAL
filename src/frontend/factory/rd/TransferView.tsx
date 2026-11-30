@@ -116,7 +116,19 @@ const DEFAULT_QC_ROWS = (): QcCriterionDraftRow[] => [
 ];
 
 /** `section="software"` shows only the software releases (KTCN software tab), without the technology transfer packages. */
-export function TransferView({ canManage, canAccept, section = "all" }: { canManage: boolean; canAccept: boolean; section?: "all" | "software" }) {
+export function TransferView({
+  canManage,
+  canAccept,
+  section = "all",
+  focusId,
+  focusCode,
+}: {
+  canManage: boolean;
+  canAccept: boolean;
+  section?: "all" | "software";
+  focusId?: string;
+  focusCode?: string;
+}) {
   const qc = useQueryClient();
   const ctx = useRdContext("rd.view");
   const projects = useQuery({ queryKey: ["factory", "rd", "projects", ""], queryFn: () => api<any[]>("/api/factory/rd/projects") });
@@ -127,6 +139,26 @@ export function TransferView({ canManage, canAccept, section = "all" }: { canMan
   const [addingTt, setAddingTt] = useState(false);
   const [editingTtId, setEditingTtId] = useState<string | null>(null);
   const [expandedPkgId, setExpandedPkgId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!focusId && !focusCode) return;
+    const targetId = String(focusId || "").trim();
+    const targetCode = String(focusCode || focusId || "").trim().toUpperCase();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
+    const rows = transfers.data ?? [];
+    if (rows.length > 0) {
+      const matched = rows.find(
+        (r) => String(r.id) === targetId || String(r.code || "").toUpperCase() === targetCode
+      );
+      if (matched?.id) {
+        setExpandedPkgId(matched.id);
+        return;
+      }
+    }
+    if (isUuid) {
+      setExpandedPkgId(targetId);
+    }
+  }, [focusId, focusCode, transfers.data]);
   const [showTemplateModal, setShowTemplateModal] = useState(false);
   const [justCreatedMsg, setJustCreatedMsg] = useState<string | null>(null);
   const [addingSw, setAddingSw] = useState(false);

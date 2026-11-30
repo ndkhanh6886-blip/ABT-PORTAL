@@ -155,7 +155,7 @@ interface UnitDetail extends UnitSummary {
   actions: AllowedAction[];
 }
 
-export function AssemblyDhrView() {
+export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focusCode?: string } = {}) {
   const qc = useQueryClient();
   const opts = useDeviceOptions();
   const models = useQuery({
@@ -176,10 +176,24 @@ export function AssemblyDhrView() {
   const [kittingBanner, setKittingBanner] = useState<string | null>(null);
 
   React.useEffect(() => {
+    if (focusId || focusCode) {
+      const targetId = String(focusId || "").trim();
+      const targetCode = String(focusCode || focusId || "").trim().toUpperCase();
+      const list = orders.data ?? [];
+      if (list.length > 0) {
+        const matchedOrder = list.find(
+          (o) => String(o.id) === targetId || String(o.code || "").toUpperCase() === targetCode
+        );
+        if (matchedOrder?.id) {
+          setSelectedOrderId(matchedOrder.id);
+          return;
+        }
+      }
+    }
     if (!selectedOrderId && orders.data && orders.data.length > 0) {
       setSelectedOrderId(orders.data[0].id);
     }
-  }, [orders.data, selectedOrderId]);
+  }, [orders.data, selectedOrderId, focusId, focusCode]);
 
   const [issueSlipFor, setIssueSlipFor] = useState<string | null>(null);
   const [fqcAssignee, setFqcAssignee] = useState("");

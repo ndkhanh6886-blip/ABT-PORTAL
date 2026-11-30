@@ -149,6 +149,18 @@ export function ApplicationFullABT() {
     // Tab states: Customer Service (FSE), Lab Resources, Customer Issues, Weekly Planner, Tasks
     const [activeTab, setActiveTab] = useState<"service" | "techcare" | "resources" | "issues" | "planner" | "tasks" | "daily" | "workload">("service");
     const [resourceSubTab, setResourceSubTab] = useState<"equipment" | "materials" | "samples">("equipment");
+
+    useEffect(() => {
+        const handleNav = (e: any) => {
+            if (e.detail && e.detail.tab === "application") {
+                if (e.detail.subTab && ["service", "techcare", "resources", "issues", "planner", "tasks", "daily", "workload"].includes(e.detail.subTab)) {
+                    setActiveTab(e.detail.subTab);
+                }
+            }
+        };
+        window.addEventListener("tbr-navigate" as any, handleNav);
+        return () => window.removeEventListener("tbr-navigate" as any, handleNav);
+    }, []);
     
     // Customer Issue Workflow States
     const [customerIssues, setCustomerIssues] = useState<any[]>([]);

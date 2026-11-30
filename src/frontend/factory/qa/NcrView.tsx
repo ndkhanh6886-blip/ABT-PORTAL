@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate } from "../api";
@@ -91,9 +91,25 @@ function NcrPanel({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-export function NcrView() {
+export function NcrView({ focusId, focusCode }: { focusId?: string; focusCode?: string } = {}) {
   const [selected, setSelected] = useState<string | null>(null);
   const list = useQuery({ queryKey: ["factory", "ncrs"], queryFn: () => api<NcrRow[]>("/api/factory/qms/ncrs") });
+
+  useEffect(() => {
+    if (!focusId && !focusCode) return;
+    const targetId = String(focusId || "").trim();
+    const targetCode = String(focusCode || focusId || "").trim().toUpperCase();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
+    if (isUuid) {
+      setSelected(targetId);
+      return;
+    }
+    const rows = list.data ?? [];
+    if (rows.length > 0) {
+      const matched = rows.find((r) => String(r.id) === targetId || String(r.code || "").toUpperCase() === targetCode);
+      if (matched?.id) setSelected(matched.id);
+    }
+  }, [focusId, focusCode, list.data]);
   return (
     <div className="flex flex-col gap-3">
       {selected && <NcrPanel key={selected} id={selected} onClose={() => setSelected(null)} />}

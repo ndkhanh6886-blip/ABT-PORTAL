@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Building, FileText, Inbox, PackageCheck, Radar } from "lucide-react";
 import { useFactoryMe } from "../api";
 import { Empty } from "../ui";
@@ -23,6 +23,52 @@ export function FactoryPurchaseModule() {
   const perms = new Set(me.data?.permissions ?? []);
   const [tab, setTab] = useState<SubTab | null>(null);
   const [openPo, setOpenPo] = useState<string | null>(null);
+  const [focusPrId, setFocusPrId] = useState<string>("");
+  const [focusPrCode, setFocusPrCode] = useState<string>("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const validSubTabs: SubTab[] = ["radar", "requests", "inbox", "orders", "suppliers"];
+    const applyPayload = (payload: any) => {
+      if (!payload || (payload.tab && payload.tab !== "factory-purchase")) return;
+      let nextSub = String(payload.subTab || "").trim() as SubTab;
+      const idStr = String(payload.id || payload.itemId || "").trim();
+      const codeStr = String(payload.code || "").trim();
+      const entityType = String(payload.entityType || "").toLowerCase();
+      const titleLower = String(payload.title || "").toLowerCase();
+      if (!validSubTabs.includes(nextSub)) {
+        if (entityType === "purchase_request" || /^PR\d*-/i.test(codeStr || idStr) || titleLower.includes("pr ")) nextSub = "requests";
+        else if (entityType === "purchase_order" || /^PO\d*-/i.test(codeStr || idStr)) nextSub = "orders";
+        else nextSub = "radar";
+      }
+      if (validSubTabs.includes(nextSub)) setTab(nextSub);
+      if (nextSub === "orders" && (idStr || codeStr)) {
+        setOpenPo(idStr || codeStr);
+      } else if (idStr || codeStr) {
+        setFocusPrId(idStr || codeStr);
+        setFocusPrCode(codeStr || idStr);
+      }
+    };
+    const raw = window.sessionStorage.getItem("factory_open_notification_detail");
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.tab || parsed.tab === "factory-purchase") {
+          window.sessionStorage.removeItem("factory_open_notification_detail");
+          applyPayload(parsed);
+        }
+      } catch {}
+    }
+    const handleOpenDetail = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail && (!detail.tab || detail.tab === "factory-purchase")) {
+        window.sessionStorage.removeItem("factory_open_notification_detail");
+        applyPayload(detail);
+      }
+    };
+    window.addEventListener("factory-open-notification-detail", handleOpenDetail);
+    return () => window.removeEventListener("factory-open-notification-detail", handleOpenDetail);
+  }, []);
   const tabs: { key: SubTab; label: string; icon: React.ElementType; show: boolean }[] = [
     {
       key: "radar",
@@ -86,7 +132,7 @@ export function FactoryPurchaseModule() {
           }}
         />
       )}
-      {active === "requests" && <RequestsView />}
+      {active === "requests" && <RequestsView focusId={focusPrId} focusCode={focusPrCode} />}
       {active === "inbox" && (
         <InboxView
           onCreated={(id) => {

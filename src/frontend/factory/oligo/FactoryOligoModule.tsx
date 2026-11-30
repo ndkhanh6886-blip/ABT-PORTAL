@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Calculator, ClipboardList, AlertTriangle, Beaker, Dna, FlaskConical, ListTree, Microscope, Settings2 } from "lucide-react";
 import { useFactoryMe } from "../api";
 import { Empty } from "../ui";
@@ -25,6 +25,50 @@ export function FactoryOligoModule() {
   const me = useFactoryMe();
   const perms = new Set(me.data?.permissions ?? []);
   const [tab, setTab] = useState<SubTab>("orders");
+  const [focusItemId, setFocusItemId] = useState<string>("");
+  const [focusItemCode, setFocusItemCode] = useState<string>("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const validSubTabs: SubTab[] = ["orders", "analysis", "batches", "post", "equipment", "rules", "prep", "quality", "catalog", "pricing"];
+    const applyPayload = (payload: any) => {
+      if (!payload || (payload.tab && payload.tab !== "factory-oligo")) return;
+      let nextSub = String(payload.subTab || "").trim() as SubTab;
+      const idStr = String(payload.id || payload.itemId || "").trim();
+      const codeStr = String(payload.code || "").trim();
+      const entityType = String(payload.entityType || "").toLowerCase();
+      const titleLower = String(payload.title || "").toLowerCase();
+      if (!validSubTabs.includes(nextSub)) {
+        if (entityType === "synthesis_batch" || /^BAT\d*-/i.test(codeStr || idStr) || titleLower.includes("mẻ tổng hợp")) nextSub = "batches";
+        else if (entityType === "oligo_sequence" || /^SEQ\d*-/i.test(codeStr || idStr) || titleLower.includes("trình tự")) nextSub = "post";
+        else nextSub = "orders";
+      }
+      if (validSubTabs.includes(nextSub)) setTab(nextSub);
+      if (idStr || codeStr) {
+        setFocusItemId(idStr || codeStr);
+        setFocusItemCode(codeStr || idStr);
+      }
+    };
+    const raw = window.sessionStorage.getItem("factory_open_notification_detail");
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.tab || parsed.tab === "factory-oligo") {
+          window.sessionStorage.removeItem("factory_open_notification_detail");
+          applyPayload(parsed);
+        }
+      } catch {}
+    }
+    const handleOpenDetail = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail && (!detail.tab || detail.tab === "factory-oligo")) {
+        window.sessionStorage.removeItem("factory_open_notification_detail");
+        applyPayload(detail);
+      }
+    };
+    window.addEventListener("factory-open-notification-detail", handleOpenDetail);
+    return () => window.removeEventListener("factory-open-notification-detail", handleOpenDetail);
+  }, []);
   const tabs: { key: SubTab; label: string; icon: React.ElementType }[] = [
     { key: "orders", label: "Đơn Oligo & Giao hàng", icon: ClipboardList },
     { key: "analysis", label: "Phân tích trình tự", icon: Dna },
@@ -60,10 +104,10 @@ export function FactoryOligoModule() {
           </button>
         ))}
       </div>
-      {tab === "orders" && <OligoOrdersView canManage={perms.has("oligo.order.manage")} canDeliver={perms.has("oligo.delivery.manage")} />}
+      {tab === "orders" && <OligoOrdersView canManage={perms.has("oligo.order.manage")} canDeliver={perms.has("oligo.delivery.manage")} focusId={focusItemId} focusCode={focusItemCode} />}
       {tab === "analysis" && <AnalysisView canManageOrders={perms.has("oligo.order.manage")} canManageCatalog={perms.has("oligo.catalog.manage")} />}
-      {tab === "batches" && <BatchesView canManage={perms.has("oligo.batch.manage")} canApplyRules={perms.has("oligo.reagent.manage")} />}
-      {tab === "post" && <PostProcessView canManage={perms.has("oligo.post.manage")} canLabel={perms.has("oligo.delivery.manage")} />}
+      {tab === "batches" && <BatchesView canManage={perms.has("oligo.batch.manage")} canApplyRules={perms.has("oligo.reagent.manage")} focusId={focusItemId} focusCode={focusItemCode} />}
+      {tab === "post" && <PostProcessView canManage={perms.has("oligo.post.manage")} canLabel={perms.has("oligo.delivery.manage")} focusId={focusItemId} focusCode={focusItemCode} />}
       {tab === "quality" && (
         <div className="flex flex-col gap-3">
           <TraceView />

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate, fmtQty, useFactoryMe } from "../api";
@@ -587,10 +587,14 @@ export function ElnView({
   canWrite,
   canEdit = false,
   canDelete = false,
+  focusId,
+  focusCode,
 }: {
   canWrite: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
+  focusId?: string;
+  focusCode?: string;
 }) {
   const qc = useQueryClient();
   const me = useFactoryMe();
@@ -730,6 +734,28 @@ export function ElnView({
   });
 
   const allExps = list.data ?? [];
+
+  useEffect(() => {
+    if (!focusId && !focusCode) return;
+    const targetId = String(focusId || "").trim();
+    const targetCode = String(focusCode || focusId || "").trim().toUpperCase();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
+    if (isUuid) {
+      setSelected(targetId);
+      return;
+    }
+    if (allExps.length > 0) {
+      const matched = allExps.find(
+        (r) =>
+          String(r.id) === targetId ||
+          String(r.code || "").toUpperCase() === targetCode ||
+          (targetCode && String(r.title || "").toUpperCase().includes(targetCode))
+      );
+      if (matched?.id) {
+        setSelected(matched.id);
+      }
+    }
+  }, [focusId, focusCode, allExps]);
   const loggedInName = me.data?.profile?.display_name?.trim() || "";
   const staffOptions = Array.from(
     new Set([
