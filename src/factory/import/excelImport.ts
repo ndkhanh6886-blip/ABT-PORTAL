@@ -7,6 +7,7 @@ import { createStockDocument, stockDocumentMachine } from "../inv/documents";
 import { isDiscreteUomCode, isPlaceholderUom, normalizeUomAlias } from "../master/service";
 import { saveMethod, saveWorkflow, type StepField } from "../oligo/postSop";
 import { ensureKitBomRoutingAndIfuSchema } from "../kit/bomRouting";
+import { listDepartmentStaffForKitAndQa, matchDepartmentStaffName } from "../kit/ordersEbr";
 import { normalizeFormulaOutputItems, normalizePrepDeptScope } from "../prep/service";
 import { ensureQaOpsSchema } from "../qms/qaOps";
 import { ensureRdProjectOpsSchema } from "../rd/projectOps";
@@ -1026,10 +1027,10 @@ export async function executeExcelBatchImport(tx: Tx, actor: AuthzActor, input: 
     }
   } else if (templateKey === "KIT_BOM_FORMULA") {
     await authorizeAnywhereOneOf(tx, actor, ["kit.bom.manage", "rd.project.manage", "rd.transfer.manage"]);
+    // Chỉ ánh xạ các mã SX thuộc Phòng Sản xuất Kit (không ánh xạ nhân sự đã chuyển sang Kho / Kinh Doanh / R&D)
     const STAFF_CODE_MAP: Record<string, string> = {
       SX01: "Nguyễn Thị Thùy Trâm (NV-ABT-037)",
       SX02: "Võ Thanh Ngân (NV-ABT-038)",
-      SX03: "Mai Hoàng Khánh Chi (NV-ABT-051)",
       SX04: "Nguyễn Cao Mỹ Anh (NV-ABT-039)",
       SX05: "Võ Thị Lệ Quyên (NV-ABT-040)",
       SX06: "Nguyễn Lê Thảo Phương (NV-ABT-041)",
@@ -1037,9 +1038,8 @@ export async function executeExcelBatchImport(tx: Tx, actor: AuthzActor, input: 
       SX10: "Nguyễn Thị Tuyết Nhi (NV-ABT-042)",
       SX11: "Trương Thị Ngọc Thùy (NV-ABT-043)",
       SX12: "Đặng Thị Thanh Mai (NV-ABT-044)",
-      SX14: "Sơn Minh Nghĩa (NV-ABT-081)",
-      SX15: "Sơn Minh Tình (NV-ABT-014)",
     };
+    const { kit_staff: activeKitStaff } = await listDepartmentStaffForKitAndQa(tx);
 
     const grouped = new Map<string, Record<string, unknown>[]>();
     let currentBomCode = "";
@@ -1128,7 +1128,16 @@ export async function executeExcelBatchImport(tx: Tx, actor: AuthzActor, input: 
         const rawStaff = normStr(
           first.responsible_person || first["Người phụ trách"] || first["Người phụ trách (Mã NV)"] || first["Người phụ trách \n(Mã NV)"] || first["Người phụ trách \r\n(Mã NV)"]
         );
-        const responsible = STAFF_CODE_MAP[rawStaff.toUpperCase()] || rawStaff || actorDisplayName;
+        const mappedStaff = STAFF_CODE_MAP[rawStaff.toUpperCase()] || rawStaff;
+        let responsible: string | null = null;
+        if (mappedStaff) {
+          if (activeKitStaff.length > 0) {
+            const matchedKit = matchDepartmentStaffName(mappedStaff, activeKitStaff);
+            responsible = matchedKit ? matchedKit.display_name : null;
+          } else {
+            responsible = STAFF_CODE_MAP[rawStaff.toUpperCase()] || null;
+          }
+        }
         const tccsCode = normStr(first.tccs_code || first["Mã TCCS"], `TCCS ${parentItemCode}:2026/ABT`);
         const bomName = normStr(
           first.bom_name || first["Tên công thức BOM"],

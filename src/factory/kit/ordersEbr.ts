@@ -2272,8 +2272,21 @@ export async function createProductionOrder(tx: Tx, actor: AuthzActor, input: un
 
   const defaultBomRetention = Number(bom.qc_retention_qty ?? 0);
   const retQty = d.no_retention ? 0 : Number(d.qc_retention_qty !== undefined ? d.qc_retention_qty : defaultBomRetention || 0);
-  const autoResponsible = bom.responsible_person_name ? String(bom.responsible_person_name) : null;
-  const autoQa = bom.qc_assignee_name ? String(bom.qc_assignee_name) : null;
+  const rawBomResponsible = bom.responsible_person_name ? String(bom.responsible_person_name).trim() : null;
+  const rawBomQa = bom.qc_assignee_name ? String(bom.qc_assignee_name).trim() : null;
+  let autoResponsible: string | null = rawBomResponsible;
+  let autoQa: string | null = rawBomQa;
+  if (rawBomResponsible || rawBomQa) {
+    const { kit_staff, qa_staff } = await listDepartmentStaffForKitAndQa(tx);
+    if (rawBomResponsible && kit_staff.length > 0) {
+      const matched = matchDepartmentStaffName(rawBomResponsible, kit_staff);
+      autoResponsible = matched ? matched.display_name : null;
+    }
+    if (rawBomQa && qa_staff.length > 0) {
+      const matched = matchDepartmentStaffName(rawBomQa, qa_staff);
+      autoQa = matched ? matched.label : null;
+    }
+  }
 
   const created = await insertRecord<ProductionOrderRow>(tx, actor, "kit.production_order", "kit_production_order", {
     code,
@@ -3741,6 +3754,7 @@ export async function assignStepOperator(
     await authorize(tx, actor, "kit.ebr.execute", order.org_unit_id);
   }
 
+  const hasExplicitAssignee = input.assigned_to_name !== undefined && !input.unschedule;
   const assignedName = input.assigned_to_name?.trim() || null;
   const shiftCode = input.shift_code?.trim() || "CA_SANG";
   const plannedDate = input.unschedule ? null : input.planned_date === null ? null : input.planned_date?.trim() || vnToday();
@@ -3748,20 +3762,20 @@ export async function assignStepOperator(
   if (input.apply_to_order || input.step_id === "ALL" || input.unschedule) {
     await tx.query(
       `UPDATE kit.production_step
-          SET assigned_to_name = CASE WHEN $5::boolean THEN assigned_to_name ELSE COALESCE($2, assigned_to_name) END,
+          SET assigned_to_name = CASE WHEN $5::boolean THEN assigned_to_name WHEN $6::boolean THEN $2 ELSE COALESCE($2, assigned_to_name) END,
               shift_code = CASE WHEN $5::boolean THEN shift_code ELSE COALESCE($3, shift_code) END,
               planned_date = $4::date,
               updated_at = now()
         WHERE order_id = $1`,
-      [orderId, assignedName, shiftCode, plannedDate, Boolean(input.unschedule)]
+      [orderId, assignedName, shiftCode, plannedDate, Boolean(input.unschedule), hasExplicitAssignee]
     );
     await tx.query(
       `UPDATE kit.production_order
           SET planned_start_date = $2::date,
-              team_lead_name = CASE WHEN $3::text IS NOT NULL THEN $3 ELSE team_lead_name END,
+              team_lead_name = CASE WHEN $4::boolean THEN $3 WHEN $3::text IS NOT NULL THEN $3 ELSE team_lead_name END,
               updated_at = now()
         WHERE id = $1`,
-      [orderId, plannedDate, assignedName]
+      [orderId, plannedDate, assignedName, hasExplicitAssignee]
     );
     await writeAudit(tx, actor, {
       entityType: "kit_production_order",
@@ -4250,6 +4264,36 @@ export async function listDepartmentStaffForKitAndQa(tx: Tx) {
   qa_staff.sort(sortStaff);
 
   return { kit_staff, qa_staff };
+}
+
+/**
+ * Đối chiếu một chuỗi tên/mã nhân viên (từ Excel BOM hoặc dữ liệu cũ) với danh sách nhân sự đang hoạt động
+ * của đúng phòng ban (ví dụ `kit_staff` hoặc `qa_staff`). Trả về `null` nếu nhân sự không thuộc phòng đó.
+ */
+export function matchDepartmentStaffName<
+  T extends { employee_code?: string; full_name: string; display_name: string; label: string }
+>(rawName: string | null | undefined, staffList: T[]): T | null {
+  const trimmed = String(rawName || "").trim();
+  if (!trimmed || staffList.length === 0) return null;
+  const codeMatch = trimmed.match(/\bNV-[A-Z0-9-]+\b/i);
+  const empCode = codeMatch ? codeMatch[0].toUpperCase() : "";
+  if (empCode) {
+    const byCode = staffList.find((s) => (s.employee_code || "").trim().toUpperCase() === empCode);
+    if (byCode) return byCode;
+  }
+  const baseName = stripVnAccents(trimmed.replace(/\([^)]*\)/g, " ").trim());
+  const fullNorm = stripVnAccents(trimmed);
+  for (const s of staffList) {
+    const sn = stripVnAccents(s.full_name);
+    if (!sn) continue;
+    if (baseName && (baseName === sn || baseName.includes(sn) || sn.includes(baseName))) {
+      return s;
+    }
+    if (fullNorm.includes(sn)) {
+      return s;
+    }
+  }
+  return null;
 }
 
 /**

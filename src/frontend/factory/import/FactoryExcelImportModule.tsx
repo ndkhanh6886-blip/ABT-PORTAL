@@ -196,7 +196,7 @@ export const EXCEL_TEMPLATES: ExcelTemplateDef[] = [
       { key: "ph_range", label: "Phạm vi pH (Min-Max)", example: "7.9-8.1", description: "Khoảng pH kiểm soát đối với bán thành phẩm dung dịch đệm" },
       { key: "qc_retention_qty", label: "Lượng QC/lưu kho", example: "1", description: "Số lượng mẫu lưu kho / QC trên mỗi lô" },
       { key: "tccs_code", label: "Mã TCCS", example: "TCCS SQS-112:2026/ABT", description: "Số hiệu Tiêu chuẩn cơ sở phục vụ in nhãn & COA" },
-      { key: "responsible_person", label: "Người phụ trách", example: "Sơn Minh Nghĩa (SX14)", description: "Chuyên viên phụ trách kỹ thuật / tự động giao lệnh SX" },
+      { key: "responsible_person", label: "Người phụ trách", example: "Nguyễn Cao Mỹ Anh (SX04)", description: "Chuyên viên phụ trách kỹ thuật / tự động giao lệnh SX" },
       { key: "component_code", label: "Mã NVL thành phần", required: true, example: "MS112", description: "Mã bán thành phẩm / nguyên liệu thành phần trong BOM" },
       { key: "component_name", label: "Tên NVL thành phần", example: "WSSV qPCR Mix", description: "Tên thành phần" },
       { key: "component_role", label: "Vai trò thành phần", example: "MASTER_MIX", description: "MASTER_MIX | INTERNAL_CONTROL | POSITIVE_CONTROL | NEGATIVE_CONTROL | PCR_TUBE_STRIP | PACKAGING | REAGENT" },
