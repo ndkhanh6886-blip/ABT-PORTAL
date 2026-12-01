@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, fmtDate, fmtQty, vnToday } from "../api";
 import { Button, Card, Empty, ErrorNote, inputClass, StatusBadge, Table } from "../ui";
@@ -285,9 +285,11 @@ export function ProductionPlanView({
     }
   };
 
+  const deletingRef = useRef(false);
   const confirmDeleteDraftOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!deletingOrder) return;
+    if (!deletingOrder || deletingRef.current) return;
+    deletingRef.current = true;
     setError(null);
     setDeleteModalError(null);
     setDeleting(true);
@@ -295,17 +297,29 @@ export function ProductionPlanView({
     try {
       await api(`/api/factory/kit/orders/${targetId}`, {
         method: "DELETE",
+        idempotent: true,
         json: { reason: deleteReason.trim() || "Xóa lệnh sản xuất bản nháp" },
       });
       setDeletingOrder(null);
       setDeleteModalError(null);
+      setData((prev) => (prev ? { ...prev, orders: prev.orders.filter((o) => o.id !== targetId) } : prev));
       if (editingId === targetId) setEditingId("");
       await load();
       onOrderDeleted?.(targetId);
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.status === 404 || err?.code === "NOT_FOUND") {
+        setDeletingOrder(null);
+        setDeleteModalError(null);
+        setData((prev) => (prev ? { ...prev, orders: prev.orders.filter((o) => o.id !== targetId) } : prev));
+        if (editingId === targetId) setEditingId("");
+        await load();
+        onOrderDeleted?.(targetId);
+        return;
+      }
       setDeleteModalError(err);
       setError(err);
     } finally {
+      deletingRef.current = false;
       setDeleting(false);
     }
   };

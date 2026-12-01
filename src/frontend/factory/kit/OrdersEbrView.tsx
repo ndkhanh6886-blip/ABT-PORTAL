@@ -1116,9 +1116,11 @@ export function OrdersEbrView({
     }
   };
 
+  const deletingDraftRef = useRef(false);
   const confirmDeleteDraftOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!deletingDraftOrder) return;
+    if (!deletingDraftOrder || deletingDraftRef.current) return;
+    deletingDraftRef.current = true;
     setError(null);
     setDeleteDraftError(null);
     setDeletingDraft(true);
@@ -1126,20 +1128,36 @@ export function OrdersEbrView({
     try {
       await api(`/api/factory/kit/orders/${targetId}`, {
         method: "DELETE",
+        idempotent: true,
         json: { reason: deleteDraftReason.trim() || "Xóa lệnh sản xuất bản nháp" },
       });
       setDeletingDraftOrder(null);
       setDeleteDraftError(null);
+      setOrders((prev) => prev.filter((o) => o.id !== targetId));
       if (selectedOrderId === targetId) {
         setSelectedOrderId("");
         setDetail(null);
       }
       await loadOrders();
       onRefreshOptions();
-    } catch (err) {
+    } catch (err: any) {
+      // Nếu lệnh nháp đã được xóa trước đó (do nhấn đúp hoặc tab khác vừa xóa), tự động đóng modal và làm mới danh sách
+      if (err?.status === 404 || err?.code === "NOT_FOUND") {
+        setDeletingDraftOrder(null);
+        setDeleteDraftError(null);
+        setOrders((prev) => prev.filter((o) => o.id !== targetId));
+        if (selectedOrderId === targetId) {
+          setSelectedOrderId("");
+          setDetail(null);
+        }
+        await loadOrders();
+        onRefreshOptions();
+        return;
+      }
       setDeleteDraftError(err);
       setError(err);
     } finally {
+      deletingDraftRef.current = false;
       setDeletingDraft(false);
     }
   };
