@@ -4316,6 +4316,7 @@ export const UnifiedWorkspace: React.FC = () => {
     return DEFAULT_FUNCTIONAL_GROUPS;
   });
   const [isFunctionalGroupModalOpen, setIsFunctionalGroupModalOpen] = useState(false);
+  const [projectsInnerTab, setProjectsInnerTab] = useState<"projects" | "groups">("projects");
   const [editingFunctionalGroupId, setEditingFunctionalGroupId] = useState<string | null>(null);
   const [functionalGroupForm, setFunctionalGroupForm] = useState<{
     id: string;
@@ -13516,15 +13517,27 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             </div>
           )}
 
-          {/* TAB 3B: DỰ ÁN & NHÓM VIỆC LIÊN PHÒNG -> Mở trực tiếp nút tạo Dự án / Nhóm việc */}
+          {/* TAB 3B: DỰ ÁN & NHÓM VIỆC LIÊN PHÒNG -> Đổi nút chính theo sub-tab Dự án hoặc Ban / Nhóm */}
           {renderedSubTab === "projects" && (
-            <button
-              onClick={() => openCreateThematicModal()}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white transition-all shadow-xs cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Tạo Dự Án / Nhóm Việc Mới</span>
-            </button>
+            projectsInnerTab === "groups" ? (
+              <button
+                type="button"
+                onClick={() => openFunctionalGroupModal()}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white transition-all shadow-xs cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tạo Ban / Nhóm Mới</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openCreateThematicModal()}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white transition-all shadow-xs cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tạo Dự Án / Nhóm Việc Mới</span>
+              </button>
+            )
           )}
 
           {/* TAB 5: THÔNG BÁO & QUYẾT ĐỊNH -> Gộp thành 1 nút duy nhất Ban Hành Thông Báo / Quyết Định */}
@@ -16920,6 +16933,279 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
       {/* TAB 3B: DỰ ÁN & NHÓM VIỆC LIÊN PHÒNG BAN (MỞ TRỰC TIẾP GIAO DIỆN LÀM VIỆC) */}
       {renderedSubTab === "projects" && (
         <div className="space-y-4">
+          {/* Sub-tab switcher trong Dự án: Dự án liên phòng | Ban / Nhóm & Tổ hợp phòng ban */}
+          <div className="flex items-center justify-between flex-wrap gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-3.5 py-2 shadow-2xs">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setProjectsInnerTab("projects")}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  projectsInnerTab === "projects"
+                    ? "bg-purple-600 text-white shadow-xs"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Dự án liên phòng</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold font-mono ${
+                    projectsInnerTab === "projects"
+                      ? "bg-white/20 text-white"
+                      : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300"
+                  }`}
+                >
+                  {filteredLabProjects.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setProjectsInnerTab("groups")}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  projectsInnerTab === "groups"
+                    ? "bg-amber-600 text-white shadow-xs"
+                    : "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-200/80 dark:border-amber-800/70 hover:bg-amber-100 dark:hover:bg-amber-900/50"
+                }`}
+              >
+                <span>🏛️</span>
+                <span>Nhóm / Phòng ban</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold font-mono ${
+                    projectsInnerTab === "groups"
+                      ? "bg-white/20 text-white"
+                      : "bg-amber-200/80 dark:bg-amber-900 text-amber-900 dark:text-amber-100"
+                  }`}
+                >
+                  {functionalGroups.length}
+                </span>
+              </button>
+            </div>
+
+            {projectsInnerTab === "groups" && (
+              <button
+                type="button"
+                onClick={() => openFunctionalGroupModal()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-xs cursor-pointer transition-all"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tạo Ban / Nhóm &amp; Tổ Hợp Phòng Mới</span>
+              </button>
+            )}
+          </div>
+
+          {projectsInnerTab === "groups" && (() => {
+            const q = searchQuery.trim().toLowerCase();
+            const visibleGroups = functionalGroups.filter((fg) => {
+              if (!q) return true;
+              const hay = [
+                fg.id,
+                fg.name,
+                fg.description,
+                fg.lead,
+                ...(fg.members || []),
+                ...(fg.combinedDepts || []),
+                ...(fg.categories || []),
+              ]
+                .filter(Boolean)
+                .join(" ")
+                .toLowerCase();
+              return hay.includes(q);
+            });
+
+            return (
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
+                <div className="flex items-center justify-between flex-wrap gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-base">
+                      🏛️
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+                        <span>Ban / Nhóm Chức Năng &amp; Tổ Hợp Phòng Ban</span>
+                        <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                          {visibleGroups.length} / {functionalGroups.length} nhóm
+                        </span>
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Quản lý Ban chuyên trách (BAN ISO, BAN ĐÀO TẠO, BAN ĐẤU THẦU...) &amp; tổ hợp nhiều phòng ban — giao việc, tạo dự án và lọc bảng việc trực tiếp theo từng nhóm
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {visibleGroups.length === 0 ? (
+                  <div className="text-center py-12 px-4 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50/50 dark:bg-slate-950/30">
+                    <div className="text-3xl mb-2">🏛️</div>
+                    <p className="text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      {q ? "Không tìm thấy Ban / Nhóm phù hợp với từ khóa" : "Chưa có Ban / Nhóm chức năng nào"}
+                    </p>
+                    <p className="text-xs text-slate-500 mb-4">
+                      Tạo Ban chức năng hoặc tổ hợp nhiều phòng ban để phân công trưởng nhóm, thành viên và giao việc tập trung.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openFunctionalGroupModal()}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-xs cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Tạo Ban / Nhóm Mới</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
+                    {visibleGroups.map((fg) => {
+                      const allMembers = Array.from(new Set([fg.lead, ...(fg.members || [])].filter(Boolean)));
+                      const groupTaskCount = tasks.filter((t) => taskInvolvesDept(t, fg.id)).length;
+                      const groupProjectCount = (labProjects || []).filter((p: any) => {
+                        if (!p || p.isHubProject) return false;
+                        const partDepts: string[] = Array.isArray(p.participatingDepts) ? p.participatingDepts : [];
+                        return (
+                          String(p.dept || "").toLowerCase() === fg.id.toLowerCase() ||
+                          partDepts.some((d) => String(d || "").toLowerCase() === fg.id.toLowerCase())
+                        );
+                      }).length;
+
+                      return (
+                        <div
+                          key={fg.id}
+                          className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 hover:border-amber-300 dark:hover:border-amber-700 transition-all flex flex-col justify-between gap-3"
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="px-2.5 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 font-extrabold text-xs">
+                                    {fg.icon || "🏛️"} {fg.id}
+                                  </span>
+                                  <span className="font-bold text-slate-900 dark:text-white text-sm truncate">
+                                    {fg.name}
+                                  </span>
+                                </div>
+                                {fg.description && (
+                                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                                    {fg.description}
+                                  </p>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                <span className="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[10px] font-bold">
+                                  {groupTaskCount} việc
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-[10px] font-bold">
+                                  {groupProjectCount} dự án
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                              {Array.isArray(fg.combinedDepts) && fg.combinedDepts.length > 0 && (
+                                <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-bold">
+                                  🏢 Tổ hợp ({fg.combinedDepts.length} phòng): {fg.combinedDepts.join(" + ")}
+                                </span>
+                              )}
+                              {fg.lead && (
+                                <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-bold">
+                                  ⭐ Trưởng nhóm: {fg.lead}
+                                </span>
+                              )}
+                              {allMembers.length > 0 ? (
+                                <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-medium">
+                                  👥 Thành viên ({allMembers.length}): {allMembers.join(", ")}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400 italic text-[11px]">
+                                  Chưa gán thành viên cố định — bấm Sửa để chọn thành viên
+                                </span>
+                              )}
+                            </div>
+
+                            {Array.isArray(fg.categories) && fg.categories.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                                <span className="text-[10px] font-bold text-slate-400">Đầu việc:</span>
+                                {fg.categories.map((cat, cIdx) => (
+                                  <span
+                                    key={cIdx}
+                                    className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px]"
+                                  >
+                                    {cat}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-200/80 dark:border-slate-800 flex-wrap">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() => openAssignTaskToFunctionalGroup(fg)}
+                                className="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] cursor-pointer shadow-2xs"
+                                title={`Tạo công việc mới và giao cho ${fg.id}`}
+                              >
+                                ⚡ Giao việc nhóm
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openCreateProjectForFunctionalGroup(fg)}
+                                className="px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-[11px] cursor-pointer shadow-2xs"
+                                title={`Tạo dự án nhiều giai đoạn cho ${fg.id}`}
+                              >
+                                🚀 Tạo dự án nhóm
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedDept(fg.id);
+                                  setActiveSubTab("tasks");
+                                }}
+                                className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[11px] cursor-pointer"
+                                title={`Lọc Bảng công việc theo ${fg.id}`}
+                              >
+                                🔍 Việc nhóm
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedDept(fg.id);
+                                  setProjectsInnerTab("projects");
+                                }}
+                                className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[11px] cursor-pointer"
+                                title={`Xem các dự án thuộc ${fg.id}`}
+                              >
+                                📁 Dự án nhóm
+                              </button>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => openFunctionalGroupModal(fg)}
+                                className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-amber-50 hover:border-amber-300 text-slate-600 dark:text-slate-300 hover:text-amber-700 cursor-pointer"
+                                title="Sửa thông tin, tổ hợp phòng ban và thành viên của nhóm"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteFunctionalGroup(fg.id)}
+                                className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-rose-50 hover:border-rose-300 text-slate-500 hover:text-rose-600 cursor-pointer"
+                                title="Xóa Ban / Nhóm chức năng này"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {projectsInnerTab === "projects" && (
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
             <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
               <div className="flex items-center gap-2.5">
@@ -17853,6 +18139,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               </div>
             )}
           </div>
+          )}
         </div>
       )}
 
