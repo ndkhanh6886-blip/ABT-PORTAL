@@ -9,7 +9,7 @@ import { enqueueEvent } from "../core/outbox";
 import { parseInput } from "../core/records";
 import { runTransition } from "../core/stateMachine";
 import { createStockDocument, stockDocumentMachine } from "../inv/documents";
-import { orderMachine } from "./orders";
+import { orderMachine, visibleUnits } from "./orders";
 
 const shipmentSchema = z.object({
   order_id: z.string().uuid(),
@@ -150,4 +150,72 @@ export async function deliverDropShipWithProof(tx: Tx, actor: AuthzActor, shipme
   await authorize(tx, actor, "intake.shipment.post", s.org_unit_id);
   const att = await saveAttachment(tx, actor, { entityType: "shipment", entityId: shipmentId, category: "SIGNED_RECORD", ...file });
   await markDropShipDelivered(tx, actor, shipmentId, { attachment_id: att.id });
+}
+
+/**
+ * Lists all delivery notes (Phiếu Xuất Giao Hàng) visible to the current actor across their accessible
+ * internal-order departments, enriched with linked Internal Order, KD PO, Warehouse, Stock Document and itemized lines.
+ */
+export async function listShipments(
+  tx: Tx,
+  actor: AuthzActor,
+  filters?: { orderId?: string | null; status?: string | null; moduleKey?: string | null }
+) {
+  const units = await visibleUnits(tx, actor);
+  if (units !== "ALL" && !units.length) return [];
+  const orderId = filters?.orderId?.trim() || null;
+  const status = filters?.status?.trim() || null;
+  const moduleKey = filters?.moduleKey?.trim() || null;
+
+  return (
+    await tx.query(
+      `SELECT s.id, s.code, s.order_id, s.status, s.ship_mode, s.created_at, s.delivered_at,
+              s.kd_acknowledged_at, s.kd_inbound_code, s.notes, s.version,
+              s.warehouse_id, w.code AS warehouse_code, w.name AS warehouse_name,
+              s.stock_document_id, sd.code AS stock_doc_code,
+              up.display_name AS created_by_name,
+              o.code AS order_code, o.kd_po_code, o.kd_so_code, o.ship_to,
+              o.requested_date, o.committed_date, o.notes AS order_notes,
+              o.org_unit_id, u.code AS org_unit_code, u.name AS org_unit_name, u.module_key,
+              COALESCE((
+                SELECT jsonb_agg(jsonb_build_object(
+                  'id', sl.id,
+                  'order_line_id', sl.order_line_id,
+                  'item_id', sl.item_id,
+                  'item_code', COALESCE(i.code, ol.kd_item_code),
+                  'kd_item_code', ol.kd_item_code,
+                  'item_name', COALESCE(ol.kd_item_name, i.name),
+                  'unit', COALESCE(ol.kd_unit, i.base_uom, 'ĐV'),
+                  'base_uom', i.base_uom,
+                  'qty', sl.qty::float,
+                  'ordered_qty', ol.qty::float,
+                  'transfer_price', ol.transfer_price::float,
+                  'lot_id', sl.lot_id,
+                  'lot_code', l.code,
+                  'mfg_date', l.mfg_date::text,
+                  'expiry_date', l.expiry_date::text,
+                  'location_code', loc.code
+                ) ORDER BY ol.line_no, sl.id)
+                  FROM intake.shipment_line sl
+                  JOIN intake.internal_order_line ol ON ol.id = sl.order_line_id
+                  LEFT JOIN master.item i ON i.id = sl.item_id
+                  LEFT JOIN inv.lot l ON l.id = sl.lot_id
+                  LEFT JOIN master.location loc ON loc.id = sl.from_location_id
+                 WHERE sl.shipment_id = s.id
+              ), '[]'::jsonb) AS lines
+         FROM intake.shipment s
+         JOIN intake.internal_order o ON o.id = s.order_id
+         JOIN core.org_unit u ON u.id = o.org_unit_id
+         LEFT JOIN master.warehouse w ON w.id = s.warehouse_id
+         LEFT JOIN inv.stock_document sd ON sd.id = s.stock_document_id
+         LEFT JOIN core.user_profile up ON up.user_id = s.created_by
+        WHERE ($1::uuid[] IS NULL OR o.org_unit_id = ANY($1::uuid[]))
+          AND ($2::uuid IS NULL OR s.order_id = $2::uuid)
+          AND ($3::text IS NULL OR s.status = $3)
+          AND ($4::text IS NULL OR u.module_key = $4)
+        ORDER BY s.created_at DESC
+        LIMIT 300`,
+      [units === "ALL" ? null : units, orderId, status, moduleKey]
+    )
+  ).rows;
 }

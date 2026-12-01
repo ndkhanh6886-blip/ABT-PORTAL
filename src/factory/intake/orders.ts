@@ -155,7 +155,7 @@ export async function updateInternalOrderNotes(tx: Tx, actor: AuthzActor, id: st
 }
 
 /** Org units whose internal orders the actor may see. */
-async function visibleUnits(tx: Tx, actor: AuthzActor): Promise<string[] | "ALL"> {
+export async function visibleUnits(tx: Tx, actor: AuthzActor): Promise<string[] | "ALL"> {
   if (actor.isRootAdmin || (await hasFactoryPermission(tx, actor, "intake.order.view"))) return "ALL";
   const units = (await tx.query("SELECT id FROM core.org_unit WHERE module_key IN ('KIT', 'OLIGO', 'DEVICE')")).rows.map((r) => r.id as string);
   const out: string[] = [];
@@ -376,8 +376,43 @@ export async function getOrder(tx: Tx, actor: AuthzActor, id: string) {
   ).rows;
   const shipments = (
     await tx.query(
-      `SELECT s.id, s.code, s.status, s.ship_mode, s.created_at, s.delivered_at, s.kd_acknowledged_at, s.kd_inbound_code, s.version, w.code AS warehouse_code
-         FROM intake.shipment s LEFT JOIN master.warehouse w ON w.id = s.warehouse_id WHERE s.order_id = $1 ORDER BY s.created_at`,
+      `SELECT s.id, s.code, s.order_id, s.status, s.ship_mode, s.created_at, s.delivered_at,
+              s.kd_acknowledged_at, s.kd_inbound_code, s.notes, s.version,
+              s.warehouse_id, w.code AS warehouse_code, w.name AS warehouse_name,
+              s.stock_document_id, sd.code AS stock_doc_code,
+              up.display_name AS created_by_name,
+              COALESCE((
+                SELECT jsonb_agg(jsonb_build_object(
+                  'id', sl.id,
+                  'order_line_id', sl.order_line_id,
+                  'item_id', sl.item_id,
+                  'item_code', COALESCE(i.code, ol.kd_item_code),
+                  'kd_item_code', ol.kd_item_code,
+                  'item_name', COALESCE(ol.kd_item_name, i.name),
+                  'unit', COALESCE(ol.kd_unit, i.base_uom, 'ĐV'),
+                  'base_uom', i.base_uom,
+                  'qty', sl.qty::float,
+                  'ordered_qty', ol.qty::float,
+                  'transfer_price', ol.transfer_price::float,
+                  'lot_id', sl.lot_id,
+                  'lot_code', l.code,
+                  'mfg_date', l.mfg_date::text,
+                  'expiry_date', l.expiry_date::text,
+                  'location_code', loc.code
+                ) ORDER BY ol.line_no, sl.id)
+                  FROM intake.shipment_line sl
+                  JOIN intake.internal_order_line ol ON ol.id = sl.order_line_id
+                  LEFT JOIN master.item i ON i.id = sl.item_id
+                  LEFT JOIN inv.lot l ON l.id = sl.lot_id
+                  LEFT JOIN master.location loc ON loc.id = sl.from_location_id
+                 WHERE sl.shipment_id = s.id
+              ), '[]'::jsonb) AS lines
+         FROM intake.shipment s
+         LEFT JOIN master.warehouse w ON w.id = s.warehouse_id
+         LEFT JOIN inv.stock_document sd ON sd.id = s.stock_document_id
+         LEFT JOIN core.user_profile up ON up.user_id = s.created_by
+        WHERE s.order_id = $1
+        ORDER BY s.created_at DESC`,
       [id]
     )
   ).rows;

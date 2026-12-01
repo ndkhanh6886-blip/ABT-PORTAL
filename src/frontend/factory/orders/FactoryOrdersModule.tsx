@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Cpu, Dna, FlaskConical, Plus, Rocket, Truck } from "lucide-react";
 import { ActionBar, type AllowedAction } from "../actions";
-import { api, fmtDate, fmtQty, useFactoryMe, vnToday } from "../api";
+import { api, fmtDate, fmtDateTime, fmtQty, useFactoryMe, vnToday } from "../api";
 import { printKitCoaCertificate, printOrderCoa, printTestCoa } from "../coa";
 import { DEFAULT_QC_FORMS_CONFIG, normalizeQcFormsConfig } from "../qcSignatures";
 import {
@@ -18,6 +18,12 @@ import {
 } from "../oligo/OligoOrderPanel";
 import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
 import { ShipmentForm, type OrderLine } from "./ShipmentForm";
+import {
+  printShipmentDeliveryNote,
+  ShipmentDetailModal,
+  SHIPMENT_STATUS_LABELS,
+  type ShipmentRecord,
+} from "./ShipmentDeliveryNote";
 import { DepartmentWorkTasksBar } from "@/frontend/components/DepartmentWorkTasksBar";
 
 const STATUS: Record<string, [string, string]> = {
@@ -128,15 +134,7 @@ interface OrderDetail {
     device_model_revision?: string | null;
     device_bom_count?: number;
   })[];
-  shipments: {
-    id: string;
-    code: string;
-    status: string;
-    ship_mode: string;
-    created_at: string;
-    kd_inbound_code: string | null;
-    warehouse_code: string;
-  }[];
+  shipments: ShipmentRecord[];
   actions: AllowedAction[];
 }
 
@@ -1063,6 +1061,7 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
   ]);
   const newSeqText = React.useMemo(() => serializeOligoSequenceRows(newSeqRows), [newSeqRows]);
 
+  const [viewingShipment, setViewingShipment] = useState<ShipmentRecord | null>(null);
   const order = useQuery({
     queryKey: ["factory", "internal-order", id],
     queryFn: () => api<OrderDetail>(`/api/factory/intake/orders/${id}`),
@@ -1076,6 +1075,7 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
     setConfirmDateWarning(false);
     qc.invalidateQueries({ queryKey: ["factory", "internal-order", id] });
     qc.invalidateQueries({ queryKey: ["factory", "internal-orders"] });
+    qc.invalidateQueries({ queryKey: ["factory", "intake-shipments"] });
     qc.invalidateQueries({ queryKey: ["factory", "stock"] });
     qc.invalidateQueries({ queryKey: ["factory", "kit"] });
     qc.invalidateQueries({ queryKey: ["factory", "oligo"] });
@@ -1921,18 +1921,123 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
           )}
 
           {o.shipments.length > 0 && (
-            <div className="flex flex-col gap-1 pt-2 border-t border-slate-200 dark:border-slate-800">
-              <b>Lịch sử Phiếu Xuất Giao Hàng (`Shipment`):</b>
-              {o.shipments.map((s) => (
-                <div key={s.id} className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono font-semibold text-sky-700 dark:text-sky-400">{s.code}</span> · Xuất từ kho{" "}
-                  <b>{s.warehouse_code}</b> · {SHIP_STATUS[s.status]}
-                  {s.kd_inbound_code && ` · KD nhập ${s.kd_inbound_code}`}
-                  {s.ship_mode === "DROP_SHIP" && s.status === "POSTED" && (
-                    <ProofUpload shipmentId={s.id} onDone={refresh} />
-                  )}
-                </div>
-              ))}
+            <div className="flex flex-col gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-2">
+                <b className="text-xs text-slate-800 dark:text-slate-100">
+                  🚚 Phiếu Xuất Giao Hàng đã lập ({o.shipments.length} phiếu):
+                </b>
+              </div>
+              <div className="flex flex-col gap-2">
+                {o.shipments.map((s) => {
+                  const fullShipment: ShipmentRecord = {
+                    ...s,
+                    order_id: o.id,
+                    order_code: o.code,
+                    kd_po_code: o.kd_po_code,
+                    kd_so_code: o.kd_so_code,
+                    ship_to: o.ship_to,
+                    requested_date: o.requested_date,
+                    committed_date: o.committed_date,
+                    order_notes: o.notes,
+                    org_unit_id: o.org_unit_id,
+                    org_unit_code: o.org_unit_code,
+                    org_unit_name: o.org_unit_name,
+                    module_key: o.module_key,
+                  };
+                  const sLines = Array.isArray(s.lines) ? s.lines : [];
+                  return (
+                    <div
+                      key={s.id}
+                      className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900/50 p-2.5 flex flex-col gap-1.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => setViewingShipment(fullShipment)}
+                            className="font-mono font-extrabold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
+                          >
+                            {s.code}
+                          </button>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
+                            {SHIPMENT_STATUS_LABELS[s.status] || SHIP_STATUS[s.status] || s.status}
+                          </span>
+                          <span className="text-slate-600 dark:text-slate-300">
+                            Kho xuất: <b className="font-mono">{s.warehouse_code}</b>
+                          </span>
+                          {s.stock_doc_code && (
+                            <span className="text-slate-500 font-mono text-[11px]">
+                              Phiếu kho: <b>{s.stock_doc_code}</b>
+                            </span>
+                          )}
+                          <span className="text-slate-500 text-[11px]">
+                            {fmtDateTime(s.created_at)}
+                            {s.created_by_name ? ` · ${s.created_by_name}` : ""}
+                          </span>
+                          {s.kd_inbound_code && (
+                            <span className="text-emerald-700 dark:text-emerald-400 font-mono text-[11px] font-semibold">
+                              ✓ KD nhập {s.kd_inbound_code}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Button
+                            variant="secondary"
+                            className="!px-2.5 !py-1 !text-[11px]"
+                            onClick={() => setViewingShipment(fullShipment)}
+                          >
+                            👁️ Xem phiếu
+                          </Button>
+                          <Button
+                            className="!px-2.5 !py-1 !text-[11px]"
+                            onClick={() => printShipmentDeliveryNote(fullShipment, { hidePrices: false })}
+                          >
+                            🖨️ In Phiếu Giao
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            className="!px-2 !py-1 !text-[11px]"
+                            title="In phiếu giao hàng không hiển thị đơn giá chuyển giao"
+                            onClick={() => printShipmentDeliveryNote(fullShipment, { hidePrices: true })}
+                          >
+                            🖨️ Không giá
+                          </Button>
+                          {s.ship_mode === "DROP_SHIP" && s.status === "POSTED" && (
+                            <ProofUpload shipmentId={s.id} onDone={refresh} />
+                          )}
+                        </div>
+                      </div>
+                      {sLines.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-800">
+                          {sLines.map((l) => (
+                            <span
+                              key={l.id}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-200"
+                            >
+                              <b className="font-mono">{l.kd_item_code || l.item_code}</b>
+                              <span>·</span>
+                              <b className="font-mono text-sky-700 dark:text-sky-400">
+                                {fmtQty(l.qty)} {l.unit || l.base_uom || ""}
+                              </b>
+                              {l.lot_code && (
+                                <span className="font-mono text-[10px] text-indigo-700 dark:text-indigo-300">
+                                  (LOT: {l.lot_code}{l.expiry_date ? ` · HSD ${fmtDate(l.expiry_date)}` : ""})
+                                </span>
+                              )}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              {viewingShipment && (
+                <ShipmentDetailModal
+                  shipment={viewingShipment}
+                  onClose={() => setViewingShipment(null)}
+                />
+              )}
             </div>
           )}
         </div>
@@ -3085,6 +3190,29 @@ export function FactoryOrdersModule() {
   const [showCoaHub, setShowCoaHub] = useState(false);
   const [coaSearch, setCoaSearch] = useState("");
   const [coaTab, setCoaTab] = useState<"ALL" | "KIT" | "OLIGO" | "DEVICE">("ALL");
+  const [mainView, setMainView] = useState<"ORDERS" | "SHIPMENTS">("ORDERS");
+  const [shipmentSearch, setShipmentSearch] = useState("");
+  const [shipmentStatusFilter, setShipmentStatusFilter] = useState("");
+  const [shipmentModuleFilter, setShipmentModuleFilter] = useState("");
+  const [viewingShipmentModal, setViewingShipmentModal] = useState<ShipmentRecord | null>(null);
+  const shipmentsQuery = useQuery({
+    queryKey: ["factory", "intake-shipments"],
+    queryFn: () => api<ShipmentRecord[]>("/api/factory/intake/shipments"),
+  });
+  const allShipments = shipmentsQuery.data ?? [];
+  const filteredShipments = allShipments.filter((s) => {
+    if (shipmentModuleFilter && s.module_key !== shipmentModuleFilter) return false;
+    if (shipmentStatusFilter && s.status !== shipmentStatusFilter) return false;
+    const q = shipmentSearch.trim().toLowerCase();
+    if (q) {
+      const linesText = (s.lines ?? [])
+        .map((l) => `${l.kd_item_code || ""} ${l.item_code || ""} ${l.item_name || ""} ${l.lot_code || ""}`)
+        .join(" ");
+      const hay = `${s.code} ${s.order_code || ""} ${s.kd_po_code || ""} ${s.kd_so_code || ""} ${s.warehouse_code || ""} ${s.stock_doc_code || ""} ${s.org_unit_name || ""} ${s.created_by_name || ""} ${s.kd_inbound_code || ""} ${linesText}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
   const qcFormsCfg = coaHubQuery.data?.qc_forms_config
     ? normalizeQcFormsConfig(null, coaHubQuery.data.qc_forms_config, null)
     : DEFAULT_QC_FORMS_CONFIG;
@@ -3115,6 +3243,261 @@ export function FactoryOrdersModule() {
   return (
     <div className="flex flex-col gap-3">
       <DepartmentWorkTasksBar deptCode="Đơn Nội Bộ" deptLabel="Điều Phối Đơn Nội Bộ" />
+
+      {/* THANH CHUYỂN TAB: DANH SÁCH ĐƠN NỘI BỘ / QUẢN LÝ PHIẾU GIAO HÀNG */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setMainView("ORDERS")}
+            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
+              mainView === "ORDERS"
+                ? "bg-sky-700 text-white shadow-xs"
+                : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            }`}
+          >
+            <span>📋 Danh sách Đơn Nội Bộ</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
+                mainView === "ORDERS" ? "bg-white/20 text-white" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              {countByMod.ALL}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMainView("SHIPMENTS")}
+            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
+              mainView === "SHIPMENTS"
+                ? "bg-sky-700 text-white shadow-xs"
+                : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            }`}
+          >
+            <Truck className="w-3.5 h-3.5" />
+            <span>Quản lý Phiếu Giao Hàng</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
+                mainView === "SHIPMENTS" ? "bg-white/20 text-white" : "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300"
+              }`}
+            >
+              {allShipments.length}
+            </span>
+          </button>
+        </div>
+        {mainView === "SHIPMENTS" && (
+          <Button variant="ghost" onClick={() => shipmentsQuery.refetch()}>
+            ↻ Làm mới phiếu giao
+          </Button>
+        )}
+      </div>
+
+      {selected && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-[2px] flex items-start justify-center overflow-y-auto p-3 sm:p-6"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelected(null);
+          }}
+        >
+          <div className="w-full max-w-6xl my-2 sm:my-4">
+            <OrderPanel key={selected} id={selected} onClose={() => setSelected(null)} />
+          </div>
+        </div>
+      )}
+
+      {viewingShipmentModal && (
+        <ShipmentDetailModal
+          shipment={viewingShipmentModal}
+          onClose={() => setViewingShipmentModal(null)}
+          onOpenOrder={(orderId) => {
+            setViewingShipmentModal(null);
+            setSelected(orderId);
+          }}
+        />
+      )}
+
+      {mainView === "SHIPMENTS" ? (
+        <Card
+          title={`🚚 Quản Lý & In Phiếu Xuất Giao Hàng (${filteredShipments.length}/${allShipments.length} phiếu)`}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                className={`${inputClass} !w-48 !py-1 text-xs`}
+                value={shipmentModuleFilter}
+                onChange={(e) => setShipmentModuleFilter(e.target.value)}
+              >
+                <option value="">Tất cả phòng sản xuất</option>
+                <option value="KIT">🧪 Phòng Sản xuất Kit</option>
+                <option value="OLIGO">🧬 Phòng Tổng hợp Oligo</option>
+                <option value="DEVICE">⚙️ Phòng Kỹ thuật – Thiết bị</option>
+              </select>
+              <select
+                className={`${inputClass} !w-44 !py-1 text-xs`}
+                value={shipmentStatusFilter}
+                onChange={(e) => setShipmentStatusFilter(e.target.value)}
+              >
+                <option value="">Tất cả trạng thái</option>
+                <option value="POSTED">Đã xuất giao</option>
+                <option value="DELIVERED">Đã giao khách</option>
+                <option value="ACKNOWLEDGED">KD đã xác nhận</option>
+              </select>
+              <input
+                type="text"
+                value={shipmentSearch}
+                onChange={(e) => setShipmentSearch(e.target.value)}
+                placeholder="🔍 Tìm mã phiếu GH, PO, Đơn NB, SP, Số Lô..."
+                className={`${inputClass} !w-64 !py-1 text-xs`}
+              />
+            </div>
+          }
+        >
+          <ErrorNote error={shipmentsQuery.error} />
+          {shipmentsQuery.isLoading ? (
+            <div className="py-6 text-center text-xs text-slate-400">Đang tải danh sách Phiếu Giao Hàng…</div>
+          ) : filteredShipments.length === 0 ? (
+            <Empty>
+              {allShipments.length === 0
+                ? "Chưa có Phiếu Xuất Giao Hàng nào được lập. Mở một Đơn Nội Bộ và bấm '🚚 Lập Phiếu Xuất Giao Hàng' để tạo phiếu."
+                : "Không có Phiếu Giao Hàng nào khớp với bộ lọc hiện tại."}
+            </Empty>
+          ) : (
+            <Table
+              head={[
+                "Mã Phiếu Giao / Ngày xuất",
+                "Đơn Nội Bộ & PO Kinh doanh",
+                "Kho xuất & Đơn vị giao / Nhận",
+                "Mặt hàng & Số Lô (LOT) đã giao",
+                "Trạng thái",
+                "Xem & In Phiếu",
+              ]}
+            >
+              {filteredShipments.map((s) => {
+                const sLines = Array.isArray(s.lines) ? s.lines : [];
+                const modBadge = MODULE_META[s.module_key ?? "KIT"] ?? MODULE_META.KIT;
+                return (
+                  <tr key={s.id} className="align-top">
+                    <td className="py-2.5 pr-3 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => setViewingShipmentModal(s)}
+                        className="font-mono font-extrabold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer text-xs"
+                      >
+                        {s.code}
+                      </button>
+                      <div className="text-[11px] text-slate-500 mt-0.5">{fmtDateTime(s.created_at)}</div>
+                      {s.stock_doc_code && (
+                        <div className="text-[10px] font-mono text-slate-500">Phiếu kho: {s.stock_doc_code}</div>
+                      )}
+                      {s.created_by_name && (
+                        <div className="text-[10px] text-slate-400">Lập bởi: {s.created_by_name}</div>
+                      )}
+                    </td>
+                    <td className="py-2.5 pr-3 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => setSelected(s.order_id)}
+                        className="font-mono font-bold text-indigo-700 dark:text-indigo-400 hover:underline cursor-pointer text-xs"
+                        title="Mở chi tiết Đơn Nội Bộ"
+                      >
+                        {s.order_code || "—"}
+                      </button>
+                      <div className="font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        {s.kd_po_code || "—"}
+                      </div>
+                      {s.kd_so_code && (
+                        <div className="font-mono text-[10px] text-slate-500">SO: {s.kd_so_code}</div>
+                      )}
+                    </td>
+                    <td className="py-2.5 pr-3 text-xs">
+                      <span className={`inline-block px-2 py-0.5 rounded-lg text-[10px] font-bold ${modBadge.color}`}>
+                        {modBadge.badge}
+                      </span>
+                      <div className="text-[11px] text-slate-700 dark:text-slate-200 mt-1">
+                        Kho xuất: <b className="font-mono">{s.warehouse_code || "—"}</b>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {s.ship_mode === "DROP_SHIP"
+                          ? `🚚 Giao thẳng: ${s.ship_to?.name || "Khách hàng"}`
+                          : "🏢 Về Kho Kinh Doanh"}
+                      </div>
+                    </td>
+                    <td className="py-2.5 pr-3 text-xs max-w-[360px]">
+                      {sLines.length === 0 ? (
+                        <span className="text-slate-400">—</span>
+                      ) : (
+                        <div className="flex flex-col gap-1">
+                          {sLines.map((l) => (
+                            <div
+                              key={l.id}
+                              className="text-[11px] leading-snug text-slate-800 dark:text-slate-200"
+                            >
+                              <span className="font-mono font-bold">{l.kd_item_code || l.item_code}</span>
+                              {l.item_name ? <span className="text-slate-600 dark:text-slate-300"> — {l.item_name}</span> : null}
+                              {" · "}
+                              <b className="font-mono text-sky-700 dark:text-sky-400">
+                                {fmtQty(l.qty)} {l.unit || l.base_uom || ""}
+                              </b>
+                              {l.lot_code && (
+                                <span className="ml-1 font-mono text-[10px] px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-semibold">
+                                  LOT: {l.lot_code}
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-2.5 pr-3 whitespace-nowrap">
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                          s.status === "ACKNOWLEDGED"
+                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                            : s.status === "DELIVERED"
+                              ? "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
+                              : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                        }`}
+                      >
+                        {SHIPMENT_STATUS_LABELS[s.status] || SHIP_STATUS[s.status] || s.status}
+                      </span>
+                      {s.kd_inbound_code && (
+                        <div className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 mt-0.5 font-semibold">
+                          ✓ KD nhập: {s.kd_inbound_code}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-2.5 whitespace-nowrap">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <Button
+                          variant="secondary"
+                          className="!px-2 !py-1 !text-[11px]"
+                          onClick={() => setViewingShipmentModal(s)}
+                        >
+                          👁️ Xem
+                        </Button>
+                        <Button
+                          className="!px-2 !py-1 !text-[11px]"
+                          onClick={() => printShipmentDeliveryNote(s, { hidePrices: false })}
+                        >
+                          🖨️ In Phiếu
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          className="!px-2 !py-1 !text-[11px]"
+                          title="In phiếu giao hàng không hiển thị đơn giá"
+                          onClick={() => printShipmentDeliveryNote(s, { hidePrices: true })}
+                        >
+                          Không giá
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </Table>
+          )}
+        </Card>
+      ) : (
+      <>
       {/* SƠ ĐỒ PHÂN LUỒNG 3 PHÒNG SẢN XUẤT */}
       <div className="grid gap-3 sm:grid-cols-4">
         <button
@@ -3212,19 +3595,6 @@ export function FactoryOrdersModule() {
             if (newId) setSelected(newId);
           }}
         />
-      )}
-
-      {selected && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-[2px] flex items-start justify-center overflow-y-auto p-3 sm:p-6"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSelected(null);
-          }}
-        >
-          <div className="w-full max-w-6xl my-2 sm:my-4">
-            <OrderPanel key={selected} id={selected} onClose={() => setSelected(null)} />
-          </div>
-        </div>
       )}
 
       {/* TRUNG TÂM TRA CỨU & LẤY COA THÀNH PHẨM (OLIGO · KIT · THIẾT BỊ) DÀNH CHO BỘ PHẬN KINH DOANH */}
@@ -3712,6 +4082,8 @@ export function FactoryOrdersModule() {
           </Table>
         )}
       </Card>
+      </>
+      )}
     </div>
   );
 }
