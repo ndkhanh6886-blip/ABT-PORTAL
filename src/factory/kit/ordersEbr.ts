@@ -2397,7 +2397,19 @@ async function ensureOrderMaterialConsumptions(tx: Tx, actor: AuthzActor, order:
   const snapRow = (await tx.query("SELECT bom_snapshot_json FROM kit.production_order WHERE id = $1", [order.id])).rows[0];
   const preferredLots = (snapRow?.bom_snapshot_json?.preferred_lots ?? {}) as Record<
     string,
-    { lot_id?: string; reason?: string | null }
+    {
+      lot_id?: string;
+      reason?: string | null;
+      allocations?: Array<{
+        lot_id: string;
+        lot_code?: string;
+        item_id?: string;
+        qty: number;
+        qty_base?: number;
+        uom?: string;
+        base_uom?: string;
+      }>;
+    }
   >;
 
   // Ensure an active non-quarantine storage location exists in order.warehouse_id
@@ -2429,12 +2441,53 @@ async function ensureOrderMaterialConsumptions(tx: Tx, actor: AuthzActor, order:
     if (!(l.qty_base > 0)) continue;
     if (!UUID_RE.test(l.bom_line_id)) continue;
 
-    let picks: Awaited<ReturnType<typeof reserve>> = [];
+    let picks: Array<Awaited<ReturnType<typeof reserve>>[number] & { _uom?: string }> = [];
     let usedUom = l.base_uom;
     let initialReason: string | null = null;
     const pref = preferredLots[l.bom_line_id];
 
-    if (pref?.lot_id) {
+    if (Array.isArray(pref?.allocations) && pref.allocations.length > 0) {
+      const ratioBasePerBomUom = l.required_qty > 0 ? l.qty_base / l.required_qty : 1;
+      for (const alloc of pref.allocations) {
+        if (!alloc?.lot_id || !(Number(alloc.qty) > 0)) continue;
+        const chosenLot = (
+          await tx.query(
+            "SELECT l.id, l.code, l.item_id, i.base_uom FROM inv.lot l JOIN master.item i ON i.id = l.item_id WHERE l.id = $1",
+            [alloc.lot_id]
+          )
+        ).rows[0];
+        if (!chosenLot) throw notFound("lô nguyên vật liệu đã chọn trước");
+        const factor = await getItemConversionFactor(
+          tx,
+          l.bom_line_id,
+          l.component_item_id,
+          chosenLot.item_id,
+          Boolean(l.allow_substitute)
+        );
+        if (factor === null) {
+          throw invalid(`Lô ${chosenLot.code} không thuộc vật tư ${l.component_code} hoặc vật tư thay thế hợp lệ.`);
+        }
+        const allocQtyBase =
+          alloc.qty_base && Number(alloc.qty_base) > 0
+            ? Math.round(Number(alloc.qty_base) * 1e6) / 1e6
+            : Math.round(Number(alloc.qty) * ratioBasePerBomUom * factor * 1e6) / 1e6;
+        const lotPicks = await reserveLot(tx, actor, {
+          lot_id: alloc.lot_id,
+          qty_base: allocQtyBase,
+          warehouse_ids: [order.warehouse_id],
+          demand_entity_type: "PRODUCTION_ORDER",
+          demand_entity_id: order.id,
+        });
+        for (const lp of lotPicks) {
+          picks.push({ ...lp, _uom: chosenLot.base_uom });
+        }
+      }
+      initialReason = pref.reason
+        ? `[Chia nhiều lô thủ công] ${pref.reason}`
+        : pref.allocations.length > 1
+        ? "[Chia nhiều lô thủ công]"
+        : "[Chọn lô & SL thủ công]";
+    } else if (pref?.lot_id) {
       const chosenLot = (
         await tx.query(
           "SELECT l.id, l.code, l.item_id, i.base_uom FROM inv.lot l JOIN master.item i ON i.id = l.item_id WHERE l.id = $1",
@@ -2525,7 +2578,7 @@ async function ensureOrderMaterialConsumptions(tx: Tx, actor: AuthzActor, order:
           p.qty_base,
           order.materials_issued ? p.qty_base : 0,
           order.materials_issued ? p.qty_base : 0,
-          usedUom,
+          p._uom ?? usedUom,
           initialReason,
         ]
       );
@@ -2823,12 +2876,21 @@ const selectDraftLotSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => (!v || v === "AUTO_FEFO" ? null : v)),
+  allocations: z
+    .array(
+      z.object({
+        lot_id: z.string().uuid("Mã ID lô không hợp lệ."),
+        qty: z.coerce.number().positive("Số lượng phân bổ cho mỗi lô phải lớn hơn 0."),
+      })
+    )
+    .optional()
+    .nullable(),
   reason: z.string().trim().max(500).optional().nullable(),
 });
 
 /**
- * Allows an operator to manually pre-select a specific raw material lot (or reset to AUTO_FEFO)
- * on a DRAFT Kit Production Order before confirming (`confirm`) locks in inventory reservations.
+ * Allows an operator to manually pre-select one or multiple raw material lots with custom quantities
+ * (or reset to AUTO_FEFO) on a DRAFT Kit Production Order before confirming (`confirm`) locks in inventory reservations.
  */
 export async function selectDraftMaterialLot(tx: Tx, actor: AuthzActor, orderId: string, input: unknown) {
   const d = parseInput(selectDraftLotSchema, input);
@@ -2858,12 +2920,91 @@ export async function selectDraftMaterialLot(tx: Tx, actor: AuthzActor, orderId:
     order.bom_snapshot_json && typeof order.bom_snapshot_json === "object"
       ? { ...order.bom_snapshot_json }
       : {};
-  const preferred: Record<string, { lot_id: string; lot_code?: string; item_id?: string; reason?: string | null }> = {
+  const preferred: Record<string, any> = {
     ...(snap.preferred_lots ?? {}),
   };
-  const prevLotId = preferred[d.bom_line_id]?.lot_id ?? null;
+  const prevPref = preferred[d.bom_line_id] ?? null;
 
-  if (d.lot_id) {
+  if (Array.isArray(d.allocations) && d.allocations.length > 0) {
+    const seenLots = new Set<string>();
+    const ratioBasePerBomUom = bomLine.required_qty > 0 ? bomLine.qty_base / bomLine.required_qty : 1;
+    const resolvedAllocs: Array<{
+      lot_id: string;
+      lot_code: string;
+      item_id: string;
+      qty: number;
+      qty_base: number;
+      uom: string;
+      base_uom: string;
+    }> = [];
+
+    for (const row of d.allocations) {
+      if (seenLots.has(row.lot_id)) {
+        throw invalid("Không chọn trùng cùng một mã lô trong danh sách phân bổ. Hãy gộp số lượng vào cùng 1 dòng lô.");
+      }
+      seenLots.add(row.lot_id);
+
+      const lot = (
+        await tx.query(
+          "SELECT l.*, i.code AS item_code, i.base_uom FROM inv.lot l JOIN master.item i ON i.id = l.item_id WHERE l.id = $1",
+          [row.lot_id]
+        )
+      ).rows[0];
+      if (!lot) throw notFound("lô nguyên vật liệu");
+      if (lot.status !== "RELEASED") {
+        throw invalid(
+          `Lô ${lot.code} đang ở trạng thái ${lot.status}; chỉ lô đã giải phóng (RELEASED) mới được chọn để xuất.`,
+          undefined,
+          "LOT_NOT_RELEASED"
+        );
+      }
+      const expYmd = toYmd(lot.expiry_date);
+      if (expYmd && expYmd < vnToday()) {
+        throw invalid(`Lô ${lot.code} đã hết hạn sử dụng (${expYmd}).`, undefined, "LOT_EXPIRED");
+      }
+
+      const factor = await getItemConversionFactor(
+        tx,
+        d.bom_line_id,
+        bomLine.component_item_id,
+        lot.item_id,
+        Boolean(bomLine.allow_substitute)
+      );
+      if (factor === null) {
+        throw invalid(`Lô ${lot.code} không thuộc mã nguyên vật liệu (hoặc vật tư thay thế hợp lệ) của dòng BOM này.`);
+      }
+
+      const qtyClean = Math.round(Number(row.qty) * 1e6) / 1e6;
+      const qtyBase = Math.round(qtyClean * ratioBasePerBomUom * factor * 1e6) / 1e6;
+      const cands = (await findCandidates(tx, lot.item_id, [order.warehouse_id])).filter((c) => c.lot_id === row.lot_id);
+      const avail = cands.reduce((acc, c) => acc + c.available, 0);
+      if (avail + 1e-6 < qtyBase) {
+        throw invalid(
+          `Lô ${lot.code} không đủ tồn khả dụng tại kho (tồn khả dụng: ${avail} ${lot.base_uom} / cần phân bổ: ${qtyBase} ${lot.base_uom}).`,
+          undefined,
+          "INSUFFICIENT_STOCK"
+        );
+      }
+
+      resolvedAllocs.push({
+        lot_id: row.lot_id,
+        lot_code: lot.code,
+        item_id: lot.item_id,
+        qty: qtyClean,
+        qty_base: qtyBase,
+        uom: bomLine.uom,
+        base_uom: lot.base_uom,
+      });
+    }
+
+    preferred[d.bom_line_id] = {
+      lot_id: resolvedAllocs[0].lot_id,
+      lot_code: resolvedAllocs.map((a) => a.lot_code).join(" + "),
+      item_id: resolvedAllocs[0].item_id,
+      allocations: resolvedAllocs,
+      reason: d.reason ?? null,
+    };
+  } else if (d.lot_id) {
     const lotId = z.string().uuid("Mã ID lô không hợp lệ.").parse(d.lot_id);
     const lot = (
       await tx.query(
@@ -2899,7 +3040,7 @@ export async function selectDraftMaterialLot(tx: Tx, actor: AuthzActor, orderId:
     const avail = cands.reduce((acc, c) => acc + c.available, 0);
     if (avail + 1e-9 < reqQtyBase) {
       throw invalid(
-        `Lô ${lot.code} không đủ tồn khả dụng tại kho (${avail} / cần ${reqQtyBase} ${lot.base_uom}).`,
+        `Lô ${lot.code} không đủ tồn khả dụng tại kho (${avail} / cần ${reqQtyBase} ${lot.base_uom}). Nếu muốn chia thành nhiều lô, hãy bấm "✂️ Chia nhiều lô / Chỉnh SL".`,
         undefined,
         "INSUFFICIENT_STOCK"
       );
@@ -2926,7 +3067,7 @@ export async function selectDraftMaterialLot(tx: Tx, actor: AuthzActor, orderId:
     action: "select_draft_lot",
     changes: {
       bom_line_id: [d.bom_line_id, d.bom_line_id],
-      preferred_lot_id: [prevLotId, d.lot_id],
+      preferred_lot: [prevPref, preferred[d.bom_line_id] ?? null],
     },
     reason: d.reason ?? undefined,
   });

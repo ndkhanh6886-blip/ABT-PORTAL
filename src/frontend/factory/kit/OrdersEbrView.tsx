@@ -506,6 +506,7 @@ export function OrdersEbrView({
         d.available_lots_by_item?.[item.component_item_id ?? item.item_id] ??
         [];
       const pref = d.preferred_lots?.[item.bom_line_id];
+      const prefAllocs: any[] = Array.isArray(pref?.allocations) ? pref.allocations : [];
       const prefCand = pref?.lot_id ? cands.find((x: any) => x.lot_id === pref.lot_id) : null;
       const firstCand = cands[0] ?? null;
       const lotText =
@@ -513,16 +514,23 @@ export function OrdersEbrView({
           ? matchedCons
               .map(
                 (c: any) =>
-                  `<b>${c.lot_code || "Chưa gán lô"}</b>${c.expiry_date ? ` (HSD: ${fmtDate(c.expiry_date)})` : ""}${c.location_code ? ` [${c.location_code}]` : ""}${c.stock_document_code ? ` · ${c.stock_document_code}` : ""}`
+                  `<b>${c.lot_code || "Chưa gán lô"}</b> (${fmtQty(c.planned_qty)} ${c.uom || item.uom || ""})${c.expiry_date ? ` · HSD: ${fmtDate(c.expiry_date)}` : ""}${c.location_code ? ` [${c.location_code}]` : ""}${c.stock_document_code ? ` · ${c.stock_document_code}` : ""}`
               )
               .join("<br/>")
-          : prefCand
-            ? `<b>🎯 Chọn: ${prefCand.lot_code}</b> (HSD: ${fmtDate(prefCand.expiry_date)}) [${prefCand.location_code}]`
-            : firstCand
-              ? `<i>Dự kiến FEFO:</i> <b>${firstCand.lot_code}</b> (HSD: ${fmtDate(firstCand.expiry_date)}) [${firstCand.location_code}]`
-              : item.lot_code
-                ? `<b>${item.lot_code}</b> (HSD: ${fmtDate(item.expiry_date)})`
-                : "<i>Theo lô FEFO tại kho</i>";
+          : prefAllocs.length > 0
+            ? prefAllocs
+                .map((a: any) => {
+                  const ca = cands.find((x: any) => x.lot_id === a.lot_id);
+                  return `<b>🎯 ${a.lot_code || ca?.lot_code || "Lô"}</b>: <b>${fmtQty(a.qty)} ${a.uom || item.uom || ""}</b>${ca?.expiry_date ? ` (HSD: ${fmtDate(ca.expiry_date)})` : ""}${ca?.location_code ? ` [${ca.location_code}]` : ""}`;
+                })
+                .join("<br/>")
+            : prefCand
+              ? `<b>🎯 Chọn: ${prefCand.lot_code}</b> (HSD: ${fmtDate(prefCand.expiry_date)}) [${prefCand.location_code}]`
+              : firstCand
+                ? `<i>Dự kiến FEFO:</i> <b>${firstCand.lot_code}</b> (HSD: ${fmtDate(firstCand.expiry_date)}) [${firstCand.location_code}]`
+                : item.lot_code
+                  ? `<b>${item.lot_code}</b> (HSD: ${fmtDate(item.expiry_date)})`
+                  : "<i>Theo lô FEFO tại kho</i>";
       const issuedSum = matchedCons.reduce((acc: number, c: any) => acc + Number(c.issued_qty || 0), 0);
       const reqQty = item.required_qty ?? item.planned_qty ?? 0;
       const uom = item.uom || "";
@@ -925,6 +933,78 @@ export function OrdersEbrView({
       await loadDetail(selectedOrderId);
     } catch (err) {
       setError(err);
+    }
+  };
+
+  const [multiLotEditLineId, setMultiLotEditLineId] = useState<string | null>(null);
+  const [multiLotRows, setMultiLotRows] = useState<Array<{ lot_id: string; qty: string }>>([]);
+  const [savingMultiLot, setSavingMultiLot] = useState(false);
+
+  const openMultiLotEditor = (eb: any, cands: any[]) => {
+    const pref = detail?.preferred_lots?.[eb.bom_line_id];
+    const existingAllocs: any[] = Array.isArray(pref?.allocations) ? pref.allocations : [];
+    const reqQty = Number(eb.required_qty ?? 0);
+    if (existingAllocs.length > 0) {
+      setMultiLotRows(
+        existingAllocs.map((a) => ({
+          lot_id: String(a.lot_id || ""),
+          qty: String(a.qty ?? ""),
+        }))
+      );
+    } else if (cands.length >= 2) {
+      const firstLotId = pref?.lot_id || cands[0].lot_id;
+      const secondCand = cands.find((c) => c.lot_id !== firstLotId) ?? cands[1];
+      const firstCand = cands.find((c) => c.lot_id === firstLotId) ?? cands[0];
+      const firstAvail = Number(firstCand?.available || 0);
+      const suggestFirst = firstAvail > 0 && firstAvail < reqQty ? Math.round(firstAvail * 1e4) / 1e4 : Math.round((reqQty / 2) * 1e4) / 1e4;
+      const suggestSecond = Math.max(0, Math.round((reqQty - suggestFirst) * 1e4) / 1e4);
+      setMultiLotRows([
+        { lot_id: firstLotId, qty: suggestFirst > 0 ? String(suggestFirst) : "" },
+        { lot_id: secondCand.lot_id, qty: suggestSecond > 0 ? String(suggestSecond) : "" },
+      ]);
+    } else if (cands.length === 1) {
+      setMultiLotRows([{ lot_id: cands[0].lot_id, qty: reqQty > 0 ? String(reqQty) : "" }]);
+    } else {
+      setMultiLotRows([]);
+    }
+    setMultiLotEditLineId(eb.bom_line_id);
+  };
+
+  const handleSaveMultiLotDraft = async (bomLineId: string) => {
+    if (!selectedOrderId) return;
+    const cleaned = multiLotRows
+      .map((r) => ({
+        lot_id: String(r.lot_id || "").trim(),
+        qty: Number(String(r.qty || "").replace(",", ".")),
+      }))
+      .filter((r) => r.lot_id && Number.isFinite(r.qty) && r.qty > 0);
+    if (cleaned.length === 0) {
+      setError(new Error("Vui lòng chọn ít nhất 1 lô và nhập số lượng lớn hơn 0."));
+      return;
+    }
+    setError(null);
+    setLotSwapNotice(null);
+    setSavingMultiLot(true);
+    try {
+      const updated = await api<any>(`/api/factory/kit/orders/${selectedOrderId}`, {
+        method: "POST",
+        json: {
+          operation: "select_draft_lot",
+          bom_line_id: bomLineId,
+          allocations: cleaned,
+          reason: cleaned.length > 1 ? `Phân bổ thủ công ${cleaned.length} lô theo phiếu sản xuất` : "Chỉnh số lượng lô thủ công theo phiếu sản xuất",
+        },
+      });
+      setDetail(updated);
+      setMultiLotEditLineId(null);
+      setMultiLotRows([]);
+      setLotSwapNotice(
+        `Đã lưu phân bổ ${cleaned.length} lô cho dòng nguyên vật liệu (sẽ giữ chỗ & xuất kho chính xác từng lô khi Xác nhận lệnh).`
+      );
+    } catch (err) {
+      setError(err);
+    } finally {
+      setSavingMultiLot(false);
     }
   };
 
@@ -2298,6 +2378,7 @@ export function OrdersEbrView({
                           detail.available_lots_by_item?.[eb.component_item_id ?? eb.item_id] ??
                           [];
                         const pref = detail.preferred_lots?.[eb.bom_line_id];
+                        const prefAllocs: any[] = Array.isArray(pref?.allocations) ? pref.allocations : [];
                         const prefCand = pref?.lot_id ? cands.find((x: any) => x.lot_id === pref.lot_id) : null;
                         const firstCand = cands[0] ?? null;
                         return (
@@ -2339,6 +2420,25 @@ export function OrdersEbrView({
                                     )}
                                   </div>
                                 ))
+                              ) : prefAllocs.length > 0 ? (
+                                <div className="space-y-0.5">
+                                  {prefAllocs.map((a: any, ai: number) => {
+                                    const ca = cands.find((x: any) => x.lot_id === a.lot_id);
+                                    return (
+                                      <div key={`${a.lot_id}-${ai}`}>
+                                        <b className="text-sky-700 dark:text-sky-300">
+                                          🎯 {a.lot_code || ca?.lot_code}: {fmtQty(a.qty)} {a.uom || eb.uom}
+                                        </b>{" "}
+                                        {ca?.expiry_date ? `(HSD: ${fmtDate(ca.expiry_date)})` : ""}
+                                        {ca?.expiry_shorter_than_product && (
+                                          <span className="ml-1 inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300 font-sans font-semibold">
+                                            ⚠️ HSD NVL &lt; HSD Kit
+                                          </span>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
                               ) : prefCand ? (
                                 <div>
                                   <b className="text-sky-700 dark:text-sky-300">🎯 Đã chọn: {prefCand.lot_code}</b>{" "}
@@ -2912,9 +3012,17 @@ export function OrdersEbrView({
                               detail.available_lots_by_item?.[eb.component_item_id] ??
                               [];
                             const firstCand = cands[0] ?? null;
-                            const prefLotId: string = detail.preferred_lots?.[eb.bom_line_id]?.lot_id ?? "";
+                            const prefObj = detail.preferred_lots?.[eb.bom_line_id];
+                            const prefAllocs: any[] = Array.isArray(prefObj?.allocations) ? prefObj.allocations : [];
+                            const prefLotId: string = prefAllocs.length === 0 ? (prefObj?.lot_id ?? "") : "";
                             const selectedCand = prefLotId ? cands.find((x) => x.lot_id === prefLotId) : firstCand;
                             const isRealBomLine = !String(eb.bom_line_id || "").startsWith("auto-tube-");
+                            const isEditingMulti = multiLotEditLineId === eb.bom_line_id;
+                            const reqQtyNum = Number(eb.required_qty || 0);
+                            const multiSum = isEditingMulti
+                              ? multiLotRows.reduce((s, r) => s + (Number(String(r.qty || "").replace(",", ".")) || 0), 0)
+                              : 0;
+                            const multiDiff = Math.round((multiSum - reqQtyNum) * 1e4) / 1e4;
                             const totalAvail = cands
                               .filter((x) => !x.is_substitute)
                               .reduce((sum, x) => sum + Number(x.available || 0), 0);
@@ -2945,41 +3053,201 @@ export function OrdersEbrView({
                                   ) : !isRealBomLine ? (
                                     <span className="text-stone-500">Tự động phân bổ theo FEFO</span>
                                   ) : (
-                                    <div className="space-y-1">
-                                      <select
-                                        className={`${inputClass} w-full max-w-md text-xs`}
-                                        value={prefLotId}
-                                        onChange={(e) => handleSelectDraftLot(eb.bom_line_id, e.target.value)}
-                                      >
-                                        <option value="">
-                                          ⚡ Tự động theo FEFO{" "}
-                                          {firstCand
-                                            ? `(Dự kiến: ${firstCand.lot_code} · HSD: ${fmtDate(firstCand.expiry_date)})`
-                                            : "(Chưa có lô RELEASED)"}
-                                        </option>
-                                        {cands.map((l) => (
-                                          <option key={l.lot_id} value={l.lot_id}>
-                                            🎯 {l.lot_code}
-                                            {l.is_substitute ? ` [Thay thế: ${l.item_code}]` : ""} · HSD: {fmtDate(l.expiry_date)} · Khả dụng:{" "}
-                                            {fmtQty(l.available)} {l.base_uom} [{l.location_code}]
-                                            {l.expiry_shorter_than_product ? " ⚠️ HSD < Kit" : ""}
-                                          </option>
-                                        ))}
-                                      </select>
-                                      {prefLotId ? (
-                                        <div className="text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-                                          🎯 Đã chỉ định thủ công {selectedCand ? `· Kệ ${selectedCand.location_code}` : ""}
-                                        </div>
-                                      ) : firstCand ? (
-                                        <div className="text-[11px] text-slate-500">
-                                          ⚡ Mặc định FEFO (HSD gần nhất: {fmtDate(firstCand.expiry_date)} · Kệ {firstCand.location_code})
-                                          {firstCand.expiry_shorter_than_product && (
-                                            <span className="ml-1.5 text-amber-700 dark:text-amber-300 font-semibold">
-                                              ⚠️ HSD NVL &lt; HSD Kit
+                                    <div className="space-y-1.5">
+                                      {isEditingMulti ? (
+                                        <div className="p-2.5 rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 space-y-2">
+                                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                                            <span className="text-[11px] font-bold text-sky-800 dark:text-sky-200">
+                                              ✂️ Phân bổ nhiều lô / Chỉnh số lượng ({eb.component_code})
                                             </span>
-                                          )}
+                                            <span
+                                              className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full ${
+                                                Math.abs(multiDiff) <= 1e-4
+                                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
+                                                  : "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
+                                              }`}
+                                            >
+                                              Tổng: {fmtQty(multiSum)} / {fmtQty(reqQtyNum)} {eb.uom}
+                                              {Math.abs(multiDiff) <= 1e-4
+                                                ? " ✓ Khớp"
+                                                : multiDiff < 0
+                                                ? ` (Thiếu ${fmtQty(Math.abs(multiDiff))})`
+                                                : ` (+${fmtQty(multiDiff)})`}
+                                            </span>
+                                          </div>
+                                          <div className="space-y-1.5">
+                                            {multiLotRows.map((mr, rIdx) => (
+                                              <div key={rIdx} className="flex flex-wrap items-center gap-1.5">
+                                                <select
+                                                  className={`${inputClass} flex-1 min-w-[200px] text-xs`}
+                                                  value={mr.lot_id}
+                                                  onChange={(e) =>
+                                                    setMultiLotRows((prev) =>
+                                                      prev.map((x, i) => (i === rIdx ? { ...x, lot_id: e.target.value } : x))
+                                                    )
+                                                  }
+                                                >
+                                                  <option value="">-- Chọn lô --</option>
+                                                  {cands.map((l) => (
+                                                    <option key={l.lot_id} value={l.lot_id}>
+                                                      {l.lot_code}
+                                                      {l.is_substitute ? ` [Thay thế: ${l.item_code}]` : ""} · HSD: {fmtDate(l.expiry_date)} · Khả dụng:{" "}
+                                                      {fmtQty(l.available)} {l.base_uom}
+                                                    </option>
+                                                  ))}
+                                                </select>
+                                                <div className="flex items-center gap-1">
+                                                  <input
+                                                    type="text"
+                                                    inputMode="decimal"
+                                                    className={`${inputClass} w-24 text-xs font-mono text-right`}
+                                                    placeholder="Số lượng"
+                                                    value={mr.qty}
+                                                    onChange={(e) =>
+                                                      setMultiLotRows((prev) =>
+                                                        prev.map((x, i) => (i === rIdx ? { ...x, qty: e.target.value } : x))
+                                                      )
+                                                    }
+                                                  />
+                                                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                                    {eb.uom}
+                                                  </span>
+                                                </div>
+                                                {multiLotRows.length > 1 && (
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      setMultiLotRows((prev) => prev.filter((_, i) => i !== rIdx))
+                                                    }
+                                                    className="px-1.5 py-1 rounded text-[11px] font-bold text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-950/60 cursor-pointer"
+                                                    title="Xóa dòng lô này"
+                                                  >
+                                                    ✕
+                                                  </button>
+                                                )}
+                                              </div>
+                                            ))}
+                                          </div>
+                                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                const usedIds = new Set(multiLotRows.map((x) => x.lot_id));
+                                                const nextCand = cands.find((c) => !usedIds.has(c.lot_id));
+                                                const remain = Math.max(0, Math.round((reqQtyNum - multiSum) * 1e4) / 1e4);
+                                                setMultiLotRows((prev) => [
+                                                  ...prev,
+                                                  { lot_id: nextCand?.lot_id ?? "", qty: remain > 0 ? String(remain) : "" },
+                                                ]);
+                                              }}
+                                              className="px-2 py-1 rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300 text-[11px] font-bold hover:bg-sky-50 cursor-pointer"
+                                            >
+                                              + Thêm lô
+                                            </button>
+                                            <div className="flex items-center gap-1.5">
+                                              <button
+                                                type="button"
+                                                disabled={savingMultiLot}
+                                                onClick={() => {
+                                                  setMultiLotEditLineId(null);
+                                                  setMultiLotRows([]);
+                                                }}
+                                                className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-semibold cursor-pointer"
+                                              >
+                                                Hủy
+                                              </button>
+                                              <button
+                                                type="button"
+                                                disabled={savingMultiLot}
+                                                onClick={() => handleSaveMultiLotDraft(eb.bom_line_id)}
+                                                className="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                                              >
+                                                {savingMultiLot ? "Đang lưu..." : "💾 Lưu phân bổ lô"}
+                                              </button>
+                                            </div>
+                                          </div>
                                         </div>
-                                      ) : null}
+                                      ) : prefAllocs.length > 0 ? (
+                                        <div className="p-2 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50/50 dark:bg-sky-950/30 space-y-1">
+                                          <div className="space-y-0.5">
+                                            {prefAllocs.map((a: any, ai: number) => {
+                                              const ca = cands.find((x) => x.lot_id === a.lot_id);
+                                              return (
+                                                <div key={`${a.lot_id}-${ai}`} className="text-[11px] font-mono text-sky-800 dark:text-sky-200">
+                                                  🎯 <b>{a.lot_code || ca?.lot_code}</b>: <b>{fmtQty(a.qty)} {a.uom || eb.uom}</b>
+                                                  {ca?.expiry_date ? ` · HSD: ${fmtDate(ca.expiry_date)}` : ""}
+                                                  {ca?.location_code ? ` · Kệ ${ca.location_code}` : ""}
+                                                </div>
+                                              );
+                                            })}
+                                          </div>
+                                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                            <button
+                                              type="button"
+                                              onClick={() => openMultiLotEditor(eb, cands)}
+                                              className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-900/60 hover:bg-sky-200 text-sky-800 dark:text-sky-200 text-[11px] font-bold cursor-pointer"
+                                            >
+                                              ✏️ Sửa chia lô / SL
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => handleSelectDraftLot(eb.bom_line_id, "")}
+                                              className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 text-[11px] font-semibold cursor-pointer"
+                                            >
+                                              ⚡ Về tự động FEFO
+                                            </button>
+                                          </div>
+                                        </div>
+                                      ) : (
+                                        <>
+                                          <div className="flex flex-wrap items-center gap-1.5">
+                                            <select
+                                              className={`${inputClass} flex-1 min-w-[220px] max-w-md text-xs`}
+                                              value={prefLotId}
+                                              onChange={(e) => handleSelectDraftLot(eb.bom_line_id, e.target.value)}
+                                            >
+                                              <option value="">
+                                                ⚡ Tự động theo FEFO{" "}
+                                                {firstCand
+                                                  ? `(Dự kiến: ${firstCand.lot_code} · HSD: ${fmtDate(firstCand.expiry_date)})`
+                                                  : "(Chưa có lô RELEASED)"}
+                                              </option>
+                                              {cands.map((l) => (
+                                                <option key={l.lot_id} value={l.lot_id}>
+                                                  🎯 {l.lot_code}
+                                                  {l.is_substitute ? ` [Thay thế: ${l.item_code}]` : ""} · HSD: {fmtDate(l.expiry_date)} · Khả dụng:{" "}
+                                                  {fmtQty(l.available)} {l.base_uom} [{l.location_code}]
+                                                  {l.expiry_shorter_than_product ? " ⚠️ HSD < Kit" : ""}
+                                                </option>
+                                              ))}
+                                            </select>
+                                            {cands.length > 0 && (
+                                              <button
+                                                type="button"
+                                                onClick={() => openMultiLotEditor(eb, cands)}
+                                                className="px-2.5 py-1.5 rounded-lg border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 text-sky-800 dark:text-sky-200 text-[11px] font-bold whitespace-nowrap cursor-pointer"
+                                                title="Chia số lượng sang nhiều lô (VD: 28,8 mL lô 1 + 8,32 mL lô 2) hoặc chỉnh số lượng xuất theo phiếu"
+                                              >
+                                                ✂️ Chia nhiều lô / Chỉnh SL
+                                              </button>
+                                            )}
+                                          </div>
+                                          {prefLotId ? (
+                                            <div className="text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+                                              🎯 Đã chỉ định thủ công {selectedCand ? `· Kệ ${selectedCand.location_code}` : ""}
+                                            </div>
+                                          ) : firstCand ? (
+                                            <div className="text-[11px] text-slate-500">
+                                              ⚡ Mặc định FEFO (HSD gần nhất: {fmtDate(firstCand.expiry_date)} · Kệ {firstCand.location_code})
+                                              {firstCand.expiry_shorter_than_product && (
+                                                <span className="ml-1.5 text-amber-700 dark:text-amber-300 font-semibold">
+                                                  ⚠️ HSD NVL &lt; HSD Kit
+                                                </span>
+                                              )}
+                                            </div>
+                                          ) : null}
+                                        </>
+                                      )}
                                     </div>
                                   )}
                                 </td>
