@@ -34,7 +34,7 @@ interface OrderDetail {
   due_date: string | null; initial_due_date?: string | null; due_date_change_count?: number;
   notes: string | null; internal_order_notes?: string | null;
   pricing_type?: string; price_percentage?: number; vat_rate?: number; total_price?: number;
-  internal_order_id?: string | null; kd_po_code: string | null; internal_order_code: string | null; requested_date?: string | null;
+  internal_order_id?: string | null; kd_po_code: string | null; internal_order_code: string | null; requested_date?: string | null; committed_date?: string | null;
   sequences: Seq[];
 }
 
@@ -1539,83 +1539,129 @@ export function OligoOrderPanel({
             )}
           </div>
 
-          {/* 3. Khung Cảnh Báo Khi Thay Đổi Ngày Giao Hàng */}
-          {editingDate && (
-            <div className="p-3.5 rounded-xl bg-rose-50/90 dark:bg-rose-950/40 border-2 border-rose-300 dark:border-rose-800 space-y-2.5">
-              <div className="font-extrabold text-rose-900 dark:text-rose-200 flex items-center gap-1.5 text-xs">
-                <span>🚨 CẢNH BÁO THAY ĐỔI NGÀY GIAO HÀNG (TÁC ĐỘNG CAM KẾT SLA &amp; ĐƠN NỘI BỘ)</span>
-              </div>
-              <div className="text-[11px] text-rose-800 dark:text-rose-300 space-y-1">
-                <p>
-                  • Ngày giao ban đầu: <b>{fmtDate(o.initial_due_date ?? o.due_date)}</b> · Ngày giao hiện tại:{" "}
-                  <b>{fmtDate(o.due_date)}</b> · Số lần đã dời lịch trước đó: <b>{o.due_date_change_count ?? 0} lần</b>.
-                </p>
-                <p>
-                  • Khi bạn thay đổi ngày giao, hệ thống sẽ <b>tự động cộng +1 lần dời lịch</b>, lưu vết kiểm toán (Audit Trail) và{" "}
-                  <b>đồng bộ ngay ngày giao mới sang Đơn Nội Bộ {o.internal_order_code || ""} (PO {o.kd_po_code || ""})</b> để cảnh báo cho bộ phận Kinh doanh / Kế hoạch.
-                </p>
-              </div>
-              <div className="grid gap-2.5 sm:grid-cols-3 items-end">
-                <Field label="Ngày giao mới *">
-                  <input
-                    type="date"
-                    className={inputClass}
-                    value={newDueDate}
-                    onChange={(e) => setNewDueDate(e.target.value)}
-                    required
-                  />
-                </Field>
-                <div className="sm:col-span-2">
-                  <Field label="Lý do thay đổi ngày giao (Bắt buộc ghi rõ nguyên nhân) *">
+          {/* 3. Khung Xác Nhận Ngày Giao Dự Kiến (lần đầu) hoặc Cảnh Báo Thay Đổi Ngày Giao Hàng */}
+          {editingDate && (() => {
+            const isInitialCommit = Boolean(o.internal_order_id && !o.committed_date);
+            if (isInitialCommit) {
+              return (
+                <div className="p-3.5 rounded-xl bg-sky-50/90 dark:bg-sky-950/35 border-2 border-sky-300 dark:border-sky-800 space-y-2.5">
+                  <div className="font-extrabold text-sky-900 dark:text-sky-200 flex items-center gap-1.5 text-xs">
+                    <span>📅 XÁC NHẬN NGÀY GIAO DỰ KIẾN (CAM KẾT LẦN ĐẦU TỪ PHÒNG TỔNG HỢP OLIGO)</span>
+                  </div>
+                  <div className="text-[11px] text-sky-800 dark:text-sky-300 space-y-1">
+                    <p>
+                      • Đơn Nội Bộ <b>{o.internal_order_code || ""}</b> (PO <b>{o.kd_po_code || ""}</b>) đang chờ Phòng Tổng hợp Oligo xác nhận ngày giao dự kiến lần đầu (ngày bên đặt mong muốn: <b>{fmtDate(o.requested_date)}</b>).
+                    </p>
+                    <p>
+                      • Xác nhận lần đầu sẽ <b>không tính là dời lịch</b> và không yêu cầu lý do trễ hạn; ngày này sẽ được lưu làm mốc cam kết ban đầu để theo dõi.
+                    </p>
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-3 items-end">
+                    <Field label="Ngày giao dự kiến (Cam kết) *">
+                      <input
+                        type="date"
+                        className={inputClass}
+                        value={newDueDate}
+                        onChange={(e) => setNewDueDate(e.target.value)}
+                        required
+                      />
+                    </Field>
+                    <div className="sm:col-span-2 flex items-center justify-end gap-2">
+                      <Button variant="ghost" onClick={() => setEditingDate(false)}>
+                        Hủy bỏ
+                      </Button>
+                      <Button
+                        disabled={patchMeta.isPending || !newDueDate}
+                        onClick={() =>
+                          patchMeta.mutate({
+                            due_date: newDueDate,
+                          })
+                        }
+                      >
+                        ✅ Xác nhận Ngày Giao Dự Kiến &amp; Tiếp nhận Đơn
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+            return (
+              <div className="p-3.5 rounded-xl bg-rose-50/90 dark:bg-rose-950/40 border-2 border-rose-300 dark:border-rose-800 space-y-2.5">
+                <div className="font-extrabold text-rose-900 dark:text-rose-200 flex items-center gap-1.5 text-xs">
+                  <span>🚨 CẢNH BÁO THAY ĐỔI NGÀY GIAO HÀNG (TÁC ĐỘNG CAM KẾT SLA &amp; ĐƠN NỘI BỘ)</span>
+                </div>
+                <div className="text-[11px] text-rose-800 dark:text-rose-300 space-y-1">
+                  <p>
+                    • Ngày giao ban đầu: <b>{fmtDate(o.initial_due_date ?? o.due_date)}</b> · Ngày giao hiện tại:{" "}
+                    <b>{fmtDate(o.due_date)}</b> · Số lần đã dời lịch trước đó: <b>{o.due_date_change_count ?? 0} lần</b>.
+                  </p>
+                  <p>
+                    • Khi bạn thay đổi ngày giao, hệ thống sẽ <b>tự động cộng +1 lần dời lịch</b>, lưu vết kiểm toán (Audit Trail) và{" "}
+                    <b>đồng bộ ngay ngày giao mới sang Đơn Nội Bộ {o.internal_order_code || ""} (PO {o.kd_po_code || ""})</b> để cảnh báo cho bộ phận Kinh doanh / Kế hoạch.
+                  </p>
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-3 items-end">
+                  <Field label="Ngày giao mới *">
                     <input
-                      type="text"
+                      type="date"
                       className={inputClass}
-                      value={dateChangeReason}
-                      onChange={(e) => setDateChangeReason(e.target.value)}
-                      placeholder="VD: Chờ tinh sạch lại cột HPLC cho Probe / Khách hàng yêu cầu giao gộp lô..."
+                      value={newDueDate}
+                      onChange={(e) => setNewDueDate(e.target.value)}
                       required
                     />
                   </Field>
+                  <div className="sm:col-span-2">
+                    <Field label="Lý do thay đổi ngày giao (Bắt buộc ghi rõ nguyên nhân) *">
+                      <input
+                        type="text"
+                        className={inputClass}
+                        value={dateChangeReason}
+                        onChange={(e) => setDateChangeReason(e.target.value)}
+                        placeholder="VD: Chờ tinh sạch lại cột HPLC cho Probe / Khách hàng yêu cầu giao gộp lô..."
+                        required
+                      />
+                    </Field>
+                  </div>
+                </div>
+                {newDueDate && o.due_date && newDueDate !== o.due_date.slice(0, 10) && (
+                  <label className="flex items-center gap-2 font-bold text-rose-900 dark:text-rose-200 cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={confirmDateWarning}
+                      onChange={(e) => setConfirmDateWarning(e.target.checked)}
+                      className="w-4 h-4"
+                    />
+                    <span>
+                      Tôi đã kiểm tra tác động tiến độ và xác nhận đổi ngày giao từ{" "}
+                      <u>{fmtDate(o.due_date)}</u> sang <u>{fmtDate(newDueDate)}</u>.
+                    </span>
+                  </label>
+                )}
+                <div className="flex items-center justify-end gap-2">
+                  <Button variant="ghost" onClick={() => setEditingDate(false)}>
+                    Hủy bỏ
+                  </Button>
+                  <Button
+                    disabled={
+                      patchMeta.isPending ||
+                      !newDueDate ||
+                      newDueDate === o.due_date?.slice(0, 10) ||
+                      dateChangeReason.trim().length < 3 ||
+                      !confirmDateWarning
+                    }
+                    onClick={() =>
+                      patchMeta.mutate({
+                        due_date: newDueDate,
+                        date_change_reason: dateChangeReason.trim(),
+                      })
+                    }
+                  >
+                    ⚠️ Xác nhận Đổi Ngày Giao &amp; Đồng bộ Đơn Nội Bộ
+                  </Button>
                 </div>
               </div>
-              {newDueDate && o.due_date && newDueDate !== o.due_date.slice(0, 10) && (
-                <label className="flex items-center gap-2 font-bold text-rose-900 dark:text-rose-200 cursor-pointer pt-1">
-                  <input
-                    type="checkbox"
-                    checked={confirmDateWarning}
-                    onChange={(e) => setConfirmDateWarning(e.target.checked)}
-                    className="w-4 h-4"
-                  />
-                  <span>
-                    Tôi đã kiểm tra tác động tiến độ và xác nhận đổi ngày giao từ{" "}
-                    <u>{fmtDate(o.due_date)}</u> sang <u>{fmtDate(newDueDate)}</u>.
-                  </span>
-                </label>
-              )}
-              <div className="flex items-center justify-end gap-2">
-                <Button variant="ghost" onClick={() => setEditingDate(false)}>
-                  Hủy bỏ
-                </Button>
-                <Button
-                  disabled={
-                    patchMeta.isPending ||
-                    !newDueDate ||
-                    newDueDate === o.due_date?.slice(0, 10) ||
-                    dateChangeReason.trim().length < 3 ||
-                    !confirmDateWarning
-                  }
-                  onClick={() =>
-                    patchMeta.mutate({
-                      due_date: newDueDate,
-                      date_change_reason: dateChangeReason.trim(),
-                    })
-                  }
-                >
-                  ⚠️ Xác nhận Đổi Ngày Giao &amp; Đồng bộ Đơn Nội Bộ
-                </Button>
-              </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Khung Đổi / Gắn Liên kết Đơn Nội Bộ */}
           {editingLink && (

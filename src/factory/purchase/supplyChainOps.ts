@@ -704,7 +704,7 @@ async function dispatchSinglePrLineToOligo(tx: Tx, actor: AuthzActor, prLineId: 
         customer_name: `${line.requester_org_name} (${line.target_warehouse_code})`,
         requested_date: line.needed_by || undefined,
         notes: `[Tổng hợp Oligo nội bộ cấp cho ${line.requester_org_name} theo ${line.pr_code}] ${line.reason || ""}`.trim(),
-        auto_accept: true,
+        auto_accept: false,
         lines: [
           {
             item_id: line.item_id,

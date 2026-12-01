@@ -1023,11 +1023,13 @@ export async function syncKdOrderOrPoToInternalOrder(tx: Tx, input: SyncKdOrderT
 
     if (!order) {
       const internalCode = await nextNumber(tx, "INTERNAL_ORDER");
+      const autoCommitDate = isForecastSync ? reqDate : null;
+      const initialStatus = isForecastSync ? "ACCEPTED" : "RECEIVED";
       order = (
         await tx.query(
           `INSERT INTO intake.internal_order
              (code, kd_po_id, kd_po_code, org_unit_id, ship_mode, ship_to, kd_so_code, requested_date, committed_date, initial_committed_date, status, notes, created_by, updated_by)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $8, 'ACCEPTED', $9, $10, $10)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10, $11, $12, $12)
            RETURNING *`,
           [
             internalCode,
@@ -1038,6 +1040,8 @@ export async function syncKdOrderOrPoToInternalOrder(tx: Tx, input: SyncKdOrderT
             shipTo ? JSON.stringify(shipTo) : null,
             input.kd_so_code || basePoCode,
             reqDate,
+            autoCommitDate,
+            initialStatus,
             input.notes || `Đồng bộ tự động từ Đơn đặt hàng Kinh doanh ${basePoCode}`,
             SYSTEM_ACTOR.userId,
           ]

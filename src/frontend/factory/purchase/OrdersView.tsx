@@ -14,6 +14,22 @@ const PO_STATUS: Record<string, [string, string]> = {
   CLOSED: ["EXPIRED", "Đã đóng"],
   CANCELLED: ["EXPIRED", "Đã hủy"],
 };
+const INTERNAL_PO_STATUS: Record<string, [string, string]> = {
+  RECEIVED: ["QUARANTINE", "Chờ nhận đơn"],
+  ACCEPTED: ["PENDING_QC", "Đã nhận đơn"],
+  IN_PRODUCTION: ["PENDING_QC", "Đang sản xuất"],
+  READY: ["RELEASED", "Sẵn sàng giao"],
+  PARTIALLY_DELIVERED: ["ON_HOLD", "Giao một phần"],
+  DELIVERED: ["RELEASED", "Đã giao đủ"],
+  CLOSED: ["EXPIRED", "Đã đóng"],
+  REJECTED: ["REJECTED", "Từ chối"],
+  CANCELLED: ["EXPIRED", "Đã hủy"],
+};
+const INTERNAL_MODULE_LABEL: Record<string, string> = {
+  KIT: "🧪 Phòng Sản xuất Kit",
+  OLIGO: "🧬 Phòng Tổng hợp Oligo",
+  DEVICE: "⚙️ Phòng Kỹ thuật – Thiết bị",
+};
 const ACTION_LABEL = { issue: "Phát hành đơn", cancel: "Hủy đơn", close: "Đóng đơn", short_close: "Đóng đơn (thiếu hàng)" };
 
 const DOC_TYPE_LABELS: Record<string, string> = {
@@ -590,12 +606,236 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
   );
 }
 
+interface InternalPoListRow {
+  id: string;
+  code: string;
+  kd_po_code: string;
+  kd_so_code?: string | null;
+  ship_mode: string;
+  requested_date: string | null;
+  committed_date: string | null;
+  due_date_change_count?: number;
+  notes?: string | null;
+  status: string;
+  created_at: string;
+  org_unit_code: string;
+  org_unit_name: string;
+  module_key: string;
+  line_count: number;
+  items_summary?: string | null;
+  linked_oligo_orders?: { id: string; code: string; status: string }[];
+  linked_kit_orders?: { id: string; code: string; status: string }[];
+  linked_device_orders?: { id: string; code: string; status: string }[];
+}
+
+interface InternalPoDetail {
+  id: string;
+  code: string;
+  kd_po_code: string;
+  kd_so_code?: string | null;
+  ship_mode: string;
+  requested_date: string | null;
+  committed_date: string | null;
+  due_date_change_count?: number;
+  notes?: string | null;
+  status: string;
+  org_unit_name: string;
+  module_key: string;
+  lines: {
+    id: string;
+    line_no: number;
+    kd_item_code: string;
+    kd_item_name: string | null;
+    kd_unit: string | null;
+    item_code: string | null;
+    base_uom: string | null;
+    qty: string;
+    qty_delivered: string;
+    transfer_price: string;
+    accessory_set?: string | null;
+    kit_order_lots?: string[];
+    oligo_order_codes?: string[];
+    device_order_serials?: string[];
+  }[];
+  shipments?: {
+    id: string;
+    code: string;
+    status: string;
+    shipped_at: string;
+    stock_doc_code?: string | null;
+  }[];
+}
+
+function InternalPoDetailPanel({ id, onClose }: { id: string; onClose: () => void }) {
+  const q = useQuery({
+    queryKey: ["factory", "internal-order-po-view", id],
+    queryFn: () => api<InternalPoDetail>(`/api/factory/intake/orders/${id}`),
+  });
+  const o = q.data;
+  const st = o ? (INTERNAL_PO_STATUS[o.status] ?? ["PENDING_QC", o.status]) : null;
+  return (
+    <Card
+      title={o ? `🏭 PO Đặt Sản Xuất Nội Bộ: ${o.kd_po_code} (${o.code})` : "Đang tải chi tiết PO nội bộ…"}
+      actions={
+        <div className="flex items-center gap-2">
+          {st && <StatusBadge status={st[0]} label={st[1]} />}
+          {o && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                window.sessionStorage.setItem("factory_open_internal_order_id", o.id);
+                window.dispatchEvent(new CustomEvent("factory-switch-tab", { detail: { tab: "factory-orders" } }));
+                onClose();
+              }}
+            >
+              Mở ở tab Đơn Nội Bộ ↗
+            </Button>
+          )}
+          <Button variant="ghost" onClick={onClose}>
+            Đóng
+          </Button>
+        </div>
+      }
+    >
+      <ErrorNote error={q.error} />
+      {o && (
+        <div className="flex flex-col gap-3 text-xs">
+          <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 flex flex-wrap gap-x-4 gap-y-1 text-slate-600 dark:text-slate-300">
+            <span>
+              Phòng sản xuất: <b>{INTERNAL_MODULE_LABEL[o.module_key] ?? o.org_unit_name}</b>
+            </span>
+            {o.kd_so_code && (
+              <span>
+                SO liên kết: <b className="font-mono">{o.kd_so_code}</b>
+              </span>
+            )}
+            <span>
+              Ngày yêu cầu giao: <b>{fmtDate(o.requested_date)}</b>
+            </span>
+            <span>
+              Ngày cam kết giao: <b>{fmtDate(o.committed_date)}</b>
+              {(o.due_date_change_count ?? 0) > 0 && (
+                <span className="ml-1 text-amber-700 dark:text-amber-300 font-semibold">
+                  (đã dời {o.due_date_change_count} lần)
+                </span>
+              )}
+            </span>
+            <span>
+              Hình thức: <b>{o.ship_mode === "DROP_SHIP" ? "🚚 Giao thẳng khách" : "🏢 Về kho KD"}</b>
+            </span>
+          </div>
+
+          {o.notes && (
+            <div className="text-[11px] text-slate-600 dark:text-slate-300 px-1">
+              <span className="font-semibold">Ghi chú:</span> {o.notes}
+            </div>
+          )}
+
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1.5">
+              1. Danh mục mã hàng đặt sản xuất ({o.lines.length} dòng)
+            </div>
+            <Table head={["#", "Mã hàng", "Tên hàng hóa", "Đặt / Đã giao", "Lệnh SX liên kết"]}>
+              {o.lines.map((l) => {
+                const tracked = [
+                  ...(l.kit_order_lots ?? []),
+                  ...(l.oligo_order_codes ?? []),
+                  ...(l.device_order_serials ?? []),
+                ];
+                return (
+                  <tr key={l.id}>
+                    <td className="py-1.5 pr-3 font-mono text-slate-400">{l.line_no}</td>
+                    <td className="py-1.5 pr-3 font-mono font-bold text-sky-700 dark:text-sky-400 whitespace-nowrap">
+                      {l.kd_item_code}
+                      {l.accessory_set ? (
+                        <span className="ml-1 text-[10px] text-indigo-600 dark:text-indigo-300">
+                          [{l.accessory_set.split(":")[1] || l.accessory_set}]
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="py-1.5 pr-3">{l.kd_item_name || l.item_code || "—"}</td>
+                    <td className="py-1.5 pr-3 whitespace-nowrap font-mono">
+                      <b>{fmtQty(l.qty_delivered)}</b> / {fmtQty(l.qty)} {l.kd_unit || l.base_uom || ""}
+                    </td>
+                    <td className="py-1.5 pr-3 text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                      {tracked.length > 0 ? tracked.join(", ") : "Chưa phát lệnh SX"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </Table>
+          </div>
+
+          {(o.shipments?.length ?? 0) > 0 && (
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1.5">
+                2. Phiếu giao hàng đã xuất ({o.shipments!.length})
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {o.shipments!.map((s) => (
+                  <span
+                    key={s.id}
+                    className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-mono text-[11px]"
+                  >
+                    🚚 {s.code} {s.stock_doc_code ? `(${s.stock_doc_code})` : ""} · {fmtDate(s.shipped_at)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function matchesInternalStatusFilter(internalStatus: string, poFilter: string): boolean {
+  if (!poFilter) return true;
+  if (poFilter === "DRAFT") return false;
+  if (poFilter === "ISSUED") return ["RECEIVED", "ACCEPTED", "IN_PRODUCTION", "READY"].includes(internalStatus);
+  if (poFilter === "PARTIALLY_RECEIVED") return internalStatus === "PARTIALLY_DELIVERED";
+  if (poFilter === "RECEIVED") return internalStatus === "DELIVERED";
+  if (poFilter === "CLOSED") return internalStatus === "CLOSED";
+  if (poFilter === "CANCELLED") return ["CANCELLED", "REJECTED"].includes(internalStatus);
+  return true;
+}
+
 export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: (id: string | null) => void }) {
   const [status, setStatus] = useState("");
+  const [poScope, setPoScope] = useState<"ALL" | "EXTERNAL" | "INTERNAL">("ALL");
+  const [openInternalId, setOpenInternalId] = useState<string | null>(null);
+
   const list = useQuery({
     queryKey: ["factory", "pos", status],
     queryFn: () => api<PoListRow[]>(`/api/factory/purchase/orders${status ? `?status=${status}` : ""}`),
   });
+  const internalList = useQuery({
+    queryKey: ["factory", "internal-orders-for-po-view"],
+    queryFn: () => api<InternalPoListRow[]>("/api/factory/intake/orders"),
+  });
+
+  const externalRows = list.data ?? [];
+  const internalRows = (internalList.data ?? []).filter((r) => {
+    const isForecast =
+      String(r.kd_po_code || "").toUpperCase().startsWith("FC-") ||
+      String(r.notes || "").toUpperCase().includes("FORECAST");
+    if (isForecast) return false;
+    return matchesInternalStatusFilter(r.status, status);
+  });
+
+  type UnifiedPoRow =
+    | { kind: "EXTERNAL"; sortKey: string; data: PoListRow }
+    | { kind: "INTERNAL"; sortKey: string; data: InternalPoListRow };
+
+  const unifiedRows: UnifiedPoRow[] = [
+    ...(poScope === "INTERNAL"
+      ? []
+      : externalRows.map((d): UnifiedPoRow => ({ kind: "EXTERNAL", sortKey: d.order_date || "", data: d }))),
+    ...(poScope === "EXTERNAL"
+      ? []
+      : internalRows.map((d): UnifiedPoRow => ({ kind: "INTERNAL", sortKey: d.created_at || d.requested_date || "", data: d }))),
+  ].sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+
   return (
     <div className="flex flex-col gap-3">
       {openId && (
@@ -603,35 +843,163 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
           <OrderDetail key={openId} id={openId} onClose={() => onOpen(null)} />
         </DetailModal>
       )}
+      {openInternalId && (
+        <DetailModal onClose={() => setOpenInternalId(null)}>
+          <InternalPoDetailPanel key={openInternalId} id={openInternalId} onClose={() => setOpenInternalId(null)} />
+        </DetailModal>
+      )}
       <Card
-        title="Đơn mua NVL — Theo dõi Nhập Kho, Số Phiếu Nhập & Hành Trình Luân Chuyển"
+        title="Quản Lý Đơn Đặt Hàng (PO Mua Ngoài NCC & PO Đặt Sản Xuất Nội Bộ)"
         actions={
-          <select className={`${inputClass} w-48`} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Trạng thái">
-            <option value="">Mọi trạng thái</option>
-            {Object.entries(PO_STATUS).map(([k, [, v]]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-0.5 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setPoScope("ALL")}
+                className={`px-2.5 py-1 rounded-lg cursor-pointer transition ${
+                  poScope === "ALL" ? "bg-sky-700 text-white" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                Tất cả ({externalRows.length + internalRows.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setPoScope("EXTERNAL")}
+                className={`px-2.5 py-1 rounded-lg cursor-pointer transition ${
+                  poScope === "EXTERNAL" ? "bg-sky-700 text-white" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                🛒 Mua ngoài ({externalRows.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setPoScope("INTERNAL")}
+                className={`px-2.5 py-1 rounded-lg cursor-pointer transition ${
+                  poScope === "INTERNAL" ? "bg-indigo-600 text-white" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                🏭 Đặt SX nội bộ ({internalRows.length})
+              </button>
+            </div>
+            <select className={`${inputClass} w-44`} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Trạng thái">
+              <option value="">Mọi trạng thái</option>
+              {Object.entries(PO_STATUS).map(([k, [, v]]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </div>
         }
       >
-        <ErrorNote error={list.error} />
-        {list.data?.length === 0 && <Empty>Chưa có đơn mua.</Empty>}
-        {list.data && list.data.length > 0 && (
+        <ErrorNote error={list.error ?? internalList.error} />
+        {unifiedRows.length === 0 && <Empty>Chưa có đơn đặt hàng (PO) nào trong mục này.</Empty>}
+        {unifiedRows.length > 0 && (
           <Table
             head={[
               "Mã đơn",
-              "Nhà cung cấp & Vật tư",
-              "Kho nhận",
-              "Số Phiếu Nhập Kho & Mã Lô",
-              "Luân chuyển sau nhập & Vị trí tồn hiện tại",
+              "Nhà cung cấp / Phòng SX & Vật tư",
+              "Kho nhận / Đích giao",
+              "Phiếu Nhập Kho / Lệnh SX",
+              "Luân chuyển & Theo dõi",
               "Ngày đặt / Giao",
               "Tổng (VND)",
               "Trạng thái & Chi tiết",
             ]}
           >
-            {list.data.map((r) => {
+            {unifiedRows.map((entry) => {
+              if (entry.kind === "INTERNAL") {
+                const r = entry.data;
+                const st = INTERNAL_PO_STATUS[r.status] ?? ["PENDING_QC", r.status];
+                const linkedCodes = [
+                  ...(r.linked_kit_orders ?? []).map((x) => `Kit: ${x.code}`),
+                  ...(r.linked_oligo_orders ?? []).map((x) => `Oligo: ${x.code}`),
+                  ...(r.linked_device_orders ?? []).map((x) => `TB: ${x.code}`),
+                ];
+                return (
+                  <tr
+                    key={`int-${r.id}`}
+                    className="cursor-pointer hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 align-top"
+                    onClick={() => setOpenInternalId(r.id)}
+                  >
+                    <td className="py-2.5 pr-3 whitespace-nowrap">
+                      <div className="font-mono font-bold text-indigo-700 dark:text-indigo-400">{r.kd_po_code}</div>
+                      <div className="flex items-center gap-1 mt-0.5">
+                        <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold">
+                          🏭 SX nội bộ
+                        </span>
+                        <span className="font-mono text-[10px] text-slate-400">{r.code}</span>
+                      </div>
+                    </td>
+                    <td className="py-2.5 pr-3">
+                      <div className="font-semibold text-slate-900 dark:text-slate-100">
+                        {INTERNAL_MODULE_LABEL[r.module_key] ?? r.org_unit_name}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="font-semibold text-slate-600 dark:text-slate-300">{r.line_count} mã hàng</span>
+                        {r.kd_so_code && (
+                          <span>
+                            · SO: <span className="font-mono">{r.kd_so_code}</span>
+                          </span>
+                        )}
+                        <span className="text-indigo-600 dark:text-indigo-400">· Bấm xem chi tiết</span>
+                      </div>
+                    </td>
+                    <td className="py-2.5 pr-3 whitespace-nowrap">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-semibold">
+                        {r.ship_mode === "DROP_SHIP" ? "🚚 Giao thẳng khách" : "🏢 Về kho KD"}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-3">
+                      {linkedCodes.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {linkedCodes.map((lc, i) => (
+                            <span
+                              key={i}
+                              className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 font-mono text-[10px] font-bold text-sky-700 dark:text-sky-300"
+                            >
+                              🔗 {lc}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">Chưa phát lệnh SX</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 pr-3 text-[11px] text-slate-500 max-w-xs">
+                      <div className="truncate" title={r.notes || undefined}>
+                        {r.notes || "Đặt sản xuất nội bộ"}
+                      </div>
+                    </td>
+                    <td className="py-2.5 pr-3 whitespace-nowrap text-[11px]">
+                      <div>YC giao: {fmtDate(r.requested_date)}</div>
+                      <div className="text-slate-500">
+                        Cam kết: <b>{fmtDate(r.committed_date)}</b>
+                        {(r.due_date_change_count ?? 0) > 0 && (
+                          <span className="ml-1 text-amber-700 dark:text-amber-300 font-semibold">
+                            (dời {r.due_date_change_count}×)
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-2.5 pr-3 text-right font-mono whitespace-nowrap text-slate-400">—</td>
+                    <td className="py-2.5 pr-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <div className="inline-flex items-center gap-1.5">
+                        <StatusBadge status={st[0]} label={st[1]} />
+                        <Button
+                          variant="ghost"
+                          className="!px-2 !py-0.5 !text-[11px]"
+                          onClick={() => setOpenInternalId(openInternalId === r.id ? null : r.id)}
+                        >
+                          {openInternalId === r.id ? "Đóng" : "🔎 Chi tiết"}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              }
+
+              const r = entry.data;
               const whCodes = r.warehouse_codes ?? [];
               const receiptDocs = r.receipt_docs ?? [];
               const stockDocCodes = Array.from(new Set(receiptDocs.map((d) => d.stock_doc_code).filter(Boolean)));
@@ -643,22 +1011,32 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
 
               return (
                 <tr key={r.id} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 align-top" onClick={() => onOpen(r.id)}>
-                  <td className="py-2.5 pr-3 font-mono font-bold text-sky-700 dark:text-sky-400 whitespace-nowrap">{r.code}</td>
+                  <td className="py-2.5 pr-3 whitespace-nowrap">
+                    <div className="font-mono font-bold text-sky-700 dark:text-sky-400">{r.code}</div>
+                    <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 text-[10px] font-bold">
+                      🛒 Mua ngoài
+                    </span>
+                  </td>
                   <td className="py-2.5 pr-3">
                     <div className="font-semibold text-slate-900 dark:text-slate-100">{r.supplier_name}</div>
-                    {itemsSummary.length > 0 && (
-                      <div className="text-[11px] text-slate-500 mt-0.5 space-y-0.5">
-                        {itemsSummary.map((it, idx) => (
-                          <div key={idx}>
-                            <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">{it.item_code}</span> — {it.item_name} (
-                            <b>
-                              {fmtQty(it.qty_received)}/{fmtQty(it.qty_ordered)} {it.uom}
-                            </b>{" "}
-                            · PR: <span className="font-mono">{it.pr_code}</span>)
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    {(() => {
+                      const count = itemsSummary.length || r.line_count || 0;
+                      if (count === 0) return null;
+                      const prCodes = Array.from(new Set(itemsSummary.map((it) => it.pr_code).filter(Boolean)));
+                      return (
+                        <div className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="font-semibold text-slate-600 dark:text-slate-300">
+                            {count} mã hàng
+                          </span>
+                          {prCodes.length > 0 && (
+                            <span>
+                              · PR: <span className="font-mono">{prCodes.join(", ")}</span>
+                            </span>
+                          )}
+                          <span className="text-sky-600 dark:text-sky-400">· Bấm xem chi tiết</span>
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="py-2.5 pr-3 whitespace-nowrap">
                     {whCodes.length > 0 ? (

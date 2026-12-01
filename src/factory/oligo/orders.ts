@@ -504,9 +504,15 @@ export async function updateOligoOrderMeta(tx: Tx, actor: AuthzActor, orderId: s
   if (!order) throw notFound("đơn Oligo");
   await authorize(tx, actor, "oligo.order.manage", order.org_unit_id);
 
+  const nextIoId = data.internal_order_id !== undefined ? data.internal_order_id || null : order.internal_order_id;
+  const linkedIo = nextIoId
+    ? (await tx.query("SELECT id, status, committed_date FROM intake.internal_order WHERE id = $1", [nextIoId])).rows[0]
+    : null;
+  const isInitialCommitment = Boolean(linkedIo && !linkedIo.committed_date && data.due_date);
+
   const oldDue = order.due_date ? String(order.due_date).slice(0, 10) : null;
   const newDue = data.due_date !== undefined ? data.due_date : oldDue;
-  const isDateChanged = Boolean(newDue && newDue !== oldDue);
+  const isDateChanged = Boolean(newDue && newDue !== oldDue && !isInitialCommitment);
 
   if (isDateChanged) {
     if (!data.date_change_reason || data.date_change_reason.trim().length < 3) {
@@ -516,7 +522,6 @@ export async function updateOligoOrderMeta(tx: Tx, actor: AuthzActor, orderId: s
 
   const nextNotes = data.notes !== undefined ? data.notes || null : order.notes;
   const nextLabel = data.customer_label !== undefined ? data.customer_label || null : order.customer_label;
-  const nextIoId = data.internal_order_id !== undefined ? data.internal_order_id || null : order.internal_order_id;
 
   const upd = (
     await tx.query(
@@ -524,6 +529,7 @@ export async function updateOligoOrderMeta(tx: Tx, actor: AuthzActor, orderId: s
           SET notes = $2,
               customer_label = $3,
               due_date = $4,
+              initial_due_date = CASE WHEN $8::boolean THEN $4 ELSE initial_due_date END,
               due_date_change_count = CASE WHEN $5::boolean THEN due_date_change_count + 1 ELSE due_date_change_count END,
               internal_order_id = $6,
               version = version + 1,
@@ -531,13 +537,26 @@ export async function updateOligoOrderMeta(tx: Tx, actor: AuthzActor, orderId: s
               updated_by = $7
         WHERE id = $1
         RETURNING *`,
-      [orderId, nextNotes, nextLabel, newDue, isDateChanged, nextIoId, actor.userId]
+      [orderId, nextNotes, nextLabel, newDue, isDateChanged, nextIoId, actor.userId, isInitialCommitment]
     )
   ).rows[0];
 
   // Đồng bộ 2 chiều sang Đơn Nội Bộ liên kết
   if (nextIoId) {
-    if (isDateChanged && newDue) {
+    if (isInitialCommitment && newDue) {
+      await tx.query(
+        `UPDATE intake.internal_order
+            SET committed_date = $2,
+                initial_committed_date = COALESCE(initial_committed_date, $2),
+                status = CASE WHEN status = 'RECEIVED' THEN 'ACCEPTED' ELSE status END,
+                notes = COALESCE($3, notes),
+                version = version + 1,
+                updated_at = now(),
+                updated_by = $4
+          WHERE id = $1`,
+        [nextIoId, newDue, nextNotes, actor.userId]
+      );
+    } else if (isDateChanged && newDue) {
       await tx.query(
         `UPDATE intake.internal_order
             SET committed_date = $2,
