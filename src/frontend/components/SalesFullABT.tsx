@@ -35762,11 +35762,45 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                         {/* Items Table */}
                         <div className="space-y-2">
-                            <div className="text-[11px] font-bold text-slate-300 uppercase tracking-wider flex items-center justify-between px-1">
+                            <div className="text-[11px] font-bold text-slate-300 uppercase tracking-wider flex flex-wrap items-center justify-between gap-2 px-1">
                                 <span>Danh sách mặt hàng ({(viewingFactoryOrderItems.items || []).length} mặt hàng)</span>
-                                <span className="font-mono text-sky-400">
-                                    Tổng số lượng: <strong className="text-white">{(viewingFactoryOrderItems.items || []).reduce((s: number, it: any) => s + (Number(it.quantity) || 0), 0)}</strong>
-                                </span>
+                                {(() => {
+                                    const sumAnalysis = computeOrderStockAnalysis(viewingFactoryOrderItems);
+                                    const bd = (sumAnalysis.itemsBreakdown || []).filter((b: any) => !b.isServiceItem);
+                                    const deliveredCnt = bd.filter((b: any) => Number(b.remainingQty) <= 0).length;
+                                    const readyLiveCnt = bd.filter((b: any) => Number(b.remainingQty) > 0 && Number(b.rawAvailableStock ?? b.availableStock ?? 0) >= Number(b.remainingQty)).length;
+                                    const partialLiveCnt = bd.filter((b: any) => {
+                                        const rem = Number(b.remainingQty) || 0;
+                                        const raw = Number(b.rawAvailableStock ?? b.availableStock ?? 0);
+                                        return rem > 0 && raw > 0 && raw < rem;
+                                    }).length;
+                                    const missingLiveCnt = bd.filter((b: any) => Number(b.remainingQty) > 0 && Number(b.rawAvailableStock ?? b.availableStock ?? 0) <= 0).length;
+                                    return (
+                                        <div className="flex flex-wrap items-center gap-1.5 normal-case font-mono text-[10px]" title="Tình trạng tồn khả dụng thực tế hiện tại trong kho (đã trừ hàng giữ chỗ của các đơn lập trước và lô hết hạn/cách ly)">
+                                            {deliveredCnt > 0 && (
+                                                <span className="px-2 py-0.5 rounded bg-teal-950/80 text-teal-300 border border-teal-500/40">
+                                                    ✓ Đã giao: {deliveredCnt}
+                                                </span>
+                                            )}
+                                            <span className="px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">
+                                                🟢 Đủ sẵn kho: {readyLiveCnt} mã
+                                            </span>
+                                            {partialLiveCnt > 0 && (
+                                                <span className="px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-500/40">
+                                                    🟡 Sẵn 1 phần: {partialLiveCnt} mã
+                                                </span>
+                                            )}
+                                            {missingLiveCnt > 0 && (
+                                                <span className="px-2 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-500/40">
+                                                    🔴 Thiếu hàng (kho = 0): {missingLiveCnt} mã
+                                                </span>
+                                            )}
+                                            <span className="text-sky-400 ml-1">
+                                                Tổng SL: <strong className="text-white">{(viewingFactoryOrderItems.items || []).reduce((s: number, it: any) => s + (Number(it.quantity) || 0), 0)}</strong>
+                                            </span>
+                                        </div>
+                                    );
+                                })()}
                             </div>
 
                             <div className="overflow-x-auto border border-slate-800 rounded-xl bg-slate-950/40">
@@ -35857,14 +35891,39 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                             🛠️ Dịch vụ kỹ thuật / Sửa chữa (Phát sinh theo thực tế – Không tính tồn kho)
                                                                         </span>
                                                                     ) : itemStat.lineStatus === "IN_STOCK" ? (
-                                                                        <span className="text-[11px] px-1.5 py-0.5 rounded font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/50">
-                                                                            🟢 Có sẵn trong kho (Tồn khả dụng: {itemStat.availableStock} sp)
+                                                                        <span className="text-[11px] px-1.5 py-0.5 rounded font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/50" title="Tồn khả dụng = Thực tế trong kho (trừ lô hết hạn/cách ly) − Giữ chỗ của các đơn lập trước">
+                                                                            🟢 Có sẵn trong kho (Khả dụng: {itemStat.availableStock} · Thực tế: {itemStat.onHandQty ?? itemStat.availableStock} · Giữ đơn trước: {itemStat.pendingDeliveryQty ?? 0})
                                                                         </span>
                                                                     ) : (
                                                                         <span className="text-[11px] px-1.5 py-0.5 rounded font-mono font-bold bg-amber-950 text-amber-300 border border-amber-500/50">
                                                                             🟡 Cần đặt mua NCC: thiếu {itemStat.missingQty || Math.max(1, (itemStat.orderQty || 1) - (itemStat.availableStock || 0))} sp (Sẵn kho: {itemStat.availableStock || 0})
                                                                         </span>
                                                                     )}
+                                                                    {!itemStat.isServiceItem &&
+                                                                        !isServiceProduct({ code: itCode, name: it?.productName || it?.name || "", category: it?.category || "" }) &&
+                                                                        Number(itemStat.remainingQty) > 0 &&
+                                                                        !(itemStat.lineStatus === "IN_STOCK" && !orderHasPR && !vIsStock) && (() => {
+                                                                        const rawAtp = Number(itemStat.rawAvailableStock ?? itemStat.availableStock ?? 0);
+                                                                        const onHand = Number(itemStat.onHandQty ?? rawAtp);
+                                                                        const priorRes = Number(itemStat.pendingDeliveryQty ?? 0);
+                                                                        const rem = Number(itemStat.remainingQty) || 0;
+                                                                        const isEnough = rawAtp >= rem;
+                                                                        const isPartial = rawAtp > 0 && rawAtp < rem;
+                                                                        const cls = isEnough
+                                                                            ? "bg-emerald-950/90 text-emerald-300 border-emerald-500/50"
+                                                                            : isPartial
+                                                                            ? "bg-amber-950/90 text-amber-300 border-amber-500/50"
+                                                                            : "bg-rose-950/80 text-rose-300 border-rose-500/40";
+                                                                        const icon = isEnough ? "🟢" : isPartial ? "🟡" : "🔴";
+                                                                        return (
+                                                                            <span
+                                                                                className={`text-[11px] px-1.5 py-0.5 rounded font-mono font-bold border ${cls}`}
+                                                                                title="Tồn kho thực tế hiện tại (đã trừ lô hết hạn/cách ly và lượng giữ chỗ của các đơn lập trước). Khớp với tồn khả dụng (ATP) trên màn Báo giá."
+                                                                            >
+                                                                                {icon} Kho khả dụng: {rawAtp} sp (Thực tế: {onHand} · Giữ: {priorRes})
+                                                                            </span>
+                                                                        );
+                                                                    })()}
                                                                 </div>
                                                             );
                                                         })()}
