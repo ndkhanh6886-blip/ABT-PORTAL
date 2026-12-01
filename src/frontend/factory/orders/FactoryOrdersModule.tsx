@@ -3910,7 +3910,7 @@ export function FactoryOrdersModule() {
               "KD yêu cầu",
               "Cam kết SLA",
               "Trạng thái",
-              "Thao tác & COA",
+              <span key="act" className="block text-right">Thao tác &amp; COA</span>,
             ]}
           >
             {filtered.map((r) => {
@@ -3975,13 +3975,13 @@ export function FactoryOrdersModule() {
                       ))}
                     </div>
                   </td>
-                  <td className="py-2 pr-3 text-xs font-mono text-slate-700 dark:text-slate-300 max-w-56">
-                    <div className="truncate">{r.items_summary || `${r.line_count} dòng sản phẩm`}</div>
+                  <td className="py-2 pr-3 text-xs font-mono text-slate-700 dark:text-slate-300 max-w-72">
+                    <div className="truncate" title={r.items_summary || undefined}>{r.items_summary || `${r.line_count} dòng sản phẩm`}</div>
                     <div className="font-sans text-[10px] text-slate-500">
                       {r.ship_mode === "DROP_SHIP" ? "🚚 Giao thẳng khách" : "🏢 Về kho KD"}
                     </div>
                   </td>
-                  <td className="py-2 pr-3 max-w-60">
+                  <td className="py-2 pr-3 max-w-80">
                     {r.notes ? (
                       <div
                         title={r.notes}
@@ -4010,69 +4010,76 @@ export function FactoryOrdersModule() {
                   <td className="py-2 pr-3 whitespace-nowrap">
                     <StatusBadge status={STATUS[r.status][0]} label={STATUS[r.status][1]} />
                   </td>
-                  <td className="py-2 pr-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {oligoLinks.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            printOrderCoa(oligoLinks[0].id, "PRIMER_PROBE_ONLY").catch((err) =>
-                              window.alert(err.message)
-                            )
-                          }
-                          title="Xuất COA Đơn hàng Oligo (gồm các trình tự Primer & Probe)"
-                          className="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] cursor-pointer"
-                        >
-                          📜 COA Oligo
-                        </button>
-                      )}
-                      {(r.issued_kit_coas ?? []).map((c: any) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => printKitCoaCertificate(c, qcFormsCfg, "BI")}
-                          title={`In COA ${c.code} cho Lô Kit ${c.lot_code}`}
-                          className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] cursor-pointer"
-                        >
-                          📜 COA Kit ({c.lot_code})
-                        </button>
-                      ))}
-                      {(r.device_fqc_coas ?? []).map((df) => (
-                        <button
-                          key={df.test_id}
-                          type="button"
-                          onClick={() => printTestCoa(df.test_id, qcFormsCfg).catch((err) => window.alert(err.message))}
-                          title={`In Phiếu KQ FQC / COA cho Thiết bị Serial ${df.serial_no}`}
-                          className="px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-[11px] cursor-pointer"
-                        >
-                          🖥️ COA Máy ({df.serial_no})
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        className="text-xs font-bold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
-                        onClick={() => setSelected(r.id)}
-                      >
-                        Điều phối / Chi tiết →
-                      </button>
-                      {canDeleteOrder && (
-                        <button
-                          type="button"
-                          disabled={deleteRowMut.isPending}
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `Bạn có chắc chắn muốn xóa Đơn Nội Bộ ${r.code} (${r.kd_po_code}) và các lệnh sản xuất nháp liên kết?`
+                  <td className="py-2 pr-1 w-[1%] whitespace-nowrap align-middle" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex flex-col items-end gap-1">
+                      <div className="inline-flex items-center justify-end gap-1.5 flex-nowrap">
+                        {oligoLinks.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              printOrderCoa(oligoLinks[0].id, "PRIMER_PROBE_ONLY").catch((err) =>
+                                window.alert(err.message)
                               )
-                            ) {
-                              deleteRowMut.mutate(r.id);
                             }
-                          }}
-                          title="Xóa Đơn Nội Bộ này"
-                          className="px-2 py-1 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-700 dark:text-rose-300 font-bold text-[11px] cursor-pointer"
+                            title="Xuất COA Đơn hàng Oligo (gồm các trình tự Primer & Probe)"
+                            className="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] cursor-pointer whitespace-nowrap"
+                          >
+                            📜 COA Oligo
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="px-2.5 py-1 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 font-bold text-[11px] cursor-pointer whitespace-nowrap"
+                          title="Mở chi tiết & điều phối Đơn Nội Bộ này"
+                          onClick={() => setSelected(r.id)}
                         >
-                          🗑️ Xóa
+                          Chi tiết →
                         </button>
+                        {canDeleteOrder && (
+                          <button
+                            type="button"
+                            disabled={deleteRowMut.isPending}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Bạn có chắc chắn muốn xóa Đơn Nội Bộ ${r.code} (${r.kd_po_code}) và các lệnh sản xuất nháp liên kết?`
+                                )
+                              ) {
+                                deleteRowMut.mutate(r.id);
+                              }
+                            }}
+                            title="Xóa Đơn Nội Bộ này"
+                            className="px-2 py-1 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-700 dark:text-rose-300 font-bold text-[11px] cursor-pointer whitespace-nowrap"
+                          >
+                            🗑️ Xóa
+                          </button>
+                        )}
+                      </div>
+                      {((r.issued_kit_coas ?? []).length > 0 || (r.device_fqc_coas ?? []).length > 0) && (
+                        <div className="flex flex-wrap justify-end gap-1">
+                          {(r.issued_kit_coas ?? []).map((c: any) => (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => printKitCoaCertificate(c, qcFormsCfg, "BI")}
+                              title={`In COA ${c.code} cho Lô Kit ${c.lot_code}`}
+                              className="px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] cursor-pointer whitespace-nowrap"
+                            >
+                              📜 COA Kit ({c.lot_code})
+                            </button>
+                          ))}
+                          {(r.device_fqc_coas ?? []).map((df) => (
+                            <button
+                              key={df.test_id}
+                              type="button"
+                              onClick={() => printTestCoa(df.test_id, qcFormsCfg).catch((err) => window.alert(err.message))}
+                              title={`In Phiếu KQ FQC / COA cho Thiết bị Serial ${df.serial_no}`}
+                              className="px-2 py-0.5 rounded-md bg-sky-600 hover:bg-sky-700 text-white font-bold text-[10px] cursor-pointer whitespace-nowrap"
+                            >
+                              🖥️ COA Máy ({df.serial_no})
+                            </button>
+                          ))}
+                        </div>
                       )}
                     </div>
                   </td>
