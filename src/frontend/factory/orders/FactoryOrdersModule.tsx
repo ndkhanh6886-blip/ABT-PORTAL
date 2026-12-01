@@ -4130,23 +4130,26 @@ export function FactoryOrdersModule() {
                 String(r.kd_po_code || "").toUpperCase().startsWith("FC-") ||
                 String(r.notes || "").toUpperCase().includes("FORECAST");
               const orderRowBg = isAltOrder
-                ? "bg-slate-100/65 dark:bg-slate-800/45"
+                ? "bg-sky-50/55 dark:bg-slate-800/70"
                 : "bg-white dark:bg-slate-900";
               const orderAccentBorder = isForecast
-                ? "border-l-[3px] border-l-amber-400 dark:border-l-amber-500/80"
+                ? "border-l-4 border-l-amber-500 dark:border-l-amber-400"
                 : isAltOrder
-                  ? "border-l-[3px] border-l-slate-300 dark:border-l-slate-600"
-                  : "border-l-[3px] border-l-sky-400 dark:border-l-sky-500/80";
+                  ? "border-l-4 border-l-indigo-400 dark:border-l-indigo-500"
+                  : "border-l-4 border-l-sky-500 dark:border-l-sky-400";
 
               return (
                 <React.Fragment key={r.id}>
+                {idx > 0 && (
+                  <tr className="!border-0 bg-slate-200/80 dark:bg-slate-950/90" aria-hidden="true">
+                    <td colSpan={8} className="h-2 p-0 border-y border-slate-300/90 dark:border-slate-700" />
+                  </tr>
+                )}
                 <tr
-                  className={`cursor-pointer transition-colors hover:bg-sky-50/60 dark:hover:bg-sky-950/30 ${orderRowBg} ${
-                    idx > 0 ? "!border-t-2 !border-t-slate-200 dark:!border-t-slate-700" : ""
-                  }`}
+                  className={`cursor-pointer !border-t-0 transition-colors hover:bg-sky-100/50 dark:hover:bg-sky-950/40 ${orderRowBg}`}
                   onClick={() => setSelected(r.id)}
                 >
-                  <td className={`pt-3 pb-2 pl-2.5 pr-3 font-mono font-bold text-sky-700 dark:text-sky-400 whitespace-nowrap ${orderAccentBorder}`}>
+                  <td className={`pt-3 pb-2 pl-3 pr-3 font-mono font-bold text-sky-700 dark:text-sky-400 whitespace-nowrap ${orderAccentBorder}`}>
                     {r.code}
                   </td>
                   <td className="py-2 pr-3 font-mono font-semibold whitespace-nowrap">{r.kd_po_code}</td>
@@ -4291,10 +4294,10 @@ export function FactoryOrdersModule() {
                 </tr>
                 {r.notes && (
                   <tr
-                    className={`cursor-pointer !border-t-0 transition-colors hover:bg-sky-50/60 dark:hover:bg-sky-950/30 ${orderRowBg}`}
+                    className={`cursor-pointer !border-t-0 transition-colors hover:bg-sky-100/50 dark:hover:bg-sky-950/40 ${orderRowBg}`}
                     onClick={() => setSelected(r.id)}
                   >
-                    <td colSpan={8} className={`pt-0 pb-3 pl-2.5 pr-2 ${orderAccentBorder}`}>
+                    <td colSpan={8} className={`pt-0 pb-3 pl-3 pr-2 ${orderAccentBorder}`}>
                       <div className="px-2 py-0.5 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed whitespace-pre-wrap break-words">
                         <span className="font-semibold text-slate-600 dark:text-slate-300">Ghi chú:</span> {r.notes}
                       </div>
