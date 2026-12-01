@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { writeSafePrintDocument } from "@/frontend/utils/safePrint";
 import { fmtDate, fmtDateTime, fmtQty } from "../api";
 import { Button, Table } from "../ui";
 
@@ -75,11 +76,10 @@ function fmtMoneyVnd(n: number): string {
   return Math.round(n).toLocaleString("vi-VN");
 }
 
-export function printShipmentDeliveryNote(
+function buildShipmentDeliveryNoteHtml(
   s: ShipmentRecord,
-  options?: { hidePrices?: boolean }
-) {
-  const hidePrices = Boolean(options?.hidePrices);
+  hidePrices: boolean
+): string {
   const lines = Array.isArray(s.lines) ? s.lines : [];
   const totalQty = lines.reduce((acc, l) => acc + Number(l.qty || 0), 0);
   const totalValue = lines.reduce(
@@ -143,7 +143,7 @@ export function printShipmentDeliveryNote(
           })
           .join("");
 
-  const html = `<!DOCTYPE html>
+  return `<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="utf-8" />
@@ -157,7 +157,7 @@ export function printShipmentDeliveryNote(
       font-size: 12px;
       line-height: 1.45;
       margin: 0;
-      padding: 16px;
+      padding: 56px 16px 24px;
       background: #f8fafc;
     }
     .sheet {
@@ -168,29 +168,6 @@ export function printShipmentDeliveryNote(
       border: 1px solid #cbd5e1;
       border-radius: 8px;
     }
-    .toolbar {
-      max-width: 820px;
-      margin: 0 auto 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      background: #0f172a;
-      color: #fff;
-      padding: 10px 14px;
-      border-radius: 8px;
-    }
-    .toolbar button {
-      background: #0284c7;
-      color: #fff;
-      border: none;
-      border-radius: 6px;
-      padding: 7px 14px;
-      font-weight: 700;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .toolbar button.sec { background: #334155; }
     .hdr {
       display: flex;
       justify-content: space-between;
@@ -278,22 +255,11 @@ export function printShipmentDeliveryNote(
     .sig-name { font-weight: 700; font-size: 11.5px; }
     @media print {
       body { background: #fff; padding: 0; }
-      .toolbar { display: none !important; }
       .sheet { border: none; border-radius: 0; padding: 0; max-width: 100%; }
     }
   </style>
 </head>
 <body>
-  <div class="toolbar">
-    <div>
-      <b>🖨️ PHIẾU XUẤT KHO KIÊM BIÊN BẢN GIAO HÀNG — ${escHtml(s.code)}</b>
-      <span style="font-size:11px;opacity:0.85;margin-left:8px">(${hidePrices ? "Bản không hiện đơn giá" : "Bản đầy đủ có giá chuyển giao"})</span>
-    </div>
-    <div style="display:flex;gap:6px">
-      <button onclick="window.print()">🖨️ In / Lưu PDF</button>
-      <button class="sec" onclick="window.close()">Đóng</button>
-    </div>
-  </div>
   <div class="sheet">
     <div class="hdr">
       <div>
@@ -404,16 +370,37 @@ export function printShipmentDeliveryNote(
   </div>
 </body>
 </html>`;
+}
 
-  const w = window.open("", "_blank", "width=940,height=860");
+export function printShipmentDeliveryNote(
+  s: ShipmentRecord,
+  options?: { hidePrices?: boolean }
+) {
+  const hidePrices = Boolean(options?.hidePrices);
+  const htmlWithPrice = buildShipmentDeliveryNoteHtml(s, false);
+  const htmlNoPrice = buildShipmentDeliveryNoteHtml(s, true);
+  const primaryHtml = hidePrices ? htmlNoPrice : htmlWithPrice;
+  const alternates = hidePrices
+    ? [
+        { label: "Không giá", html: htmlNoPrice },
+        { label: "Có giá", html: htmlWithPrice },
+      ]
+    : [
+        { label: "Có giá", html: htmlWithPrice },
+        { label: "Không giá", html: htmlNoPrice },
+      ];
+
+  const w = window.open("", "_blank", "width=960,height=860");
   if (!w) {
     window.alert("Trình duyệt đang chặn cửa sổ bật lên (popup). Vui lòng cho phép popup để in Phiếu Giao Hàng.");
     return;
   }
-  w.document.open();
-  w.document.write(html);
-  w.document.close();
-  w.focus();
+  writeSafePrintDocument(w, primaryHtml, {
+    title: `Phiếu Giao Hàng ${s.code}`,
+    orientation: "portrait",
+    autoPrint: false,
+    alternates,
+  });
 }
 
 export function ShipmentDetailModal({
