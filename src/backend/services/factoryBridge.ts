@@ -530,6 +530,12 @@ export async function syncPoWithFactoryIfInternal(
       .map((it: any, i: number) => {
         const ks = kitSpecOf(it);
         const mapped = kitSpecToFactorySupplyAndTube(ks);
+        const seqNameHint = String(it.sequence_name || it.oligo_name || it.primer_name || "").trim();
+        const rawSpec = String(it.specification || it.spec || "").trim();
+        const rawNotes = String(it.notes || it.note || "").trim();
+        const enrichedNotes = seqNameHint && !rawSpec.includes(seqNameHint) && !rawNotes.includes(seqNameHint)
+          ? [rawNotes, `Tên: ${seqNameHint}`].filter(Boolean).join(" | ")
+          : rawNotes || null;
         return {
           line_index: i,
           product_code: String(it.product_code || it.sku || it.code || `ITEM-${i + 1}`).trim(),
@@ -539,8 +545,8 @@ export async function syncPoWithFactoryIfInternal(
           unit_price: Number(it.unit_price) || 0,
           supply_form: mapped.supply_form || null,
           tube_code: mapped.tube_code || null,
-          specification: it.specification || null,
-          notes: it.notes || null,
+          specification: rawSpec || null,
+          notes: enrichedNotes,
         };
       })
       .filter((l) => l.product_code && l.quantity > 0);

@@ -605,6 +605,53 @@ export async function listOligoOrders(tx: Tx, actor: AuthzActor, status?: string
   ).rows;
 }
 
+const GENERIC_SEQ_NAME_RE = /^(standard\s+primer|custom\s+primer|probe|oligo\s+\d+|pri-\d|prb-\d|oli-)/i;
+const MOD_TOKEN_CHECK_RE = /^(FAM|HEX|TET|JOE|VIC|ROX|TXR|TAMRA|CY3|CY5|CY5\.5|CY7|AF\d+|BHQ[0-3]?|MGB|BIOTIN|NH2|5'|3')$/i;
+const SCALE_TOKEN_CHECK_RE = /^(\d+\s*(?:nmol|umol|µmol|od|base|bp|nt)|desalt|opc|hplc|page|liquid|lyophilized|đông\s*khô|dung\s*dịch)$/i;
+
+function extractLabelAndSeqFromIoLine(specRaw: unknown, notesRaw: unknown, nameRaw: unknown): { label: string; normSeq: string } {
+  const combined = [String(specRaw || ""), String(notesRaw || ""), String(nameRaw || "")].filter(Boolean).join(" | ");
+  const okLabel = (s: string) => {
+    const c = s.trim();
+    return Boolean(c) && c.length <= 60 && !MOD_TOKEN_CHECK_RE.test(c) && !SCALE_TOKEN_CHECK_RE.test(c);
+  };
+  let label = "";
+  const m1 = combined.match(/Trình\s*tự\s*:\s*\(([^()]{1,60})\)\s*[-–—:]\s*([^\s|;,\r\n)]+)/i);
+  if (m1 && okLabel(m1[1])) label = m1[1].trim();
+  if (!label) {
+    const m2 = combined.match(/^\[([^\[\]]{1,60})\]|trình\s*tự\s*\[([^\[\]]{1,60})\]/i);
+    const v = (m2?.[1] || m2?.[2] || "").trim();
+    if (v && okLabel(v)) label = v;
+  }
+  if (!label) {
+    const m3 = combined.match(/\(([^()]{1,60})\)\s*[-–—:]\s*([A-Za-z0-9[\]/+]{6,})/);
+    if (m3 && okLabel(m3[1])) label = m3[1].trim();
+  }
+  if (!label) {
+    const m4 = combined.match(/(?:^|[|;\s])(?:tên(?:\s*trình\s*tự)?|name)\s*[:=]\s*([^|;\r\n()]{1,60})/i);
+    if (m4 && okLabel(m4[1])) label = m4[1].trim();
+  }
+
+  let normSeq = "";
+  const seqCandidates = [
+    ...(m1?.[2] ? [m1[2].trim()] : []),
+    ...Array.from(combined.matchAll(/Trình\s*tự\s*:\s*([^|\r\n;]+)/gi)).map((m) => m[1].trim()),
+  ];
+  for (const rawC of seqCandidates) {
+    const c = rawC
+      .replace(/^\([^()]{1,60}\)\s*[-–—:]\s*/, "")
+      .replace(/^\[[^\[\]]{1,60}\]\s*[-–—:]\s*/, "")
+      .replace(/\)+$/g, "")
+      .replace(/\s+/g, "");
+    const stripped = c.replace(/\[[^\]]+\]|\/[^/]+\/|5['’`´]?|3['’`´]?|[-+()]/g, "");
+    if (/^[ACGTUIRYSWKMBDHVN]{6,}$/i.test(stripped)) {
+      normSeq = stripped.toUpperCase();
+      break;
+    }
+  }
+  return { label, normSeq };
+}
+
 export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
   await ensureLegacyOligoDataSeeded(tx);
   await ensureOligoPricingSchema(tx);
@@ -635,5 +682,40 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
       [id]
     )
   ).rows;
+
+  // Tự động bổ sung tên trình tự bị thiếu (VD: "(27F)", "(VpPirA-284F)") từ dòng Đơn nội bộ / PO Kinh doanh liên kết
+  if (order.internal_order_id && sequences.some((s: any) => GENERIC_SEQ_NAME_RE.test(String(s.name || "").trim()))) {
+    try {
+      const ioLines = (
+        await tx.query(
+          "SELECT kd_item_name, specification, line_notes FROM intake.internal_order_line WHERE order_id = $1 ORDER BY line_no",
+          [order.internal_order_id]
+        )
+      ).rows;
+      const labelBySeq = new Map<string, string>();
+      for (const ln of ioLines) {
+        const parsed = extractLabelAndSeqFromIoLine(ln.specification, ln.line_notes, ln.kd_item_name);
+        if (parsed.label && parsed.normSeq && !labelBySeq.has(parsed.normSeq)) {
+          labelBySeq.set(parsed.normSeq, parsed.label);
+        }
+      }
+      if (labelBySeq.size > 0) {
+        for (const s of sequences) {
+          if (!GENERIC_SEQ_NAME_RE.test(String(s.name || "").trim())) continue;
+          const seqKey = String(s.normalized_sequence || s.raw_sequence || "")
+            .replace(/\[[^\]]+\]|\/[^/]+\/|5['’`´]?|3['’`´]?|[-+\s()]/g, "")
+            .toUpperCase();
+          const matchedLabel = labelBySeq.get(seqKey);
+          if (matchedLabel && matchedLabel !== s.name) {
+            await tx.query("UPDATE oligo.oligo_sequence SET name = $2, updated_at = now() WHERE id = $1", [s.id, matchedLabel]);
+            s.name = matchedLabel;
+          }
+        }
+      }
+    } catch {
+      // Không làm lỗi thao tác xem đơn nếu bổ sung tên thất bại
+    }
+  }
+
   return { ...order, sequences };
 }

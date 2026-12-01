@@ -531,9 +531,15 @@ export async function deleteInternalOrder(tx: Tx, actor: AuthzActor, id: string)
         `SELECT o.id
            FROM oligo.oligo_order o
           WHERE o.id = ANY($1::uuid[])
+            AND NOT EXISTS (SELECT 1 FROM oligo.delivery d WHERE d.order_id = o.id)
             AND NOT EXISTS (
               SELECT 1 FROM oligo.oligo_sequence s
-              JOIN oligo.synthesis_batch_item bi ON bi.sequence_id = s.id
+              JOIN oligo.synthesis_position sp ON sp.sequence_id = s.id
+              WHERE s.order_id = o.id
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM oligo.oligo_sequence s
+              JOIN oligo.delivery_item di ON di.sequence_id = s.id
               WHERE s.order_id = o.id
             )`,
         [oligoOrderIds]
@@ -544,8 +550,12 @@ export async function deleteInternalOrder(tx: Tx, actor: AuthzActor, id: string)
         await tx.query("SELECT id FROM oligo.oligo_sequence WHERE order_id = ANY($1::uuid[])", [deletableOligoIds])
       ).rows.map((r) => r.id as string);
       if (seqIds.length > 0) {
+        await tx.query("DELETE FROM oligo.label_print WHERE sequence_id = ANY($1::uuid[])", [seqIds]);
+        await tx.query("DELETE FROM oligo.pool_aliquot WHERE sequence_id = ANY($1::uuid[])", [seqIds]);
         await tx.query("DELETE FROM oligo.post_process WHERE sequence_id = ANY($1::uuid[])", [seqIds]);
         await tx.query("DELETE FROM oligo.oligo_pool_member WHERE sequence_id = ANY($1::uuid[])", [seqIds]);
+        await tx.query("UPDATE oligo.oligo_sequence SET pool_id = NULL WHERE id = ANY($1::uuid[])", [seqIds]);
+        await tx.query("DELETE FROM oligo.oligo_pool WHERE master_sequence_id = ANY($1::uuid[])", [seqIds]);
         await tx.query("UPDATE oligo.oligo_sequence SET parent_sequence_id = NULL WHERE parent_sequence_id = ANY($1::uuid[])", [seqIds]);
         await tx.query("DELETE FROM oligo.oligo_sequence WHERE id = ANY($1::uuid[])", [seqIds]);
       }

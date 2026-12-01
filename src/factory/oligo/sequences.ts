@@ -85,17 +85,50 @@ const editSchema = z.object({
   reason: z.string().trim().max(500).optional().nullable(),
 });
 
-/** A sequence is edited only while PENDING (and not split / pooled); its properties are recomputed. */
+/**
+ * A sequence's technical parameters (sequence, scale, purification, format) can only be edited while PENDING.
+ * Correcting only the display label (`name` / `target_pathogen`) is permitted on any non-terminal sequence
+ * (e.g., when a KD PO arrived without a parsed primer label) with full audit trail.
+ */
 export async function editSequence(tx: Tx, actor: AuthzActor, id: string, input: unknown) {
   const data = parseInput(editSchema, input);
   const s = await lockSequence(tx, id);
   await authorize(tx, actor, "oligo.order.manage", s.org_unit_id);
-  if (s.status !== "PENDING" || s.relation === "POOL_MASTER") throw invalid("Chỉ sửa trình tự đang chờ, chưa tách / gộp / xếp mẻ.");
   if (s.version !== data.version) throw conflict("Trình tự vừa được người khác sửa. Tải lại rồi thực hiện lại.", "STALE_VERSION");
+  const cur = (await tx.query("SELECT * FROM oligo.oligo_sequence WHERE id = $1", [id])).rows[0];
+
+  const isTechChanged =
+    (data.raw_sequence !== undefined && normalizeLegacySequence(data.raw_sequence) !== normalizeLegacySequence(cur.raw_sequence)) ||
+    (data.scale_code !== undefined && data.scale_code !== cur.scale_code) ||
+    (data.purification !== undefined && data.purification !== cur.purification) ||
+    (data.format !== undefined && data.format !== cur.format) ||
+    (data.oligo_role !== undefined && data.oligo_role !== cur.oligo_role);
+
+  if (s.status !== "PENDING" || s.relation === "POOL_MASTER") {
+    if (isTechChanged) {
+      throw invalid("Chỉ sửa trình tự / thang / tinh sạch khi đang chờ (PENDING). Khi đã xếp mẻ chỉ được đổi tên trình tự.");
+    }
+    if (["DELIVERED", "CANCELLED"].includes(s.status)) {
+      throw invalid("Trình tự đã giao hoặc đã hủy, không thể đổi tên.");
+    }
+    const nextName = (data.name ?? cur.name).trim();
+    const nextPathogen = data.target_pathogen === undefined ? cur.target_pathogen : data.target_pathogen;
+    await tx.query(
+      `UPDATE oligo.oligo_sequence
+          SET name = $2, target_pathogen = $3, version = version + 1, updated_at = now(), updated_by = $4
+        WHERE id = $1`,
+      [id, nextName, nextPathogen, actor.userId]
+    );
+    const nameChanges: Record<string, [unknown, unknown]> = {};
+    if (cur.name !== nextName) nameChanges.name = [cur.name, nextName];
+    if (cur.target_pathogen !== nextPathogen) nameChanges.target_pathogen = [cur.target_pathogen, nextPathogen];
+    await writeAudit(tx, actor, { entityType: "oligo_sequence", entityId: id, action: "rename", changes: nameChanges, reason: data.reason ?? null });
+    return (await tx.query("SELECT * FROM oligo.oligo_sequence WHERE id = $1", [id])).rows[0];
+  }
+
   if (data.scale_code && !(await tx.query("SELECT 1 FROM oligo.scale WHERE code = $1 AND status = 'ACTIVE'", [data.scale_code])).rowCount) {
     throw invalid(`Thang "${data.scale_code}" không có trong cấu hình.`);
   }
-  const cur = (await tx.query("SELECT * FROM oligo.oligo_sequence WHERE id = $1", [id])).rows[0];
   const raw = normalizeLegacySequence(data.raw_sequence ?? cur.raw_sequence);
   let a;
   try {

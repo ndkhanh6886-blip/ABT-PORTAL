@@ -1401,15 +1401,46 @@ export async function POST(req: NextRequest) {
     if (action === "delete_order") {
       const { id, po_code } = body;
       const deletedPoCode = await withTransaction(async (c) => {
+        const existingPo = (
+          await c.query(
+            `SELECT id, po_code, status, COALESCE(amount_paid, 0) AS amount_paid, inbound_transaction_code
+               FROM procurement_orders WHERE id = $1 FOR UPDATE`,
+            [id]
+          )
+        ).rows[0];
+        if (!existingPo) {
+          throw new HttpError(404, "Không tìm thấy đơn đặt hàng PO cần xóa.");
+        }
+        const st = String(existingPo.status || "").toUpperCase();
+        if (!["DRAFT", "PENDING", "CANCELLED"].includes(st) || Number(existingPo.amount_paid) > 0 || existingPo.inbound_transaction_code) {
+          throw new HttpError(409, "Chỉ có thể xoá đơn PO ở trạng thái Nháp, Chờ xác nhận hoặc Đã hủy, chưa thanh toán và chưa nhập kho.");
+        }
+        // Dọn dẹp liên kết cầu nối Nhà máy (factory_bridge_po / factory_bridge_shipment) nếu chưa nhận hàng
+        const receivedShip = await c.query(
+          "SELECT 1 FROM factory_bridge_shipment WHERE po_id = $1 AND status = 'RECEIVED' LIMIT 1",
+          [id]
+        ).catch(() => ({ rowCount: 0 }));
+        if ((receivedShip.rowCount ?? 0) > 0) {
+          throw new HttpError(409, "Đơn PO đã có phiếu giao nhận từ Nhà máy, không thể xóa. Vui lòng chuyển sang trạng thái 'Hủy'.");
+        }
+        const bridgePo = (
+          await c.query("SELECT po_code FROM factory_bridge_po WHERE po_id = $1", [id]).catch(() => ({ rows: [] as any[] }))
+        ).rows[0];
+        if (bridgePo?.po_code) {
+          await c.query(
+            "INSERT INTO factory_bridge_outbox (event_type, payload) VALUES ('KdPoCancelled', $1)",
+            [JSON.stringify({ kd_po_code: bridgePo.po_code, reason: "Đơn PO đã được xóa từ Phòng Cung ứng" })]
+          ).catch(() => {});
+        }
+        await c.query("DELETE FROM factory_bridge_shipment WHERE po_id = $1", [id]).catch(() => {});
+        await c.query("DELETE FROM factory_bridge_po WHERE po_id = $1", [id]).catch(() => {});
+
         const del = await c.query(
-          `DELETE FROM procurement_orders 
-           WHERE id = $1 AND status IN ('DRAFT', 'PENDING') 
-             AND COALESCE(amount_paid, 0) = 0 AND inbound_transaction_code IS NULL 
-           RETURNING po_code`,
+          `DELETE FROM procurement_orders WHERE id = $1 RETURNING po_code`,
           [id]
         );
         if (del.rowCount === 0) {
-          throw new HttpError(409, "Chỉ có thể xoá đơn PO ở trạng thái Nháp hoặc Chờ duyệt, chưa thanh toán và chưa nhập kho. Với đơn đã xử lý, vui lòng chọn trạng thái 'Huỷ'.");
+          throw new HttpError(409, "Không thể xoá đơn PO này.");
         }
         const delCode = del.rows[0]?.po_code;
 

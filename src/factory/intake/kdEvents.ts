@@ -120,34 +120,86 @@ async function resolveOrCreateMasterItemForPoLine(
 }
 
 const MOD_BRACKET_TOKEN_RE = /^(FAM|HEX|TET|JOE|VIC|ROX|TXR|TAMRA|CY3|CY5|CY5\.5|CY7|AF\d+|BHQ[0-3]?|MGB|BIOTIN|NH2|5'|3')$/i;
+const SCALE_OR_META_LABEL_RE = /^(\d+\s*(?:nmol|umol|µmol|od|base|bp|nt)|desalt|opc|hplc|page|liquid|lyophilized|đông\s*khô|dung\s*dịch)$/i;
 
-function extractOligoLabelAndSeq(specRaw: unknown, notesRaw: unknown): { seqLabel: string; rawSeq: string } {
+export function extractOligoLabelAndSeq(
+  specRaw: unknown,
+  notesRaw: unknown,
+  productNameRaw?: unknown
+): { seqLabel: string; rawSeq: string } {
   const spec = String(specRaw || "").trim();
   const notes = String(notesRaw || "").trim();
-  const combined = [spec, notes].filter(Boolean).join(" | ");
+  const prodName = String(productNameRaw || "").trim();
+  const combined = [spec, notes, prodName].filter(Boolean).join(" | ");
+
+  const isValidLabel = (candidate: string) => {
+    const c = candidate.trim();
+    if (!c || c.length > 60) return false;
+    if (MOD_BRACKET_TOKEN_RE.test(c)) return false;
+    if (SCALE_OR_META_LABEL_RE.test(c)) return false;
+    return true;
+  };
 
   let seqLabel = "";
-  const startBracket = spec.match(/^\[([^\[\]]{1,40})\]/);
-  if (startBracket && !MOD_BRACKET_TOKEN_RE.test(startBracket[1].trim())) {
-    seqLabel = startBracket[1].trim();
-  } else {
-    const labeledMatch = combined.match(/trình\s*tự\s*\[([^\[\]]{1,40})\]/i);
-    if (labeledMatch && !MOD_BRACKET_TOKEN_RE.test(labeledMatch[1].trim())) {
-      seqLabel = labeledMatch[1].trim();
+  // 1. Dạng phổ biến từ PO Kinh doanh: "Trình tự: (27F) - AGAGTTTG..." hoặc "Trình tự: (VpPirA-284F) - TGACTATT..."
+  const parenAfterSeq = combined.match(/Trình\s*tự\s*:\s*\(([^()]{1,60})\)\s*[-–—:]\s*([^\s|;,\r\n)]+)/i);
+  if (parenAfterSeq && isValidLabel(parenAfterSeq[1])) {
+    seqLabel = parenAfterSeq[1].trim();
+  }
+  // 2. Dạng ngoặc vuông ở đầu hoặc sau "Trình tự": "[27F] ..." hoặc "Trình tự [27F]: ..."
+  if (!seqLabel) {
+    const startBracket = spec.match(/^\[([^\[\]]{1,60})\]/);
+    if (startBracket && isValidLabel(startBracket[1])) {
+      seqLabel = startBracket[1].trim();
+    } else {
+      const labeledMatch = combined.match(/trình\s*tự\s*\[([^\[\]]{1,60})\]/i);
+      if (labeledMatch && isValidLabel(labeledMatch[1])) {
+        seqLabel = labeledMatch[1].trim();
+      }
+    }
+  }
+  // 3. Dạng cặp "(Tên) - TRINHTU" bất kỳ trong spec/notes (vd: "(VpPirA-284F) - TGACTATTCTCACGATTGGACTG")
+  if (!seqLabel) {
+    const genericParen = combined.match(/\(([^()]{1,60})\)\s*[-–—:]\s*([A-Za-z0-9[\]/+]{6,})/);
+    if (genericParen && isValidLabel(genericParen[1])) {
+      const cleanedRight = genericParen[2]
+        .replace(/\[[^\]]+\]/g, "")
+        .replace(/\/[^/]+\//g, "")
+        .replace(/5['’`´]?|3['’`´]?/g, "")
+        .replace(/[-+\s()]/g, "");
+      if (/^[ACGTUIRYSWKMBDHVN]{6,}$/i.test(cleanedRight)) {
+        seqLabel = genericParen[1].trim();
+      }
+    }
+  }
+  // 4. Dạng key=value: "Tên: 27F" hoặc "name=27F"
+  if (!seqLabel) {
+    const kvName = combined.match(/(?:^|[|;\s])(?:tên(?:\s*trình\s*tự)?|name)\s*[:=]\s*([^|;\r\n()]{1,60})/i);
+    if (kvName && isValidLabel(kvName[1])) {
+      seqLabel = kvName[1].trim();
     }
   }
 
   let rawSeq = "";
-  const explicitMatch = combined.match(/Trình\s*tự\s*:\s*([^|\r\n;]+)/i);
-  const candidates = explicitMatch
-    ? [explicitMatch[1].trim()]
-    : combined
-        .replace(/^\[([^\[\]]{1,40})\]\s*/, "")
-        .split(/[|\r\n;]+/)
-        .map((s) => s.trim())
-        .filter(Boolean);
+  const explicitMatches = Array.from(combined.matchAll(/Trình\s*tự\s*:\s*([^|\r\n;]+)/gi)).map((m) => m[1].trim());
+  const rawCandidates = [
+    ...(parenAfterSeq?.[2] ? [parenAfterSeq[2].trim()] : []),
+    ...explicitMatches,
+    ...combined
+      .replace(/^\[([^\[\]]{1,60})\]\s*/, "")
+      .split(/[|\r\n;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean),
+  ];
 
-  for (const cand of candidates) {
+  for (const rawCand of rawCandidates) {
+    // Gỡ phần tên trình tự ở đầu dạng "(27F) - AGAGTT..." và dấu ")" thừa ở cuối chuỗi "(100nmol | Trình tự: ...)"
+    let cand = rawCand
+      .replace(/^\([^()]{1,60}\)\s*[-–—:]\s*/, "")
+      .replace(/^\[[^\[\]]{1,60}\]\s*[-–—:]\s*/, "")
+      .replace(/\)+$/g, "")
+      .trim();
+    if (!cand) continue;
     const cleaned = cand
       .replace(/\[[^\]]+\]/g, "")
       .replace(/\/[^/]+\//g, "")
@@ -241,7 +293,7 @@ async function ensureDownstreamDepartmentOrder(
       const groups = new Map<string, { label: string; fallbackName: string; rawSeq: string; skus: string[]; textParts: string[] }>();
       for (const ln of poLines) {
         const sku = String(ln.kd_item_code || "").trim();
-        const { seqLabel, rawSeq } = extractOligoLabelAndSeq(ln.specification, ln.line_notes);
+        const { seqLabel, rawSeq } = extractOligoLabelAndSeq(ln.specification, ln.line_notes, ln.kd_item_name);
         if (!seqLabel && !rawSeq) continue;
         const key = seqLabel ? `LBL:${seqLabel.toUpperCase()}` : `SEQ:${rawSeq.toUpperCase()}`;
         const cur = groups.get(key) ?? {
@@ -252,6 +304,7 @@ async function ensureDownstreamDepartmentOrder(
           textParts: [],
         };
         if (sku) cur.skus.push(sku);
+        if (!cur.label && seqLabel) cur.label = seqLabel;
         if (!cur.rawSeq && rawSeq) cur.rawSeq = rawSeq;
         if (ln.specification) cur.textParts.push(String(ln.specification));
         if (ln.line_notes) cur.textParts.push(String(ln.line_notes));

@@ -1799,7 +1799,7 @@ export function OligoOrderPanel({
                       </div>
                     </td>
                     <td className="py-2 pr-3 font-mono break-all max-w-96">
-                      {isEditingThis ? (
+                      {isEditingThis && s.status === "PENDING" ? (
                         <input
                           type="text"
                           className={`${inputClass} w-72 font-mono`}
@@ -1829,7 +1829,7 @@ export function OligoOrderPanel({
                       </div>
                     </td>
                     <td className="py-2 pr-3 text-xs">
-                      {isEditingThis ? (
+                      {isEditingThis && s.status === "PENDING" ? (
                         <div className="flex flex-wrap items-center gap-1">
                           <select
                             className={inputClass}
@@ -1885,7 +1885,7 @@ export function OligoOrderPanel({
                         {isEditingThis ? (
                           <>
                             <Button
-                              disabled={editSeqMut.isPending || !seqDraft.name.trim() || !seqDraft.raw_sequence.trim()}
+                              disabled={editSeqMut.isPending || !seqDraft.name.trim() || (s.status === "PENDING" && !seqDraft.raw_sequence.trim())}
                               onClick={() => editSeqMut.mutate()}
                             >
                               {editSeqMut.isPending ? "Đang lưu…" : "💾 Lưu"}
@@ -1896,7 +1896,7 @@ export function OligoOrderPanel({
                           </>
                         ) : (
                           <>
-                            {s.status === "PENDING" && s.relation !== "POOL_MASTER" && (
+                            {!["DELIVERED", "CANCELLED"].includes(s.status) && s.relation !== "POOL_MASTER" && (
                               <Button
                                 variant="ghost"
                                 onClick={() => {
@@ -1911,7 +1911,7 @@ export function OligoOrderPanel({
                                   });
                                 }}
                               >
-                                ✏️ Sửa
+                                {s.status === "PENDING" ? "✏️ Sửa" : "✏️ Đổi tên"}
                               </Button>
                             )}
                             {s.status !== "CANCELLED" && s.status !== "SPLIT" && <Button variant="ghost" onClick={() => setLabelsFor([s.id])}>Nhãn</Button>}
