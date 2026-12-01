@@ -3051,7 +3051,6 @@ export const UnifiedWorkspace: React.FC = () => {
   const [isScopeDropdownOpen, setIsScopeDropdownOpen] = useState<boolean>(false);
   const [isExtraFilterOpen, setIsExtraFilterOpen] = useState<boolean>(false);
   const [isActivityNotifExpanded, setIsActivityNotifExpanded] = useState<boolean>(false);
-  const [showStaffQuickChips, setShowStaffQuickChips] = useState<boolean>(false);
   const [doneTimeRange, setDoneTimeRange] = useState<"TODAY" | "7D" | "30D" | "ALL">("7D");
   const [doneCompactMode, setDoneCompactMode] = useState<boolean>(true);
   const [doneColPage, setDoneColPage] = useState<number>(1);
@@ -13726,19 +13725,6 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             👤 {selectedAssignee === "__UNASSIGNED__" ? "Chờ phân công" : sameStaffName(selectedAssignee, currentStaffName) ? `Chỉ của tôi (${currentStaffName})` : selectedAssignee} ✕
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => setShowStaffQuickChips((v) => !v)}
-                          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                            showStaffQuickChips
-                              ? "bg-indigo-600 text-white border-indigo-600 shadow-2xs"
-                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-indigo-300"
-                          }`}
-                          title="Ẩn/Hiện thanh chọn nhanh từng nhân sự"
-                        >
-                          <Users className="w-3.5 h-3.5" />
-                          <span>{showStaffQuickChips ? "▲ Ẩn thanh nhân sự" : `▼ Thanh nhân sự (${departmentStaffList.length})`}</span>
-                        </button>
                       </>
                     )}
                   </div>
@@ -13825,87 +13811,6 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               </div>
             );
           })()}
-
-          {/* Quick Staff Member Filter Chips (chỉ hiển thị khi bấm mở Thanh nhân sự) */}
-          {departmentStaffList.length > 0 && showStaffQuickChips && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5 no-scrollbar text-xs">
-              <span className="text-[11px] font-bold text-slate-400 shrink-0 mr-1 flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Xem theo nhân sự:</span>
-              </span>
-              {currentStaffName && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedAssignee(currentStaffName)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer border ${
-                    sameStaffName(selectedAssignee, currentStaffName)
-                      ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
-                      : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
-                  }`}
-                >
-                  👤 Chỉ của tôi ({staffChipCounts.byName.get(currentStaffName) ?? mergedWorkspaceTasks.filter((t: any) => taskBelongsToStaff(t, currentStaffName)).length})
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setSelectedAssignee("all")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                  selectedAssignee === "all"
-                    ? "bg-indigo-600 text-white shadow-xs"
-                    : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
-                }`}
-              >
-                👥 Cả phòng ({departmentStaffList.length})
-              </button>
-              {(() => {
-                const unassignedCount = staffChipCounts.unassigned;
-                if (unassignedCount === 0 && selectedAssignee !== "__UNASSIGNED__") return null;
-                const isSelected = selectedAssignee === "__UNASSIGNED__";
-                return (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedAssignee(isSelected ? "all" : "__UNASSIGNED__")}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer border ${
-                      isSelected
-                        ? "bg-amber-600 text-white border-amber-600 shadow-xs"
-                        : "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-100"
-                    }`}
-                  >
-                    <span>⏳ Chờ phân công</span>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold font-mono ${
-                      isSelected ? "bg-white/20 text-white" : "bg-amber-200/80 dark:bg-amber-900 text-amber-900 dark:text-amber-200"
-                    }`}>
-                      {unassignedCount}
-                    </span>
-                  </button>
-                );
-              })()}
-              {departmentStaffList.map((p: any) => {
-                const name = p.full_name || p;
-                const count = staffChipCounts.byName.get(name) ?? 0;
-                const isSelected = selectedAssignee === name;
-                return (
-                  <button
-                    key={p.id || p.employee_code || name}
-                    type="button"
-                    onClick={() => setSelectedAssignee(isSelected ? "all" : name)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all shrink-0 cursor-pointer border ${
-                      isSelected
-                        ? "bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border-indigo-400 dark:border-indigo-600 font-bold shadow-xs ring-2 ring-indigo-500/20"
-                        : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                    }`}
-                  >
-                    <span>{name}</span>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold font-mono ${
-                      count > 0 ? "bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400" : "bg-slate-100 dark:bg-slate-800 text-slate-400"
-                    }`}>
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
           {viewMode === "kanban" ? (() => {
             const parseTaskRefIsoDate = (t: any): string => {
               const extractIso = (raw: any): string => {
@@ -16740,20 +16645,6 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           </button>
                         </div>
                       )}
-                      {departmentStaffList.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setShowStaffQuickChips((v) => !v)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                            showStaffQuickChips
-                              ? "bg-indigo-600 text-white border-indigo-600 shadow-2xs"
-                              : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300"
-                          }`}
-                        >
-                          <Users className="w-3.5 h-3.5" />
-                          <span>{showStaffQuickChips ? "▲ Ẩn danh sách nhân sự" : `▼ Chọn xem theo từng cá nhân (${departmentStaffList.length})`}</span>
-                        </button>
-                      )}
                       {selectedAssignee !== "all" && !sameStaffName(selectedAssignee, currentStaffName) && (
                         <button
                           type="button"
@@ -16765,71 +16656,6 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       )}
                     </div>
                   </div>
-                  {showStaffQuickChips && (
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-2 pt-1 no-scrollbar text-xs border-b border-slate-100 dark:border-slate-800">
-                      {currentStaffName && (
-                        <button
-                          type="button"
-                          onClick={() => setSelectedAssignee(currentStaffName)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                            sameStaffName(selectedAssignee, currentStaffName)
-                              ? "bg-indigo-600 text-white shadow-xs"
-                              : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-                          }`}
-                        >
-                          👤 Chỉ của tôi
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setSelectedAssignee("all")}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                          selectedAssignee === "all"
-                            ? "bg-indigo-600 text-white shadow-xs"
-                            : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-                        }`}
-                      >
-                        👥 Cả phòng ({departmentStaffList.length})
-                      </button>
-                      {departmentStaffList.map((p: any) => {
-                        const name = p.full_name || p;
-                        const staffUid = resolveUserIdForStaffName(name);
-                        const baseSchedCount = weeklySchedule.filter(s => {
-                          const matchesDept = effectiveSelectedDept === "all" || isSameWorkspaceDept(s.category, effectiveSelectedDept) || departmentStaffList.some((st: any) => sameStaffName(st.full_name || st, s.actor));
-                          const actor = (s.actor || "").toLowerCase().trim();
-                          const target = name.toLowerCase().trim();
-                          return matchesDept && (actor.includes(target) || target.includes(actor));
-                        }).length;
-                        const techSchedCount = showTechWeeklyPlans
-                          ? (hubWeeklyPlans || []).filter((h) => {
-                              const matchesDept = effectiveSelectedDept === "all" || isSameWorkspaceDept(h.category, effectiveSelectedDept) || departmentStaffList.some((st: any) => sameStaffName(st.full_name || st, h.actor));
-                              return matchesDept && ((staffUid && h.actorUserId === staffUid) || sameStaffName(h.actor, name));
-                            }).length
-                          : 0;
-                        const schedCount = baseSchedCount + techSchedCount;
-                        const isSelected = sameStaffName(selectedAssignee, name);
-                        return (
-                          <button
-                            key={p.id || p.employee_code || name}
-                            type="button"
-                            onClick={() => setSelectedAssignee(isSelected ? "all" : name)}
-                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all shrink-0 cursor-pointer border ${
-                              isSelected
-                                ? "bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border-indigo-400 dark:border-indigo-600 font-bold shadow-xs ring-2 ring-indigo-500/20"
-                                : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                            }`}
-                          >
-                            <span>{name}</span>
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold font-mono ${
-                              schedCount > 0 ? "bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400" : "bg-slate-100 dark:bg-slate-800 text-slate-400"
-                            }`}>
-                              {schedCount}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
               )}
 
@@ -18139,21 +17965,6 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         placeholder="Lọc 1 nhân sự cụ thể..."
                       />
                     </div>
-                    {departmentStaffList.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setShowStaffQuickChips((v) => !v)}
-                        className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1 ${
-                          showStaffQuickChips
-                            ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900"
-                            : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300"
-                        }`}
-                        title="Ẩn/Hiện danh sách nút chọn nhanh nhân sự"
-                      >
-                        <Users className="w-3.5 h-3.5" />
-                        <span>{showStaffQuickChips ? "▲ Ẩn" : `▼ DS (${departmentStaffList.length})`}</span>
-                      </button>
-                    )}
                   </>
                 ) : (
                   <div className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-center gap-2">
@@ -18230,66 +18041,6 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 );
               })}
             </div>
-
-            {/* Quick Department-Scoped Staff Chips in Daily Log (chỉ hiện khi bấm nút DS nhân sự) */}
-            {(rolePerspective === "director" || rolePerspective === "manager") && departmentStaffList.length > 0 && showStaffQuickChips && (
-              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs">
-                <span className="text-[11px] font-bold text-slate-500 shrink-0 mr-1 flex items-center gap-1">
-                  <Users className="w-3.5 h-3.5 text-indigo-500" />
-                  <span>
-                    Xem theo nhân sự {effectiveSelectedDept !== "all" ? formatWorkspaceScopeLabel(effectiveSelectedDept, true) : "toàn công ty"}:
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedDailyStaff("all");
-                    setDailyLogStaffScope("dept");
-                  }}
-                  className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs transition-all shrink-0 cursor-pointer border ${
-                    !activeDailyStaff
-                      ? "bg-indigo-600 text-white border-indigo-600 font-extrabold shadow-xs"
-                      : "bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 font-bold"
-                  }`}
-                >
-                  <span>🏢 Tất cả ({departmentStaffList.length})</span>
-                </button>
-                {departmentStaffList.map((p: any) => {
-                  const name = p.full_name || p;
-                  const isSelected = Boolean(activeDailyStaff) && sameStaffName(activeDailyStaff, name);
-                  const activeTaskCount = tasks.filter((t: any) => {
-                    const cleanA = cleanWorkspaceAssignee(t.assignee_name);
-                    return cleanA && taskHasAssignee(t.assignee_name, name) && t.status !== "DONE";
-                  }).length;
-                  return (
-                    <button
-                      key={p.id || p.employee_code || name}
-                      type="button"
-                      onClick={() => {
-                        setSelectedDailyStaff(name);
-                        setDailyLogStaffScope("selected_staff");
-                      }}
-                      className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs transition-all shrink-0 cursor-pointer border ${
-                        isSelected
-                          ? "bg-indigo-600 text-white border-indigo-600 font-bold shadow-xs"
-                          : "bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300"
-                      }`}
-                    >
-                      <span>{name}</span>
-                      {activeTaskCount > 0 && (
-                        <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold font-mono ${
-                          isSelected
-                            ? "bg-white/20 text-white"
-                            : "bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300"
-                        }`}>
-                          {activeTaskCount}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
           </div>
 
           {/* Main 2-Column Grid */}
