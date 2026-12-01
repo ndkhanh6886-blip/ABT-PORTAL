@@ -418,9 +418,10 @@ export async function POST(request: NextRequest) {
 
     // Danh mục sản phẩm: ghi từng dòng vào catalog_items (không ghi lại cả khối)
     if (key === CATALOG_KEY) {
+      const conflicts: string[] = [];
       const version = await withTransaction(async (c) => {
         if (isEnvelope && body.patch && typeof body.patch === "object") {
-          await applyCatalogPatch(c, body.patch as StoragePatch, hideCost);
+          await applyCatalogPatch(c, body.patch as StoragePatch, hideCost, { conflicts, source: "catalog" });
         } else {
           const data = isEnvelope ? body.data : body;
           if (!Array.isArray(data)) throw new HttpError(400, "Danh mục sản phẩm phải là danh sách");
@@ -430,7 +431,7 @@ export async function POST(request: NextRequest) {
         return catalogVersion(c);
       });
       await syncCatalogSuppliersAndProducts();
-      return NextResponse.json({ success: true, version });
+      return NextResponse.json({ success: true, version, ...(conflicts.length ? { conflicts } : {}) });
     }
 
     if (isEnvelope && body.patch && typeof body.patch === "object") {

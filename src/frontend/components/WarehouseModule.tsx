@@ -115,6 +115,7 @@ function txFinanceMeta(tx: any) {
   const supplier = String(first.supplier_name || seg("NCC:") || rx(/NCC:\s*(.+?)\.\s*(?:$|\S+:)/) || rx(/Nhà cung cấp:\s*(.+)$/) || "").trim();
   const rawInv = String(first.vat_invoice_no || seg("HĐ/Tờ khai:") || rx(/HĐ:\s*([^.\s][^.]*)\./) || "").trim();
   const invoice = rawInv && rawInv !== "N/A" ? rawInv : "";
+  const invoiceDate = String(first.vat_invoice_date || "").trim();
   const inboundType = String(first.inbound_type || seg("Loại hình:") || "").trim();
   const shipping = String(first.shipping_unit || seg("Vận chuyển:") || "").trim();
   const hasPrice = its.some((i: any) => i?.unit_price !== undefined && i?.unit_price !== null);
@@ -127,7 +128,7 @@ function txFinanceMeta(tx: any) {
   const totalAfterVat = subtotal + vatAmount;
   const isIn = String(tx?.transaction_type || "").toUpperCase() === "INBOUND";
   const total = isIn ? totalAfterVat : subtotal;
-  return { supplier, invoice, inboundType, shipping: shipping === "N/A" ? "" : shipping, hasPrice, total, subtotal, vatAmount, totalAfterVat };
+  return { supplier, invoice, invoiceDate, inboundType, shipping: shipping === "N/A" ? "" : shipping, hasPrice, total, subtotal, vatAmount, totalAfterVat };
 }
 
 /** Trích xuất nội dung ghi chú thực tế của người dùng trên phiếu kho (loại bỏ phần tiền tố hệ thống tự sinh). */
@@ -342,6 +343,7 @@ export const WarehouseModule: React.FC = () => {
     inbound_type: "Nhập mua hàng theo Đơn PO từ NCC",
     reference_code: "",
     vat_invoice_no: "",
+    vat_invoice_date: "",
     supplier_name: "",
     warehouse_name: "Kho Trung Tâm",
     performed_by: currentUserName,
@@ -401,7 +403,9 @@ export const WarehouseModule: React.FC = () => {
     performed_by: currentUserName,
     warehouse_name: "Kho Trung Tâm",
     items: [{ product_code: "", product_name: "", quantity: 1, lot_number: "", expiry_date: "" }],
-    notes: ""
+    notes: "",
+    outbound_purpose: "DELIVERY",
+    purpose_reason: ""
   });
 
   // ==================== EXCEL INBOUND MODAL STATES ====================
@@ -2449,6 +2453,7 @@ export const WarehouseModule: React.FC = () => {
     let inboundType = firstItem?.inbound_type || finMeta.inboundType || "Nhập mua hàng theo Đơn PO từ NCC";
     let shippingUnit = firstItem?.shipping_unit || finMeta.shipping || "";
     let vatInvoiceNo = firstItem?.vat_invoice_no || finMeta.invoice || "";
+    const vatInvoiceDate = firstItem?.vat_invoice_date || finMeta.invoiceDate || "";
     let supplierName = firstItem?.supplier_name || finMeta.supplier || firstItem?.manufacturer || "";
     let cleanNotes = rawNotes.replace(/\s*\[req:[^\]]+\]\s*$/, "").trim();
     cleanNotes = cleanNotes.replace(/^Nhập kho theo PO\s+\S+\s*•\s*/i, "").trim();
@@ -2501,6 +2506,7 @@ export const WarehouseModule: React.FC = () => {
       inbound_type: inboundType,
       reference_code: tx.reference_code && tx.reference_code !== "N/A" ? tx.reference_code : "",
       vat_invoice_no: vatInvoiceNo,
+      vat_invoice_date: vatInvoiceDate,
       supplier_name: supplierName === "TBR Phân Phối" ? "" : supplierName,
       warehouse_name: tx.warehouse_name || "Kho Trung Tâm",
       performed_by: tx.performed_by || currentUserName,
@@ -2671,6 +2677,7 @@ export const WarehouseModule: React.FC = () => {
             manufacturer: inboundForm.supplier_name?.trim() || it.manufacturer || matchedCatalogProd?.manufacturer || "TBR Phân Phối",
             supplier_name: inboundForm.supplier_name?.trim() || "",
             vat_invoice_no: inboundForm.vat_invoice_no?.trim() || "",
+            vat_invoice_date: inboundForm.vat_invoice_date?.trim() || "",
             shipping_unit: inboundForm.shipping_unit?.trim() || "",
             inbound_type: inboundForm.inbound_type || "",
             specification: it.specification || matchedCatalogProd?.specification || "",
@@ -2712,6 +2719,7 @@ export const WarehouseModule: React.FC = () => {
             receipt_date: inboundForm.date || undefined,
             warehouse_name: inboundForm.warehouse_name || undefined,
             vat_invoice_no: inboundForm.vat_invoice_no || undefined,
+            vat_invoice_date: inboundForm.vat_invoice_date || undefined,
             shipping_unit: inboundForm.shipping_unit || undefined,
             inbound_type: inboundForm.inbound_type || undefined,
             receipt_notes: inboundForm.notes || undefined,
@@ -2823,13 +2831,20 @@ export const WarehouseModule: React.FC = () => {
     const code = String(productCode || "").trim().toLowerCase();
     if (!code) return [];
     const today = todayVN();
-    return (outboundLots || []).filter((l: any) => {
-      if (String(l.product_code || "").trim().toLowerCase() !== code) return false;
-      if ((Number(l.quantity_on_hand) || 0) <= 0 || l.is_quarantined) return false;
-      const exp = String(l.expiry_date || "").slice(0, 10);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(exp) && exp < today) return false;
-      return true;
-    });
+    // Xuất hủy / trả NCC / dùng nội bộ: được chọn cả lô đã hết hạn (giao khách thì không)
+    const allowExpired = String(outboundForm?.outbound_purpose || "DELIVERY") !== "DELIVERY";
+    return (outboundLots || [])
+      .filter((l: any) => {
+        if (String(l.product_code || "").trim().toLowerCase() !== code) return false;
+        if ((Number(l.quantity_on_hand) || 0) <= 0 || l.is_quarantined) return false;
+        const exp = String(l.expiry_date || "").slice(0, 10);
+        if (!allowExpired && /^\d{4}-\d{2}-\d{2}$/.test(exp) && exp < today) return false;
+        return true;
+      })
+      .map((l: any) => {
+        const exp = String(l.expiry_date || "").slice(0, 10);
+        return { ...l, _expired: /^\d{4}-\d{2}-\d{2}$/.test(exp) && exp < today };
+      });
   };
 
   const handleOutboundSubmit = async () => {
@@ -2839,6 +2854,10 @@ export const WarehouseModule: React.FC = () => {
     );
     if (validItems.length === 0) {
       alert("Vui lòng chọn ít nhất 1 mã hàng và số lượng xuất lớn hơn 0.");
+      return;
+    }
+    if (String(outboundForm.outbound_purpose || "DELIVERY") !== "DELIVERY" && String(outboundForm.purpose_reason || "").trim().length < 3) {
+      alert("Vui lòng ghi rõ lý do cho phiếu xuất hủy / trả NCC / dùng nội bộ.");
       return;
     }
     for (const it of validItems) {
@@ -4028,6 +4047,7 @@ export const WarehouseModule: React.FC = () => {
                 inbound_type: "Nhập mua hàng theo Đơn PO từ NCC",
                 reference_code: "",
                 vat_invoice_no: "",
+                vat_invoice_date: "",
                 supplier_name: "",
                 warehouse_name: "Kho Trung Tâm",
                 performed_by: currentUserName,
@@ -5466,7 +5486,7 @@ export const WarehouseModule: React.FC = () => {
                 <tr>
                   <th className="py-3 px-3 whitespace-nowrap">Mã Phiếu</th>
                   <th className="py-3 px-3 whitespace-nowrap">Loại Giao Dịch</th>
-                  <th className="py-3 px-3">Mã Tham Chiếu / PO / SO</th>
+                  <th className="py-3 px-3 min-w-[200px]">NCC / Khách Hàng &amp; Tham Chiếu</th>
                   <th className="py-3 px-3">Kho Lưu Trữ</th>
                   <th className="py-3 px-3 w-[260px] max-w-[260px]">Chi Tiết Hàng Hóa</th>
                   <th className="py-3 px-3 text-right whitespace-nowrap">Thành Tiền</th>
@@ -5522,19 +5542,38 @@ export const WarehouseModule: React.FC = () => {
                           </span>
                         )}
                       </td>
-                      <td className="py-3.5 px-3 font-mono font-semibold text-slate-700 dark:text-slate-300">
-                        {tx.reference_code || "—"}
-                        {isInbound && (fin.supplier || fin.invoice) && (
-                          <div className="mt-0.5 font-sans font-normal text-[10px] text-slate-500 dark:text-slate-400 space-y-0.5 max-w-[200px]">
-                            {fin.supplier && <div className="truncate" title={fin.supplier}>NCC: <span className="text-slate-700 dark:text-slate-200">{fin.supplier}</span></div>}
-                            {fin.invoice && <div>HĐ: <span className="font-mono text-slate-700 dark:text-slate-200">{fin.invoice}</span></div>}
-                          </div>
-                        )}
-                        {!isInbound && partner && (
-                          <div className="mt-0.5 font-sans font-normal text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[200px]" title={partner}>
-                            KH: <span className="text-slate-700 dark:text-slate-200">{partner}</span>
-                          </div>
-                        )}
+                      <td className="py-3.5 px-3 min-w-[200px] max-w-[280px]">
+                        {(() => {
+                          const primaryPartner = isInbound ? (fin.supplier || partner) : partner;
+                          return (
+                            <>
+                              {primaryPartner ? (
+                                <div className="font-sans font-bold text-xs sm:text-[13px] text-slate-900 dark:text-white leading-snug break-words">
+                                  <span className={`inline-block mr-1 text-[10px] font-bold uppercase tracking-wide ${isInbound ? "text-emerald-600 dark:text-emerald-400" : "text-sky-600 dark:text-sky-400"}`}>
+                                    {isInbound ? "NCC:" : "KH:"}
+                                  </span>
+                                  {primaryPartner}
+                                </div>
+                              ) : (
+                                <div className="font-mono font-semibold text-xs text-slate-700 dark:text-slate-300">
+                                  {tx.reference_code || "—"}
+                                </div>
+                              )}
+                              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                {primaryPartner && tx.reference_code && tx.reference_code !== "N/A" && (
+                                  <span className="font-mono font-semibold text-slate-600 dark:text-slate-300">
+                                    {tx.reference_code}
+                                  </span>
+                                )}
+                                {isInbound && fin.invoice && (
+                                  <span className="font-mono text-[10px] text-slate-600 dark:text-slate-300">
+                                    HĐ: <strong>{fin.invoice}</strong>{fin.invoiceDate ? ` (${formatVNDate(fin.invoiceDate)})` : ""}
+                                  </span>
+                                )}
+                              </div>
+                            </>
+                          );
+                        })()}
                       </td>
                       <td className="py-3.5 px-3 text-slate-600 dark:text-slate-400 max-w-[115px]">
                         {tx.warehouse_name || "Kho Trung Tâm"}
@@ -8568,14 +8607,25 @@ export const WarehouseModule: React.FC = () => {
                     </div>
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Số Hóa Đơn VAT / Tờ Khai Hải Quan</label>
-                    <input
-                      type="text"
-                      value={inboundForm.vat_invoice_no}
-                      onChange={(e) => setInboundForm((prev: any) => ({ ...prev, vat_invoice_no: e.target.value }))}
-                      placeholder="VD: HD-2026-0412 / TK-109283"
-                      className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono"
-                    />
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between gap-2">
+                      <span>Số &amp; Ngày Hóa Đơn VAT / Tờ Khai</span>
+                      <span className="text-[10px] font-normal text-emerald-600 dark:text-emerald-400">Đồng bộ về PO</span>
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={inboundForm.vat_invoice_no}
+                        onChange={(e) => setInboundForm((prev: any) => ({ ...prev, vat_invoice_no: e.target.value }))}
+                        placeholder="Số HĐ (VD: HD-2026-0412)"
+                        className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono"
+                      />
+                      <DateInputVN
+                        value={inboundForm.vat_invoice_date || ""}
+                        onChange={(e) => setInboundForm((prev: any) => ({ ...prev, vat_invoice_date: e.target.value }))}
+                        placeholder="Ngày HĐ (dd/mm/yyyy)"
+                        className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                      />
+                    </div>
                   </div>
                   <div className="relative">
                     <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
@@ -9446,6 +9496,52 @@ export const WarehouseModule: React.FC = () => {
             </div>
 
             <div className="space-y-4 text-xs overflow-y-auto flex-1 pr-1">
+              {/* Mục đích xuất kho: giao khách (chặn lô hết hạn) hoặc xuất hủy / trả NCC / dùng nội bộ (được xuất lô hết hạn) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40">
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Mục Đích Xuất Kho *</label>
+                  <select
+                    value={outboundForm.outbound_purpose || "DELIVERY"}
+                    onChange={(e) => {
+                      const purpose = e.target.value;
+                      setOutboundForm((prev: any) => ({
+                        ...prev,
+                        outbound_purpose: purpose,
+                        // đổi về giao khách: bỏ các lô hết hạn đã chọn
+                        items: purpose === "DELIVERY"
+                          ? (prev.items || []).map((it: any) => {
+                              const exp = String(it?.expiry_date || "").slice(0, 10);
+                              return /^\d{4}-\d{2}-\d{2}$/.test(exp) && exp < todayVN() ? { ...it, lot_number: "", expiry_date: "" } : it;
+                            })
+                          : prev.items
+                      }));
+                    }}
+                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-xs"
+                  >
+                    <option value="DELIVERY">📦 Xuất giao khách / theo đơn</option>
+                    <option value="DISPOSAL">🗑️ Xuất hủy (hàng hết hạn / hỏng)</option>
+                    <option value="RETURN_SUPPLIER">↩️ Xuất trả Nhà cung cấp</option>
+                    <option value="INTERNAL">🧪 Xuất dùng nội bộ / mẫu R&amp;D</option>
+                  </select>
+                </div>
+                {(outboundForm.outbound_purpose || "DELIVERY") !== "DELIVERY" ? (
+                  <div className="sm:col-span-2">
+                    <label className="block font-bold text-rose-700 dark:text-rose-300 mb-1">Lý Do (bắt buộc) — được chọn cả lô đã hết hạn</label>
+                    <input
+                      type="text"
+                      value={outboundForm.purpose_reason || ""}
+                      onChange={(e) => setOutboundForm({ ...outboundForm, purpose_reason: e.target.value })}
+                      placeholder="VD: Hủy lô hết hạn theo biên bản kiểm kê / Trả NCC do lỗi đóng gói..."
+                      className="w-full p-2.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs"
+                    />
+                    <p className="text-[10px] text-slate-500 mt-1">Chỉ Quản lý kho / Quản trị viên được lập. Phiếu được ghi nhật ký kiểm soát (ISO 13485).</p>
+                  </div>
+                ) : (
+                  <div className="sm:col-span-2 text-[11px] text-slate-500 flex items-center">
+                    Xuất giao khách: hệ thống chỉ cho chọn lô còn hạn dùng (lô hết hạn chỉ xuất được bằng phiếu Xuất hủy / Trả NCC / Nội bộ).
+                  </div>
+                )}
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Mã Đơn Bán Hàng (SO) / Mục Đích *</label>
@@ -9558,6 +9654,34 @@ export const WarehouseModule: React.FC = () => {
                       </>
                     );
                   })()}
+                  {(() => {
+                    const nm = String(outboundForm.customer_name || "").trim().toLowerCase();
+                    if (!nm) return null;
+                    const matched: any =
+                      (allAvailableCustomers || []).find((c: any) => String(c?.name || "").trim().toLowerCase() === nm) ||
+                      (supplierList || []).find((s: any) => String(s?.name || "").trim().toLowerCase() === nm) ||
+                      null;
+                    if (!matched) return null;
+                    const addr = String(matched.delivery_address || matched.address || matched.province || "").trim();
+                    const contact = String(matched.contact_person || matched.contact_name || "").trim();
+                    const phone = String(matched.phone || "").trim();
+                    if (!addr && !contact && !phone) return null;
+                    return (
+                      <div className="mt-1.5 px-2.5 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 text-[11px] text-slate-700 dark:text-slate-200 space-y-0.5">
+                        {addr && (
+                          <div>
+                            <span className="font-bold text-sky-700 dark:text-sky-300">📍 Địa chỉ giao:</span> {addr}
+                          </div>
+                        )}
+                        {(contact || phone) && (
+                          <div className="flex flex-wrap gap-x-3">
+                            {contact && <span><span className="text-slate-500 dark:text-slate-400">👤 Liên hệ:</span> <strong>{contact}</strong></span>}
+                            {phone && <span><span className="text-slate-500 dark:text-slate-400">📞 SĐT:</span> <strong className="font-mono">{phone}</strong></span>}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -9668,7 +9792,7 @@ export const WarehouseModule: React.FC = () => {
                                 <option value="">-- Chọn lô tồn kho ({rowLots.length} lô) --</option>
                                 {rowLots.map((l: any) => (
                                   <option key={`${l.id}-${l.lot_number}`} value={l.lot_number}>
-                                    Lô: {l.lot_number} • Tồn: {l.quantity_on_hand} {l.unit || ""} {l.expiry_date ? `• HSD: ${formatVNDate(l.expiry_date, l.expiry_date)}` : ""}
+                                    Lô: {l.lot_number} • Tồn: {l.quantity_on_hand} {l.unit || ""} {l.expiry_date ? `• HSD: ${formatVNDate(l.expiry_date, l.expiry_date)}` : ""}{l._expired ? " • 🚨 ĐÃ HẾT HẠN" : ""}
                                   </option>
                                 ))}
                               </select>

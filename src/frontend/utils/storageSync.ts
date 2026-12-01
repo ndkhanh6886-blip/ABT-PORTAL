@@ -275,6 +275,9 @@ async function saveKey(key: string, nextData: any, opts?: { upsertOnly?: boolean
       }
       markCacheMutated("/api/storage");
       notifySaveOk(key);
+      if (Array.isArray(json.conflicts) && json.conflicts.length > 0 && typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("tbr:storage-conflict", { detail: { key, conflicts: json.conflicts } }));
+      }
     } else if (res.status === 401) {
       window.dispatchEvent(new Event("tbr:unauthorized"));
     } else {

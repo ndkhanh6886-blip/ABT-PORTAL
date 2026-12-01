@@ -310,6 +310,8 @@ export interface RemoveStockInput {
   allowInsufficient?: boolean;
   /** Sales order being shipped: its ACTIVE reservations are fulfilled first. */
   orderCode?: string | null;
+  /** Xuất hủy / trả NCC / dùng nội bộ: cho phép lấy cả lô đã hết hạn (không bao giờ dùng cho giao khách). */
+  allowExpired?: boolean;
 }
 
 /**
@@ -376,14 +378,16 @@ export async function removeStock(c: Queryable, input: RemoveStockInput): Promis
         [code]
       );
   const rows = lotsRes.rows as Array<{ id: number; quantity_on_hand: number; is_quarantined: boolean; is_expired: boolean }>;
-  const clean = rows.filter((r) => !r.is_quarantined && !r.is_expired);
+  const allowExpired = Boolean(input.allowExpired);
+  // Xuất hủy / trả NCC: lô hết hạn được lấy trước (FEFO đã sắp lô hết hạn lên đầu)
+  const clean = rows.filter((r) => !r.is_quarantined && (allowExpired || !r.is_expired));
   const cleanQty = clean.reduce((s, r) => s + toQty(r.quantity_on_hand), 0);
   const quarantinedQty = rows.filter((r) => r.is_quarantined).reduce((s, r) => s + toQty(r.quantity_on_hand), 0);
   const expiredQty = rows.filter((r) => !r.is_quarantined && r.is_expired).reduce((s, r) => s + toQty(r.quantity_on_hand), 0);
 
   if (!allow) {
     if (lot && rows.length === 0) throw new HttpError(409, `Không tìm thấy ${label} trong kho.`);
-    if (cleanQty < qty && expiredQty > 0) {
+    if (!allowExpired && cleanQty < qty && expiredQty > 0) {
       throw new HttpError(409, `${label}: chỉ còn ${cleanQty} khả dụng, ${expiredQty} đã hết hạn dùng (không được xuất).`);
     }
     if (cleanQty < qty && quarantinedQty > 0) {

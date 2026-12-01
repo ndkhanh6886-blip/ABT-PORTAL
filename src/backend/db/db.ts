@@ -25,6 +25,10 @@ const auditActorStore = new AsyncLocalStorage<{ username: string; fullName: stri
 export function setAuditActorContext(actor: { username: string; fullName: string }) {
   auditActorStore.enterWith(actor);
 }
+/** Người đang thực hiện yêu cầu hiện tại (null nếu là tác vụ hệ thống / không đăng nhập). */
+export function currentAuditActor(): { username: string; fullName: string } | null {
+  return auditActorStore.getStore() || null;
+}
 
 // Global database connection pool for ABT Portal (PostgreSQL 18)
 // Production: KHÔNG dùng giá trị mặc định cho mật khẩu / tên CSDL. Trước đây mặc định là "12345678" và
@@ -772,6 +776,48 @@ async function runIntegrityMigrations() {
         ON CONFLICT (code) DO NOTHING
       `);
       await setFlag("migration_catalog_items_v1");
+    });
+    // Nhật ký sửa danh mục (ai sửa, lúc nào, giá trị trước / sau) + người sửa cuối của mỗi mặt hàng
+    // để chặn trình duyệt giữ bản cũ ghi đè lên thay đổi mới của người khác.
+    await step("catalog_item_history", () =>
+      client.query(`
+        ALTER TABLE catalog_items ADD COLUMN IF NOT EXISTS updated_by VARCHAR(150);
+        CREATE TABLE IF NOT EXISTS catalog_item_history (
+          id BIGSERIAL PRIMARY KEY,
+          code TEXT NOT NULL,
+          source VARCHAR(60) NOT NULL DEFAULT 'catalog',
+          actor_username VARCHAR(150),
+          actor_name VARCHAR(150),
+          changes JSONB NOT NULL DEFAULT '{}'::jsonb,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_catalog_item_history_code ON catalog_item_history (code, created_at DESC);
+      `)
+    );
+    // NLD615-A / NLD615-A.B / NLD615-C (Tăm bông lấy mẫu): giá bán bị phiếu nhập kho ghi đè về giá lẻ 1.680đ/cái
+    // (giá vốn 126.000đ/gói -> biên lợi nhuận âm). Sửa một lần về quy cách 100 cái/gói và giá theo gói.
+    await step("fix_nld615_pack_price", async () => {
+      if (await flagDone("migration_fix_nld615_pack_price_v1")) return;
+      const codes = ["NLD615-A", "NLD615-A.B", "NLD615-C"];
+      await client.query(
+        `UPDATE catalog_items
+            SET data = data || '{"specification":"100 cái/gói","unit":"Gói","price":168000,"priceDealer1":142800,"priceDealer2":134400}'::jsonb,
+                updated_at = now(), updated_by = 'system'
+          WHERE code = ANY($1::text[]) AND COALESCE(NULLIF(data->>'price', '')::numeric, 0) < 10000`,
+        [codes]
+      );
+      await client.query(
+        `UPDATE products SET specification = '100 cái/gói', unit = 'Gói', standard_price = 168000
+          WHERE code = ANY($1::text[]) AND COALESCE(standard_price, 0) < 10000`,
+        [codes]
+      );
+      await client.query(
+        `INSERT INTO catalog_item_history (code, source, actor_username, actor_name, changes)
+         SELECT c, 'data_fix', 'system', 'Hệ Thống', '{"note":"Sửa quy cách 100 cái/gói & giá 168.000đ/gói (bị phiếu nhập ghi đè về 1.680đ)"}'::jsonb
+           FROM unnest($1::text[]) AS c`,
+        [codes]
+      );
+      await setFlag("migration_fix_nld615_pack_price_v1");
     });
     // Tên nhà cung cấp ABT bị sai do form nhập kho từng điền sẵn tên mẫu: sửa một lần ở mọi nơi lưu tên NCC
     // (chứng từ nhập kho đã lập giữ nguyên như lúc lập).

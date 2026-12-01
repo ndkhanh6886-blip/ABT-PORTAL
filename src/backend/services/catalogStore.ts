@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import { query } from "@/backend/db/db";
+import { query, currentAuditActor } from "@/backend/db/db";
 import type { StoragePatch } from "@/backend/services/storagePatch";
 import {
   normalizeVnCategoryText,
@@ -159,16 +159,65 @@ export function resolveActualProductCategory(item: { code?: string; name?: strin
 /** Toàn bộ danh mục theo thứ tự hiển thị (mới thêm ở trên). */
 export async function readCatalog(c?: Queryable): Promise<any[]> {
   const q = c ? c.query.bind(c) : query;
-  const res = await q("SELECT data FROM catalog_items ORDER BY sort_order ASC, code ASC");
+  const res = await q(
+    "SELECT data, FLOOR(EXTRACT(EPOCH FROM updated_at) * 1000)::bigint AS rev FROM catalog_items ORDER BY sort_order ASC, code ASC"
+  );
   return res.rows
     .map((r: any) => {
       const d = r.data || {};
       return {
         ...d,
         category: resolveActualProductCategory(d),
+        _rev: Number(r.rev) || 0,
       };
     })
     .filter((item: any) => !isLegacyDemoOligoCode(item.code));
+}
+
+/* ---------------- Nhật ký sửa danh mục & chặn ghi đè bằng bản cũ ---------------- */
+
+const HISTORY_IGNORED_KEYS = new Set(["_rev", "updatedAt", "updated_at"]);
+
+function stableStringify(v: any): string {
+  if (v === null || typeof v !== "object") return JSON.stringify(v ?? null);
+  if (Array.isArray(v)) return `[${v.map(stableStringify).join(",")}]`;
+  return `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stableStringify(v[k])}`).join(",")}}`;
+}
+
+/** Các trường thay đổi giữa 2 bản (bỏ qua trường kỹ thuật). */
+function diffCatalogFields(before: Record<string, any> | null, after: Record<string, any>): Record<string, { from: any; to: any }> {
+  const out: Record<string, { from: any; to: any }> = {};
+  const keys = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
+  for (const k of keys) {
+    if (HISTORY_IGNORED_KEYS.has(k)) continue;
+    const a = before ? before[k] : undefined;
+    const b = after ? after[k] : undefined;
+    if (b === undefined) continue;
+    if (stableStringify(a) !== stableStringify(b)) out[k] = { from: a ?? null, to: b ?? null };
+  }
+  return out;
+}
+
+function actorUsername(): string | null {
+  return currentAuditActor()?.username || null;
+}
+
+async function recordCatalogHistory(
+  c: Queryable,
+  code: string,
+  changes: Record<string, any>,
+  source: string
+): Promise<void> {
+  if (!changes || Object.keys(changes).length === 0) return;
+  const actor = currentAuditActor();
+  try {
+    await c.query(
+      `INSERT INTO catalog_item_history (code, source, actor_username, actor_name, changes) VALUES ($1, $2, $3, $4, $5::jsonb)`,
+      [code, source.slice(0, 60), actor?.username || "system", actor?.fullName || "Hệ Thống", JSON.stringify(changes)]
+    );
+  } catch (e) {
+    console.error("[catalog] Không ghi được nhật ký sửa danh mục:", code, (e as any)?.message || e);
+  }
 }
 
 /** Số phiên bản để trình duyệt nhận biết thay đổi (đổi mỗi khi có dòng được ghi). */
@@ -192,32 +241,83 @@ async function codesForIdentity(c: Queryable, ident: string): Promise<string[]> 
  * Ghi một bản vá danh mục: thêm / sửa từng mặt hàng, xóa các mặt hàng bị bỏ.
  * `keepCosts`: người không được xem giá vốn gửi lên mặt hàng không có giá vốn -> giữ giá vốn đang lưu.
  */
-export async function applyCatalogPatch(c: Queryable, patch: StoragePatch, keepCosts: boolean): Promise<string[]> {
+export async function applyCatalogPatch(
+  c: Queryable,
+  patch: StoragePatch,
+  keepCosts: boolean,
+  opts?: { conflicts?: string[]; source?: string }
+): Promise<string[]> {
   if (patch.kind !== "array") throw new Error("Danh mục sản phẩm phải là danh sách");
   const byCode = new Map<string, any>();
+  const incomingRev = new Map<string, number>();
   for (const item of patch.upserts || []) {
     const code = cleanCode(item?.code);
     if (code) {
+      const { _rev, ...rest } = item || {};
+      incomingRev.set(code, Number(_rev) || 0);
       byCode.set(code, {
-        ...item,
+        ...rest,
         code,
-        category: resolveActualProductCategory({ ...item, code }),
+        category: resolveActualProductCategory({ ...rest, code }),
       });
     }
   }
+
+  // Bản hiện có trên máy chủ: so phiên bản (chặn bản cũ ghi đè thay đổi mới của người khác) và bỏ qua mục không đổi
+  const me = actorUsername();
+  const existingByCode = new Map<string, { data: any; rev: number; by: string | null }>();
+  if (byCode.size > 0) {
+    const cur = await c.query(
+      `SELECT code, data, FLOOR(EXTRACT(EPOCH FROM updated_at) * 1000)::bigint AS rev, updated_by
+         FROM catalog_items WHERE code = ANY($1::text[]) FOR UPDATE`,
+      [Array.from(byCode.keys())]
+    );
+    for (const r of cur.rows) existingByCode.set(r.code, { data: r.data || {}, rev: Number(r.rev) || 0, by: r.updated_by || null });
+  }
+  const historyEntries: Array<{ code: string; changes: Record<string, any> }> = [];
+  for (const [code, item] of Array.from(byCode.entries())) {
+    const ex = existingByCode.get(code);
+    if (!ex) {
+      historyEntries.push({ code, changes: { _created: { from: null, to: item.name || code } } });
+      continue;
+    }
+    const rev = incomingRev.get(code) || 0;
+    const editedByOther = Boolean(ex.by) && ex.by !== "system" && ex.by !== me;
+    if (rev > 0 && rev < ex.rev && editedByOther) {
+      // Trình duyệt đang giữ bản cũ hơn bản người khác vừa lưu: không ghi đè
+      opts?.conflicts?.push(code);
+      byCode.delete(code);
+      console.warn(`[catalog] Bỏ qua bản cũ của ${me || "?"} cho mã ${code} (đã được ${ex.by} sửa sau).`);
+      continue;
+    }
+    const merged = keepCosts
+      ? { ...item, ...Object.fromEntries(COST_FIELDS.filter((k) => ex.data[k] !== undefined).map((k) => [k, ex.data[k]])) }
+      : item;
+    const changes = diffCatalogFields(ex.data, merged);
+    if (Object.keys(changes).length === 0) {
+      byCode.delete(code); // không có gì thay đổi: không ghi, không đổi phiên bản
+      continue;
+    }
+    historyEntries.push({ code, changes });
+  }
+
   const upserts = Array.from(byCode.values());
   if (upserts.length > 0) {
     // một câu lệnh cho cả lô; mục mới lên đầu danh sách (như trên trình duyệt), mục đã có giữ vị trí
     await c.query(
-      `INSERT INTO catalog_items (code, data, sort_order, updated_at)
-       SELECT e->>'code', e, $2::bigint + t.ord, now() FROM jsonb_array_elements($1::jsonb) WITH ORDINALITY AS t(e, ord)
+      `INSERT INTO catalog_items (code, data, sort_order, updated_at, updated_by)
+       SELECT e->>'code', e, $2::bigint + t.ord, now(), $5 FROM jsonb_array_elements($1::jsonb) WITH ORDINALITY AS t(e, ord)
        ON CONFLICT (code) DO UPDATE SET
          data = CASE WHEN $3::boolean
                      THEN (SELECT COALESCE(jsonb_object_agg(je.k, je.v), '{}'::jsonb) FROM jsonb_each(catalog_items.data) AS je(k, v) WHERE je.k = ANY($4::text[])) || EXCLUDED.data
                      ELSE EXCLUDED.data END,
-         updated_at = now()`,
-      [JSON.stringify(upserts), -Date.now(), keepCosts, COST_FIELDS]
+         updated_at = now(),
+         updated_by = EXCLUDED.updated_by`,
+      [JSON.stringify(upserts), -Date.now(), keepCosts, COST_FIELDS, me]
     );
+    for (const h of historyEntries) {
+      if (byCode.has(h.code)) await recordCatalogHistory(c, h.code, h.changes, opts?.source || "catalog");
+    }
 
     // Đồng bộ ngay các mã mới tạo / cập nhật từ Danh mục hàng hóa (catalog_items) sang bảng products của Kho
     for (const u of upserts) {
@@ -330,20 +430,23 @@ export async function appendCatalogEntry(c: Queryable, entry: Record<string, any
   }
   if (!isSvc && (newPrice > 0 || explicitDealerPrices)) {
     const oldPrice = Number(curData.price) || 0;
-    if (oldPrice > 0 && newPrice > 0 && oldPrice !== newPrice) {
-      patch.previousPrice = oldPrice;
-    }
-    if (newPrice > 0 || rawPrice !== undefined) {
-      patch.price = newPrice;
-    }
-    const d1Raw = cleanEntry?.priceDealer1 !== undefined ? Number(cleanEntry.priceDealer1) || 0 : undefined;
-    const d2Raw = cleanEntry?.priceDealer2 !== undefined ? Number(cleanEntry.priceDealer2) || 0 : undefined;
-    if (explicitDealerPrices) {
-      if (d1Raw !== undefined) patch.priceDealer1 = d1Raw;
-      if (d2Raw !== undefined) patch.priceDealer2 = d2Raw;
-    } else if (newPrice > 0) {
-      patch.priceDealer1 = d1Raw || Math.round(newPrice * 0.85);
-      patch.priceDealer2 = d2Raw || Math.round(newPrice * 0.8);
+    // Giá bán là dữ liệu của danh mục: phiếu nhập kho / PO KHÔNG ghi đè giá bán đã có trừ khi nhập danh mục Excel (explicitDealerPrices / overwriteCatalogMeta)
+    if (oldPrice <= 0 || explicitDealerPrices || entry?.overwriteCatalogMeta === true) {
+      if (oldPrice > 0 && newPrice > 0 && oldPrice !== newPrice) {
+        patch.previousPrice = oldPrice;
+      }
+      if (newPrice > 0 || rawPrice !== undefined) {
+        patch.price = newPrice;
+      }
+      const d1Raw = cleanEntry?.priceDealer1 !== undefined ? Number(cleanEntry.priceDealer1) || 0 : undefined;
+      const d2Raw = cleanEntry?.priceDealer2 !== undefined ? Number(cleanEntry.priceDealer2) || 0 : undefined;
+      if (explicitDealerPrices) {
+        if (d1Raw !== undefined) patch.priceDealer1 = d1Raw;
+        if (d2Raw !== undefined) patch.priceDealer2 = d2Raw;
+      } else if (newPrice > 0) {
+        patch.priceDealer1 = d1Raw || Math.round(newPrice * 0.85);
+        patch.priceDealer2 = d2Raw || Math.round(newPrice * 0.8);
+      }
     }
   }
   if (newStorage && !curData.storageCondition) {
@@ -352,8 +455,14 @@ export async function appendCatalogEntry(c: Queryable, entry: Record<string, any
 
   if (Object.keys(patch).length > 0) {
     await c.query(
-      "UPDATE catalog_items SET data = data || $2::jsonb, updated_at = now() WHERE code = $1",
-      [code, JSON.stringify(patch)]
+      "UPDATE catalog_items SET data = data || $2::jsonb, updated_at = now(), updated_by = $3 WHERE code = $1",
+      [code, JSON.stringify(patch), actorUsername()]
+    );
+    await recordCatalogHistory(
+      c,
+      code,
+      diffCatalogFields(curData, patch),
+      entry?.overwriteCatalogMeta === true ? "excel_import" : "inbound"
     );
   }
 }
@@ -363,6 +472,13 @@ export async function mergeCatalogFields(c: Queryable | null, code: string, fiel
   const clean: Record<string, any> = {};
   for (const [k, v] of Object.entries(fields)) if (v !== undefined) clean[k] = v;
   const q = c ? c.query.bind(c) : query;
-  const r = await q("UPDATE catalog_items SET data = data || $2::jsonb, updated_at = now() WHERE code = $1", [cleanCode(code), JSON.stringify(clean)]);
+  const cur = await q("SELECT data FROM catalog_items WHERE code = $1", [cleanCode(code)]);
+  const r = await q(
+    "UPDATE catalog_items SET data = data || $2::jsonb, updated_at = now(), updated_by = $3 WHERE code = $1",
+    [cleanCode(code), JSON.stringify(clean), actorUsername()]
+  );
+  if ((r.rowCount || 0) > 0) {
+    await recordCatalogHistory({ query: q } as any, cleanCode(code), diffCatalogFields(cur.rows[0]?.data || {}, clean), "price_update");
+  }
   return (r.rowCount || 0) > 0;
 }

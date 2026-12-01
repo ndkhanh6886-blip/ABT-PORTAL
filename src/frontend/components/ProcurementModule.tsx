@@ -6182,6 +6182,9 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
               </h3>
               <button onClick={() => setInvoiceEditPO(null)} className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
+            <div className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 text-[11px] text-sky-800 dark:text-sky-200">
+              💡 <b>Mẹo:</b> Số &amp; Ngày Hóa đơn có thể nhập trực tiếp khi lập hoặc chỉnh sửa <b>Phiếu Nhập Kho (PNK)</b> — hệ thống sẽ tự động đồng bộ vào đây theo từng đợt nhập.
+            </div>
             <div className="space-y-2">
               {invoiceEditRows.map((r, i) => (
                 <div key={i} className="flex items-center gap-2">
@@ -6196,6 +6199,11 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
                     onChange={(e) => setInvoiceEditRows(prev => prev.map((x, k) => k === i ? { ...x, invoice_date: e.target.value } : x))}
                     className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                   />
+                  {r.inbound_code && (
+                    <span className="px-2 py-1 rounded-md text-[10px] font-mono font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50 whitespace-nowrap" title="Đồng bộ từ Phiếu Nhập Kho">
+                      {r.inbound_code}
+                    </span>
+                  )}
                   <button type="button" onClick={() => setInvoiceEditRows(prev => prev.filter((_, k) => k !== i))} className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer" title="Bỏ dòng này">
                     <X className="w-4 h-4" />
                   </button>

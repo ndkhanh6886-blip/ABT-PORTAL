@@ -4553,6 +4553,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
     // Modal & Form states for Single Factory & Procurement Orders
     const [viewingFactoryOrderItems, setViewingFactoryOrderItems] = useState<any | null>(null);
+    const [showOrderCustCard, setShowOrderCustCard] = useState(false);
     const [singleMfgTargetOrder, setSingleMfgTargetOrder] = useState<any | null>(null);
     const [singleMfgNotes, setSingleMfgNotes] = useState("");
     const [singleMfgEstDelivery, setSingleMfgEstDelivery] = useState(() => todayVN());
@@ -16588,8 +16589,8 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
         e.preventDefault();
         if (!singleProcureTargetOrder) return;
 
-        const commItems = (singleProcureTargetOrder.items || []).filter((it: any) => it?.sourceType === "COMMERCIAL");
-        const displayItems = commItems.length > 0 ? commItems : (singleProcureTargetOrder.items || []);
+        // Một PR cho mọi mặt hàng còn thiếu (cả hàng Phân phối hãng lẫn Mua ngoài)
+        const displayItems = (singleProcureTargetOrder.items || []);
 
         const prStockAnalysis = computeOrderStockAnalysis(singleProcureTargetOrder);
         const prItems = displayItems.map((it: any, idx: number) => {
@@ -16607,9 +16608,13 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 : (it.procureQuantity !== undefined ? Number(it.procureQuantity) : (it.quantity || 1));
             if (!(qty > 0)) return null;
             const price = Number(it.costPrice || it.unitPrice || it.price || 0);
-            const lineNotes = singleProcureItemNotes[lineKey] !== undefined
+            const isBrandDistributed = Boolean(it.sourceType && it.sourceType !== "COMMERCIAL");
+            const rawLineNotes = singleProcureItemNotes[lineKey] !== undefined
                 ? singleProcureItemNotes[lineKey]
                 : (singleProcureItemNotes[it.productCode] !== undefined ? singleProcureItemNotes[it.productCode] : (it.notes || ""));
+            const lineNotes = isBrandDistributed && !/phân phối hãng/i.test(rawLineNotes || "")
+                ? `[Phân phối hãng – đặt về từ Hãng${it.brand ? ` ${it.brand}` : ""}]${rawLineNotes ? ` ${rawLineNotes}` : ""}`
+                : rawLineNotes;
             const ks = kitSpecOf(it);
             const baseSpec = specWithSequence(it.specification || it.brand || "Theo đơn hàng", lineSeq);
             const seqLabel = String(it.oligoSeqLabel || it.oligo_seq_label || "").trim();
@@ -16747,11 +16752,17 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
         setFactoryOrders(prev => prev.map(req => {
             if (req.id === singleProcureTargetOrder.id) {
                 const hasMfg = req.hasMfg !== undefined ? req.hasMfg : ((req.items || []).some((it: any) => it?.sourceType !== "COMMERCIAL"));
+                const includesBrandItems = prItems.some((p: any) => {
+                    const src = (singleProcureTargetOrder.items || []).find((x: any) => (x.productCode || x.code) === p.product_code);
+                    return src && src.sourceType && src.sourceType !== "COMMERCIAL";
+                });
                 return {
                     ...req,
                     items: updatedOrderItemsForPR,
                     hasMfg,
                     hasComm: true,
+                    // Hàng phân phối hãng đã gộp vào PR này: không còn luồng "Đặt Hãng" riêng
+                    ...(includesBrandItems && req.mfgStatus !== "ORDERED" && req.mfgStatus !== "COMPLETED" ? { mfgStatus: "PENDING" } : {}),
                     // Đã phải lập PR thì đơn không còn là "giao từ kho có sẵn"
                     fulfillmentSource: req.fulfillmentSource === "STOCK" ? "PROCURE" : req.fulfillmentSource,
                     procureStatus: "PR_PENDING",
@@ -27289,32 +27300,21 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                             </div>
                                                                         ) : (
                                                                             <>
-                                                                                {/* Tách luồng 1: Đặt Hãng / Nhà cung cấp */}
-                                                                                {(canManageAllOrders || canUserAct) && hasMfg && (req.status === "Approved" || req.status === "Ordered" || req.status === "Ready") && req.status !== "Delivered" && (
-                                                                                    mfgStatus !== "ORDERED" && mfgStatus !== "COMPLETED" ? (
-                                                                                        <button
-                                                                                            type="button"
-                                                                                            onClick={() => handleOpenSingleMfgModal(req)}
-                                                                                            className="bg-purple-600 hover:bg-purple-700 text-white border border-purple-500 text-[10px] px-2.5 py-1 rounded-md font-bold cursor-pointer transition-colors shadow-sm flex items-center gap-1"
-                                                                                            title="Tạo đơn đặt hàng Nhà cung cấp / Hãng"
-                                                                                        >
-                                                                                            <span>🏢 Đặt Hãng / NCC</span>
-                                                                                        </button>
-                                                                                    ) : mfgStatus === "ORDERED" ? (
-                                                                                        <button
-                                                                                            type="button"
-                                                                                            onClick={() => handleCompleteMfgOrder(req.id)}
-                                                                                            className="bg-emerald-950/70 hover:bg-emerald-900/80 text-emerald-100 border border-emerald-500/50 text-[10px] px-2.5 py-1 rounded-md font-bold cursor-pointer transition-colors shadow-sm flex items-center gap-1"
-                                                                                            title="Xác nhận hàng NCC/Hãng đã về kho và kiểm tra xong"
-                                                                                        >
-                                                                                            <PackageCheck className="w-3 h-3 text-emerald-400" />
-                                                                                            <span>📥 Xác nhận nhập kho</span>
-                                                                                        </button>
-                                                                                    ) : null
+                                                                                {/* Tách luồng 1 (cũ): đơn đã đặt Hãng trước đây -> chỉ còn bước Xác nhận nhập kho. Đặt hàng mới (cả hàng Phân phối hãng) gộp vào nút Tạo PR bên dưới */}
+                                                                                {(canManageAllOrders || canUserAct) && hasMfg && (req.status === "Approved" || req.status === "Ordered" || req.status === "Ready") && req.status !== "Delivered" && mfgStatus === "ORDERED" && (
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() => handleCompleteMfgOrder(req.id)}
+                                                                                        className="bg-emerald-950/70 hover:bg-emerald-900/80 text-emerald-100 border border-emerald-500/50 text-[10px] px-2.5 py-1 rounded-md font-bold cursor-pointer transition-colors shadow-sm flex items-center gap-1"
+                                                                                        title="Xác nhận hàng NCC/Hãng đã về kho và kiểm tra xong"
+                                                                                    >
+                                                                                        <PackageCheck className="w-3 h-3 text-emerald-400" />
+                                                                                        <span>📥 Xác nhận nhập kho</span>
+                                                                                    </button>
                                                                                 )}
 
-                                                                                {/* Tách luồng 2: Mua ngoài Cung ứng hoặc Giao hàng (cho phép Tạo PR mua riêng kể cả khi kho có sẵn hàng để nhường tồn kho cho đơn khác) */}
-                                                                                {(canManageAllOrders || canUserAct) && (hasComm || !hasMfg) && !stockAnalysis.isFullyDelivered && (req.status === "Approved" || req.status === "Ordered" || req.status === "Ready") && req.status !== "Delivered" && (
+                                                                                {/* Tách luồng 2: Tạo PR cho mọi mặt hàng còn thiếu (Phân phối hãng + Mua ngoài) hoặc Giao hàng (cho phép Tạo PR mua riêng kể cả khi kho có sẵn hàng để nhường tồn kho cho đơn khác) */}
+                                                                                {(canManageAllOrders || canUserAct) && !stockAnalysis.isFullyDelivered && (req.status === "Approved" || req.status === "Ordered" || req.status === "Ready") && req.status !== "Delivered" && (
                                                                                     procureStatus !== "ORDERED" && procureStatus !== "COMPLETED" && procureStatus !== "PR_PENDING" && procureStatus !== "PR_CREATED" && !req.prCode && !stockAnalysis.hasPR && !hasLinkedPO ? (
                                                                                         <div className="flex items-center gap-1">
                                                                                             {!(canManageAllOrders && isGoodsInWarehouse) && (
@@ -34883,7 +34883,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             <Modal
                 isOpen={singleMfgTargetOrder !== null}
                 onClose={() => setSingleMfgTargetOrder(null)}
-                title="TẠO ĐƠN ĐẶT HÀNG HÃNG / NHÀ CUNG CẤP"
+                title="TẠO ĐỀ XUẤT MUA HÀNG PHÂN PHỐI HÃNG (PR)"
                 size="4xl"
             >{() => (<>
                 {singleMfgTargetOrder && (() => {
@@ -34911,7 +34911,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         </span>
                                     </div>
                                     <span className="text-[11px] font-mono text-purple-200">
-                                        Mã đặt Hãng: <strong className="text-white">{singleMfgTargetOrder.mfgOrderCode || "PO26-TB-xxx"}</strong>
+                                        Mã Đề xuất PR: <strong className="text-white">{singleMfgTargetOrder.prCode || "Cấp mã mới khi gửi"}</strong>
                                     </span>
                                 </div>
                                 <div className="flex flex-wrap items-center justify-between text-[11px] text-slate-300 gap-2">
@@ -35068,7 +35068,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     onClick={(e) => handleConfirmSingleMfgOrder(e)}
                                     className="bg-purple-600 hover:bg-purple-500 text-white px-5 py-2 rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-purple-950/50 cursor-pointer active:scale-95 transition-all"
                                 >
-                                    <span>📦 Gửi Đơn Đặt Hàng Cho Hãng</span>
+                                    <span>📦 Gửi Đề Xuất Mua Hàng (PR) Sang Cung Ứng</span>
                                 </button>
                             </div>
                         </form>
@@ -35079,66 +35079,159 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             {/* MODAL: XEM CHI TIẾT MẶT HÀNG & NGUỒN GỐC CỦA ĐƠN ĐẶT HÀNG */}
             <Modal
                 isOpen={viewingFactoryOrderItems !== null}
-                onClose={() => setViewingFactoryOrderItems(null)}
+                onClose={() => { setViewingFactoryOrderItems(null); setShowOrderCustCard(false); }}
                 title={`CHI TIẾT MẶT HÀNG, ĐƠN GIÁ & NGUỒN GỐC - ${viewingFactoryOrderItems?.id || ""}`}
                 size="4xl"
             >{() => (<>
                 {viewingFactoryOrderItems && (
                     <div className="space-y-4 text-slate-200 text-xs">
                         {/* Order Header Summary */}
-                        <div className="p-3.5 bg-slate-900/80 border border-slate-800 rounded-xl flex flex-wrap justify-between items-center gap-3">
-                            <div>
-                                <div className="text-[10px] text-slate-400 uppercase font-bold tracking-wider flex items-center gap-2">
-                                    <span>{checkIsPureStock(viewingFactoryOrderItems) ? "Đơn vị lưu kho nội bộ" : "Khách hàng đặt hàng"}</span>
-                                    {checkIsPureStock(viewingFactoryOrderItems) && (
-                                        <span className="text-[11px] px-2 py-0.5 rounded font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                                            📦 ĐƠN SO STOCK (GỐI ĐẦU / LƯU KHO DỰ PHÒNG)
-                                        </span>
+                        {(() => {
+                            const ord = viewingFactoryOrderItems;
+                            const rawKey = String(ord.customerId || ord.customerCode || "").trim();
+                            const normName = normalizeCustMatchName(ord.customerName || "");
+                            const matchedCust: any =
+                                (rawKey ? customers.find((c: any) => String(c.id) === rawKey || String(c.customer_code || c.code || "").toLowerCase() === rawKey.toLowerCase()) : null) ||
+                                (rawKey ? salesNvkdCustomers.find((c: any) => String(c.id) === rawKey || String(c.customer_code || c.code || "").toLowerCase() === rawKey.toLowerCase()) : null) ||
+                                (normName ? customers.find((c: any) => normalizeCustMatchName(c.name) === normName) : null) ||
+                                (normName ? salesNvkdCustomers.find((c: any) => normalizeCustMatchName(c.name) === normName) : null) ||
+                                null;
+                            const delivAddr = String(
+                                ord.deliveryAddress || ord.delivery_address || ord.customerAddress ||
+                                matchedCust?.delivery_address || matchedCust?.deliveryAddress || matchedCust?.address || ""
+                            ).trim();
+                            const contactPerson = String(
+                                ord.contactPerson || ord.contact_person || matchedCust?.contact_person || matchedCust?.contactName || ""
+                            ).trim();
+                            const contactPhone = String(
+                                ord.contactPhone || ord.phone || matchedCust?.phone || matchedCust?.contactPhone || ""
+                            ).trim();
+                            return (
+                                <div className="p-3.5 bg-slate-900/80 border border-slate-800 rounded-xl space-y-2.5">
+                                    <div className="flex flex-wrap justify-between items-start gap-3">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="text-[10px] text-slate-400 uppercase font-bold tracking-wider flex items-center gap-2">
+                                                <span>{checkIsPureStock(ord) ? "Đơn vị lưu kho nội bộ" : "Khách hàng đặt hàng"}</span>
+                                                {checkIsPureStock(ord) && (
+                                                    <span className="text-[11px] px-2 py-0.5 rounded font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                                                        📦 ĐƠN SO STOCK (GỐI ĐẦU / LƯU KHO DỰ PHÒNG)
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowOrderCustCard(v => !v)}
+                                                    className="text-left text-sm font-bold text-white hover:text-sky-300 transition-colors cursor-pointer underline decoration-dotted decoration-sky-400/60 underline-offset-4"
+                                                    title="Bấm để xem nhanh hồ sơ khách hàng (MST, địa chỉ, liên hệ)"
+                                                >
+                                                    {ord.customerName || "—"}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowOrderCustCard(v => !v)}
+                                                    className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 cursor-pointer"
+                                                >
+                                                    {showOrderCustCard ? "Ẩn thông tin KH ▲" : "Xem thông tin KH ▼"}
+                                                </button>
+                                            </div>
+                                            {(delivAddr || contactPerson || contactPhone) && (
+                                                <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-300">
+                                                    {delivAddr && (
+                                                        <span className="flex items-start gap-1">
+                                                            <span className="text-emerald-400 shrink-0">📍 Giao hàng:</span>
+                                                            <span className="text-slate-100 font-medium">{delivAddr}</span>
+                                                        </span>
+                                                    )}
+                                                    {contactPerson && (
+                                                        <span>
+                                                            <span className="text-slate-400">👤 Liên hệ:</span>{" "}
+                                                            <strong className="text-slate-100">{contactPerson}</strong>
+                                                        </span>
+                                                    )}
+                                                    {contactPhone && (
+                                                        <span>
+                                                            <span className="text-slate-400">📞 SĐT:</span>{" "}
+                                                            <strong className="text-sky-300 font-mono">{contactPhone}</strong>
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div className="flex items-center gap-3 font-mono text-[11px] flex-wrap">
+                                            <div className="bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
+                                                <span className="text-slate-400">NVKD:</span> <strong className="text-white ml-1">{ord.salesRepName || "—"}</strong>
+                                            </div>
+                                            <div className="bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
+                                                <span className="text-slate-400">Ngày đặt:</span> <strong className="text-white ml-1">{ord.date || "—"}</strong>
+                                            </div>
+                                            <div className="bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
+                                                <span className="text-slate-400">Giao mong muốn:</span> <strong className="text-amber-300 ml-1">{formatVNDate(ord.requestedDeliveryDate, ord.requestedDeliveryDate || "—")}</strong>
+                                            </div>
+                                            <div className="bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
+                                                <span className="text-slate-400">Tổng giá trị:</span> <strong className="text-emerald-400 font-mono ml-1">
+                                                    {(() => {
+                                                        const total = (ord.items || []).reduce((acc: number, it: any) => {
+                                                            const price = it.unitPrice !== undefined ? it.unitPrice : (it.price || 0);
+                                                            return acc + (Number(it.quantity) || 0) * (Number(price) || 0);
+                                                        }, 0);
+                                                        const finalVal = ord.totalAmount || total;
+                                                        return finalVal > 0 ? `${finalVal.toLocaleString('vi-VN', { maximumFractionDigits: 0 })} đ` : "0 đ";
+                                                    })()}
+                                                </strong>
+                                            </div>
+                                            {!isWarehouseStaff || hasSalesEditPerm ? (
+                                                ord.status !== "Cancelled" && ord.status !== "CANCELLED" && !isFactoryOrderEditLocked(ord) && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setViewingFactoryOrderItems(null);
+                                                        setShowOrderCustCard(false);
+                                                        handleEditFactoryOrder(ord);
+                                                    }}
+                                                    className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-lg font-sans font-bold text-[11px] flex items-center gap-1.5 shadow-sm transition-all cursor-pointer border border-amber-400/80"
+                                                    title="Chỉnh sửa thông tin khách hàng, ngày đặt/giao, mặt hàng và đơn giá của đơn hàng này"
+                                                >
+                                                    <Edit3 className="w-3.5 h-3.5" />
+                                                    <span>Sửa đơn / Sửa giá</span>
+                                                </button>
+                                                )
+                                            ) : null}
+                                        </div>
+                                    </div>
+                                    {showOrderCustCard && (
+                                        <div className="p-3 rounded-lg bg-slate-950/90 border border-sky-500/30 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-[11px]">
+                                            <div>
+                                                <span className="text-slate-400">Mã KH / MST:</span>{" "}
+                                                <strong className="text-white font-mono">
+                                                    {[matchedCust?.customer_code || matchedCust?.code, matchedCust?.tax_code || matchedCust?.taxCode].filter(Boolean).join(" • ") || "—"}
+                                                </strong>
+                                            </div>
+                                            <div>
+                                                <span className="text-slate-400">Người liên hệ:</span>{" "}
+                                                <strong className="text-white">{contactPerson || "—"}</strong>
+                                            </div>
+                                            <div>
+                                                <span className="text-slate-400">SĐT / Email:</span>{" "}
+                                                <strong className="text-sky-300 font-mono">
+                                                    {[contactPhone, matchedCust?.email].filter(Boolean).join(" • ") || "—"}
+                                                </strong>
+                                            </div>
+                                            <div className="sm:col-span-2 lg:col-span-3">
+                                                <span className="text-slate-400">Địa chỉ giao hàng:</span>{" "}
+                                                <strong className="text-emerald-300">{delivAddr || "Chưa cập nhật"}</strong>
+                                            </div>
+                                            {(matchedCust?.address && matchedCust.address !== delivAddr) && (
+                                                <div className="sm:col-span-2 lg:col-span-3">
+                                                    <span className="text-slate-400">Địa chỉ trụ sở / xuất HĐ:</span>{" "}
+                                                    <span className="text-slate-200">{matchedCust.address}</span>
+                                                </div>
+                                            )}
+                                        </div>
                                     )}
                                 </div>
-                                <div className="text-sm font-bold text-white mt-0.5">{viewingFactoryOrderItems.customerName || "—"}</div>
-                            </div>
-                            <div className="flex items-center gap-3 font-mono text-[11px] flex-wrap">
-                                <div className="bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
-                                    <span className="text-slate-400">NVKD:</span> <strong className="text-white ml-1">{viewingFactoryOrderItems.salesRepName || "—"}</strong>
-                                </div>
-                                <div className="bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
-                                    <span className="text-slate-400">Ngày đặt:</span> <strong className="text-white ml-1">{viewingFactoryOrderItems.date || "—"}</strong>
-                                </div>
-                                <div className="bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
-                                    <span className="text-slate-400">Giao mong muốn:</span> <strong className="text-amber-300 ml-1">{formatVNDate(viewingFactoryOrderItems.requestedDeliveryDate, viewingFactoryOrderItems.requestedDeliveryDate || "—")}</strong>
-                                </div>
-                                <div className="bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
-                                    <span className="text-slate-400">Tổng giá trị:</span> <strong className="text-emerald-400 font-mono ml-1">
-                                        {(() => {
-                                            const total = (viewingFactoryOrderItems.items || []).reduce((acc: number, it: any) => {
-                                                const price = it.unitPrice !== undefined ? it.unitPrice : (it.price || 0);
-                                                return acc + (Number(it.quantity) || 0) * (Number(price) || 0);
-                                            }, 0);
-                                            const finalVal = viewingFactoryOrderItems.totalAmount || total;
-                                            return finalVal > 0 ? `${finalVal.toLocaleString('vi-VN', { maximumFractionDigits: 0 })} đ` : "0 đ";
-                                        })()}
-                                    </strong>
-                                </div>
-                                {!isWarehouseStaff || hasSalesEditPerm ? (
-                                    viewingFactoryOrderItems.status !== "Cancelled" && viewingFactoryOrderItems.status !== "CANCELLED" && !isFactoryOrderEditLocked(viewingFactoryOrderItems) && (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            const ord = viewingFactoryOrderItems;
-                                            setViewingFactoryOrderItems(null);
-                                            handleEditFactoryOrder(ord);
-                                        }}
-                                        className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-lg font-sans font-bold text-[11px] flex items-center gap-1.5 shadow-sm transition-all cursor-pointer border border-amber-400/80"
-                                        title="Chỉnh sửa thông tin khách hàng, ngày đặt/giao, mặt hàng và đơn giá của đơn hàng này"
-                                    >
-                                        <Edit3 className="w-3.5 h-3.5" />
-                                        <span>Sửa đơn / Sửa giá</span>
-                                    </button>
-                                    )
-                                ) : null}
-                            </div>
-                        </div>
+                            );
+                        })()}
                         {/* VISUAL ORDER STEPPER 5 CHẶNG & LOGISTICS (Yêu cầu 8) */}
                         {(() => {
                             const status = String(viewingFactoryOrderItems.status || viewingFactoryOrderItems.delivery_status || "").toUpperCase();
@@ -36157,12 +36250,12 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     onClick={() => {
                                                         const reqObj = viewingFactoryOrderItems;
                                                         setViewingFactoryOrderItems(null);
-                                                        handleOpenSingleMfgModal(reqObj);
+                                                        handleOpenSingleProcureModal(reqObj);
                                                     }}
                                                     className="px-3.5 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-md border border-purple-400"
-                                                    title="Đặt hàng các món còn thiếu từ Nhà cung cấp / Hãng"
+                                                    title="Lập đề xuất mua hàng (PR) các món còn thiếu (cả hàng Phân phối hãng và Mua ngoài) gửi Cung ứng"
                                                 >
-                                                    <span>⚡ Đặt Hàng Hãng</span>
+                                                    <span>🛒 Tạo PR các món còn thiếu</span>
                                                 </button>
                                             </div>
                                         );
@@ -36173,12 +36266,12 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 onClick={() => {
                                                     const reqObj = viewingFactoryOrderItems;
                                                     setViewingFactoryOrderItems(null);
-                                                    handleOpenSingleMfgModal(reqObj);
+                                                    handleOpenSingleProcureModal(reqObj);
                                                 }}
                                                 className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-md shadow-purple-950/60 border border-purple-400"
-                                                title="Kho chưa có hàng sẵn, bấm để gửi đơn đặt hàng sang Hãng / Nhà cung cấp"
+                                                title="Kho chưa có hàng sẵn, bấm để lập đề xuất mua hàng (PR) gửi Cung ứng (Cung ứng chọn NCC / đặt Hãng)"
                                             >
-                                                <span>⚡ Đặt Hàng Hãng (Kho Chưa Đủ Hàng)</span>
+                                                <span>🛒 Tạo PR (Kho Chưa Đủ Hàng)</span>
                                             </button>
                                         );
                                     }
@@ -36520,8 +36613,8 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 size="4xl"
             >{() => (<>
                 {singleProcureTargetOrder && (() => {
-                    const commItems = (singleProcureTargetOrder.items || []).filter((it: any) => it?.sourceType === "COMMERCIAL");
-                    const displayItems = commItems.length > 0 ? commItems : (singleProcureTargetOrder.items || []);
+                    // Một PR cho mọi mặt hàng còn thiếu (cả hàng Phân phối hãng lẫn Mua ngoài): Cung ứng chọn NCC / đặt Hãng khi lập PO
+                    const displayItems = (singleProcureTargetOrder.items || []);
                     const activeItems = displayItems.filter((it: any, idx: number) => {
                         const lineKey = `${it.productCode}__${idx}`;
                         return !singleProcureExcludedKeys[lineKey] && !singleProcureExcludedKeys[it.productCode];
@@ -36704,6 +36797,15 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     <div className="text-[10px] text-cyan-300 font-mono">
                                                                         {it?.specification ? it.specification : (it?.brand ? `Hãng: ${it.brand}` : "Mua ngoài")}
                                                                     </div>
+                                                                    {it?.sourceType && it.sourceType !== "COMMERCIAL" ? (
+                                                                        <span className="inline-block mt-0.5 text-[9px] px-1.5 py-0.5 rounded font-bold bg-purple-950/70 text-purple-200 border border-purple-400/40" title="Mã do Hãng sản xuất (phân phối hãng): Cung ứng đặt về từ Hãng khi lập PO">
+                                                                            🏷️ Phân phối hãng — Cung ứng đặt Hãng
+                                                                        </span>
+                                                                    ) : (
+                                                                        <span className="inline-block mt-0.5 text-[9px] px-1.5 py-0.5 rounded font-bold bg-cyan-950/70 text-cyan-200 border border-cyan-500/40" title="Mã mua ngoài: Cung ứng chọn Nhà cung cấp khi lập PO">
+                                                                            🛒 Mua ngoài — Cung ứng chọn NCC
+                                                                        </span>
+                                                                    )}
                                                                     {(isOligoLikeItem(it) || itemSequence(it) || (it as any)?.oligoSeqLabel) && (() => {
                                                                         const fallbackSeq = resolveItemGroupSequence(displayItems, it);
                                                                         const seqVal = singleProcureItemSequences[lineKey] !== undefined ? singleProcureItemSequences[lineKey] : fallbackSeq;

@@ -1074,7 +1074,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "inbound") {
-      const { transaction_code, date, performed_by, reference_code, items, notes, warehouse_name, vat_invoice_no, inbound_reason } = body;
+      const { transaction_code, date, performed_by, reference_code, items, notes, warehouse_name, vat_invoice_no, vat_invoice_date, inbound_reason } = body;
       const isReturnFromSlip =
         /^PNK-PX/i.test(String(transaction_code || "").trim()) ||
         /Nhập lại kho do (hủy|sửa giảm) Phiếu giao|Hoàn kho PGH|điều chuyển nội bộ/i.test(String(notes || ""));
@@ -1243,7 +1243,7 @@ export async function POST(req: NextRequest) {
           );
           const cleanInvNo = String(vat_invoice_no || "").trim();
           if (cleanInvNo && cleanInvNo.toUpperCase() !== "N/A") {
-            const invDate = normalizeExcelDateToISO(date, todayVN());
+            const invDate = normalizeExcelDateToISO(vat_invoice_date || date, todayVN());
             await c.query(
               `UPDATE procurement_orders
                   SET supplier_invoices = COALESCE(supplier_invoices, '[]'::jsonb) || $1::jsonb
@@ -1259,7 +1259,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "update_inbound") {
-      const { id, transaction_code, date, performed_by, reference_code, items, notes, warehouse_name, supplier_name, vat_invoice_no } = body;
+      const { id, transaction_code, date, performed_by, reference_code, items, notes, warehouse_name, supplier_name, vat_invoice_no, vat_invoice_date } = body;
       const targetCode = String(transaction_code || "").trim();
       const targetId = id ? Number(id) : null;
       if (!targetCode && !targetId) {
@@ -1598,19 +1598,37 @@ export async function POST(req: NextRequest) {
               invList = [];
             }
             const cleanInvNo = String(vat_invoice_no || "").trim();
-            if (cleanInvNo && cleanInvNo !== "N/A" && !invList.some((x: any) => String(x?.invoice_no || "").trim() === cleanInvNo)) {
-              invList.push({
-                invoice_no: cleanInvNo,
-                invoice_date: normalizeExcelDateToISO(date, todayVN()),
-                inbound_code: finalTxCode
-              });
-              await c.query(
-                `UPDATE procurement_orders
-                    SET supplier_invoices = $1::jsonb,
-                        version = COALESCE(version, 0) + 1
-                  WHERE id = $2`,
-                [JSON.stringify(invList), poRow.id]
+            const invDate = normalizeExcelDateToISO(vat_invoice_date || date, todayVN());
+            if (cleanInvNo && cleanInvNo.toUpperCase() !== "N/A") {
+              const existingIdx = invList.findIndex(
+                (x: any) =>
+                  (x?.inbound_code && String(x.inbound_code).trim() === finalTxCode) ||
+                  String(x?.invoice_no || "").trim() === cleanInvNo
               );
+              let changed = false;
+              if (existingIdx >= 0) {
+                const prevEntry = invList[existingIdx] || {};
+                if (prevEntry.invoice_no !== cleanInvNo || prevEntry.invoice_date !== invDate || prevEntry.inbound_code !== finalTxCode) {
+                  invList[existingIdx] = { ...prevEntry, invoice_no: cleanInvNo, invoice_date: invDate, inbound_code: finalTxCode };
+                  changed = true;
+                }
+              } else {
+                invList.push({
+                  invoice_no: cleanInvNo,
+                  invoice_date: invDate,
+                  inbound_code: finalTxCode
+                });
+                changed = true;
+              }
+              if (changed) {
+                await c.query(
+                  `UPDATE procurement_orders
+                      SET supplier_invoices = $1::jsonb,
+                          version = COALESCE(version, 0) + 1
+                    WHERE id = $2`,
+                  [JSON.stringify(invList), poRow.id]
+                );
+              }
             }
           }
         }
@@ -1622,6 +1640,25 @@ export async function POST(req: NextRequest) {
 
     if (action === "outbound") {
       const { transaction_code, date, performed_by, reference_code, customer_name, items, notes, warehouse_name, allow_insufficient_stock } = body;
+      // Mục đích xuất: giao khách (mặc định, chặn lô hết hạn) hoặc xuất hủy / trả NCC / dùng nội bộ (được xuất lô hết hạn)
+      const OUTBOUND_PURPOSE_LABELS: Record<string, string> = {
+        DELIVERY: "Xuất giao khách / theo đơn",
+        DISPOSAL: "Xuất hủy (hàng hết hạn / hỏng)",
+        RETURN_SUPPLIER: "Xuất trả Nhà cung cấp",
+        INTERNAL: "Xuất dùng nội bộ / mẫu R&D",
+      };
+      const outboundPurpose = String(body?.outbound_purpose || "DELIVERY").toUpperCase();
+      const purposeKey = OUTBOUND_PURPOSE_LABELS[outboundPurpose] ? outboundPurpose : "DELIVERY";
+      const allowExpiredLots = purposeKey !== "DELIVERY";
+      const purposeReason = String(body?.purpose_reason || "").trim();
+      if (allowExpiredLots) {
+        if (!isAdminUser(me) && !hasPermission(me, "warehouse.inbound")) {
+          return forbiddenResponse("Chỉ Quản lý kho / Quản trị viên được lập phiếu xuất hủy, xuất trả NCC hoặc xuất dùng nội bộ.");
+        }
+        if (purposeReason.length < 3) {
+          return NextResponse.json({ error: `Vui lòng ghi rõ lý do cho phiếu "${OUTBOUND_PURPOSE_LABELS[purposeKey]}".` }, { status: 400 });
+        }
+      }
       const cleanCustomerName = String(customer_name || "").trim();
       const code = transaction_code || (await generateDocumentCode({ docType: "PXK", tagMode: "GENERAL" }));
       const lines = sortByProductCode(
@@ -1696,11 +1733,15 @@ export async function POST(req: NextRequest) {
             qty: Number(item.quantity) || 0,
             lotNumber: item.lot_number || item.lotNumber || item.lotNo || null,
             allowInsufficient: Boolean(allow_insufficient_stock),
-            orderCode: reference_code || null // fulfils this order's own reservations first
+            orderCode: reference_code || null, // fulfils this order's own reservations first
+            allowExpired: allowExpiredLots
           });
           if (res.shortfall > 0) shortfalls.push(`${item.product_name || pCode}: thiếu ${res.shortfall}`);
         }
-        const rawNotes = String(notes || "").trim();
+        const rawNotes0 = String(notes || "").trim();
+        const rawNotes = allowExpiredLots
+          ? `[${OUTBOUND_PURPOSE_LABELS[purposeKey]}] Lý do: ${purposeReason}${rawNotes0 ? ` • ${rawNotes0}` : ""}`
+          : rawNotes0;
         const notesWithCustomer = cleanCustomerName && !/khách hàng\s*:/i.test(rawNotes)
           ? (rawNotes ? `${rawNotes} - Khách hàng: ${cleanCustomerName}` : `Khách hàng: ${cleanCustomerName}`)
           : rawNotes;
@@ -1714,7 +1755,7 @@ export async function POST(req: NextRequest) {
         );
       });
 
-      await logAudit("OUTBOUND", "WAREHOUSE", `Xuất kho theo phiếu ${code} (Đơn hàng: ${reference_code || "N/A"})${shortfalls.length ? ` — XUẤT VƯỢT TỒN: ${shortfalls.join("; ")}` : ""}`);
+      await logAudit("OUTBOUND", "WAREHOUSE", `Xuất kho theo phiếu ${code} (Đơn hàng: ${reference_code || "N/A"})${allowExpiredLots ? ` — ${OUTBOUND_PURPOSE_LABELS[purposeKey].toUpperCase()} (được xuất lô hết hạn), lý do: ${purposeReason}` : ""}${shortfalls.length ? ` — XUẤT VƯỢT TỒN: ${shortfalls.join("; ")}` : ""}`);
       return NextResponse.json({ success: true, transaction_code: code, shortfalls });
     }
 

@@ -1804,6 +1804,7 @@ export async function POST(req: NextRequest) {
         receipt_date,
         warehouse_name,
         vat_invoice_no,
+        vat_invoice_date,
         shipping_unit,
         inbound_type,
         receipt_notes,
@@ -1953,6 +1954,7 @@ export async function POST(req: NextRequest) {
           product_name: x.poIt.product_name || x.pCode,
           supplier_name: po.supplier_name || undefined,
           vat_invoice_no: vat_invoice_no ? String(vat_invoice_no).trim() : undefined,
+          vat_invoice_date: vat_invoice_date ? normalizeExcelDateToISO(vat_invoice_date, effectiveDate) : undefined,
           shipping_unit: shipping_unit ? String(shipping_unit).trim() : undefined,
           inbound_type: inbound_type ? String(inbound_type).trim() : "Nhập mua hàng theo Đơn PO từ NCC",
           specification: x.specification || undefined,
@@ -2059,7 +2061,7 @@ export async function POST(req: NextRequest) {
         // Hóa đơn đầu vào của đợt nhận hàng này: lưu thành dòng riêng trên PO để hiện cột / lọc theo số HĐ
         const invNo = String(vat_invoice_no || "").trim();
         if (invNo) {
-          const invDate = body.vat_invoice_date ? String(body.vat_invoice_date).slice(0, 10) : todayVN();
+          const invDate = normalizeExcelDateToISO(vat_invoice_date || effectiveDate, todayVN());
           await c.query(
             `UPDATE procurement_orders
                 SET supplier_invoices = COALESCE(supplier_invoices, '[]'::jsonb) || $1::jsonb
