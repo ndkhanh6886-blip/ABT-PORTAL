@@ -31,6 +31,20 @@ import {
 import { dedupePersonnel, renderChatTextWithLinks } from "@/frontend/components/EnterpriseChatModule";
 
 const MAX_CHAT_ATTACHMENTS_PER_MESSAGE = 5;
+
+const STANDARD_DEPT_CHANNEL_ORDER = [
+  "general",
+  "sales",
+  "rd",
+  "kit",
+  "oligo",
+  "device",
+  "qa",
+  "application",
+  "warehouse",
+  "procurement",
+  "legal",
+];
 import {
   formatVietnamTime,
   formatVietnamDate,
@@ -464,8 +478,11 @@ export const FloatingChatWidget: React.FC<FloatingChatWidgetProps> = ({ activeTa
   const activeChannel = channels.find(c => c.id === activeChannelId);
 
   // Helper for DM display name
+  const isDirectChatChannel = (c: any) =>
+    c?.channel_type === "DIRECT" || String(c?.channel_code || "").toLowerCase().startsWith("dm-");
+
   const getChannelDisplayName = (c: any) => {
-    if (c.channel_type === "DIRECT") {
+    if (isDirectChatChannel(c)) {
       if (Array.isArray(c.members)) {
         const other = c.members.find((m: string) => m !== currentUserName);
         if (other) return other;
@@ -475,23 +492,179 @@ export const FloatingChatWidget: React.FC<FloatingChatWidgetProps> = ({ activeTa
     return `#${c.name}`;
   };
 
-  const filteredChannels = [...channels]
-    .filter(c => {
-      if (filterType === "DIRECT" && c.channel_type !== "DIRECT") return false;
-      if (filterType === "GROUP" && (c.channel_type === "DIRECT" || c.channel_type === "CHANNEL")) return false;
-      if (quickSearch.trim()) {
-        const name = getChannelDisplayName(c).toLowerCase();
-        return name.includes(quickSearch.toLowerCase());
-      }
-      return true;
-    })
+  const normalizedSearch = quickSearch.trim().toLowerCase();
+
+  const matchesQuickSearch = (c: any) => {
+    if (!normalizedSearch) return true;
+    const displayName = getChannelDisplayName(c).toLowerCase();
+    const dept = String(c.department || "").toLowerCase();
+    const rawName = String(c.name || "").toLowerCase();
+    return displayName.includes(normalizedSearch) || rawName.includes(normalizedSearch) || dept.includes(normalizedSearch);
+  };
+
+  const sortByUnreadAndRecent = (a: any, b: any) => {
+    const uA = getChannelUnreadCount(a);
+    const uB = getChannelUnreadCount(b);
+    if (uA > 0 && uB === 0) return -1;
+    if (uB > 0 && uA === 0) return 1;
+    if (uA !== uB) return uB - uA;
+    const tA = new Date(a.last_message_time || a.last_message_at || 0).getTime() || 0;
+    const tB = new Date(b.last_message_time || b.last_message_at || 0).getTime() || 0;
+    if (tB !== tA) return tB - tA;
+    return getChannelDisplayName(a).localeCompare(getChannelDisplayName(b), "vi");
+  };
+
+  // Gom tách bạch 3 nhóm riêng biệt để không xen kẽ phòng ban/nhóm tự do với chat cá nhân:
+  // 1. Kênh Công ty & Phòng ban (CHANNEL)
+  const deptChannels = channels
+    .filter(c => !isDirectChatChannel(c) && c.channel_type === "CHANNEL" && matchesQuickSearch(c))
     .sort((a, b) => {
-      const uA = getChannelUnreadCount(a);
-      const uB = getChannelUnreadCount(b);
-      if (uA > 0 && uB === 0) return -1;
-      if (uB > 0 && uA === 0) return 1;
-      return 0;
+      const idxA = STANDARD_DEPT_CHANNEL_ORDER.indexOf(String(a.channel_code || "").toLowerCase());
+      const idxB = STANDARD_DEPT_CHANNEL_ORDER.indexOf(String(b.channel_code || "").toLowerCase());
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return -1;
+      if (idxB !== -1) return 1;
+      return getChannelDisplayName(a).localeCompare(getChannelDisplayName(b), "vi");
     });
+
+  // 2. Nhóm chat tự do & Dự án (GROUP / PROJECT) — hiển thị ngay sát nhóm Phòng ban
+  const groupChannels = channels
+    .filter(c => !isDirectChatChannel(c) && c.channel_type !== "CHANNEL" && matchesQuickSearch(c))
+    .sort(sortByUnreadAndRecent);
+
+  // 3. Tin nhắn riêng 1-1 (DIRECT) — tách thành khu vực riêng bên dưới
+  const directChannels = channels
+    .filter(c => isDirectChatChannel(c) && matchesQuickSearch(c))
+    .sort(sortByUnreadAndRecent);
+
+  const totalGroupAndDeptCount = deptChannels.length + groupChannels.length;
+  const showGroupSections = filterType === "ALL" || filterType === "GROUP";
+  const showDirectSection = filterType === "ALL" || filterType === "DIRECT";
+
+  const renderFilterPills = () => (
+    <div className="flex items-center gap-1 mt-1.5">
+      {[
+        { id: "ALL" as const, label: "Tất cả", count: deptChannels.length + groupChannels.length + directChannels.length },
+        { id: "GROUP" as const, label: "Phòng & Nhóm", count: totalGroupAndDeptCount },
+        { id: "DIRECT" as const, label: "Cá nhân", count: directChannels.length },
+      ].map((tab) => {
+        const active = filterType === tab.id;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setFilterType(tab.id)}
+            className={`flex-1 px-1.5 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer truncate ${
+              active
+                ? "bg-indigo-600 text-white shadow-xs"
+                : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-800"
+            }`}
+          >
+            {tab.label} ({tab.count})
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const renderGroupedChannels = (compact: boolean) => {
+    const hasAnyVisible =
+      (showGroupSections && (deptChannels.length > 0 || groupChannels.length > 0)) ||
+      (showDirectSection && directChannels.length > 0);
+
+    const renderRow = (c: any, badgeText?: string) => {
+      const isActive = activeChannelId === c.id;
+      const chUnread = getChannelUnreadCount(c);
+      return (
+        <button
+          key={c.id}
+          type="button"
+          onClick={() => {
+            setActiveChannelId(c.id);
+            if (compact) setShowCompactVerticalList(false);
+          }}
+          className={`w-full flex items-center justify-between gap-2 rounded-lg font-semibold text-left transition-colors cursor-pointer ${
+            compact ? "px-2.5 py-1.5" : "px-2 py-1.5"
+          } ${
+            isActive
+              ? "bg-indigo-600 text-white"
+              : compact
+                ? "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800"
+                : "text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/60"
+          }`}
+        >
+          <span className="truncate">{getChannelDisplayName(c)}</span>
+          <div className="flex items-center gap-1 shrink-0">
+            {badgeText && (
+              <span
+                className={`text-[10px] truncate max-w-[82px] ${
+                  isActive ? "text-indigo-100" : "text-slate-400 dark:text-slate-500"
+                }`}
+              >
+                {badgeText}
+              </span>
+            )}
+            {chUnread > 0 && !isActive && (
+              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center">
+                {chUnread > 99 ? "99+" : chUnread}
+              </span>
+            )}
+          </div>
+        </button>
+      );
+    };
+
+    return (
+      <div className="space-y-2">
+        {showGroupSections && deptChannels.length > 0 && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between px-1 pt-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">
+              <span>Kênh Công ty & Phòng ban</span>
+              <span>{deptChannels.length}</span>
+            </div>
+            {deptChannels.map((c) => renderRow(c, compact ? c.department : undefined))}
+          </div>
+        )}
+
+        {showGroupSections && groupChannels.length > 0 && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between px-1 pt-1 text-[10px] font-bold uppercase tracking-wide text-purple-600 dark:text-purple-400">
+              <span>Nhóm chat tự do & Dự án</span>
+              <span>{groupChannels.length}</span>
+            </div>
+            {groupChannels.map((c) =>
+              renderRow(
+                c,
+                c.channel_type === "PROJECT" ? "Dự án" : compact ? (c.department && c.department !== "Tin nhắn riêng" ? c.department : "Nhóm tự do") : "Nhóm"
+              )
+            )}
+          </div>
+        )}
+
+        {showDirectSection && directChannels.length > 0 && (
+          <div
+            className={`space-y-1 ${
+              showGroupSections && (deptChannels.length > 0 || groupChannels.length > 0)
+                ? "pt-2 border-t border-slate-200/80 dark:border-slate-800"
+                : ""
+            }`}
+          >
+            <div className="flex items-center justify-between px-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <span>Tin nhắn riêng (Cá nhân)</span>
+              <span>{directChannels.length}</span>
+            </div>
+            {directChannels.map((c) => renderRow(c, "1-1"))}
+          </div>
+        )}
+
+        {!hasAnyVisible && (
+          <div className="px-2 py-3 text-center text-[11px] text-slate-400">
+            Không tìm thấy kênh hoặc cuộc trò chuyện phù hợp.
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="fixed bottom-20 right-3.5 lg:bottom-5 lg:right-5 z-40">
@@ -591,73 +764,53 @@ export const FloatingChatWidget: React.FC<FloatingChatWidgetProps> = ({ activeTa
                       type="text"
                       value={quickSearch}
                       onChange={(e) => setQuickSearch(e.target.value)}
-                      placeholder="Tìm kênh, đồng nghiệp..."
+                      placeholder="Tìm kênh, nhóm, đồng nghiệp..."
                       className="w-full pl-6 pr-2 py-1 rounded-lg text-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
                     />
                   </div>
+                  {renderFilterPills()}
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-1.5 space-y-1">
-                  <div className="text-[10px] font-bold text-slate-400 px-1 uppercase">Kênh & Nhóm:</div>
-                  {filteredChannels.map(c => {
-                    const isActive = activeChannelId === c.id;
-                    const chUnread = getChannelUnreadCount(c);
-                    return (
-                      <button
-                        key={c.id}
-                        onClick={() => setActiveChannelId(c.id)}
-                        className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg font-semibold text-left transition-colors cursor-pointer ${
-                          isActive
-                            ? "bg-indigo-600 text-white"
-                            : "text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/60"
-                        }`}
-                      >
-                        <span className="truncate">{getChannelDisplayName(c)}</span>
-                        <div className="flex items-center gap-1 shrink-0">
-                          {chUnread > 0 && !isActive && (
-                            <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[11px] font-extrabold flex items-center justify-center">
-                              {chUnread > 99 ? "99+" : chUnread}
-                            </span>
-                          )}
-                          {c.channel_type === "DIRECT" && <span className="text-[11px] opacity-75">1-1</span>}
-                        </div>
-                      </button>
-                    );
-                  })}
+                <div className="flex-1 overflow-y-auto p-1.5 space-y-2">
+                  {renderGroupedChannels(false)}
 
-                  <div className="pt-2 text-[10px] font-bold text-slate-400 px-1 uppercase">
-                    Chat riêng đồng nghiệp ({personnel.filter((p) => p.full_name !== currentUserName).length}):
-                  </div>
-                  {personnel
-                    .filter((p) => {
-                      if (!p?.full_name || p.full_name === currentUserName) return false;
-                      if (!quickSearch.trim()) return true;
-                      const q = quickSearch.toLowerCase();
-                      return (
-                        p.full_name.toLowerCase().includes(q) ||
-                        (p.department && p.department.toLowerCase().includes(q))
-                      );
-                    })
-                    .map((p, idx) => {
-                      const cardColors = [
-                        "bg-blue-50/90 hover:bg-blue-100 border border-blue-200/80 text-slate-800 dark:bg-blue-950/35 dark:hover:bg-blue-900/50 dark:border-blue-800/50 dark:text-slate-200",
-                        "bg-emerald-50/90 hover:bg-emerald-100 border border-emerald-200/80 text-slate-800 dark:bg-emerald-950/35 dark:hover:bg-emerald-900/50 dark:border-emerald-800/50 dark:text-slate-200",
-                        "bg-purple-50/90 hover:bg-purple-100 border border-purple-200/80 text-slate-800 dark:bg-purple-950/35 dark:hover:bg-purple-900/50 dark:border-purple-800/50 dark:text-slate-200",
-                        "bg-amber-50/90 hover:bg-amber-100 border border-amber-200/80 text-slate-800 dark:bg-amber-950/35 dark:hover:bg-amber-900/50 dark:border-amber-800/50 dark:text-slate-200",
-                        "bg-rose-50/90 hover:bg-rose-100 border border-rose-200/80 text-slate-800 dark:bg-rose-950/35 dark:hover:bg-rose-900/50 dark:border-rose-800/50 dark:text-slate-200",
-                        "bg-cyan-50/90 hover:bg-cyan-100 border border-cyan-200/80 text-slate-800 dark:bg-cyan-950/35 dark:hover:bg-cyan-900/50 dark:border-cyan-800/50 dark:text-slate-200",
-                      ];
-                      return (
-                        <button
-                          key={p.id || p.full_name}
-                          onClick={() => handleStartDM(p.full_name)}
-                          className={`w-full flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg text-left text-[11px] font-medium cursor-pointer transition-colors ${cardColors[idx % cardColors.length]}`}
-                        >
-                          <span className="truncate font-semibold">{p.full_name}</span>
-                          <span className="text-[10px] text-slate-500 shrink-0">{p.department}</span>
-                        </button>
-                      );
-                    })}
+                  {showDirectSection && (
+                    <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-1">
+                      <div className="text-[10px] font-bold text-slate-400 px-1 uppercase">
+                        Chat riêng đồng nghiệp ({personnel.filter((p) => p.full_name !== currentUserName).length}):
+                      </div>
+                      {personnel
+                        .filter((p) => {
+                          if (!p?.full_name || p.full_name === currentUserName) return false;
+                          if (!quickSearch.trim()) return true;
+                          const q = quickSearch.toLowerCase();
+                          return (
+                            p.full_name.toLowerCase().includes(q) ||
+                            (p.department && p.department.toLowerCase().includes(q))
+                          );
+                        })
+                        .map((p, idx) => {
+                          const cardColors = [
+                            "bg-blue-50/90 hover:bg-blue-100 border border-blue-200/80 text-slate-800 dark:bg-blue-950/35 dark:hover:bg-blue-900/50 dark:border-blue-800/50 dark:text-slate-200",
+                            "bg-emerald-50/90 hover:bg-emerald-100 border border-emerald-200/80 text-slate-800 dark:bg-emerald-950/35 dark:hover:bg-emerald-900/50 dark:border-emerald-800/50 dark:text-slate-200",
+                            "bg-purple-50/90 hover:bg-purple-100 border border-purple-200/80 text-slate-800 dark:bg-purple-950/35 dark:hover:bg-purple-900/50 dark:border-purple-800/50 dark:text-slate-200",
+                            "bg-amber-50/90 hover:bg-amber-100 border border-amber-200/80 text-slate-800 dark:bg-amber-950/35 dark:hover:bg-amber-900/50 dark:border-amber-800/50 dark:text-slate-200",
+                            "bg-rose-50/90 hover:bg-rose-100 border border-rose-200/80 text-slate-800 dark:bg-rose-950/35 dark:hover:bg-rose-900/50 dark:border-rose-800/50 dark:text-slate-200",
+                            "bg-cyan-50/90 hover:bg-cyan-100 border border-cyan-200/80 text-slate-800 dark:bg-cyan-950/35 dark:hover:bg-cyan-900/50 dark:border-cyan-800/50 dark:text-slate-200",
+                          ];
+                          return (
+                            <button
+                              key={p.id || p.full_name}
+                              onClick={() => handleStartDM(p.full_name)}
+                              className={`w-full flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg text-left text-[11px] font-medium cursor-pointer transition-colors ${cardColors[idx % cardColors.length]}`}
+                            >
+                              <span className="truncate font-semibold">{p.full_name}</span>
+                              <span className="text-[10px] text-slate-500 shrink-0">{p.department}</span>
+                            </button>
+                          );
+                        })}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -687,50 +840,21 @@ export const FloatingChatWidget: React.FC<FloatingChatWidgetProps> = ({ activeTa
                     )}
                   </div>
                   {showCompactVerticalList && (
-                    <div className="max-h-56 overflow-y-auto px-2 pb-2 space-y-1 border-t border-slate-200/70 dark:border-slate-800 pt-1.5">
-                      <div className="relative mb-1">
-                        <Search className="w-3 h-3 absolute left-2 top-2 text-slate-400" />
-                        <input
-                          type="text"
-                          value={quickSearch}
-                          onChange={(e) => setQuickSearch(e.target.value)}
-                          placeholder="Gõ tìm tên đồng nghiệp hoặc nhóm chat..."
-                          className="w-full pl-6 pr-2 py-1 rounded-lg text-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
-                        />
+                    <div className="max-h-72 overflow-y-auto px-2 pb-2 space-y-2 border-t border-slate-200/70 dark:border-slate-800 pt-1.5">
+                      <div>
+                        <div className="relative">
+                          <Search className="w-3 h-3 absolute left-2 top-2 text-slate-400" />
+                          <input
+                            type="text"
+                            value={quickSearch}
+                            onChange={(e) => setQuickSearch(e.target.value)}
+                            placeholder="Gõ tìm tên đồng nghiệp hoặc nhóm chat..."
+                            className="w-full pl-6 pr-2 py-1 rounded-lg text-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                          />
+                        </div>
+                        {renderFilterPills()}
                       </div>
-                      {filteredChannels.map((c) => {
-                        const chUnread = getChannelUnreadCount(c);
-                        const isActive = activeChannelId === c.id;
-                        return (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => {
-                              setActiveChannelId(c.id);
-                              setShowCompactVerticalList(false);
-                            }}
-                            className={`w-full px-2.5 py-1.5 rounded-lg font-semibold flex items-center justify-between gap-2 text-left cursor-pointer ${
-                              isActive
-                                ? "bg-indigo-600 text-white"
-                                : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800"
-                            }`}
-                          >
-                            <span className="truncate">{getChannelDisplayName(c)}</span>
-                            <div className="flex items-center gap-1 shrink-0">
-                              {c.department && (
-                                <span className={`text-[10px] ${isActive ? "text-indigo-100" : "text-slate-400"}`}>
-                                  {c.department}
-                                </span>
-                              )}
-                              {chUnread > 0 && !isActive && (
-                                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center">
-                                  {chUnread}
-                                </span>
-                              )}
-                            </div>
-                          </button>
-                        );
-                      })}
+                      {renderGroupedChannels(true)}
                     </div>
                   )}
                 </div>
