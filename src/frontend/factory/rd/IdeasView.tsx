@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, DetailModal, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
 import { DOMAIN_LABEL, useRdContext } from "./shared";
 
 const IDEA_STATUS: Record<string, [string, string]> = {
@@ -339,13 +339,15 @@ export function IdeasView({
   return (
     <div className="flex flex-col gap-3">
       {selected && (
-        <IdeaPanel
-          key={selected}
-          id={selected}
-          canEvaluate={canEvaluate}
-          canManageProject={canManageProject}
-          onClose={() => setSelected(null)}
-        />
+        <DetailModal onClose={() => setSelected(null)}>
+          <IdeaPanel
+            key={selected}
+            id={selected}
+            canEvaluate={canEvaluate}
+            canManageProject={canManageProject}
+            onClose={() => setSelected(null)}
+          />
+        </DetailModal>
       )}
 
       <Card

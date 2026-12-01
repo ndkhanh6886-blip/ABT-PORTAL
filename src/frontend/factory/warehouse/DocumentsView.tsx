@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtQty, useDebouncedValue } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, Pager, StatusBadge, Table } from "../ui";
+import { Button, Card, DetailModal, Empty, ErrorNote, Field, inputClass, Pager, StatusBadge, Table } from "../ui";
 
 export const DOC_TYPE: Record<string, string> = {
   RECEIPT: "📥 Phiếu Nhập",
@@ -715,7 +715,11 @@ export function DocumentsView({
           onDone={() => setCreating(false)}
         />
       )}
-      {selected && <DocumentDetail key={selected} id={selected} onClose={() => setSelected(null)} />}
+      {selected && (
+        <DetailModal onClose={() => setSelected(null)}>
+          <DocumentDetail key={selected} id={selected} onClose={() => setSelected(null)} />
+        </DetailModal>
+      )}
 
       {/* Top Mode Switcher + Warehouse Pills */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 space-y-2.5">

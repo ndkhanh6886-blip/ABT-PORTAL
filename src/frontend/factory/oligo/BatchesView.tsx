@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, fmtDate } from "../api";
-import { Button, Card, Empty, ErrorNote, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, DetailModal, Empty, ErrorNote, inputClass, StatusBadge, Table } from "../ui";
 import { BatchPanel } from "./BatchPanel";
 import { BatchPlanForm } from "./BatchPlanForm";
 import { ConsumptionReports } from "./ConsumptionReports";
@@ -71,7 +71,11 @@ export function BatchesView({
 
   return (
     <div className="flex flex-col gap-3">
-      {selected && <BatchPanel key={selected} id={selected} onClose={() => setSelected(null)} />}
+      {selected && (
+        <DetailModal onClose={() => setSelected(null)}>
+          <BatchPanel key={selected} id={selected} onClose={() => setSelected(null)} />
+        </DetailModal>
+      )}
       <Card
         title="Mẻ tổng hợp"
         actions={

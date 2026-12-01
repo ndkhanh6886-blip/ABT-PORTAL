@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, ArrowRightLeft, Boxes, FileStack, PackagePlus, ShoppingCart } from "lucide-react";
 import { api, fmtDate, fmtQty } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, DetailModal, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
 import { openExcelImportTemplate } from "../import/FactoryExcelImportModule";
 import { CatalogItemCombobox, type CatalogMasterItemOption } from "./CatalogItemCombobox";
 import { DocumentDetail, REASON_VI_LABEL, renderWarehouseFlow } from "./DocumentsView";
@@ -890,7 +890,11 @@ export function DeptMaterialActionBar({
       {/* 1B. Quick Department Warehouse Receipt / Supply / Issue History Drawer */}
       {panel === "history" && (
         <div className="space-y-3">
-          {selectedDocId && <DocumentDetail key={selectedDocId} id={selectedDocId} onClose={() => setSelectedDocId(null)} />}
+          {selectedDocId && (
+            <DetailModal onClose={() => setSelectedDocId(null)}>
+              <DocumentDetail key={selectedDocId} id={selectedDocId} onClose={() => setSelectedDocId(null)} />
+            </DetailModal>
+          )}
           <Card
             title={`📜 Phiếu Nhập / Xuất & Lịch sử Cấp phát Kho — ${deptLabel}`}
             actions={<Button variant="ghost" onClick={() => setPanel("none")}>Đóng</Button>}

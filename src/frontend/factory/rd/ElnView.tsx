@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate, fmtQty, useFactoryMe } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, DetailModal, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
 import { isProjectEligibleForEln, isProjectForPerson, normRdPersonName, useRdContext } from "./shared";
 
 const EXP_STATUS: Record<string, [string, string]> = {
@@ -797,17 +797,19 @@ export function ElnView({
   return (
     <div className="flex flex-col gap-3">
       {selected && (
-        <ExperimentPanel
-          key={selected}
-          id={selected}
-          canWrite={canWrite}
-          canEdit={canEdit}
-          canDelete={canDelete}
-          onRequestEdit={openEditExp}
-          onRequestDelete={openDeleteExp}
-          onClose={() => setSelected(null)}
-          onSelectRevision={(newId) => setSelected(newId)}
-        />
+        <DetailModal onClose={() => setSelected(null)}>
+          <ExperimentPanel
+            key={selected}
+            id={selected}
+            canWrite={canWrite}
+            canEdit={canEdit}
+            canDelete={canDelete}
+            onRequestEdit={openEditExp}
+            onRequestDelete={openDeleteExp}
+            onClose={() => setSelected(null)}
+            onSelectRevision={(newId) => setSelected(newId)}
+          />
+        </DetailModal>
       )}
 
       <Card

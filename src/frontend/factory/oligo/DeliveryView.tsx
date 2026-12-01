@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fmtDate, fmtQty } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, DetailModal, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
 import { printWithReprint } from "./labels";
 import { ORDER_STATUS, PURIFICATION } from "./shared";
 
@@ -373,7 +373,11 @@ export function DeliveryView({ canManage }: { canManage: boolean }) {
   if (!canManage) return <Empty>Bạn chưa có quyền in nhãn / giao Oligo.</Empty>;
   return (
     <div className="flex flex-col gap-3">
-      {selected && <DeliveryPanel key={selected} orderId={selected} onClose={() => setSelected(null)} />}
+      {selected && (
+        <DetailModal onClose={() => setSelected(null)}>
+          <DeliveryPanel key={selected} orderId={selected} onClose={() => setSelected(null)} />
+        </DetailModal>
+      )}
       <Card title="Chờ giao">
         <ErrorNote error={list.error} />
         {list.data?.length === 0 && <Empty>Chưa có đơn nào có trình tự đạt QC chờ giao.</Empty>}

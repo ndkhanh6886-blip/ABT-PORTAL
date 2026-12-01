@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, DetailModal, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
 
 const DISPOSITION: Record<string, string> = {
   PENDING: "Chưa có",
@@ -112,7 +112,11 @@ export function NcrView({ focusId, focusCode }: { focusId?: string; focusCode?: 
   }, [focusId, focusCode, list.data]);
   return (
     <div className="flex flex-col gap-3">
-      {selected && <NcrPanel key={selected} id={selected} onClose={() => setSelected(null)} />}
+      {selected && (
+        <DetailModal onClose={() => setSelected(null)}>
+          <NcrPanel key={selected} id={selected} onClose={() => setSelected(null)} />
+        </DetailModal>
+      )}
       <Card title="Sai lệch và NCR">
         <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
           NCR tự mở khi phiếu QC không đạt hoặc khi loại lô. Trưởng bộ phận đề xuất hướng xử lý, QA duyệt có ký; chấp nhận đặc cách cần thêm Ban giám đốc ký.

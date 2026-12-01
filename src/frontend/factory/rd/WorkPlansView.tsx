@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, DetailModal, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
 import { useRdContext } from "./shared";
 
 const PLAN_STATUS: Record<string, [string, string]> = {
@@ -331,7 +331,11 @@ export function WorkPlansView({ canSubmit, departmentHint }: { canSubmit: boolea
 
   return (
     <div className="flex flex-col gap-3">
-      {selected && <PlanPanel key={selected} id={selected} onClose={() => setSelected(null)} />}
+      {selected && (
+        <DetailModal onClose={() => setSelected(null)}>
+          <PlanPanel key={selected} id={selected} onClose={() => setSelected(null)} />
+        </DetailModal>
+      )}
 
       <Card
         title="Kế hoạch Tuần & Đánh giá Hiệu quả KPI Chuyên môn theo Phòng ban (Lập → Duyệt → Ghi kết quả / Phát sinh / Báo hoãn → Chấm điểm 1–5⭐)"

@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate, fmtDateTime, fmtQty, useFactoryMe, vnToday } from "../api";
-import { Button, Card, Empty, ErrorNote, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, DetailModal, Empty, ErrorNote, inputClass, StatusBadge, Table } from "../ui";
 
 const PO_STATUS: Record<string, [string, string]> = {
   DRAFT: ["PENDING_QC", "Nháp"],
@@ -598,7 +598,11 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
   });
   return (
     <div className="flex flex-col gap-3">
-      {openId && <OrderDetail key={openId} id={openId} onClose={() => onOpen(null)} />}
+      {openId && (
+        <DetailModal onClose={() => onOpen(null)}>
+          <OrderDetail key={openId} id={openId} onClose={() => onOpen(null)} />
+        </DetailModal>
+      )}
       <Card
         title="Đơn mua NVL — Theo dõi Nhập Kho, Số Phiếu Nhập & Hành Trình Luân Chuyển"
         actions={

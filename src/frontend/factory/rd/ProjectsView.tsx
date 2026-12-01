@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate, fmtQty } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, DetailModal, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
 import { DOMAIN_LABEL, isProjectForPerson, IVD_CLASS_LABEL, staffOfUnit, useRdContext } from "./shared";
 
 const PROJ_STATUS: Record<string, [string, string]> = {
@@ -3674,17 +3674,19 @@ export function ProjectsView({
       )}
 
       {selected && (
-        <ProjectPanel
-          key={selected}
-          id={selected}
-          canManage={canManage}
-          canReviewGate={canReviewGate}
-          canEdit={canEdit}
-          canDelete={canDelete}
-          onRequestEdit={openEditProj}
-          onRequestDelete={openDeleteProj}
-          onClose={() => setSelected(null)}
-        />
+        <DetailModal onClose={() => setSelected(null)}>
+          <ProjectPanel
+            key={selected}
+            id={selected}
+            canManage={canManage}
+            canReviewGate={canReviewGate}
+            canEdit={canEdit}
+            canDelete={canDelete}
+            onRequestEdit={openEditProj}
+            onRequestDelete={openDeleteProj}
+            onClose={() => setSelected(null)}
+          />
+        </DetailModal>
       )}
 
       <Card
