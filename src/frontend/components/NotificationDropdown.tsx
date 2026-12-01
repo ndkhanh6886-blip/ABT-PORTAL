@@ -24,10 +24,120 @@ import {
     Check,
     Settings,
     Maximize2,
-    Minimize2
+    Minimize2,
+    Video,
+    MapPin,
+    ExternalLink
 } from "lucide-react";
 import { useNotification, Notification, TBR_PERSONNEL } from "@/frontend/contexts/NotificationContext";
 import { useAuth } from "@/frontend/contexts/AuthContext";
+
+interface UpcomingMeetingItem {
+    id: string;
+    title: string;
+    date: string;
+    day?: string;
+    time: string;
+    location?: string;
+    category?: string;
+    meetingAgenda?: string;
+    meetingLink?: string;
+    reminderMinutes?: number;
+    attendees: string[];
+    startMs: number;
+    countdownLabel: string;
+    isToday: boolean;
+    raw: any;
+}
+
+function normVnText(v: unknown): string {
+    return String(v ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/gi, "d")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+}
+
+function isRealMeetingSchedule(sched: any): boolean {
+    if (!sched || typeof sched !== "object") return false;
+    if (sched.eventType === "RESOURCE") return false;
+    if (sched.eventType === "MEETING") return true;
+    if (sched.eventType === "WORK") return false;
+    const titleStr = String(sched.title || "").trim();
+    if (!titleStr) return false;
+    if (/^(?:chuẩn\s*bị|soạn|tổng\s*hợp|lập|viết|gửi|hoàn\s*thiện|báo\s*cáo\s*trước)\b/i.test(titleStr)) {
+        return false;
+    }
+    return /\bhọp\b/i.test(titleStr);
+}
+
+function parseUpcomingMeeting(sched: any, nowMs: number): UpcomingMeetingItem | null {
+    if (!isRealMeetingSchedule(sched)) return null;
+    const dateStr = String(sched.date || sched.startDate || "").trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const timeStr = String(sched.time || "").trim();
+    const timeMatch = timeStr.match(/(\d{1,2})\s*[:hH]\s*(\d{2})/);
+    const startHour = timeMatch ? Math.min(23, Math.max(0, Number(timeMatch[1]))) : 23;
+    const startMin = timeMatch ? Math.min(59, Math.max(0, Number(timeMatch[2]))) : 59;
+
+    const startDate = new Date(y, m - 1, d, startHour, startMin, 0, 0);
+    const startMs = startDate.getTime();
+    if (!Number.isFinite(startMs) || startMs <= nowMs) return null;
+
+    const nowDate = new Date(nowMs);
+    const todayMid = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate()).getTime();
+    const mtgMid = new Date(y, m - 1, d).getTime();
+    const diffDays = Math.round((mtgMid - todayMid) / 86_400_000);
+    const diffMins = Math.max(1, Math.round((startMs - nowMs) / 60_000));
+
+    let countdownLabel = "";
+    if (diffDays === 0) {
+        if (diffMins < 60) countdownLabel = `Hôm nay · còn ${diffMins} phút`;
+        else {
+            const hrs = Math.floor(diffMins / 60);
+            const remMins = diffMins % 60;
+            countdownLabel = remMins > 0 ? `Hôm nay · còn ${hrs}g${remMins}p` : `Hôm nay · còn ${hrs} giờ`;
+        }
+    } else if (diffDays === 1) {
+        countdownLabel = "Ngày mai";
+    } else {
+        countdownLabel = `Còn ${diffDays} ngày`;
+    }
+
+    const weekdayNames = ["CN", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
+    const dayLabel = String(sched.day || weekdayNames[startDate.getDay()] || "");
+
+    const rawActors = String(sched.actor || "")
+        .split(/[,;\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    const coList = Array.isArray(sched.coActors)
+        ? sched.coActors.map((x: unknown) => String(x || "").trim()).filter(Boolean)
+        : [];
+    const attendees = Array.from(new Set([...rawActors, ...coList]));
+
+    return {
+        id: String(sched.id || `${dateStr}-${timeStr}-${sched.title || ""}`),
+        title: String(sched.title || "Cuộc họp"),
+        date: dateStr,
+        day: dayLabel,
+        time: timeStr || "Chưa rõ giờ",
+        location: sched.location ? String(sched.location) : undefined,
+        category: sched.category ? String(sched.category) : undefined,
+        meetingAgenda: sched.meetingAgenda ? String(sched.meetingAgenda) : undefined,
+        meetingLink: sched.meetingLink ? String(sched.meetingLink) : undefined,
+        reminderMinutes: Number(sched.reminderMinutes || 0) || undefined,
+        attendees,
+        startMs,
+        countdownLabel,
+        isToday: diffDays === 0,
+        raw: sched,
+    };
+}
 
 export const NotificationDropdown: React.FC = () => {
     const { user } = useAuth();
@@ -49,6 +159,9 @@ export const NotificationDropdown: React.FC = () => {
     const [isOpen, setIsOpen] = useState(false);
     const [isExpanded, setIsExpanded] = useState(false);
     const [selectedCategory, setSelectedCategory] = useState<string>("all");
+    const [rawSchedules, setRawSchedules] = useState<any[]>([]);
+    const [loadingMeetings, setLoadingMeetings] = useState(false);
+    const [meetingScope, setMeetingScope] = useState<"FILTERED" | "COMPANY">("FILTERED");
     const dropdownRef = useRef<HTMLDivElement>(null);
 
     const userRoleLower = String(user?.role || "").toLowerCase();
@@ -100,6 +213,107 @@ export const NotificationDropdown: React.FC = () => {
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
     }, []);
+
+    // Load upcoming meetings from unified_weekly_schedule whenever dropdown opens
+    useEffect(() => {
+        if (!isOpen) return;
+        let cancelled = false;
+        try {
+            const cached = typeof window !== "undefined" ? localStorage.getItem("unified_weekly_schedule") : null;
+            if (cached) {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed)) setRawSchedules(parsed);
+            }
+        } catch {}
+
+        setLoadingMeetings(true);
+        fetch("/api/storage?key=unified_weekly_schedule", { headers: { "x-no-cache": "1" } })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data) => {
+                if (cancelled) return;
+                const list = Array.isArray(data?.value)
+                    ? data.value
+                    : Array.isArray(data)
+                    ? data
+                    : null;
+                if (list) setRawSchedules(list);
+            })
+            .catch(() => {})
+            .finally(() => {
+                if (!cancelled) setLoadingMeetings(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [isOpen]);
+
+    const allUpcomingMeetings = useMemo(() => {
+        const nowMs = Date.now();
+        const items: UpcomingMeetingItem[] = [];
+        for (const s of rawSchedules) {
+            const parsed = parseUpcomingMeeting(s, nowMs);
+            if (parsed) items.push(parsed);
+        }
+        items.sort((a, b) => a.startMs - b.startMs);
+        return items;
+    }, [rawSchedules, isOpen]);
+
+    const filteredUpcomingMeetings = useMemo(() => {
+        if (selectedEmployeeFilter === "all") return allUpcomingMeetings;
+
+        let targetNames: string[] = [];
+        if (selectedEmployeeFilter === "MINE") {
+            targetNames = [
+                user?.name || "",
+                (user as any)?.full_name || "",
+                user?.username || "",
+            ].filter(Boolean);
+        } else {
+            const found = personnelList.find(
+                (p) => p.employee_id === selectedEmployeeFilter || p.full_name === selectedEmployeeFilter
+            );
+            targetNames = [found?.full_name || "", selectedEmployeeFilter].filter(Boolean);
+        }
+        const normTargets = targetNames.map(normVnText).filter(Boolean);
+        if (normTargets.length === 0) return allUpcomingMeetings;
+
+        return allUpcomingMeetings.filter((m) => {
+            const hayList = [
+                ...m.attendees,
+                String(m.raw?.createdBy || ""),
+            ]
+                .map(normVnText)
+                .filter(Boolean);
+            return normTargets.some((t) => hayList.some((h) => h === t || h.includes(t) || t.includes(h)));
+        });
+    }, [allUpcomingMeetings, selectedEmployeeFilter, user, personnelList]);
+
+    const displayedUpcomingMeetings = useMemo(() => {
+        if (isDirectorOrAdmin && selectedEmployeeFilter === "MINE" && meetingScope === "COMPANY") {
+            return allUpcomingMeetings;
+        }
+        return filteredUpcomingMeetings;
+    }, [isDirectorOrAdmin, selectedEmployeeFilter, meetingScope, allUpcomingMeetings, filteredUpcomingMeetings]);
+
+    const handleOpenMeetingInPlanner = (mtg: UpcomingMeetingItem) => {
+        const detailPayload = {
+            id: mtg.id,
+            code: mtg.id,
+            entityType: "meeting",
+            tab: "workspace",
+            subTab: "planner",
+            title: mtg.title,
+            message: mtg.meetingAgenda || "",
+            meetingDate: mtg.date,
+            timestamp: Date.now(),
+        };
+        if (typeof window !== "undefined") {
+            localStorage.setItem("workspace_open_task_detail", JSON.stringify(detailPayload));
+            window.dispatchEvent(new CustomEvent("workspace-open-detail", { detail: detailPayload }));
+        }
+        navigateTo("workspace", "planner", mtg.id);
+        setIsOpen(false);
+    };
 
     const activeReaderTokens = useMemo(() => {
         if (selectedEmployeeFilter === "MINE" || selectedEmployeeFilter === "all") {
@@ -778,15 +992,177 @@ export const NotificationDropdown: React.FC = () => {
                         >
                             📅 Kế hoạch
                         </button>
+                        <button
+                            onClick={() => setSelectedCategory("meetings")}
+                            className={`px-2.5 py-1 rounded-lg shrink-0 transition-colors cursor-pointer flex items-center gap-1 ${
+                                selectedCategory === "meetings"
+                                    ? "bg-rose-600 text-white font-bold shadow-xs"
+                                    : displayedUpcomingMeetings.length > 0
+                                    ? "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 font-bold"
+                                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                            }`}
+                            title="Danh sách các lịch họp sắp tới (chưa diễn ra)"
+                        >
+                            🎥 Lịch họp ({displayedUpcomingMeetings.length})
+                        </button>
                     </div>
 
-                    {/* Notification Items List */}
+                    {/* Notification Items List OR Upcoming Meetings List */}
                     <div
                         className={`overflow-y-auto ${
                             isExpanded ? "max-h-[75vh]" : "max-h-[65vh] sm:max-h-[520px]"
                         } divide-y divide-slate-150 dark:divide-slate-800/60 p-2 space-y-1.5`}
                     >
-                        {displayList.length === 0 ? (
+                        {selectedCategory === "meetings" ? (
+                            <div className="space-y-2 p-1">
+                                {isDirectorOrAdmin && selectedEmployeeFilter === "MINE" && (
+                                    <div className="flex items-center justify-between gap-2 pb-1">
+                                        <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold">
+                                            <button
+                                                type="button"
+                                                onClick={() => setMeetingScope("FILTERED")}
+                                                className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                                                    meetingScope === "FILTERED"
+                                                        ? "bg-rose-600 text-white shadow-2xs"
+                                                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+                                                }`}
+                                            >
+                                                Lịch họp của tôi ({filteredUpcomingMeetings.length})
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setMeetingScope("COMPANY")}
+                                                className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                                                    meetingScope === "COMPANY"
+                                                        ? "bg-rose-600 text-white shadow-2xs"
+                                                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+                                                }`}
+                                            >
+                                                Toàn công ty ({allUpcomingMeetings.length})
+                                            </button>
+                                        </div>
+                                        {loadingMeetings && (
+                                            <span className="text-[10px] text-slate-400">Đang đồng bộ...</span>
+                                        )}
+                                    </div>
+                                )}
+
+                                {loadingMeetings && displayedUpcomingMeetings.length === 0 ? (
+                                    <div className="py-10 text-center text-xs text-slate-400">
+                                        Đang tải danh sách lịch họp sắp tới...
+                                    </div>
+                                ) : displayedUpcomingMeetings.length === 0 ? (
+                                    <div className="py-10 text-center px-4">
+                                        <div className="w-10 h-10 mx-auto rounded-full bg-rose-50 dark:bg-rose-950/50 flex items-center justify-center text-rose-500 mb-2">
+                                            <Video className="w-5 h-5" />
+                                        </div>
+                                        <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                            Không có lịch họp nào sắp diễn ra
+                                        </p>
+                                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                                            Tất cả các cuộc họp chưa diễn ra sẽ tự động hiển thị theo thứ tự thời gian gần nhất tại đây.
+                                        </p>
+                                    </div>
+                                ) : (
+                                    displayedUpcomingMeetings.map((mtg) => (
+                                        <div
+                                            key={mtg.id}
+                                            onClick={() => handleOpenMeetingInPlanner(mtg)}
+                                            className={`p-3 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
+                                                mtg.isToday
+                                                    ? "bg-rose-50/70 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800 border-l-[5px] border-l-rose-600 hover:bg-rose-50"
+                                                    : "bg-white dark:bg-slate-900/70 border-slate-200 dark:border-slate-800 border-l-[5px] border-l-indigo-500 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                                            }`}
+                                        >
+                                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                    <span className="px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 font-mono font-extrabold text-[10px]">
+                                                        📅 {mtg.day} ({mtg.date.slice(8, 10)}/{mtg.date.slice(5, 7)}) • ⏰ {mtg.time}
+                                                    </span>
+                                                    <span
+                                                        className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold ${
+                                                            mtg.isToday
+                                                                ? "bg-rose-600 text-white"
+                                                                : "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300"
+                                                        }`}
+                                                    >
+                                                        {mtg.countdownLabel}
+                                                    </span>
+                                                </div>
+                                                {mtg.category && (
+                                                    <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                                                        {mtg.category}
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <div className="text-xs font-extrabold text-slate-900 dark:text-white leading-snug">
+                                                {mtg.title}
+                                            </div>
+
+                                            {mtg.meetingAgenda && (
+                                                <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2">
+                                                    📝 {mtg.meetingAgenda}
+                                                </p>
+                                            )}
+
+                                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+                                                <div className="flex flex-wrap items-center gap-2 text-slate-600 dark:text-slate-300">
+                                                    <span className="inline-flex items-center gap-1 font-semibold">
+                                                        <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
+                                                        {mtg.location || "Phòng họp"}
+                                                    </span>
+                                                    {mtg.meetingLink && (
+                                                        <a
+                                                            href={
+                                                                mtg.meetingLink.startsWith("http")
+                                                                    ? mtg.meetingLink
+                                                                    : `https://${mtg.meetingLink}`
+                                                            }
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            onClick={(e) => e.stopPropagation()}
+                                                            className="inline-flex items-center gap-1 font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+                                                        >
+                                                            <ExternalLink className="w-3 h-3" />
+                                                            Link họp online
+                                                        </a>
+                                                    )}
+                                                </div>
+                                                <span className="inline-flex items-center gap-0.5 font-bold text-sky-700 dark:text-sky-400">
+                                                    Đi tới lịch họp <ArrowUpRight className="w-3 h-3" />
+                                                </span>
+                                            </div>
+
+                                            {mtg.attendees.length > 0 && (
+                                                <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+                                                    <span className="text-[10px] font-semibold text-slate-500">
+                                                        👥 Thành viên ({mtg.attendees.length}):
+                                                    </span>
+                                                    {mtg.attendees.slice(0, 6).map((att, idx) => (
+                                                        <span
+                                                            key={att}
+                                                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                                                idx === 0
+                                                                    ? "bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300"
+                                                                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                                                            }`}
+                                                        >
+                                                            {att}
+                                                        </span>
+                                                    ))}
+                                                    {mtg.attendees.length > 6 && (
+                                                        <span className="text-[10px] font-semibold text-slate-400">
+                                                            +{mtg.attendees.length - 6} khác
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        ) : displayList.length === 0 ? (
                             <div className="py-10 text-center px-4">
                                 <div className="w-10 h-10 mx-auto rounded-full bg-slate-150 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-2">
                                     <Bell className="w-5 h-5" />
