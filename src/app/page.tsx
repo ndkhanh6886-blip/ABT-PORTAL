@@ -2,15 +2,14 @@
 
 import React, { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
-import { Navbar, MainTab } from "@/frontend/components/Navbar";
+import { MainTab } from "@/frontend/components/Navbar";
+import { AppShell } from "@/frontend/components/AppShell";
 import { useAuth } from "@/frontend/contexts/AuthContext";
 import { LoginScreen } from "@/frontend/components/LoginScreen";
 import { SearchableSelectEnhancer } from "@/frontend/components/SearchableSelectEnhancer";
 import { DataSyncGate } from "@/frontend/components/DataSyncGate";
 import { AccountSecurityModal } from "@/frontend/components/AccountSecurityModal";
 import { AnomalyWeeklyReminder } from "@/frontend/components/AnomalyWeeklyReminder";
-import { BUSINESS_TABS, BusinessTabs, TECHNICAL_TABS, TechnicalTabs, SETTINGS_TABS, SettingsTabs } from "@/frontend/components/GroupTabs";
-import { DepartmentWorkTasksBar } from "@/frontend/components/DepartmentWorkTasksBar";
 
 // Modules kept mounted in hidden tabs (visitedTabs): React.memo so switching the main tab does not re-render every
 // visited module (Kinh doanh ~42k lines, Điều hành ~19k…). They still re-render on their own state / context changes.
@@ -218,10 +217,8 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 transition-colors duration-200 w-full">
-      <Navbar activeTab={activeTab} setActiveTab={setActiveTab} currentUser={user} />
-
-      <main className="flex-1 w-full px-2 sm:px-4 lg:px-6 py-3.5 sm:py-4 pb-24 lg:pb-5">
+    <>
+      <AppShell activeTab={activeTab} setActiveTab={setActiveTab} currentUser={user}>
         {can("settings.view") && (
           <AnomalyWeeklyReminder
             userKey={String(user.username || user.id || "")}
@@ -229,10 +226,6 @@ export default function Home() {
           />
         )}
         <DataSyncGate key={user.username || user.id}>
-          {BUSINESS_TABS.includes(activeTab) && <BusinessTabs active={activeTab} onChange={setActiveTab} />}
-          {TECHNICAL_TABS.includes(activeTab) && <TechnicalTabs active={activeTab} onChange={setActiveTab} />}
-          {SETTINGS_TABS.includes(activeTab) && <SettingsTabs active={activeTab} onChange={setActiveTab} />}
-
           {(activeTab === "workspace" || visitedTabs.workspace) && (
             <div className={activeTab === "workspace" ? "block" : "hidden"}>
               <UnifiedWorkspace />
@@ -240,41 +233,26 @@ export default function Home() {
           )}
           {can("sales.view") && (activeTab === "sales" || visitedTabs.sales) && (
             <div className={activeTab === "sales" ? "block" : "hidden"}>
-              <div className="mb-3">
-                <DepartmentWorkTasksBar deptCode="Kinh Doanh" deptLabel="Khối Kinh Doanh" />
-              </div>
               <SalesFullABT />
             </div>
           )}
           {can("warehouse.view") && (activeTab === "warehouse" || visitedTabs.warehouse) && (
             <div className={activeTab === "warehouse" ? "block" : "hidden"}>
-              <div className="mb-3">
-                <DepartmentWorkTasksBar deptCode="Kho & Vận Hành" deptLabel="Kho Kinh Doanh & Vận Hành" />
-              </div>
               <WarehouseModule />
             </div>
           )}
           {can("application.view") && (activeTab === "application" || visitedTabs.application) && (
             <div className={activeTab === "application" ? "block" : "hidden"}>
-              <div className="mb-3">
-                <DepartmentWorkTasksBar deptCode="Application" deptLabel="Application (Hỗ Trợ Kỹ Thuật & CSKT)" />
-              </div>
               <ApplicationFullABT />
             </div>
           )}
           {can("procurement.view") && (activeTab === "procurement" || visitedTabs.procurement) && (
             <div className={activeTab === "procurement" ? "block" : "hidden"}>
-              <div className="mb-3">
-                <DepartmentWorkTasksBar deptCode="Cung Ứng" deptLabel="Cung Ứng Kinh Doanh" />
-              </div>
               <ProcurementModule />
             </div>
           )}
           {can("legal.view") && (activeTab === "legal" || visitedTabs.legal) && (
             <div className={activeTab === "legal" ? "block" : "hidden"}>
-              <div className="mb-3">
-                <DepartmentWorkTasksBar deptCode="Pháp Chế" deptLabel="Pháp Chế & Tuân Thủ" />
-              </div>
               <LegalModule />
             </div>
           )}
@@ -307,10 +285,10 @@ export default function Home() {
           {activeTab === "factory-analytics" && <FactoryAnalyticsModule />}
           {activeTab === "factory-import" && <FactoryExcelImportModule />}
         </DataSyncGate>
-      </main>
+      </AppShell>
 
       <FloatingChatWidget activeTab={activeTab} setActiveTab={setActiveTab} />
       <SearchableSelectEnhancer />
-    </div>
+    </>
   );
 }

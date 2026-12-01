@@ -16,7 +16,7 @@ import {
   serializeOligoSequenceRows,
   type OligoSequenceRowDraft,
 } from "../oligo/OligoOrderPanel";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, SubTabBar, Table } from "../ui";
 import { ShipmentForm, type OrderLine } from "./ShipmentForm";
 import {
   printShipmentDeliveryNote,
@@ -3403,79 +3403,27 @@ export function FactoryOrdersModule() {
 
   return (
     <div className="flex flex-col gap-3">
-      <DepartmentWorkTasksBar deptCode="Đơn Nội Bộ" deptLabel="Điều Phối Đơn Nội Bộ" />
-
-      {/* THANH CHUYỂN TAB: DANH SÁCH ĐƠN NỘI BỘ / FORECAST QUÝ & DỰ TRÙ NVL / QUẢN LÝ PHIẾU GIAO HÀNG */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              setMainView("ORDERS");
-              setCreatingForecast(false);
-            }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
-              mainView === "ORDERS"
-                ? "bg-sky-700 text-white shadow-xs"
-                : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            }`}
-          >
-            <span>📋 Danh sách Đơn Nội Bộ</span>
-            <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
-                mainView === "ORDERS" ? "bg-white/20 text-white" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-              }`}
-            >
-              {realOrderRows.length}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMainView("FORECAST");
-              setCreating(false);
-            }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
-              mainView === "FORECAST"
-                ? "bg-amber-600 text-white shadow-xs"
-                : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            }`}
-          >
-            <span>📊 Forecast Quý &amp; Dự Trù NVL</span>
-            <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
-                mainView === "FORECAST" ? "bg-white/20 text-white" : "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300"
-              }`}
-            >
-              {forecastOrderRows.length}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMainView("SHIPMENTS")}
-            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
-              mainView === "SHIPMENTS"
-                ? "bg-sky-700 text-white shadow-xs"
-                : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            }`}
-          >
-            <Truck className="w-3.5 h-3.5" />
-            <span>Quản lý Phiếu Giao Hàng</span>
-            <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
-                mainView === "SHIPMENTS" ? "bg-white/20 text-white" : "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300"
-              }`}
-            >
-              {allShipments.length}
-            </span>
-          </button>
-        </div>
-        {mainView === "SHIPMENTS" && (
-          <Button variant="ghost" onClick={() => shipmentsQuery.refetch()}>
-            ↻ Làm mới phiếu giao
-          </Button>
-        )}
-      </div>
+      {/* THANH CHUYỂN TAB GỌN GÀNG: ĐƠN NỘI BỘ / FORECAST QUÝ / PHIẾU GIAO HÀNG */}
+      <SubTabBar
+        items={[
+          { key: "ORDERS", label: "Đơn Nội Bộ", badge: realOrderRows.length },
+          { key: "FORECAST", label: "Forecast Quý & Dự trù NVL", badge: forecastOrderRows.length },
+          { key: "SHIPMENTS", label: "Phiếu Giao Hàng", icon: Truck, badge: allShipments.length },
+        ]}
+        active={mainView}
+        onChange={(next) => {
+          setMainView(next);
+          if (next === "ORDERS") setCreatingForecast(false);
+          if (next === "FORECAST") setCreating(false);
+        }}
+        rightSlot={
+          mainView === "SHIPMENTS" ? (
+            <Button variant="ghost" onClick={() => shipmentsQuery.refetch()}>
+              ↻ Làm mới
+            </Button>
+          ) : undefined
+        }
+      />
 
       {selected && (
         <div

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Boxes, ClipboardList, ShieldCheck, Wrench } from "lucide-react";
 import { api, useFactoryMe } from "../api";
-import { Empty, ErrorNote } from "../ui";
+import { Empty, ErrorNote, SubTabBar } from "../ui";
 import { BomRoutingView } from "./BomRoutingView";
 import { OrdersEbrView } from "./OrdersEbrView";
 import { AccessorySetsPanel } from "./AccessorySetsPanel";
@@ -92,10 +92,10 @@ export default function FactoryKitModule() {
   }, [loadOptions]);
 
   const tabs: { key: TabKey; label: string; icon: React.ElementType }[] = [
-    { key: "orders", label: "1. Lệnh Sản Xuất & EBR", icon: ClipboardList },
-    { key: "bom", label: "2. Định Mức BOM, Nhãn & Quy Trình", icon: Boxes },
-    { key: "quality", label: "3. Truy Xuất Lô, COA & Độ Ổn Định", icon: ShieldCheck },
-    { key: "equipment", label: "4. Thiết Bị & Đề Xuất Bảo Trì", icon: Wrench },
+    { key: "orders", label: "Lệnh SX & eBR", icon: ClipboardList },
+    { key: "bom", label: "Định mức BOM & Quy trình", icon: Boxes },
+    { key: "quality", label: "Truy xuất lô, COA & Ổn định", icon: ShieldCheck },
+    { key: "equipment", label: "Thiết bị & Bảo trì", icon: Wrench },
   ];
 
   if (me.isLoading) return <div className="text-sm text-slate-400 p-6">Đang tải…</div>;
@@ -105,35 +105,23 @@ export default function FactoryKitModule() {
 
   return (
     <div className="flex flex-col gap-3">
+      <SubTabBar
+        items={tabs}
+        active={tab}
+        onChange={(nextKey) => {
+          setError(null);
+          setTab(nextKey);
+          const stale = Date.now() - lastOptionsLoadRef.current > 60_000;
+          if (options.units.length === 0 || ((nextKey === "bom" || nextKey === "orders") && stale)) {
+            void loadOptions();
+          }
+        }}
+      />
       <DeptMaterialActionBar
         moduleKey="KIT"
         deptLabel="Sản xuất Kit"
         defaultReasonPlaceholder="VD: Bù nguyên vật liệu cho Lệnh sản xuất Kit..."
       />
-      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => {
-              setError(null);
-              setTab(t.key);
-              // Chỉ nạp lại danh mục nặng khi chưa có dữ liệu hoặc đã cũ > 60 giây (tránh tải lại mỗi lần bấm tab)
-              const stale = Date.now() - lastOptionsLoadRef.current > 60_000;
-              if (options.units.length === 0 || ((t.key === "bom" || t.key === "orders") && stale)) {
-                void loadOptions();
-              }
-            }}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-              tab === t.key
-                ? "bg-sky-700 text-white"
-                : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            }`}
-          >
-            <t.icon className="w-3.5 h-3.5" />
-            {t.label}
-          </button>
-        ))}
-      </div>
 
       <ErrorNote error={error} />
       {tab === "orders" && (

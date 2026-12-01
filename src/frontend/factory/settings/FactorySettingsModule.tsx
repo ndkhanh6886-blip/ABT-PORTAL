@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Building2, KeyRound, ShieldCheck, SlidersHorizontal, UserCog, UsersRound } from "lucide-react";
 import { useFactoryMe } from "../api";
-import { ErrorNote } from "../ui";
+import { ErrorNote, SubTabBar } from "../ui";
 import { DelegationsView } from "./DelegationsView";
 import { OrgUnitsView } from "./OrgUnitsView";
 import { ParamsView } from "./ParamsView";
@@ -40,20 +40,7 @@ export function FactorySettingsModule() {
           Bạn là <b>Root admin</b>: có toàn bộ quyền của nhà máy ở mọi phòng và cấp vai trò cho người khác. Các bước cần ký vẫn yêu cầu PIN, và vẫn không được tự duyệt hồ sơ do chính mình thực hiện.
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5">
-        {visible.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-              active === t.key ? "bg-sky-700 text-white" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            }`}
-          >
-            <t.icon className="w-3.5 h-3.5" />
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <SubTabBar items={visible} active={active} onChange={setTab} />
       {active === "pin" && <PinView />}
       {active === "delegations" && <DelegationsView canManage={manageRoles} />}
       {active === "users" && <UsersView />}

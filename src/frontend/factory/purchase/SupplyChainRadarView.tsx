@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Clock, Flame, PackageCheck, RefreshCw, ShoppingCart, Truck, Zap } from "lucide-react";
 import { api, fmtDate, fmtQty } from "../api";
-import { Button, Card, Empty, ErrorNote, StatusBadge, Table } from "../ui";
+import { Button, Card, Empty, ErrorNote, InfoHint, KpiStrip, StatusBadge, Table } from "../ui";
 import { CollapsibleOligoSpecBadge } from "../oligo/CollapsibleOligoSeq";
 
 interface SupplyChainOverview {
@@ -287,63 +287,47 @@ export function SupplyChainRadarView({
         }
       />
 
-      {/* 4 KPI CARDS */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 p-3.5">
-          <div className="flex items-center justify-between text-xs font-bold text-rose-700 dark:text-rose-300">
-            <span>🔥 Nhu cầu Khẩn cấp / Cận hạn</span>
-            <Flame className="w-4 h-4" />
-          </div>
-          <div className="text-2xl font-extrabold text-rose-800 dark:text-rose-200 mt-1">
-            {d?.kpis.urgent_pr_count ?? 0} dòng
-          </div>
-          <div className="text-[11px] text-rose-600 dark:text-rose-400 mt-0.5">
-            Ưu tiên xử lý trong 24h cho R&D / Sản xuất
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/20 p-3.5">
-          <div className="flex items-center justify-between text-xs font-bold text-emerald-700 dark:text-emerald-300">
-            <span>⚡ Có sẵn tại KHO-TONG (Cấp ngay)</span>
-            <Zap className="w-4 h-4" />
-          </div>
-          <div className="text-2xl font-extrabold text-emerald-800 dark:text-emerald-200 mt-1">
-            {d?.kpis.hub_fulfillable_lines_count ?? 0} dòng PR
-          </div>
-          <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5">
-            Điều chuyển FEFO trong 15 phút, không cần mua ngoài
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/60 dark:bg-sky-950/20 p-3.5">
-          <div className="flex items-center justify-between text-xs font-bold text-sky-700 dark:text-sky-300">
-            <span>📦 Đã duyệt chờ Gom Đơn PO</span>
-            <ShoppingCart className="w-4 h-4" />
-          </div>
-          <div className="text-2xl font-extrabold text-sky-800 dark:text-sky-200 mt-1">
-            {d?.kpis.open_inbox_lines_count ?? 0} dòng
-          </div>
-          <div className="text-[11px] text-sky-600 dark:text-sky-400 mt-0.5">
-            Gom đơn thông minh theo Nhà cung cấp ASL
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/20 p-3.5">
-          <div className="flex items-center justify-between text-xs font-bold text-amber-700 dark:text-amber-300">
-            <span>🚚 Đơn PO Đang Giao / Cảnh báo Trễ</span>
-            <Clock className="w-4 h-4" />
-          </div>
-          <div className="text-2xl font-extrabold text-amber-800 dark:text-amber-200 mt-1">
-            {d?.kpis.active_po_count ?? 0} PO{" "}
-            {(d?.kpis.overdue_po_count ?? 0) > 0 && (
-              <span className="text-xs font-bold text-rose-600">({d?.kpis.overdue_po_count} trễ hạn)</span>
-            )}
-          </div>
-          <div className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5">
-            Vật tư dưới ngưỡng an toàn: <b>{d?.kpis.low_stock_items_count ?? 0}</b> mã
-          </div>
-        </div>
-      </div>
+      {/* COMPACT KPI SUMMARY STRIP */}
+      <KpiStrip
+        items={[
+          {
+            key: "urgent",
+            label: "Nhu cầu khẩn cấp / cận hạn",
+            value: `${d?.kpis.urgent_pr_count ?? 0} dòng`,
+            sub: "Ưu tiên xử lý trong 24h",
+            tone: (d?.kpis.urgent_pr_count ?? 0) > 0 ? "danger" : "neutral",
+          },
+          {
+            key: "hub",
+            label: "Có sẵn tại KHO-TONG",
+            value: `${d?.kpis.hub_fulfillable_lines_count ?? 0} dòng`,
+            sub: "Điều chuyển FEFO ngay, không cần mua",
+            tone: "success",
+          },
+          {
+            key: "inbox",
+            label: "Đã duyệt chờ Gom PO",
+            value: `${d?.kpis.open_inbox_lines_count ?? 0} dòng`,
+            sub: "Gom đơn theo Nhà cung cấp ASL",
+            tone: "info",
+            onClick: onGoInbox,
+          },
+          {
+            key: "po",
+            label: "Đơn PO đang giao",
+            value: (
+              <span>
+                {d?.kpis.active_po_count ?? 0} PO{" "}
+                {(d?.kpis.overdue_po_count ?? 0) > 0 && (
+                  <span className="text-xs font-semibold text-rose-600">({d?.kpis.overdue_po_count} trễ)</span>
+                )}
+              </span>
+            ),
+            sub: `Dưới ngưỡng an toàn: ${d?.kpis.low_stock_items_count ?? 0} mã`,
+            tone: (d?.kpis.overdue_po_count ?? 0) > 0 ? "warning" : "neutral",
+          },
+        ]}
+      />
 
       {/* BẢNG 0: YÊU CẦU CHUYỂN NVL TỪ KHO TỔNG VỀ KHO PHÒNG BAN CHỜ THỦ KHO / TRƯỞNG PHÒNG CUNG ỨNG DUYỆT */}
       {(d?.pending_transfer_requests?.length ?? 0) > 0 && (
@@ -388,19 +372,21 @@ export function SupplyChainRadarView({
 
       {/* BẢNG 1: ĐIỀU PHỐI THÔNG MINH NHU CẦU VẬT TƯ TỪ 5 PHÒNG BAN */}
       <Card
-        title="1. Bảng Điều Phối Nhu Cầu Vật Tư 5 Phòng Ban (`1 Đầu Mối PR ➔ Cấp từ KHO-TONG / Luân chuyển Kho Nhánh / Chuyển P.SX Pha chế / Đặt PO`)"
+        title={
+          <span className="inline-flex items-center gap-2">
+            <span>Điều phối nhu cầu vật tư ({d?.open_pr_lines_dispatch.length ?? 0} dòng)</span>
+            <InfoHint text="Tất cả đề nghị vật tư (PR) của 5 phòng ban đổ về đây. Cung ứng chọn 1-Click để: (1) Cấp từ KHO-TONG, (2) Luân chuyển từ Kho nhánh khác, (3) Chuyển P.SX Kit/Oligo pha chế nội bộ, hoặc (4) Gom PO mua ngoài." />
+          </span>
+        }
         actions={
           <div className="flex items-center gap-2">
             <Button variant="ghost" onClick={refreshAll}>
               <RefreshCw className="w-3.5 h-3.5 mr-1 inline" /> Làm mới
             </Button>
-            <Button onClick={onGoInbox}>Mở Hộp thư Gom PO ({d?.kpis.open_inbox_lines_count ?? 0}) →</Button>
+            <Button onClick={onGoInbox}>Hộp thư Gom PO ({d?.kpis.open_inbox_lines_count ?? 0}) →</Button>
           </div>
         }
       >
-        <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-          Các phòng ban chỉ cần bấm **`+ Đề nghị cấp / Mua vật tư (PR)`** gửi về đây. Tại bảng này, Cung ứng kiểm tra tồn kho thực tế của từng dòng để quyết định 1-Click: **(1) Cấp từ Kho Tổng (`KHO-TONG`)**, **(2) Luân chuyển từ Kho nhánh khác (VD: `KHO-KIT`)**, **(3) Chuyển P.Sản xuất (Anh Sơn) pha chế / sản xuất mới**, hoặc **(4) Tạo PO mua ngoài**.
-        </p>
         {d?.open_pr_lines_dispatch.length === 0 ? (
           <Empty>Tất cả đề nghị vật tư của các phòng ban đã được cấp phát hoặc đặt hàng đầy đủ.</Empty>
         ) : (

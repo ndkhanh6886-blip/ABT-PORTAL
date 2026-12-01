@@ -12544,202 +12544,154 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
       {isFilterStale && (
         <div className="fixed top-0 inset-x-0 h-0.5 z-[60] bg-indigo-500/80 animate-pulse pointer-events-none" role="progressbar" aria-label="Đang cập nhật dữ liệu" />
       )}
-      {/* ==================== LEVEL 1: MASTER HEADER & FEATURE TABS ==================== */}
-      <div className="bg-gradient-to-r from-indigo-50/90 via-white to-purple-50/80 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/40 border-2 border-indigo-200/80 dark:border-indigo-800/70 rounded-2xl p-4 sm:p-5 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3.5 border-b border-indigo-200/70 dark:border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/25">
-              <LayoutDashboard className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
-                ĐIỀU HÀNH TOÀN CÔNG TY &amp; PHỐI HỢP LIÊN PHÒNG BAN
-              </h1>
-              <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">
-                Trung tâm Điều hành Toàn Công Ty (Khối Kinh Doanh – Vận Hành &amp; Khối Kỹ Thuật – Nhà Máy) • Công việc, Dự án, Phối hợp, Lịch tuần &amp; KPI
-              </p>
-            </div>
+      {/* ==================== LEVEL 1: CLEAN HEADER & UNDERLINE TABS (ABT 2.0) ==================== */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight truncate">
+              Điều hành &amp; Phối hợp liên phòng
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              Công việc, quy trình liên phòng, phê duyệt, lịch tuần &amp; báo cáo ngày
+            </p>
           </div>
 
-          <div className="flex items-center gap-2 self-start md:self-auto">
-            <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300/80 dark:border-slate-700 shadow-2xs">
-              Tổng việc: <strong className="text-slate-900 dark:text-white">{stats.totalTasks}</strong>
+          <div className="flex items-center gap-2 text-xs shrink-0">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+              <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+              Tổng việc <strong className="font-mono text-slate-900 dark:text-white">{stats.totalTasks}</strong>
             </span>
-            <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-blue-100/80 dark:bg-blue-950/70 text-blue-800 dark:text-blue-200 border border-blue-300/80 dark:border-blue-800 shadow-2xs">
-              Đang làm: <strong className="text-blue-950 dark:text-blue-100">{stats.inProgressTasks}</strong>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
+              Đang làm <strong className="font-mono text-slate-900 dark:text-white">{stats.inProgressTasks}</strong>
             </span>
-            <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-purple-100/80 dark:bg-purple-950/70 text-purple-800 dark:text-purple-200 border border-purple-300/80 dark:border-purple-800 shadow-2xs">
-              Liên phòng: <strong className="text-purple-950 dark:text-purple-100">{stats.pendingWf}</strong>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+              <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />
+              Liên phòng <strong className="font-mono text-slate-900 dark:text-white">{stats.pendingWf}</strong>
             </span>
           </div>
         </div>
 
-        {/* Clean Primary Navigation Tabs */}
-        <div className="mt-3 p-1.5 rounded-2xl bg-slate-200/75 dark:bg-slate-800/90 border border-slate-300/80 dark:border-slate-700 flex items-center gap-1.5 overflow-x-auto no-scrollbar shadow-inner">
-          <button
-            onClick={() => setActiveSubTab("tasks")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold transition-all shrink-0 cursor-pointer border ${
-              activeSubTab === "tasks"
-                ? "bg-indigo-600 text-white border-indigo-700 shadow-md shadow-indigo-600/25 ring-2 ring-indigo-400/40"
-                : "bg-white dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 border-slate-300/80 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-800 hover:border-indigo-300 hover:text-indigo-700 dark:hover:text-white shadow-2xs"
-            }`}
-          >
-            <ListTodo className="w-4 h-4" />
-            <span>Bảng Công Việc</span>
-            <span className={`ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${activeSubTab === "tasks" ? "bg-white/25 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200"}`}>
-              {stats.totalTasks}
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveSubTab("workflows")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold transition-all shrink-0 cursor-pointer border ${
-              activeSubTab === "workflows"
-                ? "bg-indigo-600 text-white border-indigo-700 shadow-md shadow-indigo-600/25 ring-2 ring-indigo-400/40"
-                : "bg-white dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 border-slate-300/80 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-800 hover:border-indigo-300 hover:text-indigo-700 dark:hover:text-white shadow-2xs"
-            }`}
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>Quy Trình Phối Hợp</span>
-            {stats.pendingWf > 0 && (
-              <span className={`ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${activeSubTab === "workflows" ? "bg-white/25 text-white" : "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200"}`}>
-                {stats.pendingWf}
+        {/* Sleek Underline Sub-tabs */}
+        <div className="abt-v2-subtabs">
+          <div className="flex items-center gap-0.5 overflow-x-auto no-scrollbar">
+            <button
+              type="button"
+              onClick={() => setActiveSubTab("tasks")}
+              className={`abt-v2-subtab ${activeSubTab === "tasks" ? "is-active" : ""}`}
+            >
+              <ListTodo className="w-3.5 h-3.5" />
+              <span>Bảng công việc</span>
+              <span className="px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                {stats.totalTasks}
               </span>
-            )}
-          </button>
+            </button>
 
-          <button
-            onClick={() => {
-              setProposalCreateTrigger(0);
-              setProposalLeaveCreateTrigger(0);
-              setProposalLeaveTabTrigger(0);
-              setProposalTemplateTrigger(0);
-              setExternalOpenProposalId(null);
-              if (typeof window !== "undefined") {
-                localStorage.removeItem("workspace_open_task_detail");
-              }
-              setActiveSubTab("proposals");
-            }}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold transition-all shrink-0 cursor-pointer border ${
-              activeSubTab === "proposals"
-                ? "bg-emerald-600 text-white border-emerald-700 shadow-md shadow-emerald-600/25 ring-2 ring-emerald-400/40"
-                : "bg-white dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 border-slate-300/80 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-slate-800 hover:border-emerald-300 hover:text-emerald-700 dark:hover:text-white shadow-2xs"
-            }`}
-          >
-            <FileText className="w-4 h-4" />
-            <span>Đề Xuất &amp; Phê Duyệt</span>
-            {proposalsWaitingForMeCount > 0 ? (
-              <span
-                className={`ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold animate-pulse ${
-                  activeSubTab === "proposals"
-                    ? "bg-white text-emerald-700"
-                    : "bg-amber-500 text-white"
-                }`}
-                title={`${proposalsWaitingForMeCount} tờ trình / đề xuất đang chờ bạn phê duyệt`}
-              >
-                {proposalsWaitingForMeCount} chờ duyệt
+            <button
+              type="button"
+              onClick={() => setActiveSubTab("workflows")}
+              className={`abt-v2-subtab ${activeSubTab === "workflows" ? "is-active" : ""}`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Quy trình phối hợp</span>
+              {stats.pendingWf > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                  {stats.pendingWf}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setProposalCreateTrigger(0);
+                setProposalLeaveCreateTrigger(0);
+                setProposalLeaveTabTrigger(0);
+                setProposalTemplateTrigger(0);
+                setExternalOpenProposalId(null);
+                if (typeof window !== "undefined") {
+                  localStorage.removeItem("workspace_open_task_detail");
+                }
+                setActiveSubTab("proposals");
+              }}
+              className={`abt-v2-subtab ${activeSubTab === "proposals" ? "is-active" : ""}`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Đề xuất &amp; Phê duyệt</span>
+              {proposalsWaitingForMeCount > 0 ? (
+                <span
+                  className="abt-v2-badge-count px-1.5 py-0.2 rounded-full text-[10px] font-bold"
+                  title={`${proposalsWaitingForMeCount} tờ trình / đề xuất đang chờ bạn phê duyệt`}
+                >
+                  {proposalsWaitingForMeCount}
+                </span>
+              ) : proposals.length > 0 ? (
+                <span className="px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                  {proposals.length}
+                </span>
+              ) : null}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveSubTab("planner")}
+              className={`abt-v2-subtab ${activeSubTab === "planner" ? "is-active" : ""}`}
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              <span>Lịch tuần</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveSubTab("projects")}
+              className={`abt-v2-subtab ${activeSubTab === "projects" ? "is-active" : ""}`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Dự án</span>
+              <span className="px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                {filteredLabProjects.length}
               </span>
-            ) : proposals.length > 0 ? (
-              <span
-                className={`ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                  activeSubTab === "proposals"
-                    ? "bg-white/25 text-white"
-                    : "bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200"
-                }`}
-              >
-                {proposals.length}
-              </span>
-            ) : null}
-          </button>
+            </button>
 
-          <button
-            onClick={() => setActiveSubTab("planner")}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all shrink-0 cursor-pointer border ${
-              activeSubTab === "planner"
-                ? "bg-indigo-600 text-white border-indigo-700 shadow-md shadow-indigo-600/25 ring-2 ring-indigo-400/40"
-                : "bg-white dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 border-slate-300/80 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-800 hover:border-indigo-300 hover:text-indigo-700 dark:hover:text-white shadow-2xs"
-            }`}
-          >
-            <Calendar className="w-4 h-4" />
-            <span>Lịch Công Tác Tuần</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab("daily")}
+              className={`abt-v2-subtab ${activeSubTab === "daily" ? "is-active" : ""}`}
+            >
+              <CalendarDays className="w-3.5 h-3.5" />
+              <span>Nhật ký ngày</span>
+            </button>
 
-          <button
-            onClick={() => setActiveSubTab("projects")}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all shrink-0 cursor-pointer border ${
-              activeSubTab === "projects"
-                ? "bg-purple-600 text-white border-purple-700 shadow-md shadow-purple-600/25 ring-2 ring-purple-400/40"
-                : "bg-white dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 border-slate-300/80 dark:border-slate-700 hover:bg-purple-50 dark:hover:bg-slate-800 hover:border-purple-300 hover:text-purple-700 dark:hover:text-white shadow-2xs"
-            }`}
-          >
-            <Layers className="w-4 h-4" />
-            <span>Dự Án</span>
-            <span className={`ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-              activeSubTab === "projects"
-                ? "bg-white/25 text-white"
-                : "bg-purple-100 text-purple-800 dark:bg-purple-900/70 dark:text-purple-200"
-            }`}>
-              {filteredLabProjects.length}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab("announcements")}
+              className={`abt-v2-subtab ${activeSubTab === "announcements" ? "is-active" : ""}`}
+            >
+              <Bell className="w-3.5 h-3.5" />
+              <span>Văn bản &amp; Thông báo</span>
+              {unacknowledgedAnnouncementsForMe.length > 0 ? (
+                <span
+                  className="abt-v2-badge-count px-1.5 py-0.2 rounded-full text-[10px] font-bold"
+                  title={`${unacknowledgedAnnouncementsForMe.length} văn bản cần bạn xác nhận đã đọc`}
+                >
+                  {unacknowledgedAnnouncementsForMe.length}
+                </span>
+              ) : announcements.length > 0 ? (
+                <span className="px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                  {announcements.length}
+                </span>
+              ) : null}
+            </button>
 
-          <button
-            onClick={() => setActiveSubTab("daily")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold transition-all shrink-0 cursor-pointer border ${
-              activeSubTab === "daily"
-                ? "bg-indigo-600 text-white border-indigo-700 shadow-md shadow-indigo-600/25 ring-2 ring-indigo-400/40"
-                : "bg-white dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 border-slate-300/80 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-800 hover:border-indigo-300 hover:text-indigo-700 dark:hover:text-white shadow-2xs"
-            }`}
-          >
-            <CalendarDays className="w-4 h-4" />
-            <span>Nhật Ký Daily</span>
-          </button>
-
-          <button
-            onClick={() => setActiveSubTab("announcements")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold transition-all shrink-0 cursor-pointer border ${
-              activeSubTab === "announcements"
-                ? "bg-rose-600 text-white border-rose-700 shadow-md shadow-rose-600/25 ring-2 ring-rose-400/40"
-                : "bg-white dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 border-slate-300/80 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-slate-800 hover:border-rose-300 hover:text-rose-700 dark:hover:text-white shadow-2xs"
-            }`}
-          >
-            <Bell className="w-4 h-4" />
-            <span>Thông Báo &amp; Quyết Định</span>
-            {unacknowledgedAnnouncementsForMe.length > 0 ? (
-              <span
-                className={`ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold animate-pulse ${
-                  activeSubTab === "announcements"
-                    ? "bg-white text-rose-700"
-                    : "bg-rose-600 text-white"
-                }`}
-                title={`${unacknowledgedAnnouncementsForMe.length} văn bản cần bạn xác nhận đã đọc`}
-              >
-                {unacknowledgedAnnouncementsForMe.length} mới
-              </span>
-            ) : announcements.length > 0 ? (
-              <span
-                className={`ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                  activeSubTab === "announcements"
-                    ? "bg-white/25 text-white"
-                    : "bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200"
-                }`}
-              >
-                {announcements.length}
-              </span>
-            ) : null}
-          </button>
-
-          <button
-            onClick={() => setActiveSubTab("analytics")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold transition-all shrink-0 cursor-pointer border ${
-              activeSubTab === "analytics"
-                ? "bg-indigo-600 text-white border-indigo-700 shadow-md shadow-indigo-600/25 ring-2 ring-indigo-400/40"
-                : "bg-white dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 border-slate-300/80 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-800 hover:border-indigo-300 hover:text-indigo-700 dark:hover:text-white shadow-2xs"
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-            <span>Hiệu Suất &amp; KPI</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab("analytics")}
+              className={`abt-v2-subtab ${activeSubTab === "analytics" ? "is-active" : ""}`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span>Hiệu suất &amp; KPI</span>
+            </button>
+          </div>
         </div>
 
         {/* Dải cảnh báo Văn bản / Quyết định mới chưa xác nhận đọc */}

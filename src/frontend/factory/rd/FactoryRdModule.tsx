@@ -11,7 +11,7 @@ import {
   TestTubes,
 } from "lucide-react";
 import { useFactoryMe } from "../api";
-import { Empty } from "../ui";
+import { Empty, SubTabBar } from "../ui";
 import { IdeasView } from "./IdeasView";
 import { ProjectsView } from "./ProjectsView";
 import { ElnView } from "./ElnView";
@@ -103,13 +103,13 @@ export function FactoryRdModule() {
   }, []);
 
   const tabs: { key: SubTab; label: string; icon: React.ElementType }[] = [
-    { key: "ideas", label: "1. Phễu ý tưởng", icon: Lightbulb },
-    { key: "projects", label: "2. Dự án Stage-Gate & DHF", icon: FolderKanban },
-    { key: "eln", label: "3. Sổ thí nghiệm (ELN)", icon: Microscope },
-    { key: "samples", label: "4. Mẫu sinh học (Biobank)", icon: TestTubes },
-    { key: "transfer", label: "5. Chuyển giao & Phần mềm", icon: ArrowRightLeft },
-    { key: "prep", label: "6. Pha chế R&D", icon: Beaker },
-    { key: "equipment", label: "7. Thiết bị & Sự cố", icon: AlertTriangle },
+    { key: "ideas", label: "Phễu ý tưởng", icon: Lightbulb },
+    { key: "projects", label: "Dự án Stage-Gate & DHF", icon: FolderKanban },
+    { key: "eln", label: "Sổ thí nghiệm (ELN)", icon: Microscope },
+    { key: "samples", label: "Mẫu sinh học", icon: TestTubes },
+    { key: "transfer", label: "Chuyển giao & Phần mềm", icon: ArrowRightLeft },
+    { key: "prep", label: "Pha chế R&D", icon: Beaker },
+    { key: "equipment", label: "Thiết bị & Sự cố", icon: AlertTriangle },
   ];
 
   if (me.isLoading) return <div className="text-sm text-slate-400 p-6">Đang tải…</div>;
@@ -119,28 +119,12 @@ export function FactoryRdModule() {
 
   return (
     <div className="flex flex-col gap-3">
+      <SubTabBar items={tabs} active={tab} onChange={setTab} />
       <DeptMaterialActionBar
         moduleKey="RD"
         deptLabel="Nghiên cứu R&D"
         defaultReasonPlaceholder="VD: Phục vụ dự án R&D / Thí nghiệm ELN..."
       />
-
-      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-              tab === t.key
-                ? "bg-sky-700 text-white"
-                : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            }`}
-          >
-            <t.icon className="w-3.5 h-3.5" />
-            {t.label}
-          </button>
-        ))}
-      </div>
 
       {tab === "ideas" && (
         <IdeasView

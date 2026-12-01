@@ -6,11 +6,11 @@ import React from "react";
 
 export function Card({ title, actions, children }: { title?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+    <section className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-          <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">{title}</h2>
-          <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800/90">
+          <h2 className="text-[13px] font-bold tracking-tight text-slate-900 dark:text-slate-100">{title}</h2>
+          <div className="flex flex-wrap items-center gap-1.5">{actions}</div>
         </header>
       )}
       <div className="p-4">{children}</div>
@@ -128,15 +128,15 @@ export function Table({ head, children }: { head: React.ReactNode[]; children: R
     <div className="overflow-x-auto -mx-4 px-4">
       <table className="w-full text-xs">
         <thead>
-          <tr className="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+          <tr className="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60">
             {head.map((h, i) => (
-              <th key={i} className="py-2 pr-3 font-semibold whitespace-nowrap">
+              <th key={i} className="py-2.5 px-2.5 first:pl-3 last:pr-3 text-[11px] font-semibold tracking-tight whitespace-nowrap">
                 {h}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">{children}</tbody>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-200">{children}</tbody>
       </table>
     </div>
   );
@@ -251,6 +251,165 @@ export function Pager({ page, pageSize, total, onPage }: { page: number; pageSiz
           Sau
         </Button>
       </div>
+    </div>
+  );
+}
+
+/* ==========================================================================
+   ABT 2.0 SHARED LAYOUT PRIMITIVES (SubTabBar, PageHeader, KpiStrip, InfoHint)
+   ========================================================================== */
+
+export interface SubTabItem<K extends string = string> {
+  key: K;
+  label: string;
+  icon?: React.ElementType;
+  badge?: number | string | null;
+  show?: boolean;
+}
+
+/** Sleek underline tab strip (Linear / Base.vn style) replacing chunky bordered pill containers. */
+export function SubTabBar<K extends string>({
+  items,
+  active,
+  onChange,
+  rightSlot,
+}: {
+  items: SubTabItem<K>[];
+  active: K;
+  onChange: (key: K) => void;
+  rightSlot?: React.ReactNode;
+}) {
+  const visible = items.filter((i) => i.show !== false);
+  return (
+    <div className="abt-v2-subtabs flex-wrap">
+      <div className="flex items-center gap-0.5 overflow-x-auto no-scrollbar">
+        {visible.map((t) => {
+          const Icon = t.icon;
+          const isAct = active === t.key;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={isAct}
+              onClick={() => onChange(t.key)}
+              className={`abt-v2-subtab ${isAct ? "is-active" : ""}`}
+            >
+              {Icon && <Icon className="w-3.5 h-3.5 shrink-0" />}
+              <span>{t.label}</span>
+              {t.badge !== undefined && t.badge !== null && t.badge !== "" && (
+                <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                  {t.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {rightSlot && <div className="flex items-center gap-1.5 pb-1.5 shrink-0">{rightSlot}</div>}
+    </div>
+  );
+}
+
+/** Compact ⓘ info hint popover so multi-line instructions don't clutter the page chrome. */
+export function InfoHint({ text }: { text: string }) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <span className="relative inline-flex items-center">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        onBlur={() => setTimeout(() => setOpen(false), 180)}
+        title={text}
+        aria-label="Hướng dẫn nhanh"
+        className="w-5 h-5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-sky-600 text-[11px] font-bold inline-flex items-center justify-center cursor-pointer"
+      >
+        i
+      </button>
+      {open && (
+        <span className="absolute left-0 top-7 z-40 w-80 max-w-[85vw] p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl text-xs font-normal text-slate-600 dark:text-slate-300 leading-relaxed whitespace-normal">
+          {text}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export interface KpiStripItem {
+  key: string;
+  label: string;
+  value: React.ReactNode;
+  sub?: React.ReactNode;
+  tone?: "neutral" | "info" | "success" | "warning" | "danger";
+  active?: boolean;
+  onClick?: () => void;
+}
+
+const KPI_DOT: Record<NonNullable<KpiStripItem["tone"]>, string> = {
+  neutral: "bg-slate-400",
+  info: "bg-sky-500",
+  success: "bg-emerald-500",
+  warning: "bg-amber-500",
+  danger: "bg-rose-500",
+};
+
+/** Compact 1-row flat KPI summary strip replacing tall multi-colored KPI card walls. */
+export function KpiStrip({ items }: { items: KpiStripItem[] }) {
+  const gridCls =
+    items.length <= 2
+      ? "grid-cols-2"
+      : items.length === 3
+        ? "grid-cols-1 sm:grid-cols-3"
+        : "grid-cols-2 lg:grid-cols-4";
+  return (
+    <div className={`abt-v2-kpi-strip grid ${gridCls} divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800`}>
+      {items.map((it) => {
+        const Tag = it.onClick ? "button" : "div";
+        return (
+          <Tag
+            key={it.key}
+            {...(it.onClick ? { type: "button" as const, onClick: it.onClick } : {})}
+            className={`abt-v2-kpi-cell px-4 py-2.5 text-left ${it.onClick ? "cursor-pointer" : ""} ${it.active ? "is-active" : ""}`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">{it.label}</span>
+              <span className={`w-2 h-2 rounded-full shrink-0 ${KPI_DOT[it.tone ?? "neutral"]}`} />
+            </div>
+            <div className="text-lg font-bold font-mono text-slate-900 dark:text-slate-100 mt-0.5 leading-tight">
+              {it.value}
+            </div>
+            {it.sub && <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{it.sub}</div>}
+          </Tag>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Clean 1-row page header with concise title, optional 1-line subtitle, info popover, and right-aligned actions. */
+export function PageHeader({
+  title,
+  subtitle,
+  infoHint,
+  actions,
+}: {
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  infoHint?: string;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate">
+            {title}
+          </h1>
+          {infoHint && <InfoHint text={infoHint} />}
+        </div>
+        {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{subtitle}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
     </div>
   );
 }

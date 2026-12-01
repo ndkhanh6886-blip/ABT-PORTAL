@@ -625,23 +625,21 @@ export function DeptMaterialActionBar({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/70 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-            <Boxes className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-            Kho nhánh &amp; Vật tư {deptLabel}:
-          </span>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <Boxes className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span className="font-semibold text-slate-600 dark:text-slate-300">Kho {deptLabel}:</span>
           {deptWarehouses.length > 0 ? (
             deptWarehouses.map((w) => (
               <span
                 key={w.id}
-                className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300"
+                className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300"
               >
-                {w.code} ({w.name})
+                {w.code}
               </span>
             ))
           ) : (
-            <span className="text-slate-500">Dùng chung Kho Nhà Máy</span>
+            <span className="text-slate-400">Kho Nhà Máy</span>
           )}
         </div>
 
@@ -649,73 +647,55 @@ export function DeptMaterialActionBar({
           <button
             type="button"
             onClick={() => setPanel(panel === "stock" ? "none" : "stock")}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-bold transition-colors cursor-pointer ${
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer ${
               panel === "stock"
-                ? "bg-sky-700 text-white"
-                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+                ? "bg-sky-600 text-white"
+                : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
             }`}
           >
             <Boxes className="w-3.5 h-3.5" />
-            Tra nhanh tồn kho phòng
+            Tồn kho phòng
           </button>
 
           <button
             type="button"
             onClick={() => setPanel(panel === "history" ? "none" : "history")}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-bold transition-colors cursor-pointer ${
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer ${
               panel === "history"
-                ? "bg-indigo-700 text-white"
-                : "bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-50"
+                ? "bg-sky-600 text-white"
+                : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
             }`}
           >
             <FileStack className="w-3.5 h-3.5" />
-            Phiếu Nhập / Xuất &amp; Lịch sử kho
+            Lịch sử kho
           </button>
 
           <button
             type="button"
             onClick={() => setPanel(panel === "requisition" ? "none" : "requisition")}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-bold transition-colors cursor-pointer ${
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
               panel === "requisition"
-                ? "bg-emerald-700 text-white"
-                : "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100"
+                ? "bg-emerald-600 text-white"
+                : "bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
             }`}
             title="Xuất tiêu hao nguyên vật liệu đang có sẵn tại kho nhánh của phòng ban"
           >
             <PackagePlus className="w-3.5 h-3.5" />
-            + Xuất sử dụng tại kho phòng
+            Xuất sử dụng
           </button>
 
           <button
             type="button"
             onClick={() => setPanel(panel === "pr" ? "none" : "pr")}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-bold transition-colors cursor-pointer ${
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
               panel === "pr"
-                ? "bg-amber-600 text-white"
-                : "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100"
+                ? "bg-sky-600 text-white"
+                : "bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/50"
             }`}
-            title="Lập đề nghị cấp / mua vật tư tập trung gửi về Cung ứng & Kho (Cung ứng sẽ tự động kiểm tra để cấp từ Kho Tổng, luân chuyển từ Kho nhánh khác, chuyển P.SX pha chế hoặc lập PO mua ngoài)"
+            title="Lập đề nghị cấp / mua vật tư tập trung gửi về Cung ứng & Kho"
           >
             <ShoppingCart className="w-3.5 h-3.5" />
-            + Đề nghị cấp / Mua vật tư (PR)
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigateToHub("factory-warehouse")}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
-            title="Mở phân hệ Kho Nhà Máy tập trung"
-          >
-            Kho Nhà Máy <ArrowUpRight className="w-3 h-3" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigateToHub("factory-purchase")}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
-            title="Mở phân hệ Cung Ứng NVL tập trung"
-          >
-            Cung Ứng NVL <ArrowUpRight className="w-3 h-3" />
+            Đề nghị cấp / Mua (PR)
           </button>
 
           <button
@@ -729,10 +709,10 @@ export function DeptMaterialActionBar({
                 targetWarehouseCode: t.warehouseCode,
               });
             }}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 cursor-pointer"
-            title="Mở Trung tâm Nhập liệu Excel kéo-thả & Tải biểu mẫu chuẩn cho phòng ban"
+            className="flex items-center gap-1 px-2 py-1 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            title="Mở Trung tâm Nhập liệu Excel & Biểu mẫu chuẩn"
           >
-            📥 Nhập Excel &amp; Biểu mẫu <ArrowUpRight className="w-3 h-3" />
+            Nhập Excel <ArrowUpRight className="w-3 h-3" />
           </button>
         </div>
       </div>

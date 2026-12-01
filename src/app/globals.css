@@ -2434,3 +2434,275 @@ html.dark .status-badge.tone-danger    { --tone-bg: rgba(244, 63, 94, 0.14); --t
 [role="dialog"]:focus {
   outline: none;
 }
+
+/* ==========================================================================
+   ABT PORTAL 2.0 — CLEAN MODERN SHELL & DESIGN SYSTEM (Base.vn / 1Office / Linear)
+   Placed after legacy Light Mode overrides so contrast & surfaces stay crisp
+   in both Light and Dark themes.
+   ========================================================================== */
+.abt-v2-rail {
+  background-color: #ffffff;
+  border-right: 1px solid #e2e8f0;
+}
+html.dark .abt-v2-rail {
+  background-color: #0b1120;
+  border-right-color: #1e293b;
+}
+
+.abt-v2-rail-btn {
+  color: #64748b !important;
+  background-color: transparent !important;
+}
+.abt-v2-rail-btn:hover {
+  color: #0f172a !important;
+  background-color: #f1f5f9 !important;
+}
+.abt-v2-rail-btn.is-open {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+  box-shadow: inset 0 0 0 1px #cbd5e1;
+}
+.abt-v2-rail-btn.is-active {
+  background-color: #0284c7 !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.28);
+}
+.abt-v2-rail-btn.is-active * {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html.dark .abt-v2-rail-btn {
+  color: #94a3b8 !important;
+}
+html.dark .abt-v2-rail-btn:hover {
+  color: #f8fafc !important;
+  background-color: #1e293b !important;
+}
+html.dark .abt-v2-rail-btn.is-open {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+  box-shadow: inset 0 0 0 1px #475569;
+}
+html.dark .abt-v2-rail-btn.is-active {
+  background-color: #0284c7 !important;
+  color: #ffffff !important;
+}
+
+.abt-v2-sidebar {
+  background-color: #fbfcfd;
+  border-right: 1px solid #e2e8f0;
+}
+html.dark .abt-v2-sidebar {
+  background-color: #0f172a;
+  border-right-color: #1e293b;
+}
+
+.abt-v2-nav-item {
+  color: #475569 !important;
+  font-weight: 500;
+}
+.abt-v2-nav-item:hover {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+.abt-v2-nav-item.is-active {
+  background-color: #e0f2fe !important;
+  color: #0369a1 !important;
+  font-weight: 700 !important;
+}
+.abt-v2-nav-item.is-active * {
+  color: #0369a1 !important;
+  -webkit-text-fill-color: #0369a1 !important;
+}
+html.dark .abt-v2-nav-item {
+  color: #94a3b8 !important;
+}
+html.dark .abt-v2-nav-item:hover {
+  background-color: rgba(30, 41, 59, 0.85) !important;
+  color: #f8fafc !important;
+}
+html.dark .abt-v2-nav-item.is-active {
+  background-color: rgba(2, 132, 199, 0.18) !important;
+  color: #38bdf8 !important;
+}
+html.dark .abt-v2-nav-item.is-active * {
+  color: #38bdf8 !important;
+  -webkit-text-fill-color: #38bdf8 !important;
+}
+
+.abt-v2-topbar {
+  background-color: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+html.dark .abt-v2-topbar {
+  background-color: rgba(15, 23, 42, 0.92) !important;
+  border-bottom-color: #1e293b !important;
+}
+
+.abt-v2-icon-btn {
+  color: #64748b !important;
+  background-color: transparent !important;
+  border: 1px solid transparent;
+}
+.abt-v2-icon-btn:hover {
+  color: #0f172a !important;
+  background-color: #f1f5f9 !important;
+}
+html.dark .abt-v2-icon-btn {
+  color: #94a3b8 !important;
+}
+html.dark .abt-v2-icon-btn:hover {
+  color: #f8fafc !important;
+  background-color: #1e293b !important;
+}
+
+.abt-v2-search-trigger {
+  background-color: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #64748b !important;
+}
+.abt-v2-search-trigger:hover {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+html.dark .abt-v2-search-trigger {
+  background-color: #0b1120 !important;
+  border-color: #1e293b !important;
+  color: #94a3b8 !important;
+}
+html.dark .abt-v2-search-trigger:hover {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+}
+
+.abt-v2-pill-btn {
+  background-color: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #334155 !important;
+}
+.abt-v2-pill-btn:hover {
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+html.dark .abt-v2-pill-btn {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+html.dark .abt-v2-pill-btn:hover {
+  background-color: #1e293b !important;
+}
+
+.abt-v2-badge-count {
+  background-color: #e11d48 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+/* Sleek Underline Sub-tabs (Base.vn / Linear style — replaces chunky boxed pill strips) */
+.abt-v2-subtabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 0;
+}
+html.dark .abt-v2-subtabs {
+  border-bottom-color: #1e293b;
+}
+
+.abt-v2-subtab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #64748b !important;
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  margin-bottom: -1px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.abt-v2-subtab:hover {
+  color: #0f172a !important;
+}
+.abt-v2-subtab.is-active {
+  color: #0284c7 !important;
+  border-bottom-color: #0284c7 !important;
+  font-weight: 700 !important;
+}
+.abt-v2-subtab.is-active * {
+  color: #0284c7 !important;
+  -webkit-text-fill-color: #0284c7 !important;
+}
+html.dark .abt-v2-subtab {
+  color: #94a3b8 !important;
+}
+html.dark .abt-v2-subtab:hover {
+  color: #f8fafc !important;
+}
+html.dark .abt-v2-subtab.is-active {
+  color: #38bdf8 !important;
+  border-bottom-color: #38bdf8 !important;
+}
+html.dark .abt-v2-subtab.is-active * {
+  color: #38bdf8 !important;
+  -webkit-text-fill-color: #38bdf8 !important;
+}
+
+/* Flat 1-row KPI Summary Strip */
+.abt-v2-kpi-strip {
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  overflow: hidden;
+}
+html.dark .abt-v2-kpi-strip {
+  border-color: #1e293b;
+  background-color: #0f172a;
+}
+
+.abt-v2-kpi-cell {
+  background-color: transparent !important;
+  border-color: #e2e8f0;
+  transition: background-color 0.15s ease;
+}
+.abt-v2-kpi-cell:hover {
+  background-color: #f8fafc !important;
+}
+.abt-v2-kpi-cell.is-active {
+  background-color: #f0f9ff !important;
+}
+html.dark .abt-v2-kpi-cell {
+  border-color: #1e293b;
+}
+html.dark .abt-v2-kpi-cell:hover {
+  background-color: rgba(30, 41, 59, 0.55) !important;
+}
+html.dark .abt-v2-kpi-cell.is-active {
+  background-color: rgba(2, 132, 199, 0.14) !important;
+}
+
+/* Smooth Slide-over Drawer entrance */
+@keyframes abtV2SlideIn {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+.abt-v2-drawer {
+  animation: abtV2SlideIn 0.18s ease-out;
+}

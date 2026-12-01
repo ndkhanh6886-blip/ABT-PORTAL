@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Building, FileText, Inbox, PackageCheck, Radar } from "lucide-react";
 import { useFactoryMe } from "../api";
-import { Empty } from "../ui";
+import { Empty, SubTabBar } from "../ui";
 import { InboxView } from "./InboxView";
 import { OrdersView } from "./OrdersView";
 import { RequestsView } from "./RequestsView";
@@ -72,31 +72,31 @@ export function FactoryPurchaseModule() {
   const tabs: { key: SubTab; label: string; icon: React.ElementType; show: boolean }[] = [
     {
       key: "radar",
-      label: "1. Điều phối & Radar MRP",
+      label: "Điều phối & Radar MRP",
       icon: Radar,
       show: perms.has("purchase.pr.view") || perms.has("purchase.po.manage"),
     },
     {
       key: "requests",
-      label: "2. Đề nghị mua (PR)",
+      label: "Đề nghị mua (PR)",
       icon: FileText,
       show: perms.has("purchase.pr.create") || perms.has("purchase.pr.view") || perms.has("purchase.pr.approve"),
     },
     {
       key: "inbox",
-      label: "3. Hộp thư Gom PO",
+      label: "Hộp thư Gom PO",
       icon: Inbox,
       show: perms.has("purchase.po.manage"),
     },
     {
       key: "orders",
-      label: "4. Đơn mua (PO) & Nhận hàng",
+      label: "Đơn mua (PO) & Nhận hàng",
       icon: PackageCheck,
       show: perms.has("purchase.po.view") || perms.has("purchase.po.manage") || perms.has("purchase.receipt.post"),
     },
     {
       key: "suppliers",
-      label: "5. Nhà cung cấp (ASL)",
+      label: "Nhà cung cấp (ASL)",
       icon: Building,
       show: perms.has("master.partner.manage") || perms.has("purchase.po.manage"),
     },
@@ -108,21 +108,7 @@ export function FactoryPurchaseModule() {
   if (!visible.length) return <Empty>Bạn chưa có quyền trong Cung Ứng NVL.</Empty>;
   return (
     <div className="flex flex-col gap-3">
-      <DepartmentWorkTasksBar deptCode="Cung Ứng Kỹ Thuật" deptLabel="Cung Ứng Kỹ Thuật (NVL)" />
-      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5">
-        {visible.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-              active === t.key ? "bg-sky-700 text-white" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            }`}
-          >
-            <t.icon className="w-3.5 h-3.5" />
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <SubTabBar items={visible} active={active} onChange={setTab} />
       {active === "radar" && (
         <SupplyChainRadarView
           onGoInbox={() => setTab("inbox")}

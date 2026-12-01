@@ -37,6 +37,9 @@ export interface DepartmentWorkTasksBarProps {
   deptCode: string;
   deptLabel: string;
   defaultExpanded?: boolean;
+  /** In AppShell 2.0, department tasks live in a slide-over topbar drawer; inline embeds stay hidden to eliminate vertical chrome clutter. */
+  mode?: "inline" | "drawer";
+  onOpenCountChange?: (openCount: number) => void;
 }
 
 type ScopeTab = "ASSIGNED_TO_ME" | "CREATED_BY_ME" | "FOLLOWING" | "DEPARTMENT";
@@ -165,10 +168,16 @@ function isTaskCreatedBy(t: any, staffName: string, username?: string): boolean 
   return false;
 }
 
-export function DepartmentWorkTasksBar({
+export function DepartmentWorkTasksBar(props: DepartmentWorkTasksBarProps) {
+  if (props.mode !== "drawer") return null;
+  return <DepartmentWorkTasksBarInner {...props} />;
+}
+
+function DepartmentWorkTasksBarInner({
   deptCode,
   deptLabel,
   defaultExpanded = false,
+  onOpenCountChange,
 }: DepartmentWorkTasksBarProps) {
   const { user } = useAuth();
   const { notifyActivity } = useNotification();
@@ -309,6 +318,10 @@ export function DepartmentWorkTasksBar({
     () => categorized.assignedToMe.filter((t) => t.status !== "DONE").length,
     [categorized.assignedToMe]
   );
+
+  useEffect(() => {
+    onOpenCountChange?.(openAssignedCount);
+  }, [openAssignedCount, onOpenCountChange]);
   const openCreatedCount = useMemo(
     () => categorized.createdByMe.filter((t) => t.status !== "DONE").length,
     [categorized.createdByMe]

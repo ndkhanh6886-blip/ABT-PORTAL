@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Calculator, ClipboardList, AlertTriangle, Beaker, Dna, FlaskConical, ListTree, Microscope, Settings2 } from "lucide-react";
 import { useFactoryMe } from "../api";
-import { Empty } from "../ui";
+import { Empty, SubTabBar } from "../ui";
 import { AnalysisView } from "./AnalysisView";
 import { TraceView } from "./TraceView";
 import { IncidentsView } from "../qa/IncidentsView";
@@ -85,25 +85,12 @@ export function FactoryOligoModule() {
   if (!perms.has("oligo.view")) return <Empty>Bạn chưa có quyền trong phân hệ Tổng hợp Oligo.</Empty>;
   return (
     <div className="flex flex-col gap-3">
+      <SubTabBar items={tabs} active={tab} onChange={setTab} />
       <DeptMaterialActionBar
         moduleKey="OLIGO"
         deptLabel="Tổng hợp Oligo"
         defaultReasonPlaceholder="VD: Hóa chất Amidite / Cột CPG / Dung môi tinh sạch HPLC..."
       />
-      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-              tab === t.key ? "bg-sky-700 text-white" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            }`}
-          >
-            <t.icon className="w-3.5 h-3.5" />
-            {t.label}
-          </button>
-        ))}
-      </div>
       {tab === "orders" && <OligoOrdersView canManage={perms.has("oligo.order.manage")} canDeliver={perms.has("oligo.delivery.manage")} focusId={focusItemId} focusCode={focusItemCode} />}
       {tab === "analysis" && <AnalysisView canManageOrders={perms.has("oligo.order.manage")} canManageCatalog={perms.has("oligo.catalog.manage")} />}
       {tab === "batches" && <BatchesView canManage={perms.has("oligo.batch.manage")} canApplyRules={perms.has("oligo.reagent.manage")} focusId={focusItemId} focusCode={focusItemCode} />}

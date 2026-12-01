@@ -11,7 +11,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useFactoryMe } from "../api";
-import { Empty } from "../ui";
+import { Empty, SubTabBar } from "../ui";
 import { DeviceRdTransferView } from "./DeviceRdTransferView";
 import { ModelsEcoView } from "./ModelsEcoView";
 import { DevicePoMrpView } from "./DevicePoMrpView";
@@ -99,13 +99,13 @@ export function FactoryDeviceModule() {
   }, []);
 
   const tabs: { key: TabKey; label: string; icon: React.ElementType }[] = [
-    { key: "rd_transfer", label: "1. R&D & Chuyển giao", icon: FlaskConical },
-    { key: "models", label: "2. Model, BOM & ECO", icon: FileCog },
-    { key: "po_mrp", label: "3. Đơn PO & Tách PR/Gia công", icon: ShoppingCart },
-    { key: "assembly", label: "4. Lệnh lắp ráp & DHR", icon: Cpu },
-    { key: "subcontract", label: "5. Gia công ngoài & IQC", icon: Hammer },
-    { key: "service", label: "6. Bảo hành & Bảo trì", icon: Wrench },
-    { key: "incidents", label: "7. Sự cố & NCR", icon: AlertTriangle },
+    { key: "rd_transfer", label: "R&D & Chuyển giao", icon: FlaskConical },
+    { key: "models", label: "Model, BOM & ECO", icon: FileCog },
+    { key: "po_mrp", label: "Đơn PO & Tách PR", icon: ShoppingCart },
+    { key: "assembly", label: "Lệnh lắp ráp & DHR", icon: Cpu },
+    { key: "subcontract", label: "Gia công ngoài & IQC", icon: Hammer },
+    { key: "service", label: "Bảo hành & Bảo trì", icon: Wrench },
+    { key: "incidents", label: "Sự cố & NCR", icon: AlertTriangle },
   ];
 
   if (me.isLoading) return <div className="text-sm text-slate-400 p-6">Đang tải…</div>;
@@ -115,28 +115,12 @@ export function FactoryDeviceModule() {
 
   return (
     <div className="flex flex-col gap-3">
+      <SubTabBar items={tabs} active={tab} onChange={setTab} />
       <DeptMaterialActionBar
         moduleKey="DEVICE"
         deptLabel="Kỹ thuật – Thiết bị"
         defaultReasonPlaceholder="VD: Linh kiện lắp ráp lệnh DHR / Sửa chữa bảo hành..."
       />
-
-      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-              tab === t.key
-                ? "bg-sky-700 text-white"
-                : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            }`}
-          >
-            <t.icon className="w-3.5 h-3.5" />
-            {t.label}
-          </button>
-        ))}
-      </div>
 
       {tab === "rd_transfer" && (
         <DeviceRdTransferView onOpenCatalog={() => setTab("models")} />
