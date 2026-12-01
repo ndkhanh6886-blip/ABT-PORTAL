@@ -3906,7 +3906,6 @@ export function FactoryOrdersModule() {
               "PO Kinh doanh",
               "Phòng Sản xuất & Đơn SX Liên kết",
               "Sản phẩm & Số lượng",
-              "Ghi chú đơn hàng",
               "KD yêu cầu",
               "Cam kết SLA",
               "Trạng thái",
@@ -3924,8 +3923,8 @@ export function FactoryOrdersModule() {
                 r.committed_date.slice(0, 10) > r.requested_date.slice(0, 10);
 
               return (
+                <React.Fragment key={r.id}>
                 <tr
-                  key={r.id}
                   className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50"
                   onClick={() => setSelected(r.id)}
                 >
@@ -3975,23 +3974,11 @@ export function FactoryOrdersModule() {
                       ))}
                     </div>
                   </td>
-                  <td className="py-2 pr-3 text-xs font-mono text-slate-700 dark:text-slate-300 max-w-72">
+                  <td className="py-2 pr-3 text-xs font-mono text-slate-700 dark:text-slate-300 max-w-md">
                     <div className="truncate" title={r.items_summary || undefined}>{r.items_summary || `${r.line_count} dòng sản phẩm`}</div>
                     <div className="font-sans text-[10px] text-slate-500">
                       {r.ship_mode === "DROP_SHIP" ? "🚚 Giao thẳng khách" : "🏢 Về kho KD"}
                     </div>
-                  </td>
-                  <td className="py-2 pr-3 max-w-80">
-                    {r.notes ? (
-                      <div
-                        title={r.notes}
-                        className="px-2 py-1 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/60 text-[11px] text-slate-700 dark:text-slate-200 line-clamp-2"
-                      >
-                        📝 {r.notes}
-                      </div>
-                    ) : (
-                      <span className="text-slate-400 italic text-[11px]">Chưa có ghi chú</span>
-                    )}
                   </td>
                   <td className="py-2 pr-3 whitespace-nowrap">{fmtDate(r.requested_date)}</td>
                   <td className="py-2 pr-3 whitespace-nowrap">
@@ -4084,6 +4071,19 @@ export function FactoryOrdersModule() {
                     </div>
                   </td>
                 </tr>
+                {r.notes && (
+                  <tr
+                    className="cursor-pointer !border-t-0 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                    onClick={() => setSelected(r.id)}
+                  >
+                    <td colSpan={8} className="pt-0 pb-2.5 pr-1">
+                      <div className="px-2.5 py-1.5 rounded-lg bg-amber-50/75 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/60 text-[11px] text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap break-words">
+                        <span className="font-bold text-amber-800 dark:text-amber-300">📝 Ghi chú:</span> {r.notes}
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                </React.Fragment>
               );
             })}
           </Table>
