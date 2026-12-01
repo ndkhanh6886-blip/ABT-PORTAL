@@ -3048,6 +3048,8 @@ export const UnifiedWorkspace: React.FC = () => {
   const [taskSourceFilter, setTaskSourceFilter] = useState<"all" | "portal" | "RD" | "KIT_OLIGO" | "DEVICE" | "QA_WH_PUR" | "APP_LEGAL">("all");
   const [myTaskScopeFilter, setMyTaskScopeFilter] = useState<"ALL" | "ASSIGNED_TO_ME" | "CREATED_BY_ME" | "FOLLOWING" | "MY_DEPT" | "OVERDUE">("ALL");
   const [isPulseBarExpanded, setIsPulseBarExpanded] = useState<boolean>(false);
+  const [isScopeDropdownOpen, setIsScopeDropdownOpen] = useState<boolean>(false);
+  const [isExtraFilterOpen, setIsExtraFilterOpen] = useState<boolean>(false);
   const [isActivityNotifExpanded, setIsActivityNotifExpanded] = useState<boolean>(false);
   const [showStaffQuickChips, setShowStaffQuickChips] = useState<boolean>(false);
   const [doneTimeRange, setDoneTimeRange] = useState<"TODAY" | "7D" | "30D" | "ALL">("7D");
@@ -12817,465 +12819,569 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
         )}
       </div>
 
-      {/* ==================== EXECUTIVE MULTI-BLOCK PULSE BAR (TOÀN CÔNG TY - THU GỌN MẶC ĐỊNH) ==================== */}
-      {rolePerspective === "director" && (() => {
+      {/* ==================== LEVEL 2: UNIFIED COMPACT FILTER & ACTION BAR (CLICK-TO-OPEN DROPDOWNS) ==================== */}
+      {(() => {
         const commDepts = new Set(["Kinh Doanh", "Sales Admin", "Kho & Vận Hành", "Cung Ứng", "PM", "Marketing", "Kế Toán", "Hành Chính Nhân Sự"]);
-        const commOpen = mergedWorkspaceTasks.filter((t: any) => t.status !== "DONE" && !t.isHubItem && commDepts.has(normalizeWorkspaceDept(t.department))).length;
-        const appLegalOpen = mergedWorkspaceTasks.filter((t: any) =>
-          t.status !== "DONE" && (t.hubDomainGroup === "APP_LEGAL" || (!t.isHubItem && ["Application", "Pháp Chế"].includes(normalizeWorkspaceDept(t.department))))
-        ).length;
-        const rdOpen = mergedWorkspaceTasks.filter((t: any) => t.status !== "DONE" && (t.hubDomainGroup === "RD" || (!t.isHubItem && isSameWorkspaceDept(t.department, "Nghiên Cứu R&D")))).length;
-        const rdProjActive = allCompanyProjects.filter((p: any) => p.status !== "Completed" && isSameWorkspaceDept(p.dept, "Nghiên Cứu R&D")).length;
-        const kitOligoOpen = mergedWorkspaceTasks.filter((t: any) => t.status !== "DONE" && (t.hubDomainGroup === "KIT_OLIGO" || (!t.isHubItem && ["Sản Xuất Kit", "Tổng Hợp Oligo"].includes(normalizeWorkspaceDept(t.department))))).length;
-        const deviceOpen = mergedWorkspaceTasks.filter((t: any) => t.status !== "DONE" && (t.hubDomainGroup === "DEVICE" || (!t.isHubItem && isSameWorkspaceDept(t.department, "Kỹ Thuật – Thiết Bị")))).length;
-        const deviceProjActive = allCompanyProjects.filter((p: any) => p.status !== "Completed" && isSameWorkspaceDept(p.dept, "Kỹ Thuật – Thiết Bị")).length;
-        const qaWhPurOpen = mergedWorkspaceTasks.filter((t: any) => t.status !== "DONE" && (t.hubDomainGroup === "QA_WH_PUR" || (!t.isHubItem && ["QA/QC", "Kho Nhà Máy", "Cung Ứng Kỹ Thuật", "Đơn Nội Bộ"].includes(normalizeWorkspaceDept(t.department))))).length;
+        const commOpen = rolePerspective === "director"
+          ? mergedWorkspaceTasks.filter((t: any) => t.status !== "DONE" && !t.isHubItem && commDepts.has(normalizeWorkspaceDept(t.department))).length
+          : 0;
+        const appLegalOpen = rolePerspective === "director"
+          ? mergedWorkspaceTasks.filter((t: any) =>
+              t.status !== "DONE" && (t.hubDomainGroup === "APP_LEGAL" || (!t.isHubItem && ["Application", "Pháp Chế"].includes(normalizeWorkspaceDept(t.department))))
+            ).length
+          : 0;
+        const rdOpen = rolePerspective === "director"
+          ? mergedWorkspaceTasks.filter((t: any) => t.status !== "DONE" && (t.hubDomainGroup === "RD" || (!t.isHubItem && isSameWorkspaceDept(t.department, "Nghiên Cứu R&D")))).length
+          : 0;
+        const kitOligoOpen = rolePerspective === "director"
+          ? mergedWorkspaceTasks.filter((t: any) => t.status !== "DONE" && (t.hubDomainGroup === "KIT_OLIGO" || (!t.isHubItem && ["Sản Xuất Kit", "Tổng Hợp Oligo"].includes(normalizeWorkspaceDept(t.department))))).length
+          : 0;
+        const deviceOpen = rolePerspective === "director"
+          ? mergedWorkspaceTasks.filter((t: any) => t.status !== "DONE" && (t.hubDomainGroup === "DEVICE" || (!t.isHubItem && isSameWorkspaceDept(t.department, "Kỹ Thuật – Thiết Bị")))).length
+          : 0;
+        const qaWhPurOpen = rolePerspective === "director"
+          ? mergedWorkspaceTasks.filter((t: any) => t.status !== "DONE" && (t.hubDomainGroup === "QA_WH_PUR" || (!t.isHubItem && ["QA/QC", "Kho Nhà Máy", "Cung Ứng Kỹ Thuật", "Đơn Nội Bộ"].includes(normalizeWorkspaceDept(t.department))))).length
+          : 0;
 
         const pulseCards = [
           {
             id: "comm",
-            title: "Kinh Doanh & Văn Phòng",
             shortTitle: "KD & VP",
-            sub: "Sales, Kho KD, Cung ứng, KT",
             count: commOpen,
-            unit: "việc mở",
             active: selectedDept === "BLOCK_COMMERCIAL" && taskSourceFilter === "all",
-            cls: "border-orange-200 dark:border-orange-900/70 bg-orange-50/60 dark:bg-orange-950/20 text-orange-900 dark:text-orange-200",
-            onClick: () => { setSelectedDept("BLOCK_COMMERCIAL"); setTaskSourceFilter("all"); setActiveSubTab("tasks"); }
+            onClick: () => { setSelectedDept("BLOCK_COMMERCIAL"); setTaskSourceFilter("all"); setIsScopeDropdownOpen(false); },
           },
           {
             id: "app_legal",
-            title: "Application & Pháp Chế",
             shortTitle: "App & Pháp Chế",
-            sub: "Demo viện, CSKT, Thầu & HĐ",
             count: appLegalOpen,
-            unit: "việc mở",
             active: taskSourceFilter === "APP_LEGAL",
-            cls: "border-purple-200 dark:border-purple-900/70 bg-purple-50/60 dark:bg-purple-950/20 text-purple-900 dark:text-purple-200",
-            onClick: () => { setSelectedDept("all"); setTaskSourceFilter("APP_LEGAL"); setActiveSubTab("tasks"); }
+            onClick: () => { setSelectedDept("all"); setTaskSourceFilter("APP_LEGAL"); setIsScopeDropdownOpen(false); },
           },
           {
             id: "rd",
-            title: "Nghiên Cứu R&D",
             shortTitle: "R&D",
-            sub: `${rdProjActive} dự án · ELN & WBS`,
             count: rdOpen,
-            unit: "việc / ELN",
             active: isSameWorkspaceDept(selectedDept, "Nghiên Cứu R&D") || taskSourceFilter === "RD",
-            cls: "border-violet-200 dark:border-violet-900/70 bg-violet-50/60 dark:bg-violet-950/20 text-violet-900 dark:text-violet-200",
-            onClick: () => { setSelectedDept("Nghiên Cứu R&D"); setTaskSourceFilter("all"); setActiveSubTab("tasks"); }
+            onClick: () => { setSelectedDept("Nghiên Cứu R&D"); setTaskSourceFilter("all"); setIsScopeDropdownOpen(false); },
           },
           {
             id: "kit_oligo",
-            title: "SX Kit & Tổng Hợp Oligo",
             shortTitle: "SX Kit & Oligo",
-            sub: "Việc giao & Phối hợp kỹ thuật",
             count: kitOligoOpen,
-            unit: "việc mở",
             active: taskSourceFilter === "KIT_OLIGO",
-            cls: "border-teal-200 dark:border-teal-900/70 bg-teal-50/60 dark:bg-teal-950/20 text-teal-900 dark:text-teal-200",
-            onClick: () => { setSelectedDept("all"); setTaskSourceFilter("KIT_OLIGO"); setActiveSubTab("tasks"); }
+            onClick: () => { setSelectedDept("all"); setTaskSourceFilter("KIT_OLIGO"); setIsScopeDropdownOpen(false); },
           },
           {
             id: "device",
-            title: "Kỹ Thuật – Thiết Bị (KTCN)",
             shortTitle: "KTCN – Thiết Bị",
-            sub: `${deviceProjActive} DA · Máy, Bảo hành, ECO`,
             count: deviceOpen,
-            unit: "lệnh / phiếu",
             active: isSameWorkspaceDept(selectedDept, "Kỹ Thuật – Thiết Bị") || taskSourceFilter === "DEVICE",
-            cls: "border-sky-200 dark:border-sky-900/70 bg-sky-50/60 dark:bg-sky-950/20 text-sky-900 dark:text-sky-200",
-            onClick: () => { setSelectedDept("Kỹ Thuật – Thiết Bị"); setTaskSourceFilter("all"); setActiveSubTab("tasks"); }
+            onClick: () => { setSelectedDept("Kỹ Thuật – Thiết Bị"); setTaskSourceFilter("all"); setIsScopeDropdownOpen(false); },
           },
           {
             id: "qa_wh_pur",
-            title: "QA/QC • Kho • Cung Ứng KT",
             shortTitle: "QA/QC · Kho · CƯ",
-            sub: "IQC/FQC, CAPA, PR/PO, Đơn NB",
             count: qaWhPurOpen,
-            unit: "phiếu mở",
             active: taskSourceFilter === "QA_WH_PUR",
-            cls: "border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/60 dark:bg-emerald-950/20 text-emerald-900 dark:text-emerald-200",
-            onClick: () => { setSelectedDept("all"); setTaskSourceFilter("QA_WH_PUR"); setActiveSubTab("tasks"); }
+            onClick: () => { setSelectedDept("all"); setTaskSourceFilter("QA_WH_PUR"); setIsScopeDropdownOpen(false); },
+          },
+        ];
+
+        const scopeLabel = (() => {
+          if (taskSourceFilter !== "all") {
+            const m: Record<string, string> = {
+              APP_LEGAL: "Khối App & Pháp Chế",
+              RD: "Khối R&D",
+              KIT_OLIGO: "SX Kit & Oligo",
+              DEVICE: "KTCN – Thiết Bị",
+              QA_WH_PUR: "QA/QC · Kho · CƯ",
+              portal: "Việc Portal",
+            };
+            return m[taskSourceFilter] || taskSourceFilter;
           }
+          if (selectedDept === "all") return "Toàn công ty";
+          if (selectedDept === "BLOCK_COMMERCIAL") return "Khối KD & Văn phòng";
+          if (selectedDept === "BLOCK_TECHNICAL") return "Khối Kỹ Thuật";
+          if (selectedDept === "BLOCK_EXECUTIVE") return "Ban Lãnh Đạo";
+          const fg = functionalGroups.find((g) => g.id === selectedDept);
+          if (fg) return fg.name || fg.id;
+          return selectedDept;
+        })();
+
+        const hasExtraFiltersForTab =
+          renderedSubTab === "tasks" ||
+          renderedSubTab === "planner" ||
+          renderedSubTab === "projects" ||
+          renderedSubTab === "announcements";
+
+        const activeExtraCount =
+          ((renderedSubTab === "tasks" || renderedSubTab === "planner" || renderedSubTab === "projects") && selectedAssignee !== "all" ? 1 : 0) +
+          (renderedSubTab === "tasks" && statusFilter !== "all" ? 1 : 0) +
+          (renderedSubTab === "announcements" && (announcementFromDate || announcementToDate) ? 1 : 0) +
+          (renderedSubTab === "announcements" && announcementSortBy !== "newest" ? 1 : 0);
+
+        const hasAnyFilterActive =
+          (rolePerspective === "director" && (selectedDept !== "all" || taskSourceFilter !== "all")) ||
+          activeExtraCount > 0;
+
+        const commercialDeptOptions = [
+          { value: "Kinh Doanh", label: "Kinh Doanh (Sales)" },
+          { value: "Sales Admin", label: "Sales Admin" },
+          { value: "Application", label: "Application (CSKT)" },
+          { value: "IT", label: "Phòng IT" },
+          { value: "Kho & Vận Hành", label: "Kho Kinh Doanh" },
+          { value: "Cung Ứng", label: "Cung Ứng KD" },
+          { value: "PM", label: "Quản lý SP (PM)" },
+          { value: "Marketing", label: "Marketing" },
+          { value: "Kế Toán", label: "Kế Toán – Tài Chính" },
+          { value: "Pháp Chế", label: "Pháp Chế" },
+          { value: "Hành Chính Nhân Sự", label: "Hành Chính – Nhân Sự" },
+        ];
+        const technicalDeptOptions = [
+          { value: "Đơn Nội Bộ", label: "Đơn Nội Bộ" },
+          { value: "Nghiên Cứu R&D", label: "Nghiên Cứu R&D" },
+          { value: "Sản Xuất Kit", label: "Sản Xuất Kit" },
+          { value: "Tổng Hợp Oligo", label: "Tổng Hợp Oligo" },
+          { value: "Kỹ Thuật – Thiết Bị", label: "Kỹ Thuật – Thiết Bị" },
+          { value: "QA/QC", label: "QA/QC" },
+          { value: "Kho Nhà Máy", label: "Kho Nhà Máy" },
+          { value: "Cung Ứng Kỹ Thuật", label: "Cung Ứng Kỹ Thuật" },
         ];
 
         return (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl px-3.5 py-2 shadow-2xs space-y-2">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => setIsPulseBarExpanded((v) => !v)}
-                  className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1 cursor-pointer mr-1"
-                  title="Bấm để mở rộng hoặc thu gọn 6 thẻ toàn cảnh các khối"
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl px-3 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-wrap items-center justify-between gap-2">
+            {/* Left: Unified Scope Dropdown + Search + Consolidated Filter Popover */}
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+              {/* 1. Unified Scope / Department Dropdown (merges 6-Block Pulse + 3-Block Toggle + Dept Select + Ban/Nhóm) */}
+              {rolePerspective === "staff" ? (
+                <div
+                  className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 shrink-0"
+                  title="Phòng ban của bạn"
                 >
-                  <span>🏢 Toàn cảnh 6 khối:</span>
-                </button>
-                {pulseCards.map((c) => (
-                  <button
-                    key={`pill-${c.id}`}
-                    type="button"
-                    onClick={c.onClick}
-                    title={`${c.title} (${c.sub}): ${c.count} ${c.unit}`}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-bold transition-all cursor-pointer ${c.cls} ${
-                      c.active ? "ring-2 ring-indigo-500 shadow-2xs font-extrabold" : "opacity-90 hover:opacity-100"
-                    }`}
-                  >
-                    <span>{c.shortTitle}</span>
-                    <span className="px-1.5 py-0.2 rounded-md bg-white/85 dark:bg-slate-900/85 font-mono text-[10px] font-black">
-                      {c.count}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                {(selectedDept !== "all" || taskSourceFilter !== "all") && (
-                  <button
-                    type="button"
-                    onClick={() => { setSelectedDept("all"); setTaskSourceFilter("all"); }}
-                    className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-                  >
-                    ↺ Toàn Công Ty
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setIsPulseBarExpanded((v) => !v)}
-                  className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-bold cursor-pointer transition-colors"
-                >
-                  {isPulseBarExpanded ? "▲ Thu gọn thẻ" : "▼ Xổ 6 thẻ khối"}
-                </button>
-              </div>
-            </div>
-            {isPulseBarExpanded && (
-              <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 pt-1 border-t border-slate-100 dark:border-slate-800">
-                {pulseCards.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={c.onClick}
-                    className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer hover:shadow-sm ${c.cls} ${
-                      c.active ? "ring-2 ring-indigo-500 shadow-sm" : "opacity-95 hover:opacity-100"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[11px] font-extrabold truncate">{c.title}</span>
-                      <span className="px-1.5 py-0.5 rounded-md bg-white/80 dark:bg-slate-900/80 font-mono text-[11px] font-black shrink-0">
-                        {c.count}
-                      </span>
-                    </div>
-                    <div className="text-[10px] opacity-80 truncate mt-1">
-                      {c.sub} • {c.unit}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })()}
-
-      {/* ==================== LEVEL 2: UNIFIED FILTER & ACTION BAR ==================== */}
-      <div className="bg-gradient-to-r from-slate-100/95 via-indigo-50/70 to-slate-100/95 dark:from-slate-900 dark:via-indigo-950/35 dark:to-slate-900 border-2 border-indigo-200/80 dark:border-indigo-800/70 rounded-2xl p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2.5">
-        {/* Left: Department Dropdown + Search + Status */}
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-          {/* Department Selector with Staff Personal Locking & Manager Department Locking */}
-          {rolePerspective === "staff" ? (
-            <div
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 shrink-0"
-              title="Phòng ban của bạn — Có thể chọn chỉ xem công việc/lịch của cá nhân mình hoặc xem theo thành viên cùng phòng ở ô bên cạnh"
-            >
-              <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Phòng ban: {effectiveSelectedDept}</span>
-            </div>
-          ) : rolePerspective === "manager" ? (
-            <div
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/80 shrink-0"
-              title="Trưởng / Phó phòng chỉ được phép xem công việc thuộc phòng ban mình hoặc công việc liên phòng ban có liên quan tới phòng ban mình"
-            >
-              <Lock className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-              <span>Phòng ban: {effectiveSelectedDept}</span>
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-              {/* Quick 1-Click Block (Khối) Selector */}
-              <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200/70 dark:border-slate-700/70 shrink-0">
-                {[
-                  { id: "all", label: "🏢 Toàn công ty" },
-                  { id: "BLOCK_COMMERCIAL", label: "💼 Khối KD & VP" },
-                  { id: "BLOCK_TECHNICAL", label: "🏭 Khối Kỹ Thuật" },
-                ].map((blk) => {
-                  const isActive = selectedDept === blk.id;
-                  return (
-                    <button
-                      key={blk.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedDept(blk.id);
-                        setTaskSourceFilter("all");
-                      }}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
-                        isActive
-                          ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs"
-                          : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                      }`}
-                    >
-                      {blk.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="relative min-w-0 max-w-[220px] sm:max-w-[260px]">
-                <select
-                  value={selectedDept}
-                  onChange={(e) => {
-                    setSelectedDept(e.target.value);
-                    if (isWorkspaceBlockKey(e.target.value) || e.target.value === "all") {
-                      setTaskSourceFilter("all");
-                    }
-                  }}
-                  className="w-full appearance-none pl-8 pr-7 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer transition-all truncate"
-                >
-                  <option value="all" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1">
-                    🏢 Toàn công ty (Tất cả các Khối)
-                  </option>
-                  <optgroup label="⚡ Hiển Thị Công Việc Theo Khối (Toàn Khối)" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                    <option value="BLOCK_COMMERCIAL">🏢 Toàn Khối Kinh Doanh &amp; Văn Phòng (11 phòng ban)</option>
-                    <option value="BLOCK_TECHNICAL">🏭 Toàn Khối Kỹ Thuật – Nhà Máy (8 phòng ban)</option>
-                    <option value="BLOCK_EXECUTIVE">🏛️ Khối Ban Lãnh Đạo (BOD)</option>
-                  </optgroup>
-                  <optgroup label="🏢 Từng Phòng Ban — Khối Kinh Doanh & Văn Phòng" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                    <option value="Kinh Doanh">💼 Kinh Doanh (Sales)</option>
-                    <option value="Sales Admin">📋 Sales Admin</option>
-                    <option value="Application">🔬 Application (Kỹ Thuật & Ứng Dụng KD)</option>
-                    <option value="IT">💻 Phòng IT (Công nghệ thông tin & Phần mềm)</option>
-                    <option value="Kho & Vận Hành">📦 Kho Kinh Doanh & Vận Hành (Thương Mại)</option>
-                    <option value="Cung Ứng">🛒 Cung Ứng Kinh Doanh (Mua Hàng TM & XNK)</option>
-                    <option value="PM">🎯 Quản Lý Sản Phẩm (PM)</option>
-                    <option value="Marketing">📢 Marketing & Tiếp Thị</option>
-                    <option value="Kế Toán">💰 Kế Toán - Tài Chính</option>
-                    <option value="Pháp Chế">⚖️ Pháp Chế & Tuân Thủ</option>
-                    <option value="Hành Chính Nhân Sự">👥 Hành Chính – Nhân Sự (HR)</option>
-                  </optgroup>
-                  <optgroup label="🏭 Từng Phòng Ban — Khối Kỹ Thuật – Nhà Máy" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                    <option value="Đơn Nội Bộ">📑 Điều Phối Đơn Nội Bộ (KD ↔ Nhà Máy)</option>
-                    <option value="Nghiên Cứu R&D">🧬 Nghiên Cứu & Phát Triển (R&D)</option>
-                    <option value="Sản Xuất Kit">🧪 Sản Xuất Kit Sinh Học Phân Tử</option>
-                    <option value="Tổng Hợp Oligo">🧬 Tổng Hợp & Tinh Sạch Oligo</option>
-                    <option value="Kỹ Thuật – Thiết Bị">⚙️ Kỹ Thuật – Công Nghệ Thiết Bị</option>
-                    <option value="QA/QC">🛡️ Đảm Bảo & Kiểm Soát Chất Lượng (QA/QC)</option>
-                    <option value="Kho Nhà Máy">🏭 Kho Nhà Máy (Vật Tư, Hóa Chất & Thành Phẩm SX)</option>
-                    <option value="Cung Ứng Kỹ Thuật">🧪 Cung Ứng Kỹ Thuật (Mua Sắm NVL/Hóa Chất Nhà Máy)</option>
-                  </optgroup>
-                  <optgroup label="🏛️ Ban Lãnh Đạo" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                    <option value="Ban Giám Đốc">🏛️ Ban Giám Đốc (BOD)</option>
-                  </optgroup>
-                  {functionalGroups.length > 0 && (
-                    <optgroup label="🏛️ Ban / Nhóm Chức Năng & Tổ Hợp Phòng Ban" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                      {functionalGroups.map((fg) => (
-                        <option key={fg.id} value={fg.id}>
-                          {fg.icon || "🏛️"} {fg.name || fg.id}
-                          {fg.combinedDepts?.length ? ` (${fg.combinedDepts.length} phòng)` : ""}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
-                <Filter className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500" />
-                <ChevronDown className="w-3.5 h-3.5 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400" />
-              </div>
-
-              <button
-                type="button"
-                onClick={() => openFunctionalGroupModal()}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/70 dark:hover:bg-amber-900 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 cursor-pointer transition-all shadow-2xs shrink-0 whitespace-nowrap"
-                title="Tạo thêm Ban chức năng (VD: BAN ISO, BAN ĐÀO TẠO), gộp Tổ hợp các phòng ban và giao việc trong nhóm"
-              >
-                <span>🏛️ Ban / Nhóm ({functionalGroups.length})</span>
-                <span className="px-1.5 py-0.2 rounded bg-amber-600 text-white text-[10px] font-black">+ Tạo</span>
-              </button>
-            </div>
-          )}
-
-          {/* Staff / Assignee Filter Dropdown (hiển thị cho cả Nhân viên, Quản lý và Ban Giám Đốc) */}
-          {(renderedSubTab === "tasks" || renderedSubTab === "planner" || renderedSubTab === "projects") && (
-            <div className="flex items-center gap-1.5 shrink-0">
-              {currentStaffName && (
-                <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedAssignee(currentStaffName)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
-                      sameStaffName(selectedAssignee, currentStaffName)
-                        ? "bg-indigo-600 text-white shadow-2xs"
-                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                    }`}
-                    title={`Chỉ hiển thị công việc & lịch công tác của cá nhân ${currentStaffName}`}
-                  >
-                    👤 Chỉ của tôi
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedAssignee("all")}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
-                      selectedAssignee === "all"
-                        ? "bg-indigo-600 text-white shadow-2xs"
-                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                    }`}
-                    title={
-                      effectiveSelectedDept === "all"
-                        ? "Hiển thị tất cả nhân sự"
-                        : `Hiển thị toàn bộ nhân sự phòng ${effectiveSelectedDept}`
-                    }
-                  >
-                    {effectiveSelectedDept === "all" ? "👥 Tất cả" : `👥 Cả phòng (${departmentStaffList.length})`}
-                  </button>
+                  <Lock className="w-3.5 h-3.5 shrink-0" />
+                  <span>{effectiveSelectedDept}</span>
                 </div>
-              )}
-              <div className="relative shrink-0 min-w-[185px]">
-                <User className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
-                <select
-                  value={selectedAssignee}
-                  onChange={(e) => setSelectedAssignee(e.target.value)}
-                  className="w-full appearance-none pl-8 pr-8 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer transition-all truncate"
-                  title="Chọn chỉ xem công việc & lịch công tác của cá nhân mình, cả phòng ban hoặc từng đồng nghiệp cụ thể"
+              ) : rolePerspective === "manager" ? (
+                <div
+                  className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-semibold bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/80 shrink-0"
+                  title="Phòng ban quản lý của bạn"
                 >
-                  {currentStaffName && (() => {
-                    const meStaffObj = departmentStaffList.find((p: any) => sameStaffName(p.full_name || p, currentStaffName));
-                    const meCode = meStaffObj?.employee_code ? ` (${meStaffObj.employee_code})` : "";
-                    const meUid = resolveUserIdForStaffName(currentStaffName);
-                    const meCount = renderedSubTab === "planner"
-                      ? weeklySchedule.filter((s) => {
-                          const actor = (s.actor || "").toLowerCase().trim();
-                          const target = currentStaffName.toLowerCase().trim();
-                          const coMatch = Array.isArray(s.coActors) && s.coActors.some((c: any) => sameStaffName(c, currentStaffName));
-                          return coMatch || actor.includes(target) || target.includes(actor);
-                        }).length + (hubWeeklyPlans || []).filter((h) => (meUid && h.actorUserId === meUid) || sameStaffName(h.actor, currentStaffName)).length
-                      : mergedWorkspaceTasks.filter((t: any) => taskBelongsToStaff(t, currentStaffName)).length;
-                    return (
-                      <option value={currentStaffName}>
-                        👤 Chỉ của tôi: {currentStaffName}{meCode} {meCount > 0 ? `(${meCount})` : ""}
-                      </option>
-                    );
-                  })()}
-                  <option value="all">
-                    {effectiveSelectedDept === "all" ? "👥 Tất cả nhân sự" : `👥 Cả phòng ${effectiveSelectedDept} (${departmentStaffList.length} người)`}
-                  </option>
-                  {renderedSubTab === "tasks" && (
-                    <option value="__UNASSIGNED__">
-                      ⏳ Chờ phân công ({mergedWorkspaceTasks.filter((t: any) => (effectiveSelectedDept === "all" || taskInvolvesDept(t, effectiveSelectedDept)) && !cleanWorkspaceAssignee(t.assignee_name)).length})
-                    </option>
-                  )}
-                  {departmentStaffList
-                    .filter((p: any) => !sameStaffName(p.full_name || p, currentStaffName))
-                    .map((p: any) => {
-                      const name = p.full_name || p;
-                      const code = p.employee_code ? ` (${p.employee_code})` : "";
-                      const staffUid = resolveUserIdForStaffName(name);
-                      const count = renderedSubTab === "planner"
-                        ? weeklySchedule.filter(s => {
-                            const matchesDept = effectiveSelectedDept === "all" || isSameWorkspaceDept(s.category, effectiveSelectedDept) || departmentStaffList.some((st: any) => sameStaffName(st.full_name || st, s.actor));
-                            const actor = (s.actor || "").toLowerCase().trim();
-                            const target = name.toLowerCase().trim();
-                            return matchesDept && (actor.includes(target) || target.includes(actor));
-                          }).length + (hubWeeklyPlans || []).filter((h) => {
-                            const matchesDept = effectiveSelectedDept === "all" || isSameWorkspaceDept(h.category, effectiveSelectedDept) || departmentStaffList.some((st: any) => sameStaffName(st.full_name || st, h.actor));
-                            return matchesDept && ((staffUid && h.actorUserId === staffUid) || sameStaffName(h.actor, name));
-                          }).length
-                        : mergedWorkspaceTasks.filter((t: any) => {
-                            const matchesDept = effectiveSelectedDept === "all" || taskInvolvesDept(t, effectiveSelectedDept);
-                            return matchesDept && taskBelongsToStaff(t, name);
-                          }).length;
-                      return (
-                        <option key={p.id || p.employee_code || name} value={name}>
-                          {name}{code} {count > 0 ? `(${count})` : ""}
-                        </option>
-                      );
-                    })}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-              </div>
-            </div>
-          )}
-
-          {/* Search Bar */}
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <FastInput
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm theo tiêu đề, mã việc, nhân viên, khách hàng..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
-            />
-          </div>
-
-          {/* Status Filter (when on tasks tab) */}
-          {renderedSubTab === "tasks" && (
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="text-xs px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 font-semibold"
-            >
-              <option value="all">Tất cả trạng thái</option>
-              <option value="TODO">Cần làm</option>
-              <option value="IN_PROGRESS">Đang làm</option>
-              <option value="DONE">Hoàn tất</option>
-              <option value="OVERDUE">🚨 Đang trễ hạn</option>
-              <option value="DUE_TODAY">⏰ Đến hạn hôm nay</option>
-              <option value="FOLLOWING">👁️ Đang theo dõi ({followingTasksCount})</option>
-            </select>
-          )}
-
-          {/* Date Range & Sort Filter (when on announcements tab) */}
-          {renderedSubTab === "announcements" && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs">
-                <Calendar className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">Từ ngày:</span>
-                <DateInputVN
-                  value={announcementFromDate}
-                  onChange={(e) => setAnnouncementFromDate(e.target.value)}
-                  className="text-xs font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none w-[112px]"
-                />
-                <span className="text-slate-400">→</span>
-                <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">Đến ngày:</span>
-                <DateInputVN
-                  value={announcementToDate}
-                  onChange={(e) => setAnnouncementToDate(e.target.value)}
-                  className="text-xs font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none w-[112px]"
-                />
-                {(announcementFromDate || announcementToDate) && (
+                  <Lock className="w-3.5 h-3.5 shrink-0" />
+                  <span>{effectiveSelectedDept}</span>
+                </div>
+              ) : (
+                <div className="relative shrink-0">
                   <button
                     type="button"
                     onClick={() => {
-                      setAnnouncementFromDate("");
-                      setAnnouncementToDate("");
+                      setIsScopeDropdownOpen((v) => !v);
+                      setIsExtraFilterOpen(false);
                     }}
-                    title="Xóa lọc theo ngày"
-                    className="ml-0.5 px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 text-[10px] font-bold hover:bg-rose-200 cursor-pointer"
+                    className={`h-8 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer max-w-[220px] ${
+                      selectedDept !== "all" || taskSourceFilter !== "all"
+                        ? "bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-700"
+                        : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+                    }`}
+                    title="Chọn Khối, Phòng ban, 6 khối chuyên môn hoặc Ban / Nhóm"
                   >
-                    ✕ Xóa
+                    <Building2 className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                    <span className="truncate">{scopeLabel}</span>
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
                   </button>
-                )}
+
+                  {isScopeDropdownOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setIsScopeDropdownOpen(false)} />
+                      <div className="absolute left-0 top-10 z-50 w-[520px] max-w-[92vw] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-3 space-y-3 text-xs">
+                        {/* Quick Block Row */}
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Phạm vi toàn khối
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {[
+                              { id: "all", label: "Toàn công ty" },
+                              { id: "BLOCK_COMMERCIAL", label: "Khối KD & VP" },
+                              { id: "BLOCK_TECHNICAL", label: "Khối Kỹ Thuật" },
+                              { id: "BLOCK_EXECUTIVE", label: "Ban Giám Đốc" },
+                            ].map((blk) => {
+                              const act = selectedDept === blk.id && taskSourceFilter === "all";
+                              return (
+                                <button
+                                  key={blk.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedDept(blk.id);
+                                    setTaskSourceFilter("all");
+                                    setIsScopeDropdownOpen(false);
+                                  }}
+                                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+                                    act
+                                      ? "bg-sky-600 text-white border-sky-600"
+                                      : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+                                  }`}
+                                >
+                                  {blk.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* 6-Block Executive Pulse with Live Counts */}
+                        <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Toàn cảnh 6 khối (việc đang mở)
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                            {pulseCards.map((c) => (
+                              <button
+                                key={c.id}
+                                type="button"
+                                onClick={c.onClick}
+                                className={`px-2.5 py-1.5 rounded-lg border text-left flex items-center justify-between gap-1.5 cursor-pointer transition-colors ${
+                                  c.active
+                                    ? "bg-sky-50 dark:bg-sky-950/60 border-sky-400 text-sky-800 dark:text-sky-200 font-bold"
+                                    : "bg-slate-50/70 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100"
+                                }`}
+                              >
+                                <span className="truncate">{c.shortTitle}</span>
+                                <span className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 font-mono text-[10px] font-bold text-slate-600 dark:text-slate-300 shrink-0">
+                                  {c.count}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Departments 2-Column Grid */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 max-h-56 overflow-y-auto">
+                          <div className="space-y-0.5">
+                            <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              Khối KD &amp; Văn phòng
+                            </div>
+                            {commercialDeptOptions.map((d) => {
+                              const act = selectedDept === d.value && taskSourceFilter === "all";
+                              return (
+                                <button
+                                  key={d.value}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedDept(d.value);
+                                    setTaskSourceFilter("all");
+                                    setIsScopeDropdownOpen(false);
+                                  }}
+                                  className={`w-full text-left px-2 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
+                                    act
+                                      ? "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-bold"
+                                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                  }`}
+                                >
+                                  {d.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div className="space-y-0.5">
+                            <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              Khối Kỹ Thuật – Nhà máy
+                            </div>
+                            {technicalDeptOptions.map((d) => {
+                              const act = selectedDept === d.value && taskSourceFilter === "all";
+                              return (
+                                <button
+                                  key={d.value}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedDept(d.value);
+                                    setTaskSourceFilter("all");
+                                    setIsScopeDropdownOpen(false);
+                                  }}
+                                  className={`w-full text-left px-2 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
+                                    act
+                                      ? "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-bold"
+                                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                  }`}
+                                >
+                                  {d.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Ban / Nhóm chức năng */}
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+                              Ban / Nhóm ({functionalGroups.length}):
+                            </span>
+                            {functionalGroups.map((fg) => {
+                              const act = selectedDept === fg.id;
+                              return (
+                                <button
+                                  key={fg.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedDept(fg.id);
+                                    setTaskSourceFilter("all");
+                                    setIsScopeDropdownOpen(false);
+                                  }}
+                                  className={`px-2 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                                    act
+                                      ? "bg-sky-600 text-white border-sky-600"
+                                      : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+                                  }`}
+                                >
+                                  {fg.name || fg.id}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsScopeDropdownOpen(false);
+                              openFunctionalGroupModal();
+                            }}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 cursor-pointer shrink-0"
+                          >
+                            + Tạo Ban / Nhóm
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* 2. Search Bar */}
+              <div className="relative flex-1 min-w-[180px] max-w-sm">
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <FastInput
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm theo tiêu đề, mã việc, nhân viên, khách hàng..."
+                  className="w-full h-8 pl-8 pr-3 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+                />
               </div>
 
-              <select
-                value={announcementSortBy}
-                onChange={(e) => setAnnouncementSortBy(e.target.value as any)}
-                className="text-xs px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 font-bold cursor-pointer"
-                title="Thứ tự sắp xếp thông báo"
-              >
-                <option value="newest">🕒 Mới nhất lên trên</option>
-                <option value="issue_desc">📅 Ngày ban hành: Mới → Cũ</option>
-                <option value="issue_asc">📅 Ngày ban hành: Cũ → Mới</option>
-                <option value="pinned_first">📌 Ghim tiêu điểm lên đầu</option>
-              </select>
+              {/* 3. Unified Secondary Filter Popover (click-to-open: Assignee, Status, Date Range, Sort) */}
+              {hasExtraFiltersForTab && (
+                <div className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsExtraFilterOpen((v) => !v);
+                      setIsScopeDropdownOpen(false);
+                    }}
+                    className={`h-8 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                      activeExtraCount > 0
+                        ? "bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-700"
+                        : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+                    }`}
+                    title="Mở bộ lọc chi tiết"
+                  >
+                    <Filter className="w-3.5 h-3.5 shrink-0" />
+                    <span>Bộ lọc</span>
+                    {activeExtraCount > 0 && (
+                      <span className="px-1.5 py-0.2 rounded-full bg-sky-600 text-white text-[10px] font-bold">
+                        {activeExtraCount}
+                      </span>
+                    )}
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                  </button>
+
+                  {isExtraFilterOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setIsExtraFilterOpen(false)} />
+                      <div className="absolute left-0 top-10 z-50 w-80 sm:w-96 max-w-[92vw] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-3.5 space-y-3 text-xs">
+                        {/* Assignee Filter (single unified select — no duplicate buttons) */}
+                        {(renderedSubTab === "tasks" || renderedSubTab === "planner" || renderedSubTab === "projects") && (
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                              Nhân sự phụ trách
+                            </label>
+                            <select
+                              value={selectedAssignee}
+                              onChange={(e) => setSelectedAssignee(e.target.value)}
+                              className="w-full h-8 px-2.5 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-sky-500 cursor-pointer"
+                            >
+                              {currentStaffName && (() => {
+                                const meStaffObj = departmentStaffList.find((p: any) => sameStaffName(p.full_name || p, currentStaffName));
+                                const meCode = meStaffObj?.employee_code ? ` (${meStaffObj.employee_code})` : "";
+                                const meUid = resolveUserIdForStaffName(currentStaffName);
+                                const meCount = renderedSubTab === "planner"
+                                  ? weeklySchedule.filter((s) => {
+                                      const actor = (s.actor || "").toLowerCase().trim();
+                                      const target = currentStaffName.toLowerCase().trim();
+                                      const coMatch = Array.isArray(s.coActors) && s.coActors.some((c: any) => sameStaffName(c, currentStaffName));
+                                      return coMatch || actor.includes(target) || target.includes(actor);
+                                    }).length + (hubWeeklyPlans || []).filter((h) => (meUid && h.actorUserId === meUid) || sameStaffName(h.actor, currentStaffName)).length
+                                  : mergedWorkspaceTasks.filter((t: any) => taskBelongsToStaff(t, currentStaffName)).length;
+                                return (
+                                  <option value={currentStaffName}>
+                                    Chỉ của tôi: {currentStaffName}{meCode} {meCount > 0 ? `(${meCount})` : ""}
+                                  </option>
+                                );
+                              })()}
+                              <option value="all">
+                                {effectiveSelectedDept === "all" ? "Tất cả nhân sự" : `Cả phòng ${effectiveSelectedDept} (${departmentStaffList.length} người)`}
+                              </option>
+                              {renderedSubTab === "tasks" && (
+                                <option value="__UNASSIGNED__">
+                                  Chờ phân công ({mergedWorkspaceTasks.filter((t: any) => (effectiveSelectedDept === "all" || taskInvolvesDept(t, effectiveSelectedDept)) && !cleanWorkspaceAssignee(t.assignee_name)).length})
+                                </option>
+                              )}
+                              {departmentStaffList
+                                .filter((p: any) => !sameStaffName(p.full_name || p, currentStaffName))
+                                .map((p: any) => {
+                                  const name = p.full_name || p;
+                                  const code = p.employee_code ? ` (${p.employee_code})` : "";
+                                  const staffUid = resolveUserIdForStaffName(name);
+                                  const count = renderedSubTab === "planner"
+                                    ? weeklySchedule.filter(s => {
+                                        const matchesDept = effectiveSelectedDept === "all" || isSameWorkspaceDept(s.category, effectiveSelectedDept) || departmentStaffList.some((st: any) => sameStaffName(st.full_name || st, s.actor));
+                                        const actor = (s.actor || "").toLowerCase().trim();
+                                        const target = name.toLowerCase().trim();
+                                        return matchesDept && (actor.includes(target) || target.includes(actor));
+                                      }).length + (hubWeeklyPlans || []).filter((h) => {
+                                        const matchesDept = effectiveSelectedDept === "all" || isSameWorkspaceDept(h.category, effectiveSelectedDept) || departmentStaffList.some((st: any) => sameStaffName(st.full_name || st, h.actor));
+                                        return matchesDept && ((staffUid && h.actorUserId === staffUid) || sameStaffName(h.actor, name));
+                                      }).length
+                                    : mergedWorkspaceTasks.filter((t: any) => {
+                                        const matchesDept = effectiveSelectedDept === "all" || taskInvolvesDept(t, effectiveSelectedDept);
+                                        return matchesDept && taskBelongsToStaff(t, name);
+                                      }).length;
+                                  return (
+                                    <option key={p.id || p.employee_code || name} value={name}>
+                                      {name}{code} {count > 0 ? `(${count})` : ""}
+                                    </option>
+                                  );
+                                })}
+                            </select>
+                          </div>
+                        )}
+
+                        {/* Status Filter (tasks tab) */}
+                        {renderedSubTab === "tasks" && (
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                              Trạng thái công việc
+                            </label>
+                            <select
+                              value={statusFilter}
+                              onChange={(e) => setStatusFilter(e.target.value)}
+                              className="w-full h-8 px-2.5 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-sky-500 cursor-pointer"
+                            >
+                              <option value="all">Tất cả trạng thái</option>
+                              <option value="TODO">Cần làm</option>
+                              <option value="IN_PROGRESS">Đang làm</option>
+                              <option value="DONE">Hoàn tất</option>
+                              <option value="OVERDUE">Đang trễ hạn</option>
+                              <option value="DUE_TODAY">Đến hạn hôm nay</option>
+                              <option value="FOLLOWING">Đang theo dõi ({followingTasksCount})</option>
+                            </select>
+                          </div>
+                        )}
+
+                        {/* Date Range & Sort (announcements tab) */}
+                        {renderedSubTab === "announcements" && (
+                          <>
+                            <div className="space-y-1">
+                              <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                Khoảng ngày ban hành
+                              </label>
+                              <div className="grid grid-cols-2 gap-2">
+                                <div className="flex flex-col gap-0.5">
+                                  <span className="text-[10px] text-slate-400">Từ ngày</span>
+                                  <DateInputVN
+                                    value={announcementFromDate}
+                                    onChange={(e) => setAnnouncementFromDate(e.target.value)}
+                                    className="h-8 px-2 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 w-full"
+                                  />
+                                </div>
+                                <div className="flex flex-col gap-0.5">
+                                  <span className="text-[10px] text-slate-400">Đến ngày</span>
+                                  <DateInputVN
+                                    value={announcementToDate}
+                                    onChange={(e) => setAnnouncementToDate(e.target.value)}
+                                    className="h-8 px-2 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 w-full"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="space-y-1">
+                              <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                Thứ tự sắp xếp
+                              </label>
+                              <select
+                                value={announcementSortBy}
+                                onChange={(e) => setAnnouncementSortBy(e.target.value as any)}
+                                className="w-full h-8 px-2.5 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 cursor-pointer"
+                              >
+                                <option value="newest">Mới nhất lên trên</option>
+                                <option value="issue_desc">Ngày ban hành: Mới → Cũ</option>
+                                <option value="issue_asc">Ngày ban hành: Cũ → Mới</option>
+                                <option value="pinned_first">Ghim tiêu điểm lên đầu</option>
+                              </select>
+                            </div>
+                          </>
+                        )}
+
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedAssignee("all");
+                              setStatusFilter("all");
+                              setAnnouncementFromDate("");
+                              setAnnouncementToDate("");
+                              setAnnouncementSortBy("newest");
+                            }}
+                            className="text-xs font-semibold text-slate-500 hover:text-rose-600 cursor-pointer"
+                          >
+                            ↺ Đặt lại lọc
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIsExtraFilterOpen(false)}
+                            className="px-3 py-1 rounded-lg bg-sky-600 text-white text-xs font-semibold cursor-pointer"
+                          >
+                            Xong
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Quick Reset Pill when any filter is active */}
+              {hasAnyFilterActive && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (rolePerspective === "director") {
+                      setSelectedDept("all");
+                      setTaskSourceFilter("all");
+                    }
+                    setSelectedAssignee("all");
+                    setStatusFilter("all");
+                    setAnnouncementFromDate("");
+                    setAnnouncementToDate("");
+                    setAnnouncementSortBy("newest");
+                  }}
+                  className="h-8 px-2 rounded-lg text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer shrink-0"
+                  title="Xóa toàn bộ bộ lọc đang áp dụng"
+                >
+                  ✕ Xóa lọc
+                </button>
+              )}
             </div>
-          )}
-        </div>
 
         {/* Right: Dynamic Actions strictly per active tab */}
         <div className="flex flex-wrap items-center gap-2 shrink-0 justify-end ml-auto">
@@ -13430,11 +13536,13 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition-all shadow-xs cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>📜 Ban Hành Thông Báo / Quyết Định</span>
+              <span>Ban hành Thông báo / Quyết định</span>
             </button>
           )}
         </div>
       </div>
+        );
+      })()}
 
       {/* ==================== LEVEL 3: TAB CONTENTS ==================== */}
 
