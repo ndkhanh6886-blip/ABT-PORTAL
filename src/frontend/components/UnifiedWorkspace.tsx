@@ -1155,6 +1155,8 @@ interface SearchablePersonnelSelectProps {
   placeholder?: string;
   disabled?: boolean;
   required?: boolean;
+  /** Cho phép tích chọn nhiều nhân sự (người đầu tiên là Phụ trách chính, các người sau là Phối hợp). */
+  multi?: boolean;
 }
 
 const SearchablePersonnelSelect: React.FC<SearchablePersonnelSelectProps> = ({
@@ -1164,12 +1166,42 @@ const SearchablePersonnelSelect: React.FC<SearchablePersonnelSelectProps> = ({
   filterDepartment,
   placeholder = "Chọn nhân sự...",
   disabled = false,
-  required = false
+  required = false,
+  multi = false
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [showAllCompany, setShowAllCompany] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const selectedList = useMemo(() => {
+    if (!multi) return [];
+    const seen = new Set<string>();
+    return String(value || "")
+      .split(/[,;\n]+/)
+      .map((s) => s.trim())
+      .filter((s) => {
+        if (!s) return false;
+        const k = s.toLowerCase();
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+  }, [multi, value]);
+
+  const toggleMultiPerson = (fullName: string) => {
+    const clean = fullName.trim();
+    if (!clean) return;
+    const existsIdx = selectedList.findIndex((n) => sameStaffName(n, clean));
+    const next = existsIdx >= 0 ? selectedList.filter((_, i) => i !== existsIdx) : [...selectedList, clean];
+    onChange(next.join(", "));
+  };
+
+  const promoteToPrimary = (idx: number) => {
+    if (idx <= 0 || idx >= selectedList.length) return;
+    const next = [selectedList[idx], ...selectedList.filter((_, i) => i !== idx)];
+    onChange(next.join(", "));
+  };
 
   useEffect(() => {
     setShowAllCompany(false);
@@ -1247,11 +1279,62 @@ const SearchablePersonnelSelect: React.FC<SearchablePersonnelSelectProps> = ({
     <div ref={containerRef} className="relative w-full text-xs">
       <div
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white cursor-pointer hover:border-indigo-500 transition-colors"
+        className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white cursor-pointer hover:border-indigo-500 transition-colors gap-2"
       >
-        <div className="flex items-center gap-2 truncate">
+        <div className="flex items-center gap-1.5 flex-wrap min-w-0 flex-1">
           <User className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-          {value ? (
+          {multi ? (
+            selectedList.length > 0 ? (
+              selectedList.map((name, idx) => (
+                <span
+                  key={`${name}-${idx}`}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold border ${
+                    idx === 0
+                      ? "bg-amber-50 dark:bg-amber-950/70 text-amber-800 dark:text-amber-200 border-amber-300 dark:border-amber-700"
+                      : "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-200 border-indigo-200 dark:border-indigo-800"
+                  }`}
+                  title={
+                    idx === 0
+                      ? "Phụ trách chính — chịu trách nhiệm cuối & xác nhận Hoàn tất"
+                      : "Người phối hợp — bấm 👑 để đổi làm Phụ trách chính"
+                  }
+                >
+                  {idx === 0 ? (
+                    <span className="text-[10px]">👑</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        promoteToPrimary(idx);
+                      }}
+                      className="text-[10px] opacity-60 hover:opacity-100 cursor-pointer"
+                      title="Đặt làm Phụ trách chính"
+                    >
+                      👑
+                    </button>
+                  )}
+                  <span className="truncate max-w-[140px]">{name}</span>
+                  {idx === 0 && selectedList.length > 1 && (
+                    <span className="text-[9px] font-semibold opacity-80">(Chính)</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleMultiPerson(name);
+                    }}
+                    className="ml-0.5 hover:text-rose-600 cursor-pointer"
+                    title="Gỡ nhân sự này"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))
+            ) : (
+              <span className="text-slate-400 font-medium">{placeholder}</span>
+            )
+          ) : value ? (
             <span className="font-bold truncate text-slate-900 dark:text-white">
               {value} {selectedItem?.position ? `(${selectedItem.position})` : ""}
             </span>
@@ -1268,6 +1351,7 @@ const SearchablePersonnelSelect: React.FC<SearchablePersonnelSelectProps> = ({
                 onChange("");
               }}
               className="p-0.5 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600"
+              title="Xóa tất cả"
             >
               <X className="w-3 h-3" />
             </button>
@@ -1275,6 +1359,11 @@ const SearchablePersonnelSelect: React.FC<SearchablePersonnelSelectProps> = ({
           <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
         </div>
       </div>
+      {multi && selectedList.length > 1 && (
+        <div className="mt-1 px-2 py-1 rounded-lg bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-[10px] text-amber-800 dark:text-amber-200 leading-snug">
+          👑 <b>Phụ trách chính:</b> {selectedList[0]} (chịu trách nhiệm cuối &amp; xác nhận Hoàn tất) · 🤝 <b>Phối hợp:</b> {selectedList.slice(1).join(", ")}
+        </div>
+      )}
 
       {isOpen && (
         <div className="absolute z-50 left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl overflow-hidden">
@@ -1316,26 +1405,36 @@ const SearchablePersonnelSelect: React.FC<SearchablePersonnelSelectProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      onChange(search.trim());
-                      setIsOpen(false);
-                      setSearch("");
+                      if (multi) {
+                        toggleMultiPerson(search.trim());
+                        setSearch("");
+                      } else {
+                        onChange(search.trim());
+                        setIsOpen(false);
+                        setSearch("");
+                      }
                     }}
                     className="block mx-auto mt-1.5 text-indigo-500 hover:underline font-semibold"
                   >
-                    Dùng tên: "{search.trim()}"
+                    {multi ? `Thêm tên: "${search.trim()}"` : `Dùng tên: "${search.trim()}"`}
                   </button>
                 )}
               </div>
             ) : (
               filtered.map((p) => {
-                const isSelected = p.full_name === value;
+                const selectedIdx = multi ? selectedList.findIndex((n) => sameStaffName(n, p.full_name)) : -1;
+                const isSelected = multi ? selectedIdx >= 0 : p.full_name === value;
                 return (
                   <div
                     key={p.employee_code || p.full_name}
                     onClick={() => {
-                      onChange(p.full_name);
-                      setIsOpen(false);
-                      setSearch("");
+                      if (multi) {
+                        toggleMultiPerson(p.full_name);
+                      } else {
+                        onChange(p.full_name);
+                        setIsOpen(false);
+                        setSearch("");
+                      }
                     }}
                     className={`p-2.5 flex items-center justify-between hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer transition-colors ${
                       isSelected ? "bg-indigo-50/80 dark:bg-indigo-950/60" : ""
@@ -5584,6 +5683,13 @@ export const UnifiedWorkspace: React.FC = () => {
   // RBAC Filtered Weekly Schedules (Lọc theo phòng ban của người dùng / phòng ban đang chọn và cá nhân đang lọc để tránh lẫn lịch công tác của các bộ phận khác;
   // đồng thời luôn giữ các lịch họp mà nhân sự đó có tên tham dự):
   const filteredSchedules = useMemo(() => {
+    const norm = (str: any) =>
+      String(str || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d");
+    const q = norm(searchQuery.trim());
     return weeklySchedule.filter((s) => {
       // Các lượt đăng ký mượn/sử dụng tài nguyên thuần túy (eventType === "RESOURCE" và không phải lịch họp nội bộ) hiển thị ở bảng Lịch Sử Dụng Tài Nguyên độc lập
       const titleStr = String(s.title || "").trim();
@@ -5604,15 +5710,32 @@ export const UnifiedWorkspace: React.FC = () => {
         if (!matchScheduleDept && !matchDeptStaff && !isParticipant) return false;
       }
       if (selectedAssignee !== "all" && selectedAssignee !== "__UNASSIGNED__") {
-        if (sameStaffName(selectedAssignee, currentStaffName) && isParticipant) return true;
-        if (actorsList.some((a) => sameStaffName(a, selectedAssignee))) return true;
-        const actor = (s.actor || "").toLowerCase().trim();
-        const target = selectedAssignee.toLowerCase().trim();
-        if (!actor.includes(target) && !target.includes(actor)) return false;
+        const matchSel =
+          (sameStaffName(selectedAssignee, currentStaffName) && isParticipant) ||
+          actorsList.some((a) => sameStaffName(a, selectedAssignee)) ||
+          (s.actor || "").toLowerCase().trim().includes(selectedAssignee.toLowerCase().trim()) ||
+          selectedAssignee.toLowerCase().trim().includes((s.actor || "").toLowerCase().trim());
+        if (!matchSel) return false;
+      }
+      if (q) {
+        const haystack = norm([
+          s.title,
+          s.desc,
+          s.description,
+          s.actor,
+          ...actorsList,
+          s.customer,
+          s.customer_name,
+          s.location,
+          s.category,
+          s.dept,
+          s.id
+        ].filter(Boolean).join(" "));
+        if (!haystack.includes(q)) return false;
       }
       return true;
     });
-  }, [weeklySchedule, rolePerspective, filterDept, departmentStaffList, selectedAssignee, currentStaffName]);
+  }, [weeklySchedule, rolePerspective, filterDept, departmentStaffList, selectedAssignee, currentStaffName, searchQuery]);
 
   // Danh sách Lịch Sử Dụng Tài Nguyên Công Ty độc lập (chỉ gồm các đăng ký sử dụng tài nguyên eventType === "RESOURCE" và không phải lịch họp nội bộ)
   const resourceBookingSchedules = useMemo(() => {
@@ -7424,6 +7547,25 @@ export const UnifiedWorkspace: React.FC = () => {
       payload = { ...payload, logs: existingLogs };
       setTaskReplyText("");
     }
+    const prevTaskBeforeSave = taskForm.id ? tasks.find((t: any) => t.id === taskForm.id) : null;
+    if (payload.status === "DONE" && prevTaskBeforeSave?.status !== "DONE") {
+      const assignees = String(payload.assignee_name || prevTaskBeforeSave?.assignee_name || "")
+        .split(/[,;\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (assignees.length > 1 && !isDirector && !isManager) {
+        const primaryLead = assignees[0];
+        const isPrimary = sameStaffName(primaryLead, currentStaffName);
+        const isCreator = prevTaskBeforeSave ? isTaskCreatedByStaff(prevTaskBeforeSave, currentStaffName) : true;
+        if (!isPrimary && !isCreator) {
+          showToast(
+            `Công việc nhiều người tham gia: chỉ Phụ trách chính (${primaryLead}), người giao việc hoặc Quản lý mới được xác nhận Hoàn tất.`,
+            "warning"
+          );
+          return;
+        }
+      }
+    }
     if (payload.id && taskBaseStatusRef.current) payload = { ...payload, base_status: taskBaseStatusRef.current };
     try {
       const res = await fetch("/api/workflows?action=task", {
@@ -7567,6 +7709,24 @@ export const UnifiedWorkspace: React.FC = () => {
       );
       return;
     }
+    if (newStatus === "DONE" && target.status !== "DONE") {
+      const assignees = String(target.assignee_name || "")
+        .split(/[,;\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (assignees.length > 1 && !isDirector && !isManager) {
+        const primaryLead = assignees[0];
+        const isPrimary = sameStaffName(primaryLead, currentStaffName);
+        const isCreator = isTaskCreatedByStaff(target, currentStaffName);
+        if (!isPrimary && !isCreator) {
+          showToast(
+            `Công việc nhiều người tham gia: chỉ Phụ trách chính (${primaryLead}), người giao việc hoặc Quản lý mới được xác nhận Hoàn tất.`,
+            "warning"
+          );
+          return;
+        }
+      }
+    }
     try {
       const res = await fetch("/api/workflows?action=task", {
         method: "POST",
@@ -7595,7 +7755,7 @@ export const UnifiedWorkspace: React.FC = () => {
         category: "task",
         sender: { name: currentStaffName },
         targetEmployeeNames: [
-          target.assignee_name,
+          ...String(target.assignee_name || "").split(/[,;\n]+/).map((s) => s.trim()),
           ...parseTaskFollowersList(target.followers)
         ].filter(Boolean),
         targetDept: target.department,
@@ -14146,9 +14306,24 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       </td>
                       <td className="py-2.5 px-3 font-semibold text-slate-700 dark:text-slate-300">
                         <div>
-                          {cleanWorkspaceAssignee(t.assignee_name) || (
-                            <span className="text-amber-600 dark:text-amber-400 font-bold">⏳ Chờ phân công</span>
-                          )}
+                          {(() => {
+                            const cleaned = cleanWorkspaceAssignee(t.assignee_name);
+                            if (!cleaned) {
+                              return <span className="text-amber-600 dark:text-amber-400 font-bold">⏳ Chờ phân công</span>;
+                            }
+                            const parts = cleaned.split(/[,;\n]+/).map((s: string) => s.trim()).filter(Boolean);
+                            if (parts.length <= 1) return cleaned;
+                            return (
+                              <div className="flex flex-wrap items-center gap-1" title={`Phụ trách chính: ${parts[0]} | Phối hợp: ${parts.slice(1).join(", ")}`}>
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/60 text-[11px] font-bold">
+                                  👑 {parts[0]}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-semibold">
+                                  +{parts.length - 1} phối hợp
+                                </span>
+                              </div>
+                            );
+                          })()}
                         </div>
                         {parseTaskFollowersList(t.followers).length > 0 && (
                           <div className="text-[10px] text-sky-600 dark:text-sky-400 font-medium mt-0.5">

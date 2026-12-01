@@ -4189,8 +4189,14 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
     }, []);
 
     // Save to localStorage and backend server storage ONLY after initial load is complete
+    // Bỏ qua lần chạy đầu ngay khi isCommercialLoaded vừa chuyển sang true để tránh tab mở nền gửi lại dữ liệu cũ lên máy chủ
+    const commercialSkipInitSaveRef = useRef(true);
     useEffect(() => {
         if (!isCommercialLoaded) return;
+        if (commercialSkipInitSaveRef.current) {
+            commercialSkipInitSaveRef.current = false;
+            return;
+        }
         if (typeof window !== "undefined") {
             localStorage.setItem("sales_commercial_products", JSON.stringify(commercialProducts));
             // Saved as an item-level patch (see storageSync), so other users' catalogue edits are preserved

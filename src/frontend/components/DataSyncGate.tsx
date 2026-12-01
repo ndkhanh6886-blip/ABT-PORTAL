@@ -38,7 +38,14 @@ export function DataSyncGate({ children }: { children: React.ReactNode }) {
     return false;
   });
   const [offline, setOffline] = useState(false);
-  const [conflictKey, setConflictKey] = useState<string | null>(null);
+  const [conflictInfo, setConflictInfo] = useState<{ label: string; codes: string[] } | null>(null);
+  const FRIENDLY_STORAGE_LABELS: Record<string, string> = {
+    sales_commercial_products: "Danh mục sản phẩm",
+    sales_factory_orders: "Đơn hàng (SO)",
+    sales_quotations: "Báo giá",
+    tbr_delivery_slips: "Phiếu giao hàng",
+    tbr_weekly_schedule: "Lịch công tác tuần",
+  };
   // Các khối dữ liệu lưu lên máy chủ thất bại (chưa có lần lưu thành công sau đó)
   const [saveFailures, setSaveFailures] = useState<Record<string, string>>({});
 
@@ -56,7 +63,12 @@ export function DataSyncGate({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const onConflict = (e: any) => setConflictKey(e?.detail?.key || "dữ liệu");
+    const onConflict = (e: any) => {
+      const rawKey = String(e?.detail?.key || "dữ liệu");
+      const label = FRIENDLY_STORAGE_LABELS[rawKey] || rawKey;
+      const codes = Array.isArray(e?.detail?.conflicts) ? e.detail.conflicts.map((x: any) => String(x || "")).filter(Boolean) : [];
+      setConflictInfo({ label, codes });
+    };
     window.addEventListener("tbr:storage-conflict", onConflict);
     return () => window.removeEventListener("tbr:storage-conflict", onConflict);
   }, []);
@@ -101,10 +113,13 @@ export function DataSyncGate({ children }: { children: React.ReactNode }) {
           Không tải được một phần dữ liệu dùng chung từ máy chủ. Thay đổi vẫn được gửi lên máy chủ khi có kết nối; vui lòng tải lại trang để xem dữ liệu mới nhất.
         </div>
       )}
-      {conflictKey && (
+      {conflictInfo && (
         <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-700 dark:bg-red-950 dark:text-red-200">
-          <span>Thay đổi gần nhất của bạn ({conflictKey}) chưa được lưu vì dữ liệu vừa được người khác cập nhật. Vui lòng tải lại trang và thao tác lại.</span>
-          <button className="shrink-0 rounded border border-red-300 px-2 py-1 font-semibold" onClick={() => window.location.reload()}>Tải lại</button>
+          <span>
+            Thay đổi gần nhất của bạn (<strong>{conflictInfo.label}</strong>
+            {conflictInfo.codes.length > 0 ? ` — mã: ${conflictInfo.codes.slice(0, 6).join(", ")}${conflictInfo.codes.length > 6 ? ` và ${conflictInfo.codes.length - 6} mã khác` : ""}` : ""}) chưa được lưu vì dữ liệu vừa được người khác cập nhật. Vui lòng tải lại trang để lấy bản mới nhất.
+          </span>
+          <button className="shrink-0 rounded border border-red-300 px-2 py-1 font-semibold cursor-pointer" onClick={() => window.location.reload()}>Tải lại</button>
         </div>
       )}
       {Object.keys(saveFailures).length > 0 && (
