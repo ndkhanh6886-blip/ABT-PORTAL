@@ -811,7 +811,7 @@ export async function GET(req: NextRequest) {
         query("SELECT id, po_code, supplier_id, supplier_name, order_date, expected_delivery_date, status, items, received_qty FROM procurement_orders WHERE status NOT IN ('COMPLETED', 'CANCELLED') ORDER BY id DESC"),
       ]);
 
-      const [recallsRes, componentsRes, personnelRes, customersRes, suppliersRes, lotSummary] = await Promise.all([
+      const [recallsRes, componentsRes, personnelRes, customersRes, suppliersRes, lotSummary, openSOsRes] = await Promise.all([
         query("SELECT * FROM lot_recalls ORDER BY id DESC"),
         query("SELECT * FROM product_components ORDER BY parent_product_code ASC, id ASC"),
         query("SELECT employee_code, full_name, department, position, email, phone FROM personnel WHERE status = 'ACTIVE' ORDER BY id ASC"),
@@ -836,33 +836,131 @@ export async function GET(req: NextRequest) {
             LEFT JOIN products p ON p.code = x.product_code
            GROUP BY x.product_code
         `).catch(() => ({ rows: [] as any[] })),
+        query(`
+          SELECT id, order_code, customer_name, sales_rep_name, order_date, delivery_status, applied_price_policy, items
+            FROM sales_orders
+           WHERE UPPER(COALESCE(delivery_status, '')) NOT IN ('DELIVERED', 'COMPLETED', 'CANCELLED', 'REJECTED')
+             AND UPPER(COALESCE(applied_price_policy, '')) <> 'STOCK'
+           ORDER BY order_date ASC, id ASC
+        `).catch(() => ({ rows: [] as any[] })),
       ]);
 
-      // Calculate incoming PO quantities per product code (Req 7: ATP calculation)
+      // Calculate incoming PO quantities per product code (chỉ tính phần còn lại chưa nhập kho cho PO PARTIALLY_RECEIVED)
       const incomingByProduct: Record<string, { qty: number; pos: any[] }> = {};
       openPOs.rows.forEach((po: any) => {
+        const st = String(po.status || "").toUpperCase();
+        if (st === "COMPLETED" || st === "CANCELLED" || st === "RECEIVED" || st === "DELIVERED") return;
         let poItems = po.items;
         if (typeof poItems === "string") {
-          try { poItems = JSON.parse(poItems); } catch (e) { poItems = []; }
+          try { poItems = JSON.parse(poItems); } catch { poItems = []; }
+        }
+        let recMap: Record<string, any> = {};
+        if (typeof po.received_qty === "string") {
+          try { recMap = JSON.parse(po.received_qty || "{}"); } catch { recMap = {}; }
+        } else if (po.received_qty && typeof po.received_qty === "object") {
+          recMap = po.received_qty;
         }
         if (Array.isArray(poItems)) {
-          poItems.forEach((pi: any) => {
-            const code = pi.product_code || pi.code;
-            if (code) {
-              if (!incomingByProduct[code]) incomingByProduct[code] = { qty: 0, pos: [] };
-              const q = Number(pi.quantity) || 0;
-              incomingByProduct[code].qty += q;
-              incomingByProduct[code].pos.push({
-                po_code: po.po_code,
-                supplier_name: po.supplier_name,
-                expected_delivery_date: po.expected_delivery_date,
-                status: po.status,
-                quantity: q
-              });
-            }
+          poItems.forEach((pi: any, idx: number) => {
+            const code = String(pi.product_code || pi.code || "").trim();
+            if (!code) return;
+            const ordered = Number(pi.quantity) || 0;
+            const rec = Number(recMap?.[idx] ?? recMap?.[String(idx)] ?? 0) || 0;
+            const rem = Math.max(0, ordered - rec);
+            if (rem <= 0) return;
+            const key = code.toUpperCase();
+            if (!incomingByProduct[key]) incomingByProduct[key] = { qty: 0, pos: [] };
+            incomingByProduct[key].qty += rem;
+            incomingByProduct[key].pos.push({
+              po_code: po.po_code,
+              supplier_name: po.supplier_name,
+              expected_delivery_date: po.expected_delivery_date,
+              status: po.status,
+              quantity: rem,
+              ordered_qty: ordered,
+              received_qty: rec,
+            });
           });
         }
       });
+
+      // Tính số lượng hàng đang chờ giao theo từng mã từ các đơn SO đang mở (trừ SL đã giao ở phiếu giao DELIVERED)
+      const pendingByProduct: Record<string, { qty: number; sos: any[] }> = {};
+      const openOrderCodes = openSOsRes.rows
+        .map((o: any) => String(o.order_code || "").trim())
+        .filter((c: string) => Boolean(c) && !/^SO\d+-STOCK/i.test(c));
+      const deliveredByOrderCodeAndSku = new Map<string, number>();
+      if (openOrderCodes.length > 0) {
+        const slipRes = await query(
+          `SELECT order_code, items, status, extra_data
+             FROM sales_delivery_slips
+            WHERE order_code = ANY($1::text[])
+              AND UPPER(COALESCE(status, '')) <> 'CANCELLED'`,
+          [openOrderCodes]
+        ).catch(() => ({ rows: [] as any[] }));
+        for (const sl of slipRes.rows) {
+          const st = String(sl.status || "").toUpperCase();
+          let extra: any = sl.extra_data;
+          if (typeof extra === "string") {
+            try { extra = JSON.parse(extra); } catch { extra = {}; }
+          }
+          const step = String(extra?.step || "").toUpperCase();
+          const isDelivered = st === "DELIVERED" || st === "COMPLETED" || step === "DELIVERED";
+          if (!isDelivered) continue;
+          let slItems = sl.items;
+          if (typeof slItems === "string") {
+            try { slItems = JSON.parse(slItems); } catch { slItems = []; }
+          }
+          if (!Array.isArray(slItems)) continue;
+          const oCode = String(sl.order_code || "").trim().toUpperCase();
+          for (const si of slItems) {
+            const pCode = String(si?.productCode || si?.product_code || si?.code || "").trim().toUpperCase();
+            const q = Number(si?.quantity) || 0;
+            if (!pCode || q <= 0) continue;
+            const k = `${oCode}|${pCode}`;
+            deliveredByOrderCodeAndSku.set(k, (deliveredByOrderCodeAndSku.get(k) || 0) + q);
+          }
+        }
+      }
+      for (const so of openSOsRes.rows) {
+        const oCode = String(so.order_code || "").trim();
+        if (!oCode || /^SO\d+-STOCK/i.test(oCode)) continue;
+        let soItems = so.items;
+        if (typeof soItems === "string") {
+          try { soItems = JSON.parse(soItems); } catch { soItems = []; }
+        }
+        if (!Array.isArray(soItems)) continue;
+        // Gom tổng đặt và đã giao theo mã SKU trong từng SO
+        const bySkuInOrder = new Map<string, { ordered: number; deliveredField: number }>();
+        for (const si of soItems) {
+          const pCode = String(si?.productCode || si?.product_code || si?.code || "").trim().toUpperCase();
+          if (!pCode) continue;
+          const ordered = Number(si?.quantity) || 0;
+          if (ordered <= 0) continue;
+          const prev = bySkuInOrder.get(pCode) || { ordered: 0, deliveredField: 0 };
+          prev.ordered += ordered;
+          prev.deliveredField += Number(si?.deliveredQuantity || si?.delivered_quantity || 0) || 0;
+          bySkuInOrder.set(pCode, prev);
+        }
+        for (const [pCode, stat] of bySkuInOrder.entries()) {
+          const deliveredFromSlips = deliveredByOrderCodeAndSku.get(`${oCode.toUpperCase()}|${pCode}`) || 0;
+          const delivered = Math.max(stat.deliveredField, deliveredFromSlips);
+          const rem = Math.max(0, stat.ordered - delivered);
+          if (rem <= 0) continue;
+          if (!pendingByProduct[pCode]) pendingByProduct[pCode] = { qty: 0, sos: [] };
+          pendingByProduct[pCode].qty += rem;
+          pendingByProduct[pCode].sos.push({
+            order_code: oCode,
+            customer_name: so.customer_name || "",
+            sales_rep_name: so.sales_rep_name || "",
+            order_date: so.order_date || "",
+            delivery_status: so.delivery_status || "Pending",
+            ordered_qty: stat.ordered,
+            delivered_qty: delivered,
+            remaining_qty: rem,
+          });
+        }
+      }
 
       const lotsByProduct = new Map<string, any>(lotSummary.rows.map((r: any) => [r.product_code, r]));
 
@@ -916,9 +1014,11 @@ export async function GET(req: NextRequest) {
       const itemQtyByProduct = new Map<string, number>();
       for (const it of items.rows) itemQtyByProduct.set(it.product_code, (itemQtyByProduct.get(it.product_code) || 0) + (Number(it.quantity_on_hand) || 0));
 
-      // Attach incoming_po_qty & incoming_pos to items
+      // Attach incoming_po_qty, incoming_pos, pending_so_qty & pending_sos to items
       const enrichedItems = items.rows.map((it: any) => {
-        const inc = incomingByProduct[it.product_code] || { qty: 0, pos: [] };
+        const codeUpper = String(it.product_code || "").trim().toUpperCase();
+        const inc = incomingByProduct[codeUpper] || { qty: 0, pos: [] };
+        const pend = pendingByProduct[codeUpper] || { qty: 0, sos: [] };
         const ls = lotsByProduct.get(it.product_code);
         const lotsQty = ls ? Number(ls.lots_qty) || 0 : null;
         const lotCostValuation = ls && ls.lot_cost_valuation !== null && ls.lot_cost_valuation !== undefined ? Number(ls.lot_cost_valuation) || 0 : null;
@@ -927,6 +1027,8 @@ export async function GET(req: NextRequest) {
           ...it,
           incoming_po_qty: inc.qty,
           incoming_pos: inc.pos,
+          pending_so_qty: pend.qty,
+          pending_sos: pend.sos,
           lot_count: ls ? ls.lot_count : 0,
           earliest_lot: ls?.earliest_lot || null,
           earliest_expiry: ls?.earliest_expiry || null,

@@ -431,6 +431,7 @@ export const WarehouseModule: React.FC = () => {
   // Phụ kiện đính kèm theo từng Lô hàng (BOM & Component Tracking in-place)
   const [expandedItemComponents, setExpandedItemComponents] = useState<Record<string, boolean>>({});
   const [selectedKitModalItem, setSelectedKitModalItem] = useState<any>(null);
+  const [selectedSkuPipelineItem, setSelectedSkuPipelineItem] = useState<any>(null);
 
   const fetchData = async (opts?: { silent?: boolean }) => {
     try {
@@ -3675,6 +3676,8 @@ export const WarehouseModule: React.FC = () => {
       "Tồn kho thực tế": i.quantity_on_hand,
       "Đang giữ chỗ": i.quantity_allocated || 0,
       "Khả dụng": i.quantity_available,
+      "Hàng sắp về (PO)": i.incoming_po_qty || 0,
+      "Đang chờ giao (SO)": i.pending_so_qty || 0,
       "Đơn giá vốn / Đầu kỳ (VNĐ)": i.cost_price || 0,
       "Thành tiền tồn kho (VNĐ)": (Number(i.quantity_on_hand) || 0) * (Number(i.cost_price) || 0),
       "Định mức an toàn (Min)": i.min_stock_level || 10,
@@ -4666,6 +4669,28 @@ export const WarehouseModule: React.FC = () => {
                       </div>
                     </div>
                   </div>
+                  {((item.incoming_po_qty || 0) > 0 || (item.pending_so_qty || 0) > 0) && (
+                    <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                      {(item.incoming_po_qty || 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSkuPipelineItem(item)}
+                          className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/80 cursor-pointer"
+                        >
+                          🚚 Sắp về (PO): +{item.incoming_po_qty}
+                        </button>
+                      )}
+                      {(item.pending_so_qty || 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSkuPipelineItem(item)}
+                          className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80 cursor-pointer"
+                        >
+                          📦 Chờ giao (SO): {item.pending_so_qty}
+                        </button>
+                      )}
+                    </div>
+                  )}
 
                   {/* Lot, Expiry & Storage Info */}
                   <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800/60">
@@ -4805,12 +4830,14 @@ export const WarehouseModule: React.FC = () => {
                   {isAtpViewMode ? (
                     <>
                       <th className="py-3 px-3 text-right">Hàng Sắp Về (PO)</th>
+                      <th className="py-3 px-3 text-right">Chờ Giao (SO)</th>
                       <th className="py-3 px-3 text-right">Khả Dụng (ATP)</th>
                       <th className="py-3 px-3 text-center">Cam Kết Giao Hàng</th>
                     </>
                   ) : (
                     <>
                       <th className="py-3 px-3 text-right">Khả Dụng</th>
+                      <th className="py-3 px-3 text-center whitespace-nowrap">Sắp Về / Chờ Giao</th>
                       <th className="py-3 px-3">Số LOT &amp; Hạn Dùng (EXP)</th>
                       <th className="py-3 px-3">Bảo Quản &amp; Vị Trí</th>
                       <th className="py-3 px-3 text-center">Tình Trạng Rủi Ro</th>
@@ -4926,16 +4953,44 @@ export const WarehouseModule: React.FC = () => {
                           {/* Incoming PO Qty (Requirement 7) */}
                           <td className="py-3 px-3 text-right font-mono">
                             {(item.incoming_po_qty || 0) > 0 ? (
-                              <div>
-                                <span className="font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/80">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedSkuPipelineItem(item)}
+                                className="text-right cursor-pointer group"
+                                title="Bấm để xem chi tiết các PO sắp về & SO đang chờ giao của mã này"
+                              >
+                                <span className="font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 group-hover:bg-emerald-100 dark:group-hover:bg-emerald-900/70 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/80 transition-colors">
                                   +{item.incoming_po_qty}
                                 </span>
                                 {item.incoming_pos && item.incoming_pos.length > 0 && (
-                                  <div className="text-[11px] text-slate-500 mt-0.5 font-sans truncate max-w-[130px] ml-auto" title={item.incoming_pos.map((p: any) => `${p.po_code} (${p.supplier_name || 'NCC'}): +${p.quantity} (Hẹn giao: ${p.expected_delivery_date || 'Chờ xác nhận'})`).join('\n')}>
-                                    PO: {item.incoming_pos[0]?.po_code} ({item.incoming_pos[0]?.expected_delivery_date || "Sắp về"})
+                                  <div className="text-[11px] text-slate-500 mt-0.5 font-sans truncate max-w-[130px] ml-auto">
+                                    PO: {item.incoming_pos[0]?.po_code}{item.incoming_pos.length > 1 ? ` +${item.incoming_pos.length - 1}` : ""}
                                   </div>
                                 )}
-                              </div>
+                              </button>
+                            ) : (
+                              <span className="text-slate-400">—</span>
+                            )}
+                          </td>
+
+                          {/* Pending SO Delivery Qty */}
+                          <td className="py-3 px-3 text-right font-mono">
+                            {(item.pending_so_qty || 0) > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedSkuPipelineItem(item)}
+                                className="text-right cursor-pointer group"
+                                title="Bấm để xem chi tiết các đơn SO đang chờ giao của mã này"
+                              >
+                                <span className="font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 group-hover:bg-amber-100 dark:group-hover:bg-amber-900/70 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800/80 transition-colors">
+                                  {item.pending_so_qty}
+                                </span>
+                                {item.pending_sos && item.pending_sos.length > 0 && (
+                                  <div className="text-[11px] text-slate-500 mt-0.5 font-sans truncate max-w-[130px] ml-auto">
+                                    {item.pending_sos.length} đơn SO
+                                  </div>
+                                )}
+                              </button>
                             ) : (
                               <span className="text-slate-400">—</span>
                             )}
@@ -4970,6 +5025,36 @@ export const WarehouseModule: React.FC = () => {
                           {/* Available */}
                           <td className="py-3 px-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
                             {item.quantity_available}
+                          </td>
+
+                          {/* Incoming PO & Pending SO Summary */}
+                          <td className="py-3 px-3 text-center">
+                            {((item.incoming_po_qty || 0) > 0 || (item.pending_so_qty || 0) > 0) ? (
+                              <div className="flex flex-col items-center gap-1">
+                                {(item.incoming_po_qty || 0) > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedSkuPipelineItem(item)}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/60 dark:hover:bg-sky-900/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/80 cursor-pointer transition-colors whitespace-nowrap"
+                                    title="Bấm để xem chi tiết PO sắp về & SO đang chờ giao"
+                                  >
+                                    🚚 +{item.incoming_po_qty} PO
+                                  </button>
+                                )}
+                                {(item.pending_so_qty || 0) > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedSkuPipelineItem(item)}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80 cursor-pointer transition-colors whitespace-nowrap"
+                                    title="Bấm để xem chi tiết đơn SO đang chờ giao & PO sắp về"
+                                  >
+                                    📦 {item.pending_so_qty} chờ giao
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-slate-400 text-xs">—</span>
+                            )}
                           </td>
 
                           {/* Lot & Expiry Date (FEFO) */}
@@ -11255,6 +11340,183 @@ export const WarehouseModule: React.FC = () => {
       )}
 
       {/* ==================== MODAL: CHI TIẾT PHỤ KIỆN KÈM THEO LÔ HÀNG (KIT COMPONENTS MODAL) ==================== */}
+      {selectedSkuPipelineItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4"
+          onClick={() => setSelectedSkuPipelineItem(null)}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3 bg-slate-50/70 dark:bg-slate-900/80">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-2 py-0.5 rounded-md font-mono font-black text-xs bg-slate-900 dark:bg-white text-white dark:text-slate-900">
+                    {selectedSkuPipelineItem.product_code}
+                  </span>
+                  <span className="text-[11px] font-bold text-sky-600 dark:text-sky-400">
+                    Theo dõi Hàng Sắp Về (PO) &amp; Hàng Đang Chờ Giao (SO)
+                  </span>
+                </div>
+                <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white mt-1 leading-snug">
+                  {selectedSkuPipelineItem.product_name}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedSkuPipelineItem(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-5 text-xs">
+              {/* KPI Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80">
+                  <div className="text-[10px] text-slate-500 uppercase font-bold">Thực Tồn</div>
+                  <div className="text-lg font-mono font-black text-slate-900 dark:text-white">{selectedSkuPipelineItem.quantity_on_hand || 0}</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80">
+                  <div className="text-[10px] text-slate-500 uppercase font-bold">Giữ Chỗ</div>
+                  <div className="text-lg font-mono font-black text-slate-700 dark:text-slate-200">{selectedSkuPipelineItem.quantity_allocated || 0}</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60">
+                  <div className="text-[10px] text-emerald-700 dark:text-emerald-300 uppercase font-bold">Khả Dụng</div>
+                  <div className="text-lg font-mono font-black text-emerald-700 dark:text-emerald-300">{selectedSkuPipelineItem.quantity_available || 0}</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60">
+                  <div className="text-[10px] text-sky-700 dark:text-sky-300 uppercase font-bold">🚚 Sắp Về (PO)</div>
+                  <div className="text-lg font-mono font-black text-sky-700 dark:text-sky-300">+{selectedSkuPipelineItem.incoming_po_qty || 0}</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60">
+                  <div className="text-[10px] text-amber-700 dark:text-amber-300 uppercase font-bold">📦 Chờ Giao (SO)</div>
+                  <div className="text-lg font-mono font-black text-amber-700 dark:text-amber-300">{selectedSkuPipelineItem.pending_so_qty || 0}</div>
+                </div>
+              </div>
+
+              {/* Section 1: Incoming POs */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-bold text-slate-900 dark:text-white text-xs uppercase tracking-wider flex items-center gap-1.5">
+                    <span>🚚 Hàng Sắp Về Từ Nhà Cung Cấp</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300">
+                      {(selectedSkuPipelineItem.incoming_pos || []).length} PO · +{selectedSkuPipelineItem.incoming_po_qty || 0} {selectedSkuPipelineItem.unit || "sp"}
+                    </span>
+                  </h4>
+                </div>
+                {(selectedSkuPipelineItem.incoming_pos || []).length === 0 ? (
+                  <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-slate-400">
+                    Hiện không có đơn mua hàng (PO) nào đang chờ nhập kho cho mã này.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800">
+                        <tr>
+                          <th className="py-2 px-3">Mã PO</th>
+                          <th className="py-2 px-3">Nhà Cung Cấp</th>
+                          <th className="py-2 px-3 text-right">SL Đặt</th>
+                          <th className="py-2 px-3 text-right">Đã Nhập</th>
+                          <th className="py-2 px-3 text-right">Còn Sắp Về</th>
+                          <th className="py-2 px-3">Ngày Hẹn Giao</th>
+                          <th className="py-2 px-3">Trạng Thái</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {(selectedSkuPipelineItem.incoming_pos || []).map((po: any, idx: number) => (
+                          <tr key={`${po.po_code}-${idx}`} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <td className="py-2 px-3 font-mono font-bold text-orange-600 dark:text-orange-400 whitespace-nowrap">{po.po_code}</td>
+                            <td className="py-2 px-3 text-slate-800 dark:text-slate-200 font-medium">{po.supplier_name || "—"}</td>
+                            <td className="py-2 px-3 text-right font-mono text-slate-600 dark:text-slate-300">{po.ordered_qty ?? po.quantity}</td>
+                            <td className="py-2 px-3 text-right font-mono text-slate-500">{po.received_qty ?? 0}</td>
+                            <td className="py-2 px-3 text-right font-mono font-black text-sky-600 dark:text-sky-400">+{po.quantity}</td>
+                            <td className="py-2 px-3 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                              {po.expected_delivery_date ? formatVNDate(po.expected_delivery_date, po.expected_delivery_date) : "Chưa hẹn"}
+                            </td>
+                            <td className="py-2 px-3">
+                              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">
+                                {po.status || "OPEN"}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Section 2: Pending SOs */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-bold text-slate-900 dark:text-white text-xs uppercase tracking-wider flex items-center gap-1.5">
+                    <span>📦 Hàng Đang Chờ Giao Theo Đơn Bán (SO)</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">
+                      {(selectedSkuPipelineItem.pending_sos || []).length} SO · {selectedSkuPipelineItem.pending_so_qty || 0} {selectedSkuPipelineItem.unit || "sp"}
+                    </span>
+                  </h4>
+                </div>
+                {(selectedSkuPipelineItem.pending_sos || []).length === 0 ? (
+                  <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-slate-400">
+                    Hiện không có đơn bán hàng (SO) nào đang chờ giao mã này.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800">
+                        <tr>
+                          <th className="py-2 px-3">Mã SO</th>
+                          <th className="py-2 px-3">Khách Hàng</th>
+                          <th className="py-2 px-3">NVKD</th>
+                          <th className="py-2 px-3">Ngày Đặt</th>
+                          <th className="py-2 px-3 text-right">SL Đặt</th>
+                          <th className="py-2 px-3 text-right">Đã Giao</th>
+                          <th className="py-2 px-3 text-right">Còn Chờ Giao</th>
+                          <th className="py-2 px-3">Trạng Thái</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {(selectedSkuPipelineItem.pending_sos || []).map((so: any, idx: number) => (
+                          <tr key={`${so.order_code}-${idx}`} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <td className="py-2 px-3 font-mono font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{so.order_code}</td>
+                            <td className="py-2 px-3 text-slate-800 dark:text-slate-200 font-medium">{so.customer_name || "—"}</td>
+                            <td className="py-2 px-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">{so.sales_rep_name || "—"}</td>
+                            <td className="py-2 px-3 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                              {so.order_date ? formatVNDate(so.order_date, so.order_date) : "—"}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono text-slate-600 dark:text-slate-300">{so.ordered_qty}</td>
+                            <td className="py-2 px-3 text-right font-mono text-emerald-600 dark:text-emerald-400">{so.delivered_qty}</td>
+                            <td className="py-2 px-3 text-right font-mono font-black text-amber-700 dark:text-amber-300">{so.remaining_qty}</td>
+                            <td className="py-2 px-3">
+                              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">
+                                {so.delivery_status || "Pending"}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex justify-end bg-slate-50/70 dark:bg-slate-900/80">
+              <button
+                type="button"
+                onClick={() => setSelectedSkuPipelineItem(null)}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {selectedKitModalItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white dark:bg-slate-900 w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
