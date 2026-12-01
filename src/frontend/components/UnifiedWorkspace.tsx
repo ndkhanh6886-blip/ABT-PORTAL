@@ -3142,7 +3142,6 @@ export const UnifiedWorkspace: React.FC = () => {
   const [proposals, setProposals] = useState<ProposalItem[]>([]);
   const [proposalCreateTrigger, setProposalCreateTrigger] = useState<number>(0);
   const [proposalLeaveCreateTrigger, setProposalLeaveCreateTrigger] = useState<number>(0);
-  const [proposalDirectCreateTrigger, setProposalDirectCreateTrigger] = useState<number>(0);
   const [proposalLeaveTabTrigger, setProposalLeaveTabTrigger] = useState<number>(0);
   const [proposalTemplateTrigger, setProposalTemplateTrigger] = useState<number>(0);
   const [externalOpenProposalId, setExternalOpenProposalId] = useState<string | null>(null);
@@ -3972,7 +3971,6 @@ export const UnifiedWorkspace: React.FC = () => {
     typeName: "Dự Án Đấu Thầu & Cung Ứng Trọn Gói Bệnh Viện",
     lead: "",
     collaborators: [] as string[],
-    isPrivate: false,
     startDate: todayVN(),
     endDate: todayVN(),
     slot: "Toàn thời gian (Theo tiến trình)",
@@ -5371,7 +5369,6 @@ export const UnifiedWorkspace: React.FC = () => {
       typeName: group.name || group.id,
       lead: leadPerson,
       collaborators: group.members || [],
-      isPrivate: false,
       startDate: todayVN(),
       endDate: defaultDue,
       slot: "Toàn thời gian (Theo tiến trình)",
@@ -5454,24 +5451,9 @@ export const UnifiedWorkspace: React.FC = () => {
     return { byName, unassigned };
   }, [showStaffChips, mergedWorkspaceTasks, filterDept, taskInvolvesDept, departmentStaffList, taskBelongsToStaff]);
 
-  const isUserInProject = useCallback((p: any, staffName: string): boolean => {
-    if (!p) return false;
-    if (isDirector) return true;
-    if (!staffName) return false;
-    if (p.lead && sameStaffName(p.lead, staffName)) return true;
-    if (p.createdBy && sameStaffName(p.createdBy, staffName)) return true;
-    if (Array.isArray(p.collaborators) && p.collaborators.some((c: string) => sameStaffName(c, staffName))) return true;
-    if (Array.isArray(p.stages) && p.stages.some((s: any) => s.assignee && sameStaffName(s.assignee, staffName))) return true;
-    return false;
-  }, [isDirector]);
-
   // RBAC Filtered Tasks (Bao gồm toàn bộ việc Điều hành + việc Khối Kỹ Thuật – Nhà Máy & Application / Pháp Chế):
   const filteredTasks = useMemo(() => {
     const myUid = Number((user as any)?.id) || 0;
-    const privateProjectMap = new Map<string, any>();
-    (labProjects || []).forEach((p: any) => {
-      if (p?.isPrivate && p?.id) privateProjectMap.set(String(p.id).toUpperCase(), p);
-    });
     return mergedWorkspaceTasks.filter((t: any) => {
       const cleanAssignee = cleanWorkspaceAssignee(t.assignee_name);
       const isAssignedToMe =
@@ -5479,13 +5461,6 @@ export const UnifiedWorkspace: React.FC = () => {
         taskHasAssignee(t.assignee_name, currentStaffName);
       const isCreatedByMe = isTaskCreatedByStaff(t, currentStaffName, (user as any)?.username);
       const isFollowedByMe = taskHasFollower(t.followers, currentStaffName);
-      const relCode = String(t.related_workflow_code || "").trim().toUpperCase();
-      if (relCode && privateProjectMap.has(relCode)) {
-        const privPrj = privateProjectMap.get(relCode);
-        if (!isUserInProject(privPrj, currentStaffName) && !isAssignedToMe && !isCreatedByMe && !isFollowedByMe) {
-          return false;
-        }
-      }
 
       if (rolePerspective === "staff") {
         const isInMyDept =
@@ -5781,7 +5756,6 @@ export const UnifiedWorkspace: React.FC = () => {
     const myUid = Number((user as any)?.id) || 0;
     return (labProjects || []).filter((p: any) => {
       if (p?.isHubProject) return false;
-      if (p?.isPrivate && !isUserInProject(p, currentStaffName)) return false;
       const partDepts: string[] = Array.isArray(p.participatingDepts) ? p.participatingDepts : [];
       const stageDepts: string[] = Array.isArray(p.stages) ? p.stages.map((s: any) => s.dept).filter(Boolean) : [];
       const matchesDeptFilter = (targetDept: string) => {
@@ -10536,7 +10510,6 @@ export const UnifiedWorkspace: React.FC = () => {
       typeName: "Dự án / Nhóm công việc tùy chỉnh",
       lead: defaultLead,
       collaborators: [],
-      isPrivate: false,
       startDate: todayVN(),
       endDate: defaultDue,
       slot: "Toàn thời gian (Theo tiến trình)",
@@ -10613,7 +10586,6 @@ export const UnifiedWorkspace: React.FC = () => {
       typeName: prj.typeName || "Dự án / Nhóm công việc tùy chỉnh",
       lead: prj.lead || currentStaffName,
       collaborators: prj.collaborators || [],
-      isPrivate: Boolean(prj.isPrivate),
       startDate: prj.startDate || todayVN(),
       endDate: prj.endDate || todayVN(),
       slot: prj.slot || "Toàn thời gian (Theo tiến trình)",
@@ -10975,7 +10947,6 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
       lead: labProjectForm.lead || currentStaffName,
       createdBy: existingPrj?.createdBy || existingPrj?.lead || labProjectForm.lead || currentStaffName,
       collaborators: mergedCollaborators,
-      isPrivate: Boolean(labProjectForm.isPrivate),
       startDate: labProjectForm.startDate,
       endDate: labProjectForm.endDate,
       slot: labProjectForm.slot,
@@ -12702,7 +12673,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             }`}
           >
             <Layers className="w-4 h-4" />
-            <span>Dự Án &amp; Nhóm</span>
+            <span>Dự Án</span>
             <span className={`ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
               activeSubTab === "projects"
                 ? "bg-white/25 text-white"
@@ -13449,15 +13420,6 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               </button>
               <button
                 type="button"
-                onClick={() => setProposalDirectCreateTrigger((n) => n + 1)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition-all shadow-xs cursor-pointer"
-                title="Lập nhanh Đề xuất trực tiếp / phát sinh không theo quy trình cố định (VD: đề xuất số lượng quà Tết, kiến nghị đột xuất...)"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>⚡ Đề Xuất Trực Tiếp (DXTT)</span>
-              </button>
-              <button
-                type="button"
                 onClick={() => setProposalCreateTrigger((n) => n + 1)}
                 className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-xs cursor-pointer"
               >
@@ -13555,14 +13517,12 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
           showToast={showToast}
           externalCreateTrigger={proposalCreateTrigger}
           externalLeaveCreateTrigger={proposalLeaveCreateTrigger}
-          externalDirectCreateTrigger={proposalDirectCreateTrigger}
           externalLeaveTabTrigger={proposalLeaveTabTrigger}
           externalTemplateTrigger={proposalTemplateTrigger}
           externalOpenProposalId={externalOpenProposalId}
           onConsumeTriggers={() => {
             setProposalCreateTrigger(0);
             setProposalLeaveCreateTrigger(0);
-            setProposalDirectCreateTrigger(0);
             setProposalLeaveTabTrigger(0);
             setProposalTemplateTrigger(0);
             setExternalOpenProposalId(null);
@@ -17112,41 +17072,6 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    const nlvCount = labProjects.filter((p: any) => /^NLV-/i.test(String(p.id || ""))).length + 1;
-                    const newId = `NLV-${String(nlvCount).padStart(2, "0")}`;
-                    setEditingThematicId(null);
-                    setLabProjectForm({
-                      id: newId,
-                      name: "",
-                      dept: "Ban Giám Đốc",
-                      participatingDepts: ["Ban Giám Đốc"],
-                      customerOrRef: "",
-                      typeId: "custom_project",
-                      typeName: "Nhóm làm việc riêng tư",
-                      lead: currentStaffName,
-                      collaborators: [],
-                      isPrivate: true,
-                      startDate: todayVN(),
-                      endDate: "",
-                      slot: "Toàn thời gian (Theo tiến trình)",
-                      priority: "Cao",
-                      status: "Active",
-                      tasksCount: 0,
-                      budget: "",
-                      description: "",
-                      stages: []
-                    });
-                    setIsLabProjectModalOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-xs cursor-pointer transition-all"
-                  title="Tạo nhóm làm việc riêng tư (VD: BGĐ & Các Trưởng Bộ Phận) — chỉ thành viên được chọn & BGĐ thấy, tạo và giao việc ngay trong nhóm"
-                >
-                  <span>🔒</span>
-                  <span>+ Tạo Nhóm Làm Việc Riêng</span>
-                </button>
-                <button
-                  type="button"
                   onClick={() => openCreateThematicModal(selectedDept !== "all" ? selectedDept : undefined)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-xs cursor-pointer transition-all"
                 >
@@ -17878,122 +17803,6 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             </div>
                           </>
                         )}
-                        {/* Công việc & Báo cáo trực tiếp trong Nhóm / Dự án */}
-                        {!isPrjCollapsed && !prj.isHubProject && (() => {
-                          const groupTasks = tasks.filter((t: any) =>
-                            String(t.related_workflow_code || "").trim().toUpperCase() === String(prj.id || "").trim().toUpperCase()
-                          );
-                          const gDone = groupTasks.filter((t: any) => t.status === "DONE").length;
-                          const gProg = groupTasks.filter((t: any) => t.status === "IN_PROGRESS").length;
-                          const gTodo = groupTasks.length - gDone - gProg;
-                          const openCreateTaskInGroup = () => {
-                            const targetDept = prj.dept && prj.dept !== "Liên Phòng Ban" ? prj.dept : (prj.participatingDepts?.[0] || "Ban Giám Đốc");
-                            setTaskForm({
-                              id: null,
-                              title: "",
-                              department: targetDept,
-                              task_category: DEPARTMENT_CATEGORIES[targetDept]?.[0] || "Báo cáo & Điều hành",
-                              assignee_name: prj.lead || currentStaffName,
-                              followers: "",
-                              customer_name: prj.customerOrRef || "",
-                              priority: "MEDIUM",
-                              status: "TODO",
-                              deadline: prj.endDate || todayVN(),
-                              description: "",
-                              result: "",
-                              attachments: [],
-                              related_workflow_code: prj.id
-                            } as any);
-                            setIsTaskModalOpen(true);
-                          };
-                          return (
-                            <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                              <div className="flex items-center justify-between gap-2 flex-wrap">
-                                <div className="flex items-center gap-1.5 flex-wrap text-xs">
-                                  {prj.isPrivate && (
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
-                                      🔒 RIÊNG TƯ
-                                    </span>
-                                  )}
-                                  <span className="font-bold text-slate-800 dark:text-slate-200">
-                                    📋 Công việc &amp; Báo cáo trong nhóm ({groupTasks.length})
-                                  </span>
-                                  {groupTasks.length > 0 && (
-                                    <span className="text-[10px] font-mono text-slate-500">
-                                      • {gTodo} chờ · {gProg} đang làm · {gDone} xong
-                                    </span>
-                                  )}
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={openCreateTaskInGroup}
-                                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs cursor-pointer inline-flex items-center gap-1"
-                                  title="Tạo & giao công việc/báo cáo mới trực tiếp trong nhóm này"
-                                >
-                                  <Plus className="w-3 h-3" />
-                                  <span>Tạo &amp; Giao việc trong nhóm</span>
-                                </button>
-                              </div>
-                              {groupTasks.length === 0 ? (
-                                <div className="p-2.5 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-[11px] text-slate-400 text-center">
-                                  Chưa có công việc / báo cáo nào trong nhóm này. Bấm <b>"+ Tạo &amp; Giao việc trong nhóm"</b> để bắt đầu.
-                                </div>
-                              ) : (
-                                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-0.5">
-                                  {groupTasks.map((gt: any) => {
-                                    const assignees = String(cleanWorkspaceAssignee(gt.assignee_name) || "")
-                                      .split(/[,;\n]+/)
-                                      .map((s: string) => s.trim())
-                                      .filter(Boolean);
-                                    return (
-                                      <div
-                                        key={gt.id}
-                                        className="flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors text-[11px]"
-                                      >
-                                        <button
-                                          type="button"
-                                          onClick={() => openEditTask(gt)}
-                                          className="min-w-0 flex-1 text-left cursor-pointer"
-                                          title="Bấm để xem chi tiết, trao đổi, đính kèm báo cáo hoặc chỉnh sửa"
-                                        >
-                                          <div className={`font-bold truncate ${gt.status === "DONE" ? "line-through text-slate-400" : "text-slate-800 dark:text-slate-100"}`}>
-                                            {gt.title}
-                                          </div>
-                                          <div className="flex items-center gap-2 flex-wrap text-[10px] text-slate-500 mt-0.5">
-                                            {assignees.length > 0 && (
-                                              <span className="font-semibold text-amber-700 dark:text-amber-300">
-                                                {assignees.length > 1 ? `👑 ${assignees[0]} (+${assignees.length - 1})` : `👤 ${assignees[0]}`}
-                                              </span>
-                                            )}
-                                            {gt.deadline && <span className="font-mono">📅 {formatDayVN(gt.deadline)}</span>}
-                                            {Array.isArray(gt.attachments) && gt.attachments.length > 0 && (
-                                              <span className="text-indigo-600 dark:text-indigo-400">📎 {gt.attachments.length} tệp</span>
-                                            )}
-                                          </div>
-                                        </button>
-                                        <select
-                                          value={gt.status || "TODO"}
-                                          onChange={(e) => handleQuickStatusChange(gt.id, e.target.value)}
-                                          className={`text-[10px] font-bold px-2 py-1 rounded-lg border cursor-pointer shrink-0 ${
-                                            gt.status === "DONE"
-                                              ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700"
-                                              : gt.status === "IN_PROGRESS"
-                                              ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700"
-                                              : "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700"
-                                          }`}
-                                        >
-                                          <option value="TODO">Cần làm</option>
-                                          <option value="IN_PROGRESS">Đang làm</option>
-                                          <option value="DONE">Hoàn tất</option>
-                                        </select>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })()}
                         </div>
                       </div>
 
@@ -25882,44 +25691,6 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               </div>
             </div>
 
-            {/* Chế độ bảo mật: Công khai phòng ban vs Nhóm riêng tư */}
-            <div className="p-2.5 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <div className="font-bold text-slate-800 dark:text-slate-100 text-[11px]">
-                  🔒 Chế độ hiển thị &amp; Bảo mật nhóm
-                </div>
-                <div className="text-[10px] text-slate-600 dark:text-slate-400">
-                  {labProjectForm.isPrivate
-                    ? "Chỉ Chủ nhiệm, Thành viên được chọn trong nhóm và Ban Giám Đốc thấy nhóm này cùng toàn bộ công việc bên trong."
-                    : "Hiển thị chung cho nhân sự thuộc các phòng ban tham gia dự án."}
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setLabProjectForm({ ...labProjectForm, isPrivate: false })}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition-all ${
-                    !labProjectForm.isPrivate
-                      ? "bg-purple-600 text-white border-purple-600"
-                      : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
-                  }`}
-                >
-                  🌐 Công khai phòng ban
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLabProjectForm({ ...labProjectForm, isPrivate: true })}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition-all ${
-                    labProjectForm.isPrivate
-                      ? "bg-amber-600 text-white border-amber-600"
-                      : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
-                  }`}
-                >
-                  🔒 Nhóm riêng tư
-                </button>
-              </div>
-            </div>
-
             {/* Multi-select Participating Departments (Dropdown with checkboxes) */}
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -26101,51 +25872,6 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   <option value="Bình thường">Tiêu chuẩn (Bình thường)</option>
                 </select>
               </div>
-            </div>
-
-            {/* Thành viên trong nhóm (tích chọn nhiều người + chọn nhanh BGĐ & Trưởng bộ phận) */}
-            <div>
-              <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
-                <label className="font-bold text-slate-700 dark:text-slate-300">
-                  👥 Thành viên tham gia nhóm ({(labProjectForm.collaborators || []).length} người)
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const leaders = (personnelList || [])
-                      .filter((p: any) => {
-                        const pos = String(p.position || "").toLowerCase();
-                        const dept = String(p.department || "").toLowerCase();
-                        return (
-                          /giám đốc|trưởng phòng|trưởng nhóm|trưởng bộ phận|team lead|leader|manager|phó giám đốc|chủ tịch|điều hành/i.test(pos) ||
-                          /ban giám đốc/i.test(dept)
-                        );
-                      })
-                      .map((p: any) => String(p.full_name || "").trim())
-                      .filter((n: string) => n && !sameStaffName(n, labProjectForm.lead));
-                    const merged = Array.from(new Set([...(labProjectForm.collaborators || []), ...leaders]));
-                    setLabProjectForm({ ...labProjectForm, collaborators: merged });
-                    showToast(`Đã thêm nhanh ${leaders.length} nhân sự BGĐ & Trưởng bộ phận vào nhóm!`, "success");
-                  }}
-                  className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/70 dark:hover:bg-amber-900 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 cursor-pointer"
-                  title="Tự động chọn tất cả Ban Giám Đốc và các Trưởng phòng / Team Leader"
-                >
-                  ⚡ Chọn nhanh BGĐ &amp; Các Trưởng Bộ Phận
-                </button>
-              </div>
-              <SearchablePersonnelSelect
-                value={(labProjectForm.collaborators || []).join(", ")}
-                onChange={(val) => {
-                  const arr = String(val || "")
-                    .split(/[,;\n]+/)
-                    .map((s) => s.trim())
-                    .filter((s) => s && !sameStaffName(s, labProjectForm.lead));
-                  setLabProjectForm({ ...labProjectForm, collaborators: arr });
-                }}
-                personnelList={personnelList}
-                placeholder="Tìm & tích chọn nhiều thành viên vào nhóm..."
-                multi
-              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
