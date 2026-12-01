@@ -316,6 +316,10 @@ export function OrdersEbrView({
   }, [options.items, detail]);
 
   const kitProducts = options.items.filter((i) => ["FINISHED_KIT", "SEMI_FINISHED"].includes(i.item_type));
+  const kitOnlyOperatorOptions = React.useMemo(() => {
+    const list = (options.kit_staff ?? []).map((s) => s.display_name || s.label).filter(Boolean);
+    return Array.from(new Set(list));
+  }, [options.kit_staff]);
   const deptOperatorOptions = React.useMemo(() => {
     const kitList = (options.kit_staff ?? []).map((s) => s.label);
     const qaList = (options.qa_staff ?? []).map((s) => s.label);
@@ -1321,6 +1325,7 @@ export function OrdersEbrView({
         <DailyOperatorTrackerSection
           dailySteps={dailySteps}
           operatorOptions={deptOperatorOptions}
+          kitStaffOptions={kitOnlyOperatorOptions}
           dailyShiftFilter={dailyShiftFilter}
           setDailyShiftFilter={setDailyShiftFilter}
           dailyStatusFilter={dailyStatusFilter}
@@ -4334,9 +4339,35 @@ export function OrdersEbrView({
   );
 }
 
+function normalizeKitStaffKey(raw: string): string {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const m = s.match(/\bNV-[A-Z0-9-]+\b/i);
+  if (m) return m[0].toUpperCase();
+  return s
+    .replace(/\([^)]*\)/g, " ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function matchStaffToCanonicalOption(raw: string, staffList: string[]): string {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (staffList.includes(s)) return s;
+  const key = normalizeKitStaffKey(s);
+  if (!key) return s;
+  const matched = staffList.find((opt) => normalizeKitStaffKey(opt) === key);
+  return matched || s;
+}
+
 function DailyOperatorTrackerSection({
   dailySteps,
   operatorOptions,
+  kitStaffOptions,
   dailyShiftFilter,
   setDailyShiftFilter,
   dailyStatusFilter,
@@ -4354,6 +4385,7 @@ function DailyOperatorTrackerSection({
 }: {
   dailySteps: any[];
   operatorOptions: string[];
+  kitStaffOptions: string[];
   dailyShiftFilter: string;
   setDailyShiftFilter: (v: string) => void;
   dailyStatusFilter: string;
@@ -4376,15 +4408,20 @@ function DailyOperatorTrackerSection({
   const [dateScope, setDateScope] = useState<"DAY" | "ALL">("DAY");
   const [expandedOrderIds, setExpandedOrderIds] = useState<Record<string, boolean>>({});
   const [showOrderPicker, setShowOrderPicker] = useState<boolean>(false);
+  const [showStaffSummary, setShowStaffSummary] = useState<boolean>(true);
   const [pickedOrderIds, setPickedOrderIds] = useState<string[]>([]);
   const [bulkAssignee, setBulkAssignee] = useState<string>("");
+  const [bulkParticipants, setBulkParticipants] = useState<string[]>([]);
   const [bulkShift, setBulkShift] = useState<string>("CA_SANG");
   const [orderAssignEdits, setOrderAssignEdits] = useState<
-    Record<string, { assigned_to_name: string; shift_code: string; planned_date: string }>
+    Record<string, { assigned_to_name: string; participant_names: string[]; shift_code: string; planned_date: string }>
   >({});
   const [savingOrderId, setSavingOrderId] = useState<string | null>(null);
 
-  // Gom các bước công đoạn theo từng Lệnh Sản Xuất (1 Lệnh SX = 1 nhóm gồm 5 bước xếp đúng thứ tự #10 -> #20 -> #30 -> #40 -> #50)
+  // Chỉ sử dụng nhân sự Phòng Sản xuất Kit cho phân công sản xuất (fallback sang operatorOptions nếu danh sách Kit rỗng)
+  const prodStaffOptions = kitStaffOptions.length > 0 ? kitStaffOptions : operatorOptions;
+
+  // Gom các bước công đoạn theo từng Lệnh Sản Xuất (1 Lệnh SX = 1 dòng lịch sản xuất kèm người phụ trách chính & nhân sự tham gia)
   const orderGroups = useMemo(() => {
     const map = new Map<
       string,
@@ -4401,6 +4438,8 @@ function DailyOperatorTrackerSection({
         internal_order_code: string | null;
         planned_date: string | null;
         primary_assignee: string;
+        bom_default_assignee: string;
+        participant_names: string[];
         primary_shift: string;
         steps: any[];
       }
@@ -4410,6 +4449,11 @@ function DailyOperatorTrackerSection({
       const oid = String(s.order_id);
       let g = map.get(oid);
       if (!g) {
+        const rawParticipants = Array.isArray(s.order_participant_names)
+          ? s.order_participant_names
+              .map((x: unknown) => matchStaffToCanonicalOption(String(x || "").trim(), prodStaffOptions))
+              .filter(Boolean)
+          : [];
         g = {
           order_id: oid,
           order_code: s.order_code,
@@ -4422,7 +4466,12 @@ function DailyOperatorTrackerSection({
           kd_po_code: s.kd_po_code ?? null,
           internal_order_code: s.internal_order_code ?? null,
           planned_date: null,
-          primary_assignee: s.order_team_lead_name || s.assigned_to_name || "",
+          primary_assignee: matchStaffToCanonicalOption(
+            s.order_team_lead_name || s.assigned_to_name || "",
+            prodStaffOptions
+          ),
+          bom_default_assignee: matchStaffToCanonicalOption(s.bom_responsible_person_name || "", prodStaffOptions),
+          participant_names: Array.from(new Set(rawParticipants)),
           primary_shift: s.shift_code || "CA_SANG",
           steps: [],
         };
@@ -4434,30 +4483,35 @@ function DailyOperatorTrackerSection({
     const list = Array.from(map.values());
     for (const g of list) {
       g.steps.sort((a, b) => Number(a.seq) - Number(b.seq));
-      const firstAssigned = g.steps.find((st) => st.assigned_to_name)?.assigned_to_name || g.primary_assignee || "";
+      const firstStepAssigned = g.steps.find((st) => st.assigned_to_name)?.assigned_to_name;
+      const resolvedPrimary = matchStaffToCanonicalOption(
+        firstStepAssigned || g.primary_assignee || "",
+        prodStaffOptions
+      );
       const firstShift = g.steps.find((st) => st.shift_code)?.shift_code || g.primary_shift || "CA_SANG";
-      const stepDate =
-        g.steps.find((st) => st.planned_date)?.planned_date?.slice(0, 10) ||
-        g.steps[0]?.order_planned_start_date?.slice(0, 10) ||
-        null;
-      g.primary_assignee = firstAssigned;
+      // CHỈ tính là đã lên lịch ngày khi thực sự có step.planned_date (do Trưởng nhóm/nhân viên xếp lịch),
+      // KHÔNG tự lấy order_planned_start_date / mfg_date của lệnh bản nháp chưa lên kế hoạch!
+      const stepDate = g.steps.find((st) => st.planned_date)?.planned_date?.slice(0, 10) || null;
+      g.primary_assignee = resolvedPrimary;
+      g.participant_names = g.participant_names.filter(
+        (p) => normalizeKitStaffKey(p) !== normalizeKitStaffKey(resolvedPrimary)
+      );
       g.primary_shift = firstShift;
       g.planned_date = stepDate;
     }
     return list;
-  }, [dailySteps]);
+  }, [dailySteps, prodStaffOptions]);
 
-  // Phân tách các Lệnh SX được xếp lịch trong ngày đang chọn vs các Lệnh SX chưa xếp vào ngày này
+  // Phân tách các Lệnh SX thực sự đã được xếp lịch trong ngày đang chọn (hoặc đang chạy trong ngày hôm nay)
   const scheduledOrdersForView = useMemo(() => {
     return orderGroups.filter((g) => {
       if (dateScope === "DAY") {
-        // Hiển thị lệnh có planned_date khớp với ngày đang chọn, hoặc lệnh đã được phân công nhân viên chạy trong ngày
-        const matchesDate = g.planned_date === selectedPlanDate;
-        const hasActiveStepToday = g.steps.some(
-          (st) =>
-            (st.planned_date && String(st.planned_date).slice(0, 10) === selectedPlanDate) ||
-            (selectedPlanDate === todayStr && (st.status === "IN_PROGRESS" || st.status === "AWAITING_CHECK"))
-        );
+        const matchesDate =
+          g.planned_date === selectedPlanDate ||
+          g.steps.some((st) => st.planned_date && String(st.planned_date).slice(0, 10) === selectedPlanDate);
+        const hasActiveStepToday =
+          selectedPlanDate === todayStr &&
+          g.steps.some((st) => st.status === "IN_PROGRESS" || st.status === "AWAITING_CHECK");
         if (!matchesDate && !hasActiveStepToday) return false;
       }
       if (dailyShiftFilter !== "ALL") {
@@ -4476,7 +4530,7 @@ function DailyOperatorTrackerSection({
       }
       if (dailySearch.trim()) {
         const q = dailySearch.toLowerCase();
-        const hay = `${g.order_code} ${g.product_code} ${g.product_name ?? ""} ${g.lot_code ?? ""} ${g.kd_po_code ?? ""} ${g.internal_order_code ?? ""} ${g.primary_assignee} ${g.steps.map((x) => `${x.assigned_to_name ?? ""} ${x.step_name}`).join(" ")}`.toLowerCase();
+        const hay = `${g.order_code} ${g.product_code} ${g.product_name ?? ""} ${g.lot_code ?? ""} ${g.kd_po_code ?? ""} ${g.internal_order_code ?? ""} ${g.primary_assignee} ${g.participant_names.join(" ")} ${g.steps.map((x) => `${x.assigned_to_name ?? ""} ${x.step_name}`).join(" ")}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -4509,46 +4563,79 @@ function DailyOperatorTrackerSection({
   const inProgressSteps = visibleSteps.filter((s) => s.status === "IN_PROGRESS" || s.status === "AWAITING_CHECK").length;
   const waitingQcSteps = visibleSteps.filter((s) => isStepActivelyWaitingQc(s, dailySteps)).length;
 
-  // Tổng hợp năng suất theo từng Nhân viên đối với các lệnh trong ngày
+  // Tổng hợp lệnh theo từng Nhân sự tham gia (gộp trùng theo mã NV/họ tên, tách rõ Phụ trách chính vs Tham gia hỗ trợ)
   const operatorStats = useMemo(() => {
     const map = new Map<
       string,
       {
+        key: string;
         name: string;
         shift: string;
-        orderCodes: Set<string>;
-        total: number;
+        primaryOrderCodes: Set<string>;
+        supportOrderCodes: Set<string>;
+        totalSteps: number;
         inProgress: number;
         waitingQc: number;
         done: number;
       }
     >();
-    for (const g of scheduledOrdersForView) {
-      for (const s of g.steps) {
-        const name = s.assigned_to_name || g.primary_assignee || "Chưa phân công";
-        const cur = map.get(name) ?? {
-          name,
-          shift: SHIFT_LABELS[s.shift_code || g.primary_shift] ?? "Ca sáng",
-          orderCodes: new Set<string>(),
-          total: 0,
+
+    const ensureEntry = (rawName: string, shiftCode: string) => {
+      const canonical = rawName ? matchStaffToCanonicalOption(rawName, prodStaffOptions) : "Chưa phân công";
+      const key = canonical === "Chưa phân công" ? "__UNASSIGNED__" : normalizeKitStaffKey(canonical) || canonical;
+      let cur = map.get(key);
+      if (!cur) {
+        cur = {
+          key,
+          name: canonical,
+          shift: SHIFT_LABELS[shiftCode] ?? "Ca sáng",
+          primaryOrderCodes: new Set<string>(),
+          supportOrderCodes: new Set<string>(),
+          totalSteps: 0,
           inProgress: 0,
           waitingQc: 0,
           done: 0,
         };
-        cur.orderCodes.add(g.order_code);
-        cur.total += 1;
+        map.set(key, cur);
+      }
+      return cur;
+    };
+
+    for (const g of scheduledOrdersForView) {
+      const primaryEntry = ensureEntry(g.primary_assignee, g.primary_shift);
+      primaryEntry.primaryOrderCodes.add(g.order_code);
+
+      for (const pName of g.participant_names) {
+        const supEntry = ensureEntry(pName, g.primary_shift);
+        supEntry.supportOrderCodes.add(g.order_code);
+      }
+
+      for (const s of g.steps) {
+        const stepAssignee = s.assigned_to_name || g.primary_assignee || "";
+        const cur = ensureEntry(stepAssignee, s.shift_code || g.primary_shift);
+        cur.primaryOrderCodes.add(g.order_code);
+        cur.totalSteps += 1;
         if (s.status === "DONE" || s.status === "SKIPPED") cur.done += 1;
         else if (s.status === "IN_PROGRESS" || s.status === "AWAITING_CHECK") cur.inProgress += 1;
         if (isStepActivelyWaitingQc(s, g.steps)) cur.waitingQc += 1;
-        map.set(name, cur);
       }
     }
-    return Array.from(map.values());
-  }, [scheduledOrdersForView]);
+    return Array.from(map.values()).sort(
+      (a, b) =>
+        b.primaryOrderCodes.size + b.supportOrderCodes.size - (a.primaryOrderCodes.size + a.supportOrderCodes.size) ||
+        a.name.localeCompare(b.name, "vi")
+    );
+  }, [scheduledOrdersForView, prodStaffOptions]);
 
   const handleAssignWholeOrder = async (
     orderId: string,
-    payload: { assigned_to_name?: string; shift_code?: string; planned_date?: string | null; unschedule?: boolean }
+    payload: {
+      assigned_to_name?: string;
+      participant_names?: string[];
+      shift_code?: string;
+      planned_date?: string | null;
+      unschedule?: boolean;
+    }
   ) => {
     setSavingOrderId(orderId);
     try {
@@ -4559,6 +4646,11 @@ function DailyOperatorTrackerSection({
           apply_to_order: true,
           ...payload,
         },
+      });
+      setOrderAssignEdits((prev) => {
+        const next = { ...prev };
+        delete next[orderId];
+        return next;
       });
       await onReloadOrders();
     } finally {
@@ -4571,18 +4663,25 @@ function DailyOperatorTrackerSection({
     setSavingOrderId("BATCH");
     try {
       for (const oid of pickedOrderIds) {
+        const existing = orderGroups.find((x) => x.order_id === oid);
+        const mergedParticipants =
+          bulkParticipants.length > 0
+            ? Array.from(new Set([...(existing?.participant_names ?? []), ...bulkParticipants]))
+            : undefined;
         await api(`/api/factory/kit/orders/${oid}`, {
           method: "POST",
           json: {
             operation: "assign_operator",
             apply_to_order: true,
             assigned_to_name: bulkAssignee.trim() || undefined,
+            ...(mergedParticipants ? { participant_names: mergedParticipants } : {}),
             shift_code: bulkShift,
             planned_date: selectedPlanDate,
           },
         });
       }
       setPickedOrderIds([]);
+      setBulkParticipants([]);
       setShowOrderPicker(false);
       setDateScope("DAY");
       await onReloadOrders();
@@ -4598,7 +4697,7 @@ function DailyOperatorTrackerSection({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-extrabold text-sky-900 dark:text-sky-200 uppercase">
-              📅 Kế hoạch &amp; Phân công Sản xuất theo Ngày:
+              📅 Lịch &amp; Phân công Sản xuất theo Ngày:
             </span>
             <input
               type="date"
@@ -4621,7 +4720,7 @@ function DailyOperatorTrackerSection({
                   : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
               }`}
             >
-              📌 Kế hoạch Hôm nay ({fmtDate(todayStr)})
+              📌 Lịch Hôm nay ({fmtDate(todayStr)})
             </button>
             <button
               type="button"
@@ -4636,12 +4735,10 @@ function DailyOperatorTrackerSection({
             </button>
           </div>
 
-          <Button
-            onClick={() => setShowOrderPicker((v) => !v)}
-          >
+          <Button onClick={() => setShowOrderPicker((v) => !v)}>
             {showOrderPicker
               ? "Đóng bảng chọn"
-              : `➕ Chọn Lệnh SX (${unscheduledOrdersForDate.length})`}
+              : `➕ Chọn Lệnh SX vào lịch (${unscheduledOrdersForDate.length} chờ)`}
           </Button>
         </div>
 
@@ -4650,7 +4747,7 @@ function DailyOperatorTrackerSection({
           <div className="rounded-xl border-2 border-sky-400/70 dark:border-sky-700 bg-white dark:bg-slate-900 p-3 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                ☑️ Tích chọn các Lệnh Sản Xuất muốn triển khai trong ngày <b>{fmtDate(selectedPlanDate)}</b> và phân công Nhân viên / Ca trực:
+                ☑️ Tích chọn các Lệnh Sản Xuất cần chạy trong ngày <b>{fmtDate(selectedPlanDate)}</b> (mỗi lệnh đã có sẵn Người phụ trách chính mặc định, Trưởng nhóm có thể phân công thêm nhân sự tham gia nếu cần):
               </div>
               {unscheduledOrdersForDate.length > 0 && (
                 <button
@@ -4668,7 +4765,7 @@ function DailyOperatorTrackerSection({
 
             {unscheduledOrdersForDate.length === 0 ? (
               <div className="text-xs text-slate-500 py-2">
-                Tất cả các Lệnh sản xuất đang mở đều đã được đưa vào kế hoạch ngày {fmtDate(selectedPlanDate)}.
+                Tất cả các Lệnh sản xuất đang mở đều đã được đưa vào lịch ngày {fmtDate(selectedPlanDate)}.
               </div>
             ) : (
               <>
@@ -4694,42 +4791,89 @@ function DailyOperatorTrackerSection({
                             }
                           />
                           <div>
-                            <span className="font-mono font-bold text-sky-700 dark:text-sky-400">{g.order_code}</span>
-                            <span className="mx-1.5">·</span>
-                            <span className="font-bold text-slate-900 dark:text-slate-100">{g.product_code}</span>
-                            <span className="text-slate-600 dark:text-slate-300"> — {g.product_name}</span>
-                            <div className="text-[11px] text-slate-500">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono font-bold text-sky-700 dark:text-sky-400">{g.order_code}</span>
+                              <StatusBadge status={g.order_status} />
+                              <span className="font-bold text-slate-900 dark:text-slate-100">{g.product_code}</span>
+                              <span className="text-slate-600 dark:text-slate-300">— {g.product_name}</span>
+                            </div>
+                            <div className="text-[11px] text-slate-500 mt-0.5">
                               Lô: <b className="font-mono">{g.lot_code ?? "Chưa cấp"}</b> · SL: <b>{fmtQty(g.planned_qty)} {g.uom}</b>
                               {g.kd_po_code ? ` · PO: ${g.kd_po_code}` : ""}
-                              {g.planned_date ? ` · Đang lịch ngày: ${fmtDate(g.planned_date)}` : " · Chưa xếp ngày"}
+                              {" · "}Phụ trách mặc định:{" "}
+                              <b className="text-slate-700 dark:text-slate-200">{g.primary_assignee || "Chưa gán"}</b>
+                              {g.planned_date ? ` · Đang lịch: ${fmtDate(g.planned_date)}` : " · Chưa xếp lịch ngày"}
                             </div>
                           </div>
                         </div>
                         <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                          Tiến độ: {doneCnt}/{g.steps.length} bước
+                          {doneCnt}/{g.steps.length} bước
                         </span>
                       </label>
                     );
                   })}
                 </div>
 
-                <div className="flex flex-wrap items-end gap-2 pt-1">
+                <div className="flex flex-wrap items-end gap-2.5 pt-1">
                   <div className="min-w-[220px]">
                     <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                      Nhân viên phụ trách chính (Tùy chọn)
+                      Đổi người phụ trách chính (để trống = giữ mặc định từng lệnh)
                     </label>
                     <select
                       className={`${inputClass} !py-1.5 text-xs`}
                       value={bulkAssignee}
                       onChange={(e) => setBulkAssignee(e.target.value)}
                     >
-                      <option value="">-- Chọn nhân viên phòng Sản xuất Kit --</option>
-                      {operatorOptions.map((op) => (
+                      <option value="">-- Giữ nguyên người phụ trách mặc định --</option>
+                      {prodStaffOptions.map((op) => (
                         <option key={op} value={op}>
                           {op}
                         </option>
                       ))}
                     </select>
+                  </div>
+                  <div className="min-w-[220px]">
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                      Thêm nhân sự tham gia hỗ trợ (tùy chọn)
+                    </label>
+                    <select
+                      className={`${inputClass} !py-1.5 text-xs`}
+                      value=""
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (v && !bulkParticipants.includes(v)) {
+                          setBulkParticipants((prev) => [...prev, v]);
+                        }
+                      }}
+                    >
+                      <option value="">+ Chọn thêm nhân sự tham gia...</option>
+                      {prodStaffOptions
+                        .filter((op) => op !== bulkAssignee && !bulkParticipants.includes(op))
+                        .map((op) => (
+                          <option key={op} value={op}>
+                            {op}
+                          </option>
+                        ))}
+                    </select>
+                    {bulkParticipants.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {bulkParticipants.map((p) => (
+                          <span
+                            key={p}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-[10px] font-semibold text-indigo-800 dark:text-indigo-200"
+                          >
+                            🤝 {p}
+                            <button
+                              type="button"
+                              className="hover:text-rose-600 cursor-pointer"
+                              onClick={() => setBulkParticipants((prev) => prev.filter((x) => x !== p))}
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   <div className="min-w-[180px]">
                     <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
@@ -4752,8 +4896,8 @@ function DailyOperatorTrackerSection({
                     onClick={handleBatchScheduleOrdersToDay}
                   >
                     {savingOrderId === "BATCH"
-                      ? "Đang lưu kế hoạch..."
-                      : `📅 Đưa ${pickedOrderIds.length} Lệnh đã chọn vào Kế hoạch ngày ${fmtDate(selectedPlanDate)}`}
+                      ? "Đang lưu lịch..."
+                      : `📅 Đưa ${pickedOrderIds.length} Lệnh vào lịch ngày ${fmtDate(selectedPlanDate)}`}
                   </Button>
                 </div>
               </>
@@ -4766,7 +4910,7 @@ function DailyOperatorTrackerSection({
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <div className="text-[11px] text-slate-500">
-            {dateScope === "DAY" ? `Số Lệnh SX trong kế hoạch ngày ${fmtDate(selectedPlanDate)}` : "Tổng Lệnh SX đang triển khai"}
+            {dateScope === "DAY" ? `Lệnh đã xếp lịch ngày ${fmtDate(selectedPlanDate)}` : "Tổng Lệnh SX đang mở"}
           </div>
           <div className="text-lg font-extrabold text-slate-900 dark:text-white">
             {totalOrdersCount} lệnh <span className="text-xs font-normal text-slate-500">({totalSteps} bước)</span>
@@ -4781,103 +4925,22 @@ function DailyOperatorTrackerSection({
           <div className="text-lg font-extrabold text-amber-900 dark:text-amber-200">{waitingQcSteps} cổng IPQC</div>
         </div>
         <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/30">
-          <div className="text-[11px] text-emerald-700 dark:text-emerald-300">Đã hoàn tất trong ca</div>
+          <div className="text-[11px] text-emerald-700 dark:text-emerald-300">Đã hoàn tất</div>
           <div className="text-lg font-extrabold text-emerald-900 dark:text-emerald-200">
             {doneSteps}/{totalSteps} ({totalSteps ? Math.round((doneSteps / totalSteps) * 100) : 0}%)
           </div>
         </div>
       </div>
 
-      {/* Bảng 1: Tổng hợp khối lượng công việc & tiến độ theo từng Nhân viên */}
+      {/* Bảng 1 (Chính): Lịch Sản Xuất Theo Danh Sách Lệnh & Nhân sự tham gia (Phụ trách chính mặc định + Nhân sự hỗ trợ) */}
       <Card
-        title={`1. Bảng Tổng Hợp Phân Công & Năng Suất Nhân Viên Theo Ca (${operatorStats.length} nhân sự)`}
-        actions={
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button onClick={() => setShowOrderPicker((v) => !v)}>
-              {showOrderPicker
-                ? "Đóng bảng chọn"
-                : `➕ Chọn Lệnh SX (${unscheduledOrdersForDate.length})`}
-            </Button>
-            {dateScope === "DAY" && (
-              <Button variant="secondary" onClick={() => setDateScope("ALL")}>
-                🌐 Tất cả lệnh mở ({orderGroups.length})
-              </Button>
-            )}
-          </div>
+        title={
+          dateScope === "DAY"
+            ? `1. Lịch Sản Xuất Ngày ${fmtDate(selectedPlanDate)} Theo Danh Sách Lệnh (${scheduledOrdersForView.length} lệnh · ${visibleSteps.length} bước)`
+            : `1. Danh Sách Tất Cả Lệnh Sản Xuất Đang Mở & Nhân Sự Tham Gia (${scheduledOrdersForView.length} lệnh · ${visibleSteps.length} bước)`
         }
-      >
-        {operatorStats.length === 0 ? (
-          <div className="py-5 px-4 text-center space-y-3">
-            <div className="text-xs text-slate-600 dark:text-slate-300">
-              Chưa có Lệnh sản xuất nào được xếp lịch cho ngày <b>{fmtDate(selectedPlanDate)}</b>.
-              {unscheduledOrdersForDate.length > 0
-                ? ` Hiện đang có ${unscheduledOrdersForDate.length} Lệnh sản xuất đang mở chờ xếp lịch.`
-                : ""}
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <Button onClick={() => setShowOrderPicker(true)}>
-                ➕ Chọn Lệnh SX ({unscheduledOrdersForDate.length} chờ)
-              </Button>
-              <Button variant="secondary" onClick={() => setDateScope("ALL")}>
-                🌐 Tất cả lệnh mở ({orderGroups.length})
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <Table
-            head={[
-              "Nhân viên phụ trách / Tổ chuyên môn",
-              "Ca làm việc chính",
-              "Lệnh SX đảm nhận",
-              "Tổng bước công đoạn",
-              "Đang thực hiện",
-              "Chờ QC thông qua",
-              "Đã hoàn tất",
-              "Tỷ lệ hoàn thành",
-            ]}
-          >
-            {operatorStats.map((op) => {
-              const pct = op.total ? Math.round((op.done / op.total) * 100) : 0;
-              return (
-                <tr
-                  key={op.name}
-                  className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                  onClick={() => setDailySearch(op.name === "Chưa phân công" ? "" : op.name)}
-                >
-                  <td className="px-3 py-2 text-xs font-bold text-sky-800 dark:text-sky-300">👨‍🔬 {op.name}</td>
-                  <td className="px-3 py-2 text-xs">{op.shift}</td>
-                  <td className="px-3 py-2 text-xs font-mono font-bold text-indigo-700 dark:text-indigo-300">
-                    {op.orderCodes.size} lệnh ({Array.from(op.orderCodes).join(", ")})
-                  </td>
-                  <td className="px-3 py-2 text-xs font-mono font-semibold">{op.total} bước</td>
-                  <td className="px-3 py-2 text-xs font-mono text-sky-700 font-bold">{op.inProgress}</td>
-                  <td className="px-3 py-2 text-xs font-mono text-amber-700 font-bold">{op.waitingQc}</td>
-                  <td className="px-3 py-2 text-xs font-mono text-emerald-700 font-bold">{op.done}</td>
-                  <td className="px-3 py-2 text-xs">
-                    <div className="flex items-center gap-2">
-                      <div className="w-24 h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                        <div className="h-full bg-emerald-600" style={{ width: `${pct}%` }} />
-                      </div>
-                      <span className="font-mono font-semibold">{pct}%</span>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </Table>
-        )}
-      </Card>
-
-      {/* Bảng 2: Gom gọn theo từng Lệnh Sản Xuất (1 dòng = 1 Lệnh SX, có thể bấm xổ chi tiết 5 bước theo đúng thứ tự #10 -> #50) */}
-      <Card
-        title={`2. Bảng Kế Hoạch & Giám Sát Tiến Độ Theo Lệnh Sản Xuất (${scheduledOrdersForView.length} lệnh · ${visibleSteps.length} bước)`}
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button onClick={() => setShowOrderPicker((v) => !v)}>
-              {showOrderPicker
-                ? "Đóng bảng chọn"
-                : `➕ Chọn Lệnh SX (${unscheduledOrdersForDate.length})`}
-            </Button>
             <select
               className={`${inputClass} !w-44 !py-1 text-xs`}
               value={dailyShiftFilter}
@@ -4900,7 +4963,7 @@ function DailyOperatorTrackerSection({
             </select>
             <input
               className={`${inputClass} !w-56 !py-1 text-xs`}
-              placeholder="Tìm PO, Mã lệnh, Lô, Nhân viên..."
+              placeholder="Tìm PO, Mã lệnh, Tên SP, Lô, Nhân sự..."
               value={dailySearch}
               onChange={(e) => setDailySearch(e.target.value)}
             />
@@ -4912,135 +4975,27 @@ function DailyOperatorTrackerSection({
           </div>
         }
       >
-        {(showOrderPicker || (dateScope === "DAY" && scheduledOrdersForView.length === 0 && unscheduledOrdersForDate.length > 0)) && (
-          <div className="mb-4 rounded-xl border-2 border-sky-400/80 dark:border-sky-700 bg-sky-50/40 dark:bg-sky-950/30 p-3.5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                ☑️ Tích chọn các Lệnh Sản Xuất muốn triển khai trong ngày <b>{fmtDate(selectedPlanDate)}</b> và phân công Nhân viên / Ca trực:
-              </div>
-              {unscheduledOrdersForDate.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const allIds = unscheduledOrdersForDate.map((g) => g.order_id);
-                    setPickedOrderIds(pickedOrderIds.length === allIds.length ? [] : allIds);
-                  }}
-                  className="text-xs font-bold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
-                >
-                  {pickedOrderIds.length === unscheduledOrdersForDate.length ? "Bỏ chọn tất cả" : "Chọn tất cả lệnh đang chờ"}
-                </button>
-              )}
-            </div>
-
-            {unscheduledOrdersForDate.length === 0 ? (
-              <div className="text-xs text-slate-500 py-2">
-                Tất cả các Lệnh sản xuất đang mở đều đã được đưa vào kế hoạch ngày {fmtDate(selectedPlanDate)}.
-              </div>
-            ) : (
-              <>
-                <div className="max-h-60 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
-                  {unscheduledOrdersForDate.map((g) => {
-                    const checked = pickedOrderIds.includes(g.order_id);
-                    const doneCnt = g.steps.filter((s) => s.status === "DONE" || s.status === "SKIPPED").length;
-                    return (
-                      <label
-                        key={g.order_id}
-                        className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs cursor-pointer hover:bg-sky-50/60 dark:hover:bg-sky-950/30 ${
-                          checked ? "bg-sky-50 dark:bg-sky-950/40" : ""
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
-                              setPickedOrderIds(
-                                checked ? pickedOrderIds.filter((id) => id !== g.order_id) : [...pickedOrderIds, g.order_id]
-                              )
-                            }
-                          />
-                          <div>
-                            <span className="font-mono font-bold text-sky-700 dark:text-sky-400">{g.order_code}</span>
-                            <span className="mx-1.5">·</span>
-                            <span className="font-bold text-slate-900 dark:text-slate-100">{g.product_code}</span>
-                            <span className="text-slate-600 dark:text-slate-300"> — {g.product_name}</span>
-                            <div className="text-[11px] text-slate-500">
-                              Lô: <b className="font-mono">{g.lot_code ?? "Chưa cấp"}</b> · SL: <b>{fmtQty(g.planned_qty)} {g.uom}</b>
-                              {g.kd_po_code ? ` · PO: ${g.kd_po_code}` : ""}
-                              {g.planned_date ? ` · Đang lịch ngày: ${fmtDate(g.planned_date)}` : " · Chưa xếp ngày"}
-                            </div>
-                          </div>
-                        </div>
-                        <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                          Tiến độ: {doneCnt}/{g.steps.length} bước
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-
-                <div className="flex flex-wrap items-end gap-2 pt-1">
-                  <div className="min-w-[220px]">
-                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                      Nhân viên phụ trách chính (Tùy chọn)
-                    </label>
-                    <select
-                      className={`${inputClass} !py-1.5 text-xs`}
-                      value={bulkAssignee}
-                      onChange={(e) => setBulkAssignee(e.target.value)}
-                    >
-                      <option value="">-- Chọn nhân viên phòng Sản xuất Kit --</option>
-                      {operatorOptions.map((op) => (
-                        <option key={op} value={op}>
-                          {op}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="min-w-[180px]">
-                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                      Ca sản xuất
-                    </label>
-                    <select
-                      className={`${inputClass} !py-1.5 text-xs`}
-                      value={bulkShift}
-                      onChange={(e) => setBulkShift(e.target.value)}
-                    >
-                      {Object.entries(SHIFT_LABELS).map(([k, lbl]) => (
-                        <option key={k} value={k}>
-                          {lbl}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <Button
-                    disabled={pickedOrderIds.length === 0 || savingOrderId === "BATCH"}
-                    onClick={handleBatchScheduleOrdersToDay}
-                  >
-                    {savingOrderId === "BATCH"
-                      ? "Đang lưu kế hoạch..."
-                      : `📅 Đưa ${pickedOrderIds.length} Lệnh đã chọn vào Kế hoạch ngày ${fmtDate(selectedPlanDate)}`}
-                  </Button>
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
         {scheduledOrdersForView.length === 0 ? (
-          <div className="py-5 px-4 text-center space-y-3">
+          <div className="py-6 px-4 text-center space-y-3">
             <div className="text-xs text-slate-600 dark:text-slate-300">
-              {dateScope === "DAY"
-                ? `Chưa có Lệnh sản xuất nào trong kế hoạch ngày ${fmtDate(selectedPlanDate)}.`
-                : "Không có Lệnh sản xuất nào khớp với bộ lọc hiện tại."}
+              {dateScope === "DAY" ? (
+                <>
+                  Chưa có Lệnh sản xuất nào được xếp vào lịch chạy cho ngày <b>{fmtDate(selectedPlanDate)}</b>.
+                  {unscheduledOrdersForDate.length > 0
+                    ? ` Hiện đang có ${unscheduledOrdersForDate.length} lệnh đang mở chờ xếp lịch.`
+                    : ""}
+                </>
+              ) : (
+                "Không có Lệnh sản xuất nào khớp với bộ lọc hiện tại."
+              )}
             </div>
             {dateScope === "DAY" && (
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <Button onClick={() => setShowOrderPicker(true)}>
-                  ➕ Chọn Lệnh SX ({unscheduledOrdersForDate.length} chờ)
+                  ➕ Chọn Lệnh SX vào lịch ({unscheduledOrdersForDate.length} chờ)
                 </Button>
                 <Button variant="secondary" onClick={() => setDateScope("ALL")}>
-                  🌐 Tất cả lệnh mở ({orderGroups.length})
+                  🌐 Xem tất cả lệnh mở ({orderGroups.length})
                 </Button>
               </div>
             )}
@@ -5049,21 +5004,30 @@ function DailyOperatorTrackerSection({
           <Table
             head={[
               "Lệnh SX / Sản phẩm / Lô",
-              "Phân công Nhân viên & Ca trực (Cả Lệnh)",
-              "Tiến độ 5 Bước Công đoạn EBR (#10 ➔ #50)",
+              "Người tham gia sản xuất (Phụ trách chính & Hỗ trợ)",
+              "Tiến độ Công đoạn EBR",
               "Bước hiện tại & Cổng QC (IPQC)",
-              "Thao tác Điều độ",
+              "Thao tác",
             ]}
           >
             {scheduledOrdersForView.map((g) => {
               const isExpanded = Boolean(expandedOrderIds[g.order_id]);
               const ordEdit = orderAssignEdits[g.order_id] ?? {
                 assigned_to_name: g.primary_assignee,
+                participant_names: g.participant_names,
                 shift_code: g.primary_shift,
                 planned_date: g.planned_date || selectedPlanDate,
               };
+              const isBomDefault =
+                Boolean(ordEdit.assigned_to_name) &&
+                Boolean(g.bom_default_assignee) &&
+                normalizeKitStaffKey(ordEdit.assigned_to_name) === normalizeKitStaffKey(g.bom_default_assignee);
+              const availableExtraStaff = prodStaffOptions.filter(
+                (op) =>
+                  normalizeKitStaffKey(op) !== normalizeKitStaffKey(ordEdit.assigned_to_name) &&
+                  !ordEdit.participant_names.some((p) => normalizeKitStaffKey(p) === normalizeKitStaffKey(op))
+              );
               const doneCnt = g.steps.filter((st) => st.status === "DONE" || st.status === "SKIPPED").length;
-              // Bước hiện tại đang thực hiện hoặc bước đầu tiên chưa hoàn tất (theo đúng thứ tự #10 -> #20 -> #30 -> #40 -> #50)
               const currentStep =
                 g.steps.find((st) => st.status === "IN_PROGRESS" || st.status === "AWAITING_CHECK") ||
                 g.steps.find((st) => st.status !== "DONE" && st.status !== "SKIPPED") ||
@@ -5074,17 +5038,17 @@ function DailyOperatorTrackerSection({
                 <React.Fragment key={g.order_id}>
                   {/* Dòng chính: 1 Dòng = 1 Lệnh Sản Xuất */}
                   <tr className="border-b border-slate-200 dark:border-slate-800 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 align-top">
-                    {/* Cột 1: Thông tin Lệnh SX & Lô */}
-                    <td className="px-3 py-3 text-xs min-w-[200px]">
-                      <div className="flex items-center gap-1.5">
+                    {/* Cột 1: Thông tin Lệnh SX, Sản phẩm & Lô */}
+                    <td className="px-3 py-3 text-xs min-w-[220px] max-w-[290px]">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono font-extrabold text-sky-700 dark:text-sky-400">
                           {g.order_code}
                         </span>
-                        <span>·</span>
-                        <span className="font-bold text-slate-900 dark:text-slate-100">{g.product_code}</span>
+                        <StatusBadge status={g.order_status} />
                       </div>
-                      <div className="text-[11px] text-slate-600 dark:text-slate-300 font-medium mt-0.5">
-                        {g.product_name}
+                      <div className="mt-0.5 text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                        <span className="font-mono">{g.product_code}</span>
+                        {g.product_name ? <span className="font-medium"> — {g.product_name}</span> : null}
                       </div>
                       <div className="text-[11px] text-slate-500 mt-0.5">
                         Lô: <b className="font-mono text-slate-800 dark:text-slate-200">{g.lot_code ?? "Chưa cấp"}</b> ({fmtQty(g.planned_qty)} {g.uom})
@@ -5094,33 +5058,118 @@ function DailyOperatorTrackerSection({
                           📦 PO: {g.kd_po_code} ({g.internal_order_code})
                         </div>
                       )}
-                      <div className="mt-1 inline-flex items-center gap-1 rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                        📅 Ngày KH: {g.planned_date ? fmtDate(g.planned_date) : "Chưa gán ngày"}
+                      <div className="mt-1">
+                        {g.planned_date ? (
+                          <span className="inline-flex items-center gap-1 rounded bg-sky-100/80 dark:bg-sky-950/60 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 dark:text-sky-300">
+                            📅 Lịch SX: {fmtDate(g.planned_date)}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded bg-amber-100/80 dark:bg-amber-950/50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                            ⏳ Chưa xếp lịch ngày
+                          </span>
+                        )}
                       </div>
                     </td>
 
-                    {/* Cột 2: Phân công Nhân viên & Ca làm việc cho CẢ Lệnh SX (1 lần chọn) */}
-                    <td className="px-3 py-3 text-xs min-w-[230px] space-y-1.5">
-                      <select
-                        className={`${inputClass} !py-1 text-xs font-semibold`}
-                        value={ordEdit.assigned_to_name}
-                        onChange={(e) =>
-                          setOrderAssignEdits((prev) => ({
-                            ...prev,
-                            [g.order_id]: { ...ordEdit, assigned_to_name: e.target.value },
-                          }))
-                        }
-                      >
-                        <option value="">-- Chọn nhân viên phụ trách --</option>
-                        {operatorOptions.map((op) => (
-                          <option key={op} value={op}>
-                            👨‍🔬 {op}
-                          </option>
-                        ))}
-                        {ordEdit.assigned_to_name && !operatorOptions.includes(ordEdit.assigned_to_name) && (
-                          <option value={ordEdit.assigned_to_name}>{ordEdit.assigned_to_name}</option>
+                    {/* Cột 2: Người tham gia sản xuất (Phụ trách chính mặc định + Nhân sự tham gia hỗ trợ do Trưởng nhóm phân công) */}
+                    <td className="px-3 py-3 text-xs min-w-[280px] max-w-[340px] space-y-2">
+                      {/* Phụ trách chính */}
+                      <div className="space-y-0.5">
+                        <div className="flex items-center justify-between gap-1 text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                          <span>👤 Phụ trách chính</span>
+                          {isBomDefault && (
+                            <span className="px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-semibold">
+                              mặc định BOM
+                            </span>
+                          )}
+                        </div>
+                        <select
+                          className={`${inputClass} !py-1 text-xs font-semibold`}
+                          value={ordEdit.assigned_to_name}
+                          onChange={(e) => {
+                            const nextPrimary = e.target.value;
+                            setOrderAssignEdits((prev) => ({
+                              ...prev,
+                              [g.order_id]: {
+                                ...ordEdit,
+                                assigned_to_name: nextPrimary,
+                                participant_names: ordEdit.participant_names.filter(
+                                  (p) => normalizeKitStaffKey(p) !== normalizeKitStaffKey(nextPrimary)
+                                ),
+                              },
+                            }));
+                          }}
+                        >
+                          <option value="">-- Chọn người phụ trách chính --</option>
+                          {prodStaffOptions.map((op) => (
+                            <option key={op} value={op}>
+                              👨‍🔬 {op}
+                            </option>
+                          ))}
+                          {ordEdit.assigned_to_name && !prodStaffOptions.includes(ordEdit.assigned_to_name) && (
+                            <option value={ordEdit.assigned_to_name}>{ordEdit.assigned_to_name}</option>
+                          )}
+                        </select>
+                      </div>
+
+                      {/* Nhân sự tham gia hỗ trợ */}
+                      <div className="space-y-1">
+                        <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                          🤝 Nhân sự tham gia hỗ trợ (Trưởng nhóm phân công thêm)
+                        </div>
+                        {ordEdit.participant_names.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {ordEdit.participant_names.map((p) => (
+                              <span
+                                key={p}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-[11px] font-semibold text-indigo-800 dark:text-indigo-200"
+                              >
+                                <span>{p}</span>
+                                <button
+                                  type="button"
+                                  title="Gỡ nhân sự tham gia này"
+                                  className="text-indigo-500 hover:text-rose-600 font-bold cursor-pointer"
+                                  onClick={() =>
+                                    setOrderAssignEdits((prev) => ({
+                                      ...prev,
+                                      [g.order_id]: {
+                                        ...ordEdit,
+                                        participant_names: ordEdit.participant_names.filter((x) => x !== p),
+                                      },
+                                    }))
+                                  }
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            ))}
+                          </div>
                         )}
-                      </select>
+                        <select
+                          className={`${inputClass} !py-1 text-[11px] text-slate-600 dark:text-slate-300`}
+                          value=""
+                          onChange={(e) => {
+                            const nextSup = e.target.value;
+                            if (!nextSup) return;
+                            setOrderAssignEdits((prev) => ({
+                              ...prev,
+                              [g.order_id]: {
+                                ...ordEdit,
+                                participant_names: [...ordEdit.participant_names, nextSup],
+                              },
+                            }));
+                          }}
+                        >
+                          <option value="">+ Phân công thêm nhân sự tham gia...</option>
+                          {availableExtraStaff.map((op) => (
+                            <option key={op} value={op}>
+                              🤝 {op}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Ca trực & Nút Lưu */}
                       <div className="flex items-center gap-1">
                         <select
                           className={`${inputClass} !py-1 text-[11px]`}
@@ -5139,24 +5188,26 @@ function DailyOperatorTrackerSection({
                           ))}
                         </select>
                         <Button
-                          variant="ghost"
+                          variant="secondary"
+                          className="!px-2.5 !py-1 !text-[11px] shrink-0"
                           disabled={savingOrderId === g.order_id}
-                          title="Lưu phân công nhân viên, ca trực và ngày kế hoạch cho toàn bộ các bước của Lệnh sản xuất này"
+                          title="Lưu người phụ trách chính, nhân sự tham gia, ca trực và ngày lịch sản xuất cho lệnh này"
                           onClick={() =>
                             handleAssignWholeOrder(g.order_id, {
                               assigned_to_name: ordEdit.assigned_to_name,
+                              participant_names: ordEdit.participant_names,
                               shift_code: ordEdit.shift_code,
                               planned_date: ordEdit.planned_date || selectedPlanDate,
                             })
                           }
                         >
-                          {savingOrderId === g.order_id ? "..." : "Lưu"}
+                          {savingOrderId === g.order_id ? "..." : "💾 Lưu"}
                         </Button>
                       </div>
                     </td>
 
-                    {/* Cột 3: Thanh tiến trình 5 bước theo đúng thứ tự #10 -> #20 -> #30 -> #40 -> #50 */}
-                    <td className="px-3 py-3 text-xs min-w-[250px]">
+                    {/* Cột 3: Thanh tiến trình các bước công đoạn */}
+                    <td className="px-3 py-3 text-xs min-w-[230px]">
                       <div className="flex flex-wrap items-center gap-1 mb-1.5">
                         {g.steps.map((st) => {
                           const isDone = st.status === "DONE" || st.status === "SKIPPED";
@@ -5192,8 +5243,8 @@ function DailyOperatorTrackerSection({
                       </div>
                     </td>
 
-                    {/* Cột 4: Bước hiện tại đang triển khai & Cổng QC (chỉ hiện nút duyệt QC khi thực sự tới bước QC!) */}
-                    <td className="px-3 py-3 text-xs min-w-[240px]">
+                    {/* Cột 4: Bước hiện tại đang triển khai & Cổng QC */}
+                    <td className="px-3 py-3 text-xs min-w-[220px]">
                       {currentStep ? (
                         <div className="space-y-1">
                           <div className="font-bold text-slate-900 dark:text-slate-100">
@@ -5203,7 +5254,7 @@ function DailyOperatorTrackerSection({
                             <StatusBadge status={currentStep.status} />
                             {currentStep.assigned_to_name && (
                               <span className="text-[11px] text-sky-700 dark:text-sky-300 font-semibold">
-                                👨‍🔬 {currentStep.assigned_to_name}
+                                👨‍🔬 {matchStaffToCanonicalOption(currentStep.assigned_to_name, prodStaffOptions)}
                               </span>
                             )}
                           </div>
@@ -5253,7 +5304,7 @@ function DailyOperatorTrackerSection({
                         <Button
                           variant="secondary"
                           className="!px-2 !py-0.5 !text-[11px]"
-                          title="Xem chi tiết 5 bước công đoạn và phân công nhân viên theo từng bước"
+                          title="Xem chi tiết các bước công đoạn và phân công nhân viên theo từng bước"
                           onClick={() =>
                             setExpandedOrderIds((prev) => ({ ...prev, [g.order_id]: !prev[g.order_id] }))
                           }
@@ -5282,11 +5333,14 @@ function DailyOperatorTrackerSection({
                     </td>
                   </tr>
 
-                  {/* Các dòng con (5 bước theo đúng thứ tự #10 -> #20 -> #30 -> #40 -> #50) chỉ hiện khi bấm "▾ Chi tiết / Phân công từng bước" */}
+                  {/* Các dòng con (từng bước công đoạn) chỉ hiện khi bấm "▾ X bước" */}
                   {isExpanded &&
                     g.steps.map((s) => {
                       const opEdit = operatorEdits[s.id] ?? {
-                        assigned_to_name: s.assigned_to_name ?? g.primary_assignee ?? "",
+                        assigned_to_name: matchStaffToCanonicalOption(
+                          s.assigned_to_name ?? g.primary_assignee ?? "",
+                          prodStaffOptions
+                        ),
                         shift_code: s.shift_code ?? g.primary_shift ?? "CA_SANG",
                         planned_date: s.planned_date
                           ? String(s.planned_date).slice(0, 10)
@@ -5314,12 +5368,12 @@ function DailyOperatorTrackerSection({
                                 }
                               >
                                 <option value="">-- Nhân viên bước #{s.seq} --</option>
-                                {operatorOptions.map((op) => (
+                                {prodStaffOptions.map((op) => (
                                   <option key={op} value={op}>
                                     {op}
                                   </option>
                                 ))}
-                                {opEdit.assigned_to_name && !operatorOptions.includes(opEdit.assigned_to_name) && (
+                                {opEdit.assigned_to_name && !prodStaffOptions.includes(opEdit.assigned_to_name) && (
                                   <option value={opEdit.assigned_to_name}>{opEdit.assigned_to_name}</option>
                                 )}
                               </select>
@@ -5373,6 +5427,75 @@ function DailyOperatorTrackerSection({
           </Table>
         )}
       </Card>
+
+      {/* Bảng 2 (Phụ, thu gọn được): Tổng hợp khối lượng lệnh theo từng Nhân sự tham gia */}
+      {operatorStats.length > 0 && (
+        <Card
+          title={`2. Tổng Hợp Khối Lượng Theo Nhân Sự Tham Gia (${operatorStats.length} nhân sự)`}
+          actions={
+            <Button variant="ghost" onClick={() => setShowStaffSummary((v) => !v)}>
+              {showStaffSummary ? "Thu gọn" : "Mở bảng tổng hợp"}
+            </Button>
+          }
+        >
+          {showStaffSummary && (
+            <Table
+              head={[
+                "Nhân sự sản xuất",
+                "Ca chính",
+                "Lệnh phụ trách chính",
+                "Lệnh tham gia hỗ trợ",
+                "Tiến độ bước (phụ trách)",
+              ]}
+            >
+              {operatorStats.map((op) => {
+                const pct = op.totalSteps ? Math.round((op.done / op.totalSteps) * 100) : 0;
+                const primaryList = Array.from(op.primaryOrderCodes);
+                const supportList = Array.from(op.supportOrderCodes);
+                return (
+                  <tr
+                    key={op.key}
+                    className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                    onClick={() => setDailySearch(op.name === "Chưa phân công" ? "" : op.name)}
+                    title="Bấm để lọc danh sách lệnh ở Bảng 1 theo nhân sự này"
+                  >
+                    <td className="px-3 py-2 text-xs font-bold text-sky-800 dark:text-sky-300">👨‍🔬 {op.name}</td>
+                    <td className="px-3 py-2 text-xs">{op.shift}</td>
+                    <td className="px-3 py-2 text-xs font-mono text-indigo-700 dark:text-indigo-300">
+                      {primaryList.length > 0 ? (
+                        <>
+                          <b>{primaryList.length} lệnh</b> ({primaryList.join(", ")})
+                        </>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-xs font-mono text-violet-700 dark:text-violet-300">
+                      {supportList.length > 0 ? (
+                        <>
+                          <b>{supportList.length} lệnh</b> ({supportList.join(", ")})
+                        </>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-xs">
+                      <div className="flex items-center gap-2">
+                        <div className="w-24 h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                          <div className="h-full bg-emerald-600" style={{ width: `${pct}%` }} />
+                        </div>
+                        <span className="font-mono font-semibold">
+                          {op.done}/{op.totalSteps} ({pct}%)
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </Table>
+          )}
+        </Card>
+      )}
     </div>
   );
 }

@@ -2320,16 +2320,17 @@ export async function createProductionOrder(tx: Tx, actor: AuthzActor, input: un
     notes: d.notes ?? null,
   });
 
-  // Auto-assign responsible production lead & QC assignee from BOM onto the Production Order
+  // Auto-assign responsible production lead & QC assignee from BOM onto the Production Order.
+  // Do NOT auto-populate planned_start_date on draft creation so newly created DRAFT orders
+  // do not falsely appear as "scheduled for today's daily production plan" before a lead schedules them.
   if (autoResponsible || autoQa) {
     await tx.query(
       `UPDATE kit.production_order
           SET team_lead_name = coalesce(team_lead_name, $2),
               qa_assignee_name = coalesce(qa_assignee_name, $3),
-              qa_assigned_at = CASE WHEN $3::text IS NOT NULL THEN now() ELSE qa_assigned_at END,
-              planned_start_date = coalesce(planned_start_date, $4::date)
+              qa_assigned_at = CASE WHEN $3::text IS NOT NULL THEN now() ELSE qa_assigned_at END
         WHERE id = $1`,
-      [created.id, autoResponsible, autoQa, mfgDate]
+      [created.id, autoResponsible, autoQa]
     );
   }
 
@@ -3694,6 +3695,10 @@ export async function ensureKitDailyTrackerAndQcGateSchema(tx: Tx) {
   if (kitDailyTrackerSchemaEnsured) return;
   await tx.query("SAVEPOINT sp_kit_shelf_life_months_fix");
   try {
+    await tx.query(
+      `ALTER TABLE kit.production_order
+         ADD COLUMN IF NOT EXISTS participant_names jsonb NOT NULL DEFAULT '[]'::jsonb`
+    );
     // Tự động chuẩn hóa HSD của các Lệnh sản xuất & Lô TP/BTP đã tạo trước đó bị tính theo 30 ngày/tháng (VD: 25/11/2026 + 720 ngày = 14/11/2028)
     // về đúng ngày cộng theo tháng dương lịch (25/11/2026 + 24 tháng = 25/11/2028)
     await tx.query(`
@@ -3741,6 +3746,7 @@ export async function assignStepOperator(
     apply_to_order?: boolean;
     unschedule?: boolean;
     assigned_to_name?: string;
+    participant_names?: string[];
     shift_code?: string;
     planned_date?: string | null;
   }
@@ -3756,6 +3762,16 @@ export async function assignStepOperator(
 
   const hasExplicitAssignee = input.assigned_to_name !== undefined && !input.unschedule;
   const assignedName = input.assigned_to_name?.trim() || null;
+  const hasExplicitParticipants = Array.isArray(input.participant_names) && !input.unschedule;
+  const cleanedParticipants = hasExplicitParticipants
+    ? Array.from(
+        new Set(
+          (input.participant_names ?? [])
+            .map((x) => String(x || "").trim())
+            .filter((x) => x.length > 0 && x !== (assignedName ?? ""))
+        )
+      )
+    : null;
   const shiftCode = input.shift_code?.trim() || "CA_SANG";
   const plannedDate = input.unschedule ? null : input.planned_date === null ? null : input.planned_date?.trim() || vnToday();
 
@@ -3773,9 +3789,17 @@ export async function assignStepOperator(
       `UPDATE kit.production_order
           SET planned_start_date = $2::date,
               team_lead_name = CASE WHEN $4::boolean THEN $3 WHEN $3::text IS NOT NULL THEN $3 ELSE team_lead_name END,
+              participant_names = CASE WHEN $5::boolean THEN $6::jsonb ELSE COALESCE(participant_names, '[]'::jsonb) END,
               updated_at = now()
         WHERE id = $1`,
-      [orderId, plannedDate, assignedName, hasExplicitAssignee]
+      [
+        orderId,
+        plannedDate,
+        assignedName,
+        hasExplicitAssignee,
+        hasExplicitParticipants,
+        JSON.stringify(cleanedParticipants ?? []),
+      ]
     );
     await writeAudit(tx, actor, {
       entityType: "kit_production_order",
@@ -3784,10 +3808,17 @@ export async function assignStepOperator(
       changes: {
         planned_date: [order.planned_start_date ?? null, plannedDate],
         assigned_to_name: [order.team_lead_name ?? null, assignedName],
+        participant_names: [order.participant_names ?? [], cleanedParticipants ?? order.participant_names ?? []],
         shift_code: [null, shiftCode],
       },
     });
-    return { order_id: orderId, planned_date: plannedDate, assigned_to_name: assignedName, shift_code: shiftCode };
+    return {
+      order_id: orderId,
+      planned_date: plannedDate,
+      assigned_to_name: assignedName,
+      participant_names: cleanedParticipants ?? (Array.isArray(order.participant_names) ? order.participant_names : []),
+      shift_code: shiftCode,
+    };
   }
 
   const stepId = String(input.step_id ?? "").trim();
@@ -4114,6 +4145,8 @@ export async function listDailyProductionSteps(tx: Tx, actor: AuthzActor) {
               o.priority, o.order_mode, o.mfg_date::text AS mfg_date,
               o.planned_start_date::text AS order_planned_start_date,
               o.team_lead_name AS order_team_lead_name,
+              COALESCE(o.participant_names, '[]'::jsonb) AS order_participant_names,
+              b.responsible_person_name AS bom_responsible_person_name,
               i.code AS product_code, i.name AS product_name,
               l.code AS lot_code,
               io.code AS internal_order_code, io.kd_po_code, io.committed_date::text AS po_committed_date,
@@ -4121,6 +4154,7 @@ export async function listDailyProductionSteps(tx: Tx, actor: AuthzActor) {
               a.code AS asset_code, a.name AS asset_name
          FROM kit.production_step s
          JOIN kit.production_order o ON o.id = s.order_id
+         LEFT JOIN kit.bom b ON b.id = o.bom_id
          JOIN master.item i ON i.id = o.product_item_id
          LEFT JOIN inv.lot l ON l.id = o.lot_id
          LEFT JOIN intake.internal_order_line iol ON iol.id = o.internal_order_line_id
