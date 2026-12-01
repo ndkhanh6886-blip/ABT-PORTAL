@@ -4295,8 +4295,8 @@ export function FactoryOrdersModule() {
                     onClick={() => setSelected(r.id)}
                   >
                     <td colSpan={8} className={`pt-0 pb-3 pl-2.5 pr-2 ${orderAccentBorder}`}>
-                      <div className="px-2.5 py-1.5 rounded-lg bg-amber-50/30 dark:bg-amber-950/15 border border-amber-200/45 dark:border-amber-800/35 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap break-words">
-                        <span className="font-bold text-amber-700/90 dark:text-amber-300/90">📝 Ghi chú:</span> {r.notes}
+                      <div className="px-2 py-0.5 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed whitespace-pre-wrap break-words">
+                        <span className="font-semibold text-slate-600 dark:text-slate-300">Ghi chú:</span> {r.notes}
                       </div>
                     </td>
                   </tr>
