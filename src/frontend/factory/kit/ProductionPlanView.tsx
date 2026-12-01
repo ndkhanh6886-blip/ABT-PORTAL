@@ -73,6 +73,8 @@ type PlanResponse = {
   kit_staff?: DeptStaffItem[];
   qa_staff?: DeptStaffItem[];
   can_plan: boolean;
+  can_edit_order?: boolean;
+  can_delete_order?: boolean;
   can_assign_qa: boolean;
 };
 
@@ -325,6 +327,8 @@ export function ProductionPlanView({
   };
 
   const canPlan = Boolean(data?.can_plan) && mode === "LEAD";
+  const canEditOrder = Boolean(data?.can_edit_order) && mode === "LEAD";
+  const canDeleteOrder = Boolean(data?.can_delete_order) && mode === "LEAD";
   const canAssignQa = Boolean(data?.can_assign_qa);
 
   return (
@@ -697,7 +701,7 @@ export function ProductionPlanView({
                     </td>
                     <td className="px-3 py-2 text-xs align-top whitespace-nowrap">
                       <div className="inline-flex items-center gap-1 whitespace-nowrap">
-                        {canPlan && o.status !== "COMPLETED" && (
+                        {canEditOrder && o.status !== "COMPLETED" && (
                           <Button
                             variant={isEditing ? "secondary" : "ghost"}
                             className="!px-2 !py-0.5 !text-[11px]"
@@ -717,7 +721,7 @@ export function ProductionPlanView({
                             🔎 EBR
                           </Button>
                         )}
-                        {canPlan && o.status === "DRAFT" && (
+                        {canDeleteOrder && o.status === "DRAFT" && (
                           <Button
                             variant="ghost"
                             className="!px-2 !py-0.5 !text-[11px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"

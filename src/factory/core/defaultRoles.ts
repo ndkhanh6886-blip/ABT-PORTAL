@@ -129,6 +129,8 @@ export const DEFAULT_ROLES: { code: string; name: string; description: string; p
       "kit.bom.manage",
       "kit.bom.approve",
       "kit.order.manage",
+      "kit.order.edit",
+      "kit.order.delete",
       "kit.ebr.execute",
       "kit.ebr.check",
       "kit.quality.manage",

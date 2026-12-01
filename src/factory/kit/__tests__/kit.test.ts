@@ -84,6 +84,8 @@ async function setupKitTeam(site: Site) {
       "kit.view",
       "kit.bom.manage",
       "kit.order.manage",
+      "kit.order.edit",
+      "kit.order.delete",
       "kit.ebr.execute",
       "kit.rework.manage",
       "kit.quality.manage",

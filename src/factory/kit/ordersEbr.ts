@@ -1,7 +1,7 @@
 import { z } from "zod/v3";
 import type { Tx } from "../core/db";
 import { diffChanges, writeAudit } from "../core/audit";
-import { authorize, authorizeAnywhere, hasFactoryPermission, type AuthzActor } from "../core/authz";
+import { authorize, authorizeAnywhere, hasFactoryPermission, holdsAnywhere, type AuthzActor } from "../core/authz";
 import { addDays, addMonths, computeShelfLifeExpiry, vnToday } from "../core/dates";
 import { conflict, invalid, notFound } from "../core/errors";
 import { notifyUsers, usersWithPermission } from "../core/notifications";
@@ -3373,7 +3373,12 @@ export async function updateOrderDates(
     | ProductionOrderRow
     | undefined;
   if (!order) throw notFound("lệnh sản xuất Kit");
-  await authorize(tx, actor, "kit.order.manage", order.org_unit_id);
+  if (
+    !(await hasFactoryPermission(tx, actor, "kit.order.edit", order.org_unit_id)) &&
+    !(await hasFactoryPermission(tx, actor, "kit.order.manage", order.org_unit_id))
+  ) {
+    await authorize(tx, actor, "kit.order.edit", order.org_unit_id);
+  }
   if (["COMPLETED", "CANCELLED"].includes(order.status)) {
     throw invalid("Lệnh sản xuất đã kết thúc, không thể thay đổi thông tin lô.");
   }
@@ -3482,7 +3487,12 @@ export async function updateMaterialActuals(tx: Tx, actor: AuthzActor, orderId: 
     | ProductionOrderRow
     | undefined;
   if (!order) throw notFound("lệnh sản xuất Kit");
-  await authorize(tx, actor, "kit.order.manage", order.org_unit_id);
+  if (
+    !(await hasFactoryPermission(tx, actor, "kit.order.edit", order.org_unit_id)) &&
+    !(await hasFactoryPermission(tx, actor, "kit.order.manage", order.org_unit_id))
+  ) {
+    await authorize(tx, actor, "kit.order.edit", order.org_unit_id);
+  }
   if (["COMPLETED", "CANCELLED"].includes(order.status)) {
     throw invalid("Lệnh sản xuất đã đóng, không thể sửa số liệu quyết toán vật tư.");
   }
@@ -4339,9 +4349,18 @@ export async function listProductionPlan(tx: Tx, actor: AuthzActor) {
   const { kit_staff, qa_staff } = await listDepartmentStaffForKitAndQa(tx);
   let units = await visibleKitOrgUnits(tx, actor, "kit.view");
   // Phòng QA/QC được xem kế hoạch của mọi phòng sản xuất để phân bổ nhân viên giám sát
-  if (units !== "ALL" && (await hasFactoryPermission(tx, actor, "qms.qc.view"))) units = "ALL";
+  if (units !== "ALL" && (await holdsAnywhere(tx, actor, "qms.qc.view"))) units = "ALL";
   if (units !== "ALL" && !units.length) {
-    return { orders: [], unplanned_po_lines: [], kit_staff, qa_staff, can_plan: false, can_assign_qa: false };
+    return {
+      orders: [],
+      unplanned_po_lines: [],
+      kit_staff,
+      qa_staff,
+      can_plan: false,
+      can_edit_order: false,
+      can_delete_order: false,
+      can_assign_qa: false,
+    };
   }
 
   const orders = (
@@ -4396,14 +4415,25 @@ export async function listProductionPlan(tx: Tx, actor: AuthzActor) {
     )
   ).rows;
 
-  const can_plan = await hasFactoryPermission(tx, actor, "kit.order.manage");
-  const can_assign_qa = can_plan || (await hasFactoryPermission(tx, actor, "qms.qc.review"));
-  return { orders, unplanned_po_lines, kit_staff, qa_staff, can_plan, can_assign_qa };
+  const can_plan = await holdsAnywhere(tx, actor, "kit.order.manage");
+  const can_edit_order = await holdsAnywhere(tx, actor, "kit.order.edit");
+  const can_delete_order = await holdsAnywhere(tx, actor, "kit.order.delete");
+  const can_assign_qa = can_plan || can_edit_order || (await holdsAnywhere(tx, actor, "qms.qc.review"));
+  return {
+    orders,
+    unplanned_po_lines,
+    kit_staff,
+    qa_staff,
+    can_plan,
+    can_edit_order,
+    can_delete_order,
+    can_assign_qa,
+  };
 }
 
 /**
- * Trưởng nhóm cập nhật kế hoạch (ngày bắt đầu/kết thúc, trưởng nhóm, ghi chú) — cần quyền `kit.order.manage`.
- * Phòng QA/QC phân bổ nhân viên QA giám sát — cần `qms.qc.review` (hoặc `kit.order.manage`).
+ * Trưởng/Phó phòng Sản xuất (hoặc nhân sự được cấp quyền `kit.order.edit`) cập nhật kế hoạch (ngày bắt đầu/kết thúc, người phụ trách, ghi chú).
+ * Phòng QA/QC phân bổ nhân viên QA giám sát — cần `qms.qc.review` (hoặc `kit.order.edit` / `kit.order.manage`).
  * QA phụ trách được gán xuống mọi bước QC xen kẽ (IPQC) của lệnh.
  */
 export async function updateOrderPlan(
@@ -4421,9 +4451,11 @@ export async function updateOrderPlan(
   const wantsQa = "qa_assignee_name" in input;
   if (!wantsPlan && !wantsQa) throw invalid("Không có thông tin kế hoạch nào để cập nhật.");
 
-  if (wantsPlan) await authorize(tx, actor, "kit.order.manage", order.org_unit_id);
-  if (wantsQa && !(await hasFactoryPermission(tx, actor, "qms.qc.review"))) {
-    await authorize(tx, actor, "kit.order.manage", order.org_unit_id);
+  if (wantsPlan) await authorize(tx, actor, "kit.order.edit", order.org_unit_id);
+  if (wantsQa && !(await hasFactoryPermission(tx, actor, "qms.qc.review", order.org_unit_id))) {
+    if (!(await hasFactoryPermission(tx, actor, "kit.order.edit", order.org_unit_id))) {
+      await authorize(tx, actor, "kit.order.manage", order.org_unit_id);
+    }
   }
 
   const pick = (k: string) => {
@@ -5019,7 +5051,7 @@ export async function deleteDraftProductionOrder(
   if (!cur) throw notFound("lệnh sản xuất Kit");
 
   if (!actor.isRootAdmin && !actor.isSystem) {
-    await authorize(tx, actor, "kit.order.manage", cur.org_unit_id);
+    await authorize(tx, actor, "kit.order.delete", cur.org_unit_id);
   }
 
   if (cur.status !== "DRAFT") {

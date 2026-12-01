@@ -277,7 +277,7 @@ export async function authorizeAnywhereOneOf(tx: Tx, actor: AuthzActor, permissi
   throw forbidden(`Bạn chưa có quyền "${registry.get(permissions[0])?.description ?? permissions[0]}". Liên hệ trưởng phòng hoặc quản trị viên để được cấp.`);
 }
 
-async function holdsAnywhere(tx: Tx, actor: AuthzActor, permission: string): Promise<boolean> {
+export async function holdsAnywhere(tx: Tx, actor: AuthzActor, permission: string): Promise<boolean> {
   if (await hasFactoryPermission(tx, actor, permission)) return true;
   const units = (await tx.query("SELECT DISTINCT scope_org_unit_id AS id FROM core.user_role WHERE user_id = $1 AND revoked_at IS NULL AND scope_org_unit_id IS NOT NULL", [actor.userId])).rows;
   const delegated = (

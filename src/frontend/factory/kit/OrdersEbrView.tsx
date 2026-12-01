@@ -127,7 +127,7 @@ export function OrdersEbrView({
   onClearFocusOrder?: () => void;
 }) {
   const me = useFactoryMe();
-  const canManageOrder = Boolean(me.data?.is_root || me.data?.permissions?.includes("kit.order.manage"));
+  const canDeleteOrder = Boolean(me.data?.is_root || me.data?.permissions?.includes("kit.order.delete"));
   const [viewMode, setViewMode] = useState<"EBR" | "DAILY_TRACKER" | "PLAN">(focusOrderId ? "EBR" : "PLAN");
   const [orders, setOrders] = useState<any[]>([]);
   const [dailySteps, setDailySteps] = useState<any[]>([]);
@@ -1885,7 +1885,7 @@ export function OrdersEbrView({
                       <td className="px-3 py-2">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <StatusBadge status={o.status} />
-                          {canManageOrder && o.status === "DRAFT" && (
+                          {canDeleteOrder && o.status === "DRAFT" && (
                             <Button
                               variant="ghost"
                               className="!px-2 !py-0.5 !text-[11px] text-rose-600 dark:text-rose-400"
@@ -1917,7 +1917,7 @@ export function OrdersEbrView({
               actions={
                 <div className="flex items-center gap-2">
                   <StatusBadge status={detail.order.status} />
-                  {canManageOrder && detail.order.status === "DRAFT" && (
+                  {canDeleteOrder && detail.order.status === "DRAFT" && (
                     <Button
                       variant="ghost"
                       className="text-rose-600 dark:text-rose-400"
