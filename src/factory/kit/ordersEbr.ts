@@ -4842,12 +4842,14 @@ export async function getProductionOrderDetail(tx: Tx, actor: AuthzActor, id: st
            JOIN master.location loc ON loc.id = sb.location_id
            JOIN inv.lot l ON l.id = sb.lot_id
            JOIN master.item i ON i.id = sb.item_id
+           LEFT JOIN inv.container c ON c.id = sb.container_id
           WHERE loc.warehouse_id = $1
             AND loc.status = 'ACTIVE'
             AND NOT loc.is_quarantine
             AND sb.item_id = ANY($2::uuid[])
             AND l.status = 'RELEASED'
             AND (l.expiry_date IS NULL OR l.expiry_date >= $3::date)
+            AND (sb.container_id IS NULL OR (c.status IN ('AVAILABLE', 'IN_USE') AND (c.open_expiry_date IS NULL OR c.open_expiry_date >= $3::date)))
             AND sb.qty_on_hand - sb.qty_reserved > 0
           GROUP BY sb.item_id, i.code, i.name, i.base_uom, l.id, l.code, l.mfr_lot_no, l.mfg_date, l.expiry_date, l.received_date
           ORDER BY l.expiry_date ASC NULLS LAST, l.received_date ASC NULLS LAST, l.code ASC`,

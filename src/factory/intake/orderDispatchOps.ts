@@ -15,7 +15,23 @@ import { addSequences, createOligoOrder } from "../oligo/orders";
 import { convertPoToWorkOrder } from "../device/workflow";
 import { createRequest } from "../purchase/requests";
 import { DEFAULT_ABT_KIT_BOM_COMPONENTS } from "@/shared/defaultKitBomComponents";
-import { findAccessorySet, isExtractionAccessoryProduct } from "@/frontend/utils/extractionAccessories";
+import {
+  findAccessorySet,
+  isExtractionAccessoryProduct,
+  parseProductCodeWithAccessory,
+} from "@/frontend/utils/extractionAccessories";
+
+function isForecastInternalOrder(o: {
+  kd_po_code?: string | null;
+  kd_so_code?: string | null;
+  notes?: string | null;
+}): boolean {
+  return (
+    String(o.kd_po_code || "").toUpperCase().startsWith("FC-") ||
+    String(o.kd_so_code || "").toUpperCase().startsWith("FORECAST") ||
+    String(o.notes || "").toUpperCase().includes("FORECAST")
+  );
+}
 import { kitSpecOf, kitSpecToFactorySupplyAndTube, kitSpecLabel, hasKitSpec, hasPackagingSpec } from "@/frontend/utils/packagingForm";
 import { loadQcFormsConfig } from "../qms/qaOps";
 import { ensureDeviceTrialInspectionSchema } from "../device/assembly";
@@ -490,6 +506,12 @@ export async function dispatchInternalOrderLineToProduction(tx: Tx, actor: Authz
   ).rows[0];
   if (!order) throw notFound("Đơn nội bộ");
 
+  if (isForecastInternalOrder(order)) {
+    throw invalid(
+      "Phiếu Forecast Quý chỉ dùng để dự trù nguyên vật liệu (MRP / PR), không được phát lệnh sản xuất. Khi có nhu cầu thực tế, vui lòng tạo Đơn Nội Bộ mới."
+    );
+  }
+
   const line = (
     await tx.query(
       `SELECT l.*, i.code AS item_code, i.name AS item_name, i.base_uom
@@ -761,6 +783,12 @@ export async function addOligoSequencesToInternalOrder(tx: Tx, actor: AuthzActor
   ).rows[0];
   if (!order) throw notFound("Đơn nội bộ");
 
+  if (isForecastInternalOrder(order)) {
+    throw invalid(
+      "Phiếu Forecast Quý chỉ dùng để dự trù nguyên vật liệu (MRP / PR), không được phát lệnh sản xuất. Khi có nhu cầu thực tế, vui lòng tạo Đơn Nội Bộ mới."
+    );
+  }
+
   let oligoOrder = (
     await tx.query(
       "SELECT * FROM oligo.oligo_order WHERE internal_order_id = $1 AND status != 'CANCELLED' ORDER BY created_at DESC LIMIT 1",
@@ -810,6 +838,7 @@ export interface KdSyncItemInput {
   unit_price?: number | string;
   specification?: string;
   category?: string;
+  accessory_set?: string | null;
   notes?: string;
   oligo_sequences_text?: string;
 }
@@ -893,6 +922,7 @@ function extractOligoSequencesFromItemText(text: string): string {
  * sang **Đơn Hàng Nội Bộ (`intake.internal_order`)** phân luồng về đúng Phòng Sản Xuất (`KIT`, `OLIGO`, `DEVICE`).
  */
 export async function syncKdOrderOrPoToInternalOrder(tx: Tx, input: SyncKdOrderToInternalInput) {
+  await ensureInternalOrderLineKitSpecColumns(tx);
   const rawItems = Array.isArray(input.items) ? input.items : [];
   const validItems = rawItems.filter((it) => {
     const code = String(it?.product_code || "").trim();
@@ -904,14 +934,25 @@ export async function syncKdOrderOrPoToInternalOrder(tx: Tx, input: SyncKdOrderT
   const basePoCode = String(input.kd_po_code || "").trim();
   if (!basePoCode) return [];
 
-  const grouped: Record<"KIT" | "OLIGO" | "DEVICE", Array<{ item: any; raw: KdSyncItemInput; qty: number; price: number }>> = {
+  const isForecastSync = isForecastInternalOrder({
+    kd_po_code: basePoCode,
+    kd_so_code: input.kd_so_code,
+    notes: input.notes,
+  });
+
+  const grouped: Record<
+    "KIT" | "OLIGO" | "DEVICE",
+    Array<{ item: any; raw: KdSyncItemInput; qty: number; price: number; accessorySetKey: string | null }>
+  > = {
     KIT: [],
     OLIGO: [],
     DEVICE: [],
   };
 
   for (const raw of validItems) {
-    const code = String(raw.product_code || "").trim();
+    const parsedAcc = parseProductCodeWithAccessory(raw.product_code, raw.accessory_set);
+    const code = parsedAcc.baseCode || String(raw.product_code || "").trim();
+    const accessorySetKey = parsedAcc.accessorySet?.key ?? null;
     const name = String(raw.product_name || code).trim();
     const uom = String(raw.unit || "Hộp").trim();
     const qty = Math.max(1, Number(raw.quantity) || 1);
@@ -949,7 +990,7 @@ export async function syncKdOrderOrPoToInternalOrder(tx: Tx, input: SyncKdOrderT
       ).rows[0];
     }
 
-    grouped[domain].push({ item: masterItem, raw, qty, price });
+    grouped[domain].push({ item: masterItem, raw, qty, price, accessorySetKey });
   }
 
   const activeDomains = (["KIT", "OLIGO", "DEVICE"] as const).filter((k) => grouped[k].length > 0);
@@ -1008,8 +1049,8 @@ export async function syncKdOrderOrPoToInternalOrder(tx: Tx, input: SyncKdOrderT
         const kdCode = entry.item.kd_item_code || entry.item.code;
         await tx.query(
           `INSERT INTO intake.internal_order_line
-             (order_id, line_no, kd_line_index, kd_item_code, kd_item_name, kd_unit, item_id, qty, transfer_price)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+             (order_id, line_no, kd_line_index, kd_item_code, kd_item_name, kd_unit, item_id, qty, transfer_price, accessory_set)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
           [
             order.id,
             ++lineNo,
@@ -1020,12 +1061,13 @@ export async function syncKdOrderOrPoToInternalOrder(tx: Tx, input: SyncKdOrderT
             entry.item.id,
             entry.qty,
             entry.price,
+            entry.accessorySetKey,
           ]
         );
       }
     }
 
-    if (domain === "OLIGO") {
+    if (domain === "OLIGO" && !isForecastSync) {
       const existingOligo = (
         await tx.query("SELECT id FROM oligo.oligo_order WHERE internal_order_id = $1 AND status != 'CANCELLED' LIMIT 1", [order.id])
       ).rows[0];
@@ -1113,6 +1155,7 @@ const createForecastSchema = z.object({
         quantity: z.coerce.number().positive(),
         category: z.string().trim().optional().nullable(),
         specification: z.string().trim().optional().nullable(),
+        accessory_set: z.string().trim().optional().nullable(),
       })
     )
     .min(1, "Cần ít nhất 1 mã hàng trong bảng Forecast Quý"),
@@ -1149,7 +1192,7 @@ export async function createQuarterlyForecastAndSplitToDepartments(tx: Tx, actor
     customer_name: `Phòng Kinh Doanh — Dự trù Forecast ${periodClean}`,
     requested_date: reqDate,
     ship_mode: "TO_KD",
-    notes: `[FORECAST QUÝ — ${periodClean}] ${d.notes || "Dự trù nguyên vật liệu & kế hoạch sản xuất quý từ Phòng Kinh doanh"}`,
+    notes: `[FORECAST QUÝ — ${periodClean}] ${d.notes || "Dự trù nguyên vật liệu theo bảng Forecast Quý của Phòng Kinh doanh (chỉ dự trù NVL, không phát lệnh sản xuất)"}`,
     items: d.items.map((it) => ({
       product_code: it.product_code.trim().toUpperCase(),
       product_name: it.product_name?.trim() || it.product_code.trim().toUpperCase(),
@@ -1157,6 +1200,7 @@ export async function createQuarterlyForecastAndSplitToDepartments(tx: Tx, actor
       quantity: it.quantity,
       category: it.category || undefined,
       specification: it.specification || undefined,
+      accessory_set: it.accessory_set?.trim() || null,
     })),
   });
 
@@ -1338,10 +1382,49 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
     }
   } else {
     // MODULE = KIT (Phòng Sản xuất Kit: Kit PCR, Kit tách chiết, LBC-*, DD-*, Giải pháp tự pha...)
+    const accQtyOverrides = new Map<string, number>();
+    try {
+      const ovRows = (
+        await tx.query("SELECT accessory_set, item_code, qty_per_kit::float AS qty FROM kit.extraction_accessory_qty")
+      ).rows;
+      for (const r of ovRows) {
+        accQtyOverrides.set(`${r.accessory_set}|${String(r.item_code).toUpperCase()}`, Number(r.qty));
+      }
+    } catch {
+      // Bảng định mức mã phụ chưa khởi tạo -> dùng mặc định qty = 1 / kit
+    }
+
     for (const ln of orderLines) {
       const lineQty = Math.max(1, Number(ln.qty) - Number(ln.qty_delivered || 0));
       const sku = String(ln.item_code || ln.kd_item_code || "").trim().toUpperCase();
-      const prodLabel = `${sku} (×${lineQty})`;
+      const accSet = ln.accessory_set
+        ? findAccessorySet(ln.accessory_set)
+        : parseProductCodeWithAccessory(ln.kd_item_code, ln.accessory_set).accessorySet;
+      const prodLabel = accSet ? `${sku}.${accSet.variant} (×${lineQty})` : `${sku} (×${lineQty})`;
+
+      // 0. Nếu dòng Kit tách chiết máy có chọn Mã phụ (accessory_set), nổ thêm toàn bộ vật tư cấp kèm (đĩa, tube strip, tipcomb...)
+      if (accSet) {
+        for (const accItem of accSet.items) {
+          const qtyPerKit = accQtyOverrides.get(`${accSet.key}|${accItem.code.toUpperCase()}`) ?? accItem.qty;
+          if (!Number.isFinite(qtyPerKit) || qtyPerKit <= 0) continue;
+          const matchedAcc = (
+            await tx.query(
+              "SELECT id, code, name, base_uom FROM master.item WHERE upper(code) = upper($1) OR upper(COALESCE(kd_item_code, '')) = upper($1) LIMIT 1",
+              [accItem.code]
+            )
+          ).rows[0];
+          addRequirement({
+            component_item_id: matchedAcc?.id ?? null,
+            component_code: matchedAcc?.code ?? accItem.code,
+            component_name: matchedAcc?.name ?? `${accItem.name} (Vật tư cấp kèm mã phụ ${accSet.variant})`,
+            uom: matchedAcc?.base_uom || "Cái",
+            source_type: "PACKAGING",
+            product_label: prodLabel,
+            required_qty: lineQty * qtyPerKit,
+            est_unit_price: 25000,
+          });
+        }
+      }
 
       // 1. Kiểm tra định mức BOM trong DB (`kit.bom` + `kit.bom_line`)
       let dbBomLines: any[] = [];

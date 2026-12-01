@@ -25,6 +25,20 @@ import {
   type ShipmentRecord,
 } from "./ShipmentDeliveryNote";
 import { DepartmentWorkTasksBar } from "@/frontend/components/DepartmentWorkTasksBar";
+import {
+  accessorySetLabel,
+  accessorySetsForProduct,
+  findAccessorySet,
+  isExtractionAccessoryProduct,
+  parseProductCodeWithAccessory,
+} from "@/frontend/utils/extractionAccessories";
+
+function isForecastOrder(r: { kd_po_code?: string | null; notes?: string | null }): boolean {
+  return (
+    String(r.kd_po_code || "").toUpperCase().startsWith("FC-") ||
+    String(r.notes || "").toUpperCase().includes("FORECAST")
+  );
+}
 
 const STATUS: Record<string, [string, string]> = {
   RECEIVED: ["QUARANTINE", "Chờ nhận đơn"],
@@ -1543,8 +1557,22 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
             </div>
           )}
 
+          {/* Cảnh báo rõ ràng nếu là phiếu Forecast Quý (chỉ dự trù NVL, không phát lệnh SX) */}
+          {isForecastOrder(o) && (
+            <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/25 border border-amber-300/80 dark:border-amber-800/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="space-y-0.5">
+                <div className="font-extrabold text-amber-900 dark:text-amber-200">
+                  📊 Phiếu Forecast Quý — Chỉ Dùng Để Nổ BOM &amp; Dự Trù Nguyên Vật Liệu (MRP / PR)
+                </div>
+                <div className="text-[11px] text-amber-800/90 dark:text-amber-300/90">
+                  Forecast không dùng để phát lệnh sản xuất hay xuất giao hàng. Khi có nhu cầu thực tế, Phòng Kinh doanh vẫn tạo <b>Đơn Nội Bộ</b> riêng ở tab Danh sách Đơn Nội Bộ.
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Liên kết đồng bộ trực tiếp với Đơn PO Sản Xuất Thiết Bị & Nổ BOM (MRP) tại Phòng Kỹ thuật – Công nghệ */}
-          {o.module_key === "DEVICE" && (
+          {o.module_key === "DEVICE" && !isForecastOrder(o) && (
             <div className="p-3 rounded-xl bg-sky-50/70 dark:bg-sky-950/25 border border-sky-200 dark:border-sky-800/70 flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-1">
                 <div className="font-extrabold text-sky-950 dark:text-sky-200">
@@ -1619,14 +1647,18 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
               "Mã & Tên Sản phẩm Đặt hàng",
               "Số lượng Đặt / Đã giao",
               "Tồn Thành phẩm Khả dụng",
-              o.module_key === "DEVICE"
-                ? "PO Sản Xuất Thiết Bị (MRP / PR / Gia công / WO) Đã Đồng Bộ"
-                : "Lệnh Sản Xuất / Đơn Tổng Hợp Oligo Đã Gắn",
-              "Chuyển tiếp Sản xuất (1-Click)",
+              isForecastOrder(o)
+                ? "Phân luồng Dự trù"
+                : o.module_key === "DEVICE"
+                  ? "PO Sản Xuất Thiết Bị (MRP / PR / Gia công / WO) Đã Đồng Bộ"
+                  : "Lệnh Sản Xuất / Đơn Tổng Hợp Oligo Đã Gắn",
+              isForecastOrder(o) ? "Chế độ Forecast" : "Chuyển tiếp Sản xuất (1-Click)",
             ]}
           >
             {o.lines.map((l) => {
+              const isForecast = isForecastOrder(o);
               const isDeviceOrder = o.module_key === "DEVICE" || Boolean(l.device_model_id);
+              const accSet = (l as any).accessory_set ? findAccessorySet((l as any).accessory_set) : null;
               const tracked = isDeviceOrder
                 ? l.device_po_sync_badges ?? [
                     `PO SX: ${o.kd_po_code} [${o.status === "RECEIVED" ? "Chờ xác nhận PO" : "Đã đồng bộ PO & MRP"}]`,
@@ -1641,13 +1673,20 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                   <td className="py-2 pr-3">{l.line_no}</td>
                   <td className="py-2 pr-3">
                     <div className="font-mono font-bold text-slate-900 dark:text-white">
-                      {l.kd_item_code} {l.kd_item_name && `— ${l.kd_item_name}`}
+                      {l.kd_item_code}
+                      {accSet ? <span className="text-indigo-700 dark:text-indigo-300">.{accSet.variant}</span> : null}
+                      {l.kd_item_name && ` — ${l.kd_item_name}`}
                     </div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-slate-500">
                       {l.item_code ? (
-                        `Mã nhà máy: ${l.item_code} · Giá chuyển giao: ${fmtQty(l.transfer_price)} đ/${l.kd_unit ?? l.base_uom}`
+                        <span>Mã nhà máy: {l.item_code} · Giá chuyển giao: {fmtQty(l.transfer_price)} đ/{l.kd_unit ?? l.base_uom}</span>
                       ) : (
                         <span className="text-rose-600 font-semibold">Chưa gắn mã nhà máy</span>
+                      )}
+                      {accSet && (
+                        <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200 font-mono text-[10px] font-bold">
+                          Mã phụ {accSet.variant}: {accSet.items.map((i) => i.code).join(" + ")}
+                        </span>
                       )}
                     </div>
                   </td>
@@ -1669,7 +1708,11 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                     )}
                   </td>
                   <td className="py-2 pr-3">
-                    {tracked.length > 0 ? (
+                    {isForecast ? (
+                      <span className="inline-block px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                        📊 Nổ BOM dự trù NVL (MRP)
+                      </span>
+                    ) : tracked.length > 0 ? (
                       <div className="flex flex-col gap-1">
                         {tracked.map((t, idx) => (
                           <span
@@ -1687,6 +1730,13 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                   <td className="py-2 pr-3 whitespace-nowrap">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {(() => {
+                        if (isForecast) {
+                          return (
+                            <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-[11px]">
+                              Không phát lệnh SX (chỉ dự trù)
+                            </span>
+                          );
+                        }
                         if (remainingQty <= 0) {
                           return (
                             <span className="px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 font-bold text-[11px]">
@@ -1795,7 +1845,7 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                           </Button>
                         );
                       })()}
-                      {hasEnoughStock && canShip && !shipping && (
+                      {!isForecast && hasEnoughStock && canShip && !shipping && (
                         <Button variant="ghost" onClick={() => setShipping(true)}>
                           🚚 Xuất giao ngay
                         </Button>
@@ -1816,12 +1866,17 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
             <ActionBar
               endpoint={`/api/factory/intake/orders/${o.id}/actions`}
               version={o.version}
-              actions={o.actions.filter((a) => a.action !== "accept")}
+              actions={o.actions.filter((a) => {
+                if (a.action === "accept") return false;
+                if (isForecastOrder(o) && ["start_production", "mark_ready", "deliver"].includes(a.action)) return false;
+                return true;
+              })}
               labels={ACTIONS}
               onDone={refresh}
             />
             <div className="flex flex-wrap items-center gap-2">
-              {o.committed_date &&
+              {!isForecastOrder(o) &&
+                o.committed_date &&
                 ["ACCEPTED", "IN_PRODUCTION", "READY", "PARTIALLY_DELIVERED"].includes(o.status) &&
                 me.data?.permissions.includes("intake.order.manage") && (
                   <Button
@@ -1836,7 +1891,7 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                     📅 Thay đổi ngày giao cam kết
                   </Button>
                 )}
-              {canShip && !shipping && (
+              {!isForecastOrder(o) && canShip && !shipping && (
                 <Button onClick={() => setShipping(true)}>🚚 Lập Phiếu Xuất Giao Hàng</Button>
               )}
             </div>
@@ -2342,6 +2397,7 @@ interface ForecastDraftRow {
   product_name: string;
   uom: string;
   quantity: string;
+  accessory_set?: string;
   domain_key?: "KIT" | "OLIGO" | "DEVICE";
 }
 
@@ -2352,6 +2408,7 @@ function createEmptyForecastRow(): ForecastDraftRow {
     product_name: "",
     uom: "",
     quantity: "",
+    accessory_set: "",
   };
 }
 
@@ -2383,6 +2440,7 @@ function QuarterlyForecastCreatorPanel({
   const [rows, setRows] = useState<ForecastDraftRow[]>(() => [createEmptyForecastRow()]);
   const [quickPickSearch, setQuickPickSearch] = useState("");
   const [quickPickCode, setQuickPickCode] = useState("");
+  const [quickPickAccessory, setQuickPickAccessory] = useState("");
   const [quickPickQty, setQuickPickQty] = useState("1");
   const [showExcelBox, setShowExcelBox] = useState(false);
   const [excelNotice, setExcelNotice] = useState<string | null>(null);
@@ -2420,9 +2478,12 @@ function QuarterlyForecastCreatorPanel({
   const handleQuickAddItem = () => {
     const codeToAdd = quickPickCode.trim() || filteredCatalogItems[0]?.code || "";
     if (!codeToAdd) return;
-    const matched = matchCatalogItem(codeToAdd);
+    const parsedAcc = parseProductCodeWithAccessory(codeToAdd, quickPickAccessory);
+    const resolvedBaseCode = parsedAcc.baseCode || codeToAdd.trim().toUpperCase();
+    const resolvedAccKey = parsedAcc.accessorySet?.key ?? "";
+    const matched = matchCatalogItem(resolvedBaseCode);
     const qtyNum = Math.max(1, Number(String(quickPickQty).replace(",", ".")) || 1);
-    const cleanCode = (matched?.code ?? codeToAdd).trim().toUpperCase();
+    const cleanCode = (matched?.code ?? resolvedBaseCode).trim().toUpperCase();
     const cleanName = matched?.name ?? cleanCode;
     const cleanUom = matched?.base_uom ?? "";
     const cleanDom = (matched?.domain_key as "KIT" | "OLIGO" | "DEVICE" | undefined) ?? undefined;
@@ -2437,12 +2498,17 @@ function QuarterlyForecastCreatorPanel({
             product_name: cleanName,
             uom: cleanUom,
             quantity: String(qtyNum),
+            accessory_set: resolvedAccKey,
             domain_key: cleanDom,
           },
         ];
       }
-      // If code already exists in table, add to its quantity
-      const existIdx = prev.findIndex((r) => r.product_code.trim().toUpperCase() === cleanCode);
+      // If same (code + accessory_set) already exists in table, add to its quantity
+      const existIdx = prev.findIndex(
+        (r) =>
+          r.product_code.trim().toUpperCase() === cleanCode &&
+          (r.accessory_set || "") === resolvedAccKey
+      );
       if (existIdx >= 0) {
         return prev.map((r, i) =>
           i === existIdx
@@ -2461,11 +2527,13 @@ function QuarterlyForecastCreatorPanel({
           product_name: cleanName,
           uom: cleanUom,
           quantity: String(qtyNum),
+          accessory_set: resolvedAccKey,
           domain_key: cleanDom,
         },
       ];
     });
     setQuickPickCode("");
+    setQuickPickAccessory("");
     setQuickPickSearch("");
     setQuickPickQty("1");
   };
@@ -2474,27 +2542,31 @@ function QuarterlyForecastCreatorPanel({
     const XLSX = await import("xlsx");
     const wb = XLSX.utils.book_new();
 
-    const templateHeaders = [["STT", "Mã hàng hóa (*)", "Tên hàng hóa", "Đơn vị tính", "Số lượng Forecast (*)", "Ghi chú"]];
+    const templateHeaders = [["STT", "Mã hàng hóa (*)", "Mã phụ (nếu có)", "Tên hàng hóa", "Đơn vị tính", "Số lượng Forecast (*)", "Ghi chú"]];
     const ws = XLSX.utils.aoa_to_sheet(templateHeaders);
-    ws["!cols"] = [{ wch: 6 }, { wch: 20 }, { wch: 42 }, { wch: 14 }, { wch: 22 }, { wch: 30 }];
+    ws["!cols"] = [{ wch: 6 }, { wch: 20 }, { wch: 18 }, { wch: 42 }, { wch: 14 }, { wch: 22 }, { wch: 30 }];
     XLSX.utils.book_append_sheet(wb, ws, "Forecast_Quy");
 
     if (catalogItems.length > 0) {
       const refData = [
-        ["Mã hàng hóa", "Tên hàng hóa", "ĐVT", "Phân hệ Sản xuất"],
-        ...catalogItems.map((it) => [
-          it.code,
-          it.name,
-          it.base_uom,
-          it.domain_key === "DEVICE"
-            ? "Phòng Kỹ thuật – Thiết bị (KTCN)"
-            : it.domain_key === "OLIGO"
-              ? "Phòng Tổng hợp Oligo"
-              : "Phòng Sản xuất Kit",
-        ]),
+        ["Mã hàng hóa", "Tên hàng hóa", "ĐVT", "Mã phụ hợp lệ (Kit tách chiết)", "Phân hệ Sản xuất"],
+        ...catalogItems.map((it) => {
+          const accSets = accessorySetsForProduct(it.code);
+          return [
+            it.code,
+            it.name,
+            it.base_uom,
+            accSets.length > 0 ? accSets.map((s) => s.variant).join(", ") : "",
+            it.domain_key === "DEVICE"
+              ? "Phòng Kỹ thuật – Thiết bị (KTCN)"
+              : it.domain_key === "OLIGO"
+                ? "Phòng Tổng hợp Oligo"
+                : "Phòng Sản xuất Kit",
+          ];
+        }),
       ];
       const wsRef = XLSX.utils.aoa_to_sheet(refData);
-      wsRef["!cols"] = [{ wch: 20 }, { wch: 45 }, { wch: 12 }, { wch: 32 }];
+      wsRef["!cols"] = [{ wch: 20 }, { wch: 45 }, { wch: 12 }, { wch: 30 }, { wch: 32 }];
       XLSX.utils.book_append_sheet(wb, wsRef, "Danh_Muc_Ma_Hang_Tham_Chieu");
     }
 
@@ -2521,6 +2593,7 @@ function QuarterlyForecastCreatorPanel({
       const matrix = XLSX.utils.sheet_to_json<any[]>(ws, { header: 1, defval: "" });
 
       let codeCol = -1;
+      let accCol = -1;
       let nameCol = -1;
       let uomCol = -1;
       let qtyCol = -1;
@@ -2551,6 +2624,9 @@ function QuarterlyForecastCreatorPanel({
           headerRowIdx = rIdx;
           codeCol = cIdx;
           qtyCol = qIdx;
+          accCol = row.findIndex(
+            (h) => h.includes("mã phụ") || h.includes("ma phu") || h.includes("accessory") || h.includes("variant")
+          );
           nameCol = row.findIndex((h) => h.includes("tên") || h.includes("ten ") || h.includes("name"));
           uomCol = row.findIndex((h) => h.includes("đơn vị") || h.includes("đvt") || h.includes("uom"));
           break;
@@ -2565,12 +2641,14 @@ function QuarterlyForecastCreatorPanel({
         if (!Array.isArray(row) || row.every((c) => String(c ?? "").trim() === "")) continue;
 
         let rawCode = "";
+        let rawAcc = "";
         let rawName = "";
         let rawUom = "";
         let rawQty = "";
 
         if (codeCol >= 0 && qtyCol >= 0) {
           rawCode = String(row[codeCol] ?? "").trim();
+          rawAcc = accCol >= 0 ? String(row[accCol] ?? "").trim() : "";
           rawName = nameCol >= 0 ? String(row[nameCol] ?? "").trim() : "";
           rawUom = uomCol >= 0 ? String(row[uomCol] ?? "").trim() : "";
           rawQty = String(row[qtyCol] ?? "").trim();
@@ -2594,13 +2672,16 @@ function QuarterlyForecastCreatorPanel({
         const qtyNum = Number(String(rawQty).replace(/[^\d.,-]/g, "").replace(",", "."));
         if (!Number.isFinite(qtyNum) || qtyNum <= 0) continue;
 
-        const matched = matchCatalogItem(cleanCode);
+        const parsedAcc = parseProductCodeWithAccessory(cleanCode, rawAcc);
+        const baseCode = parsedAcc.baseCode || cleanCode;
+        const matched = matchCatalogItem(baseCode);
         imported.push({
           id: `${Date.now()}-${rIdx}-${Math.random().toString(36).slice(2, 6)}`,
-          product_code: matched?.code ?? cleanCode,
-          product_name: rawName || matched?.name || cleanCode,
+          product_code: matched?.code ?? baseCode,
+          product_name: rawName || matched?.name || baseCode,
           uom: rawUom || matched?.base_uom || "",
           quantity: String(qtyNum),
+          accessory_set: parsedAcc.accessorySet?.key ?? "",
           domain_key: (matched?.domain_key as "KIT" | "OLIGO" | "DEVICE" | undefined) ?? undefined,
         });
       }
@@ -2617,7 +2698,9 @@ function QuarterlyForecastCreatorPanel({
         const merged = [...existingValid];
         for (const imp of imported) {
           const idx = merged.findIndex(
-            (m) => m.product_code.trim().toUpperCase() === imp.product_code.trim().toUpperCase()
+            (m) =>
+              m.product_code.trim().toUpperCase() === imp.product_code.trim().toUpperCase() &&
+              (m.accessory_set || "") === (imp.accessory_set || "")
           );
           if (idx >= 0) {
             const curQty = Number(String(merged[idx].quantity).replace(",", ".")) || 0;
@@ -2642,9 +2725,16 @@ function QuarterlyForecastCreatorPanel({
   };
 
   const validItems = React.useMemo(() => {
-    const out: { product_code: string; product_name: string; quantity: number; domain_key: "KIT" | "OLIGO" | "DEVICE" }[] = [];
+    const out: {
+      product_code: string;
+      product_name: string;
+      quantity: number;
+      accessory_set: string | null;
+      domain_key: "KIT" | "OLIGO" | "DEVICE";
+    }[] = [];
     for (const r of rows) {
-      const code = r.product_code.trim().toUpperCase();
+      const parsedAcc = parseProductCodeWithAccessory(r.product_code, r.accessory_set);
+      const code = parsedAcc.baseCode || r.product_code.trim().toUpperCase();
       const qty = Number(String(r.quantity).replace(",", "."));
       if (!code || !Number.isFinite(qty) || qty <= 0) continue;
       const matched = matchCatalogItem(code);
@@ -2654,6 +2744,7 @@ function QuarterlyForecastCreatorPanel({
         product_code: code,
         product_name: name,
         quantity: qty,
+        accessory_set: parsedAcc.accessorySet?.key ?? null,
         domain_key: dom,
       });
     }
@@ -2676,11 +2767,12 @@ function QuarterlyForecastCreatorPanel({
           requested_date: requestedDate,
           notes:
             notes.trim() ||
-            "Dự trù nguyên vật liệu theo bảng Forecast Quý của Phòng Kinh doanh",
-          items: validItems.map(({ product_code, product_name, quantity }) => ({
+            "Dự trù nguyên vật liệu theo bảng Forecast Quý của Phòng Kinh doanh (chỉ dự trù NVL, không phát lệnh sản xuất)",
+          items: validItems.map(({ product_code, product_name, quantity, accessory_set }) => ({
             product_code,
             product_name,
             quantity,
+            accessory_set,
           })),
         },
       }),
@@ -2841,69 +2933,99 @@ function QuarterlyForecastCreatorPanel({
           )}
 
           {/* Thanh chọn nhanh mã hàng từ Danh mục để thêm vào bảng */}
-          <div className="grid gap-2 sm:grid-cols-12 items-end bg-white dark:bg-slate-950 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
-            <div className="sm:col-span-4">
-              <Field label="Tìm nhanh trong Danh mục Hàng hóa">
-                <input
-                  className={inputClass}
-                  placeholder="🔍 Gõ mã hoặc tên sản phẩm để lọc..."
-                  value={quickPickSearch}
-                  onChange={(e) => {
-                    setQuickPickSearch(e.target.value);
-                    setQuickPickCode("");
-                  }}
-                />
-              </Field>
-            </div>
-            <div className="sm:col-span-5">
-              <Field label="Chọn Mã hàng hóa từ Danh mục">
-                <select
-                  className={inputClass}
-                  value={quickPickCode || filteredCatalogItems[0]?.code || ""}
-                  onChange={(e) => setQuickPickCode(e.target.value)}
-                >
-                  {filteredCatalogItems.length === 0 ? (
-                    <option value="">— Không tìm thấy mã phù hợp —</option>
-                  ) : (
-                    filteredCatalogItems.map((it) => (
-                      <option key={it.id} value={it.code}>
-                        {it.code} — {it.name} ({it.base_uom})
-                      </option>
-                    ))
-                  )}
-                </select>
-              </Field>
-            </div>
-            <div className="sm:col-span-2">
-              <Field label="Số lượng Forecast">
-                <input
-                  type="number"
-                  min="1"
-                  step="any"
-                  className={`${inputClass} font-mono font-bold`}
-                  value={quickPickQty}
-                  onChange={(e) => setQuickPickQty(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleQuickAddItem();
-                    }
-                  }}
-                />
-              </Field>
-            </div>
-            <div className="sm:col-span-1">
-              <button
-                type="button"
-                onClick={handleQuickAddItem}
-                disabled={filteredCatalogItems.length === 0 && !quickPickCode}
-                className="w-full py-2 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
-                title="Thêm mã hàng này vào bảng Forecast"
-              >
-                + Thêm
-              </button>
-            </div>
-          </div>
+          {(() => {
+            const effectiveQuickCode = quickPickCode || filteredCatalogItems[0]?.code || "";
+            const quickAccSets = accessorySetsForProduct(effectiveQuickCode);
+            return (
+              <div className="grid gap-2 sm:grid-cols-12 items-end bg-white dark:bg-slate-950 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="sm:col-span-3">
+                  <Field label="Tìm nhanh trong Danh mục Hàng hóa">
+                    <input
+                      className={inputClass}
+                      placeholder="🔍 Gõ mã hoặc tên..."
+                      value={quickPickSearch}
+                      onChange={(e) => {
+                        setQuickPickSearch(e.target.value);
+                        setQuickPickCode("");
+                        setQuickPickAccessory("");
+                      }}
+                    />
+                  </Field>
+                </div>
+                <div className={quickAccSets.length > 0 ? "sm:col-span-4" : "sm:col-span-6"}>
+                  <Field label="Chọn Mã hàng hóa từ Danh mục">
+                    <select
+                      className={inputClass}
+                      value={effectiveQuickCode}
+                      onChange={(e) => {
+                        setQuickPickCode(e.target.value);
+                        setQuickPickAccessory("");
+                      }}
+                    >
+                      {filteredCatalogItems.length === 0 ? (
+                        <option value="">— Không tìm thấy mã phù hợp —</option>
+                      ) : (
+                        filteredCatalogItems.map((it) => (
+                          <option key={it.id} value={it.code}>
+                            {it.code} — {it.name} ({it.base_uom})
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </Field>
+                </div>
+                {quickAccSets.length > 0 && (
+                  <div className="sm:col-span-2">
+                    <Field label="Mã phụ (Kit tách chiết)">
+                      <select
+                        className={`${inputClass} !text-xs font-mono ${
+                          !quickPickAccessory ? "border-amber-400 dark:border-amber-600 bg-amber-50/40" : ""
+                        }`}
+                        value={quickPickAccessory}
+                        onChange={(e) => setQuickPickAccessory(e.target.value)}
+                      >
+                        <option value="">— Chọn mã phụ —</option>
+                        {quickAccSets.map((s) => (
+                          <option key={s.key} value={s.key}>
+                            {accessorySetLabel(s)}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  </div>
+                )}
+                <div className="sm:col-span-2">
+                  <Field label="Số lượng Forecast">
+                    <input
+                      type="number"
+                      min="1"
+                      step="any"
+                      className={`${inputClass} font-mono font-bold`}
+                      value={quickPickQty}
+                      onChange={(e) => setQuickPickQty(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleQuickAddItem();
+                        }
+                      }}
+                    />
+                  </Field>
+                </div>
+                <div className="sm:col-span-1">
+                  <button
+                    type="button"
+                    onClick={handleQuickAddItem}
+                    disabled={filteredCatalogItems.length === 0 && !quickPickCode}
+                    className="w-full py-2 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+                    title="Thêm mã hàng này vào bảng Forecast"
+                  >
+                    + Thêm
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Bảng danh sách từng dòng Mã hàng Forecast (chỉnh sửa trực tiếp) */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 overflow-hidden">
@@ -2914,12 +3036,13 @@ function QuarterlyForecastCreatorPanel({
                 </option>
               ))}
             </datalist>
-            <Table head={["#", "Mã Hàng Hóa *", "Tên Hàng Hóa", "ĐVT", "Số Lượng Forecast *", "Phòng SX Nhận Dự Trù", ""]}>
+            <Table head={["#", "Mã Hàng Hóa *", "Mã phụ (Kit tách chiết)", "Tên Hàng Hóa", "ĐVT", "Số Lượng Forecast *", "Phòng SX Nhận Dự Trù", ""]}>
               {rows.map((r, idx) => {
                 const matched = matchCatalogItem(r.product_code);
                 const resolvedName = r.product_name || matched?.name || "";
                 const resolvedUom = r.uom || matched?.base_uom || "";
                 const hasCode = r.product_code.trim().length > 0;
+                const accOptions = hasCode ? accessorySetsForProduct(r.product_code) : [];
                 const dom = hasCode
                   ? classifyClientItemDomain(r.product_code, resolvedName, r.domain_key ?? matched?.domain_key)
                   : null;
@@ -2932,10 +3055,17 @@ function QuarterlyForecastCreatorPanel({
                       <input
                         list="forecast-catalog-codes"
                         className={`${inputClass} w-full font-mono font-bold text-xs`}
-                        placeholder="Nhập / chọn mã hàng..."
+                        placeholder="VD: HI-002.A hoặc HI-002.A.B32"
                         value={r.product_code}
                         onChange={(e) => {
-                          const nextCode = e.target.value;
+                          const rawVal = e.target.value;
+                          const parsed = parseProductCodeWithAccessory(rawVal, r.accessory_set);
+                          const nextCode = parsed.accessorySet ? parsed.baseCode : rawVal;
+                          const nextAcc = parsed.accessorySet
+                            ? parsed.accessorySet.key
+                            : isExtractionAccessoryProduct(nextCode)
+                              ? (r.accessory_set || "")
+                              : "";
                           const m = matchCatalogItem(nextCode);
                           setRows((prev) =>
                             prev.map((row, i) =>
@@ -2943,6 +3073,7 @@ function QuarterlyForecastCreatorPanel({
                                 ? {
                                     ...row,
                                     product_code: nextCode,
+                                    accessory_set: nextAcc,
                                     product_name: m ? m.name : row.product_name,
                                     uom: m ? m.base_uom : row.uom,
                                     domain_key: (m?.domain_key as "KIT" | "OLIGO" | "DEVICE" | undefined) ?? undefined,
@@ -2952,6 +3083,33 @@ function QuarterlyForecastCreatorPanel({
                           );
                         }}
                       />
+                    </td>
+                    <td className="py-1.5 pr-2 min-w-[170px]">
+                      {accOptions.length > 0 ? (
+                        <select
+                          className={`${inputClass} w-full font-mono text-xs ${
+                            !r.accessory_set
+                              ? "border-amber-400 dark:border-amber-600 bg-amber-50/40 dark:bg-amber-950/20"
+                              : "border-indigo-300 dark:border-indigo-700 bg-indigo-50/30 dark:bg-indigo-950/20"
+                          }`}
+                          value={r.accessory_set || ""}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setRows((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, accessory_set: v } : row))
+                            );
+                          }}
+                        >
+                          <option value="">— Không chọn mã phụ —</option>
+                          {accOptions.map((s) => (
+                            <option key={s.key} value={s.key}>
+                              {accessorySetLabel(s)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">—</span>
+                      )}
                     </td>
                     <td className="py-1.5 pr-2 min-w-[240px]">
                       <input
@@ -3190,7 +3348,7 @@ export function FactoryOrdersModule() {
   const [showCoaHub, setShowCoaHub] = useState(false);
   const [coaSearch, setCoaSearch] = useState("");
   const [coaTab, setCoaTab] = useState<"ALL" | "KIT" | "OLIGO" | "DEVICE">("ALL");
-  const [mainView, setMainView] = useState<"ORDERS" | "SHIPMENTS">("ORDERS");
+  const [mainView, setMainView] = useState<"ORDERS" | "FORECAST" | "SHIPMENTS">("ORDERS");
   const [shipmentSearch, setShipmentSearch] = useState("");
   const [shipmentStatusFilter, setShipmentStatusFilter] = useState("");
   const [shipmentModuleFilter, setShipmentModuleFilter] = useState("");
@@ -3231,25 +3389,31 @@ export function FactoryOrdersModule() {
       if (matched?.id) setSelected(matched.id);
     }
   }, [selected, allRows]);
-  const filtered = allRows.filter((r) => !moduleFilter || r.module_key === moduleFilter);
+  const realOrderRows = allRows.filter((r) => !isForecastOrder(r));
+  const forecastOrderRows = allRows.filter((r) => isForecastOrder(r));
+  const activeViewRows = mainView === "FORECAST" ? forecastOrderRows : realOrderRows;
+  const filtered = activeViewRows.filter((r) => !moduleFilter || r.module_key === moduleFilter);
 
   const countByMod = {
-    ALL: allRows.length,
-    KIT: allRows.filter((r) => r.module_key === "KIT").length,
-    OLIGO: allRows.filter((r) => r.module_key === "OLIGO").length,
-    DEVICE: allRows.filter((r) => r.module_key === "DEVICE").length,
+    ALL: activeViewRows.length,
+    KIT: activeViewRows.filter((r) => r.module_key === "KIT").length,
+    OLIGO: activeViewRows.filter((r) => r.module_key === "OLIGO").length,
+    DEVICE: activeViewRows.filter((r) => r.module_key === "DEVICE").length,
   };
 
   return (
     <div className="flex flex-col gap-3">
       <DepartmentWorkTasksBar deptCode="Đơn Nội Bộ" deptLabel="Điều Phối Đơn Nội Bộ" />
 
-      {/* THANH CHUYỂN TAB: DANH SÁCH ĐƠN NỘI BỘ / QUẢN LÝ PHIẾU GIAO HÀNG */}
+      {/* THANH CHUYỂN TAB: DANH SÁCH ĐƠN NỘI BỘ / FORECAST QUÝ & DỰ TRÙ NVL / QUẢN LÝ PHIẾU GIAO HÀNG */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setMainView("ORDERS")}
+            onClick={() => {
+              setMainView("ORDERS");
+              setCreatingForecast(false);
+            }}
             className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
               mainView === "ORDERS"
                 ? "bg-sky-700 text-white shadow-xs"
@@ -3262,7 +3426,28 @@ export function FactoryOrdersModule() {
                 mainView === "ORDERS" ? "bg-white/20 text-white" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
               }`}
             >
-              {countByMod.ALL}
+              {realOrderRows.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMainView("FORECAST");
+              setCreating(false);
+            }}
+            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
+              mainView === "FORECAST"
+                ? "bg-amber-600 text-white shadow-xs"
+                : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            }`}
+          >
+            <span>📊 Forecast Quý &amp; Dự Trù NVL</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
+                mainView === "FORECAST" ? "bg-white/20 text-white" : "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300"
+              }`}
+            >
+              {forecastOrderRows.length}
             </span>
           </button>
           <button
@@ -3578,17 +3763,26 @@ export function FactoryOrdersModule() {
         </button>
       </div>
 
-      {creatingForecast && (
+      {mainView === "FORECAST" && (
+        <div className="rounded-2xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 px-4 py-3 text-xs text-amber-950 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <b>📊 Lưu ý nghiệp vụ Forecast Quý:</b> Bảng Forecast chỉ dùng để <b>nổ định mức BOM (bao gồm vật tư cấp kèm theo Mã phụ của Kit tách chiết)</b> và lập <b>Phiếu Đề Nghị Mua Hàng (PR)</b> dự trù nguyên vật liệu — <b>không dùng để phát lệnh sản xuất</b>. Khi có nhu cầu thực tế, Phòng Kinh doanh vẫn đặt <b>Đơn Nội Bộ</b> riêng ở tab Danh sách Đơn Nội Bộ.
+          </div>
+        </div>
+      )}
+
+      {mainView === "FORECAST" && creatingForecast && (
         <QuarterlyForecastCreatorPanel
           onCancel={() => setCreatingForecast(false)}
           onDone={(orderId) => {
             setCreatingForecast(false);
+            setMainView("FORECAST");
             if (orderId) setSelected(orderId);
           }}
         />
       )}
 
-      {creating && (
+      {mainView === "ORDERS" && creating && (
         <NewInternalOrderForm
           onDone={(newId) => {
             setCreating(false);
@@ -3598,6 +3792,7 @@ export function FactoryOrdersModule() {
       )}
 
       {/* TRUNG TÂM TRA CỨU & LẤY COA THÀNH PHẨM (OLIGO · KIT · THIẾT BỊ) DÀNH CHO BỘ PHẬN KINH DOANH */}
+      {mainView === "ORDERS" && (
       <Card
         title={`📜 Trung Tâm Lấy & Tra Cứu COA Thành Phẩm Dành Cho Kinh Doanh (Kit: ${coaHubQuery.data?.all_issued_coas?.length ?? 0} · Oligo: ${coaHubQuery.data?.all_oligo_coa_orders?.length ?? 0} · Thiết bị: ${coaHubQuery.data?.all_device_fqc_reports?.length ?? 0})`}
         actions={
@@ -3840,9 +4035,14 @@ export function FactoryOrdersModule() {
           </div>
         )}
       </Card>
+      )}
 
       <Card
-        title="Danh sách Đơn Nội Bộ & Forecast Quý từ Khối Kinh Doanh & Điều Phối Về 3 Phòng Sản Xuất"
+        title={
+          mainView === "FORECAST"
+            ? "Danh sách Phiếu Forecast Quý & Dự Trù Nguyên Vật Liệu (MRP / PR — Không Phát Lệnh SX)"
+            : "Danh sách Đơn Nội Bộ từ Khối Kinh Doanh & Điều Phối Về 3 Phòng Sản Xuất"
+        }
         actions={
           <div className="flex flex-wrap md:flex-nowrap items-center justify-end gap-2">
             <select
@@ -3869,7 +4069,7 @@ export function FactoryOrdersModule() {
                 </option>
               ))}
             </select>
-            {!creatingForecast && (
+            {mainView === "FORECAST" && !creatingForecast && (
               <button
                 type="button"
                 onClick={() => {
@@ -3881,7 +4081,7 @@ export function FactoryOrdersModule() {
                 📊 Tạo Forecast Quý &amp; Dự Trù NVL
               </button>
             )}
-            {!creating && (
+            {mainView === "ORDERS" && !creating && (
               <Button
                 className="whitespace-nowrap shrink-0"
                 onClick={() => {
@@ -3897,7 +4097,11 @@ export function FactoryOrdersModule() {
       >
         <ErrorNote error={list.error} />
         {filtered.length === 0 && (
-          <Empty>Chưa có đơn nội bộ trong phân luồng này. Bấm "+ Tạo Đơn Nội Bộ" để khởi tạo đơn mới.</Empty>
+          <Empty>
+            {mainView === "FORECAST"
+              ? 'Chưa có phiếu Forecast Quý nào trong phân luồng này. Bấm "📊 Tạo Forecast Quý & Dự Trù NVL" để lập bảng dự trù nguyên liệu.'
+              : 'Chưa có đơn nội bộ trong phân luồng này. Bấm "+ Tạo Đơn Nội Bộ" để khởi tạo đơn mới.'}
+          </Empty>
         )}
         {filtered.length > 0 && (
           <Table
@@ -3912,7 +4116,7 @@ export function FactoryOrdersModule() {
               <span key="act" className="block text-right">Thao tác &amp; COA</span>,
             ]}
           >
-            {filtered.map((r) => {
+            {filtered.map((r, idx) => {
               const meta = MODULE_META[r.module_key ?? "KIT"] ?? MODULE_META.KIT;
               const oligoLinks = r.linked_oligo_orders ?? [];
               const kitLinks = r.linked_kit_orders ?? [];
@@ -3921,14 +4125,28 @@ export function FactoryOrdersModule() {
                 r.committed_date &&
                 r.requested_date &&
                 r.committed_date.slice(0, 10) > r.requested_date.slice(0, 10);
+              const isAltOrder = idx % 2 === 1;
+              const isForecast =
+                String(r.kd_po_code || "").toUpperCase().startsWith("FC-") ||
+                String(r.notes || "").toUpperCase().includes("FORECAST");
+              const orderRowBg = isAltOrder
+                ? "bg-slate-100/65 dark:bg-slate-800/45"
+                : "bg-white dark:bg-slate-900";
+              const orderAccentBorder = isForecast
+                ? "border-l-[3px] border-l-amber-400 dark:border-l-amber-500/80"
+                : isAltOrder
+                  ? "border-l-[3px] border-l-slate-300 dark:border-l-slate-600"
+                  : "border-l-[3px] border-l-sky-400 dark:border-l-sky-500/80";
 
               return (
                 <React.Fragment key={r.id}>
                 <tr
-                  className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                  className={`cursor-pointer transition-colors hover:bg-sky-50/60 dark:hover:bg-sky-950/30 ${orderRowBg} ${
+                    idx > 0 ? "!border-t-2 !border-t-slate-200 dark:!border-t-slate-700" : ""
+                  }`}
                   onClick={() => setSelected(r.id)}
                 >
-                  <td className="py-2 pr-3 font-mono font-bold text-sky-700 dark:text-sky-400 whitespace-nowrap">
+                  <td className={`pt-3 pb-2 pl-2.5 pr-3 font-mono font-bold text-sky-700 dark:text-sky-400 whitespace-nowrap ${orderAccentBorder}`}>
                     {r.code}
                   </td>
                   <td className="py-2 pr-3 font-mono font-semibold whitespace-nowrap">{r.kd_po_code}</td>
@@ -4073,12 +4291,12 @@ export function FactoryOrdersModule() {
                 </tr>
                 {r.notes && (
                   <tr
-                    className="cursor-pointer !border-t-0 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                    className={`cursor-pointer !border-t-0 transition-colors hover:bg-sky-50/60 dark:hover:bg-sky-950/30 ${orderRowBg}`}
                     onClick={() => setSelected(r.id)}
                   >
-                    <td colSpan={8} className="pt-0 pb-2.5 pr-1">
-                      <div className="px-2.5 py-1.5 rounded-lg bg-amber-50/75 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/60 text-[11px] text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap break-words">
-                        <span className="font-bold text-amber-800 dark:text-amber-300">📝 Ghi chú:</span> {r.notes}
+                    <td colSpan={8} className={`pt-0 pb-3 pl-2.5 pr-2 ${orderAccentBorder}`}>
+                      <div className="px-2.5 py-1.5 rounded-lg bg-amber-50/30 dark:bg-amber-950/15 border border-amber-200/45 dark:border-amber-800/35 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap break-words">
+                        <span className="font-bold text-amber-700/90 dark:text-amber-300/90">📝 Ghi chú:</span> {r.notes}
                       </div>
                     </td>
                   </tr>

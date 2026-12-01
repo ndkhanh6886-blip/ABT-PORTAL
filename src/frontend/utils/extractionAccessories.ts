@@ -156,7 +156,58 @@ export function normalizeAccessorySetKey(v: any): string | null {
   return findAccessorySet(v)?.key ?? null;
 }
 
-/** Nhãn ngắn, vd "B32 (HI.A)" — dùng khi cả hai nhóm cùng hiện trong một danh sách. */
+/** Nhãn ngắn, vd "B32 · TSBIA + TCBI32" — dùng khi cả hai nhóm cùng hiện trong một danh sách. */
 export function accessorySetLabel(set: AccessorySet): string {
   return `${set.variant} · ${set.items.map((i) => i.code).join(" + ")}`;
+}
+
+/**
+ * Tra cứu mã phụ hợp lệ cho một mã chính theo khóa đầy đủ ("HI.A:B32") hoặc mã ngắn ("B32", "KF", "T6.2"...).
+ */
+export function resolveAccessorySetForProduct(code: any, rawAccessory: any): AccessorySet | null {
+  const acc = norm(rawAccessory);
+  if (!acc) return null;
+  const allowed = accessorySetsForProduct(code);
+  if (allowed.length === 0) return null;
+  return (
+    allowed.find((s) => s.key === acc) ??
+    allowed.find((s) => s.variant.toUpperCase() === acc) ??
+    null
+  );
+}
+
+const ALL_PRODUCT_CODES_DESC: string[] = Array.from(
+  new Set(EXTRACTION_ACCESSORY_GROUPS.flatMap((g) => g.products.map((p) => p.toUpperCase())))
+).sort((a, b) => b.length - a.length);
+
+/**
+ * Tách mã sản phẩm gộp mã phụ (vd "HI-002.A.B32", "HI-002.B.T6.2", "HM-001.A-B32", "HI-002.B96")
+ * thành `{ baseCode, accessorySet }`. Nếu `rawCode` đã là mã chính hợp lệ (vd "HI-002.B"), giữ nguyên mã chính
+ * và chỉ giải mã `explicitAccessory` (nếu có).
+ */
+export function parseProductCodeWithAccessory(
+  rawCode: any,
+  explicitAccessory?: any
+): { baseCode: string; accessorySet: AccessorySet | null } {
+  const c = norm(rawCode);
+  if (!c) return { baseCode: "", accessorySet: null };
+
+  if (isExtractionAccessoryProduct(c)) {
+    return { baseCode: c, accessorySet: resolveAccessorySetForProduct(c, explicitAccessory) };
+  }
+
+  for (const prod of ALL_PRODUCT_CODES_DESC) {
+    if (c.length > prod.length + 1 && c.startsWith(prod)) {
+      const sep = c[prod.length];
+      if (sep === "." || sep === "-" || sep === ":" || sep === "/" || sep === "_" || sep === " ") {
+        const suffix = c.slice(prod.length + 1).trim();
+        const set = resolveAccessorySetForProduct(prod, suffix);
+        if (set) {
+          return { baseCode: prod, accessorySet: set };
+        }
+      }
+    }
+  }
+
+  return { baseCode: c, accessorySet: resolveAccessorySetForProduct(c, explicitAccessory) };
 }

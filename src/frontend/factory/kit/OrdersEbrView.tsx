@@ -2984,6 +2984,11 @@ export function OrdersEbrView({
                   </div>
                 }
               >
+                {Boolean(error) && (
+                  <div className="mb-3">
+                    <ErrorNote error={error} />
+                  </div>
+                )}
                 {lotSwapNotice && (
                   <div className="mb-3 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/90 dark:bg-emerald-950/40 px-3 py-2 text-xs text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2">
                     <span>✅ {lotSwapNotice}</span>

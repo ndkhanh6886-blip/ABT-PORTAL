@@ -3,6 +3,7 @@
 import React, { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as XLSX from "xlsx";
+import { normalizeExcelDateToISO } from "@/backend/services/dates";
 import { api, fmtDate } from "../api";
 import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
 
@@ -46,7 +47,7 @@ export const EXCEL_TEMPLATES: ExcelTemplateDef[] = [
       { key: "lot_code", label: "Số lô", aliases: ["lot_number", "Số Lô", "Mã lô"], example: "LOT-TAQ-2611A", description: "Mã lô nội bộ hoặc số lô kiểm soát FEFO" },
       { key: "mfr_lot_no", label: "Lô NSX", aliases: ["manufacturer_lot", "Số lô NSX (Mfg Lot)", "Lô nhà sản xuất"], example: "MFR-99281", description: "Số lô gốc của nhà sản xuất trên nhãn COA" },
       { key: "qty_on_hand", label: "Số lượng tồn", aliases: ["qty", "total_qty", "Số lượng tồn kho", "Số Lượng Tồn"], example: "250", description: "Số lượng nhập tồn thực tế theo đơn vị gốc (hoặc dùng quantity + bottles_count của phần mềm cũ)" },
-      { key: "mfg_date", label: "Ngày SX", aliases: ["Ngày sản xuất"], example: "2026-06-01", description: "Ngày sản xuất định dạng YYYY-MM-DD hoặc DD/MM/YYYY" },
+      { key: "mfg_date", label: "Ngày SX", aliases: ["Ngày sản xuất", "NSX", "Ngày nhập"], example: "2026-06-01", description: "Ngày sản xuất định dạng YYYY-MM-DD hoặc DD/MM/YYYY" },
       { key: "expiry_date", label: "Hạn dùng", aliases: ["expire_date", "Hạn sử dụng", "HSD", "Hạn Dùng"], example: "2027-12-31", description: "Hạn sử dụng định dạng YYYY-MM-DD hoặc DD/MM/YYYY" },
       { key: "min_stock", label: "Tồn tối thiểu", aliases: ["Định mức (Min)"], example: "50", description: "Mức tồn kho tối thiểu cảnh báo đặt hàng (ROP)" },
       { key: "notes", label: "Ghi chú", aliases: ["Vị Trí"], example: "Hóa chất chuẩn IVD nhập khẩu", description: "Ghi chú nhà cung cấp, vị trí kệ/tủ đông" },
@@ -834,11 +835,21 @@ export default function FactoryExcelImportModule() {
         return;
       }
       const ws = wb.Sheets[firstSheetName];
+      const isDate1904 = Boolean(wb.Workbook?.WBProps?.date1904);
       const rawMatrix = XLSX.utils.sheet_to_json<any[]>(ws, { header: 1, defval: "" });
       if (rawMatrix.length < 2) {
         setParseError("File Excel chưa có dòng dữ liệu nào.");
         return;
       }
+
+      const DATE_FIELD_KEYS = new Set([
+        "mfg_date",
+        "expiry_date",
+        "expire_date",
+        "last_calibration_date",
+        "next_calibration_due",
+        "due_date",
+      ]);
 
       // Detect whether row 1 is the technical key row (from our 2-header template) or data row
       const row0 = (rawMatrix[0] || []).map((c) => String(c || "").trim());
@@ -886,7 +897,21 @@ export default function FactoryExcelImportModule() {
         for (let cIdx = 0; cIdx < colToFieldKey.length; cIdx++) {
           const fk = colToFieldKey[cIdx];
           if (fk) {
-            obj[fk] = arr[cIdx] ?? "";
+            let cellVal = arr[cIdx] ?? "";
+            if (DATE_FIELD_KEYS.has(fk) && cellVal !== "" && cellVal !== null && cellVal !== undefined) {
+              let dateInput: unknown = cellVal;
+              if (isDate1904 && (typeof cellVal === "number" || /^\d{4,5}(?:\.\d+)?$/.test(String(cellVal).trim()))) {
+                const serial = Number(cellVal);
+                if (Number.isFinite(serial) && serial >= 10000 && serial <= 80000) {
+                  dateInput = serial + 1462;
+                }
+              }
+              const iso = normalizeExcelDateToISO(dateInput, "");
+              if (iso) {
+                cellVal = iso;
+              }
+            }
+            obj[fk] = cellVal;
           }
         }
 

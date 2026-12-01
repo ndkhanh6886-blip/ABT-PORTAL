@@ -4,6 +4,8 @@ import {
   findAccessorySet,
   isAccessorySetValidForProduct,
   isExtractionAccessoryProduct,
+  parseProductCodeWithAccessory,
+  resolveAccessorySetForProduct,
 } from "../extractionAccessories";
 import {
   demoSpecOfLot,
@@ -45,6 +47,31 @@ describe("Mã phụ kit tách chiết máy", () => {
     expect(isAccessorySetValidForProduct("HI-002.A", "HI.B:KF")).toBe(false);
     expect(isAccessorySetValidForProduct("HM-007", "HM.B:B6")).toBe(true);
     expect(isAccessorySetValidForProduct("HM-007", "HM.A:B6")).toBe(true);
+  });
+
+  it("tách đúng mã chính và mã phụ khi gõ gộp (vd HI-002.A.B32, HI-002.B.T6.2) hoặc truyền mã phụ ngắn", () => {
+    expect(parseProductCodeWithAccessory("HI-002.A.B32")).toEqual({
+      baseCode: "HI-002.A",
+      accessorySet: findAccessorySet("HI.A:B32"),
+    });
+    expect(parseProductCodeWithAccessory("HI-002.B.T6.2")).toEqual({
+      baseCode: "HI-002.B",
+      accessorySet: findAccessorySet("HI.B:T6.2"),
+    });
+    expect(parseProductCodeWithAccessory("HM-001.A-B32")).toEqual({
+      baseCode: "HM-001.A",
+      accessorySet: findAccessorySet("HM.A:B32"),
+    });
+    // Mã chính HI-002.B không bị tách nhầm thành HI-002 + B
+    expect(parseProductCodeWithAccessory("HI-002.B")).toEqual({
+      baseCode: "HI-002.B",
+      accessorySet: null,
+    });
+    expect(parseProductCodeWithAccessory("HI-002.B", "KF")).toEqual({
+      baseCode: "HI-002.B",
+      accessorySet: findAccessorySet("HI.B:KF"),
+    });
+    expect(resolveAccessorySetForProduct("HI-002.A", "B32")?.key).toBe("HI.A:B32");
   });
 
   it("mã phụ đi theo thẻ ghi chú qua SO → PR → PO → Đơn nội bộ và đọc lại được", () => {

@@ -1,4 +1,5 @@
 import type { Tx } from "../core/db";
+import { normalizeExcelDateToISO } from "../../backend/services/dates";
 import { writeAudit } from "../core/audit";
 import { authorizeAnywhere, authorizeAnywhereOneOf, registerPermissions, type AuthzActor } from "../core/authz";
 import { nextNumber } from "../core/numbering";
@@ -60,18 +61,8 @@ function normNum(v: unknown, fallback = 0): number {
 function normDate(v: unknown): string | null {
   const s = normStr(v);
   if (!s) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  const serial = Number(s);
-  if (Number.isFinite(serial) && serial > 30000 && serial < 70000) {
-    const utcDays = Math.floor(serial - 25569);
-    const dt = new Date(utcDays * 86400 * 1000);
-    if (!Number.isNaN(dt.getTime())) return dt.toISOString().slice(0, 10);
-  }
-  const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-  if (dmy) {
-    const [, d, m, y] = dmy;
-    return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
-  }
+  const iso = normalizeExcelDateToISO(s, "");
+  if (iso) return iso;
   const dt = new Date(s);
   if (!Number.isNaN(dt.getTime())) {
     return dt.toISOString().slice(0, 10);

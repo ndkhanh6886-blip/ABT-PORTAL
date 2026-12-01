@@ -19,28 +19,64 @@ export interface OrderLine {
   qty_delivered: string;
 }
 interface StockRow { id: string; item_id: string; location_id: string; lot_id: string | null; lot_code: string | null; lot_status: string | null; expiry_date: string | null; location_code: string; is_quarantine: boolean; qty_available: string }
-interface Pick { stockId: string; qty: string }
+interface Pick {
+  stockId: string;
+  lotId: string | null;
+  locationId: string;
+  qty: string;
+}
 
 function LineStock({ warehouseId, line, pick, onPick }: { warehouseId: string; line: OrderLine; pick?: Pick; onPick: (p: Pick | undefined) => void }) {
   const stock = useQuery({
     queryKey: ["factory", "stock", "ship", warehouseId, line.item_code],
-    queryFn: () => api<{ rows: StockRow[] }>(`/api/factory/inv/stock?warehouse_id=${warehouseId}&status=RELEASED&page_size=50&q=${encodeURIComponent(line.item_code ?? "")}`),
+    queryFn: () => api<{ rows: StockRow[] }>(`/api/factory/inv/stock?warehouse_id=${warehouseId}&status=RELEASED&page_size=200&q=${encodeURIComponent(line.item_code ?? "")}`),
     enabled: Boolean(warehouseId && line.item_code),
   });
   const rows = stock.data?.rows.filter((r) => r.item_id === line.item_id && !r.is_quarantine) ?? [];
   const open = Number(line.qty) - Number(line.qty_delivered);
+  const factor = Number(line.kd_unit_factor || 1) || 1;
+  const hasConversion = Math.abs(factor - 1) > 1e-6;
   return (
     <tr>
-      <td className="py-2 pr-3">{line.kd_item_code} → {line.item_code ?? <span className="text-rose-600">chưa gắn mã</span>}</td>
+      <td className="py-2 pr-3">
+        <div>{line.kd_item_code} → {line.item_code ?? <span className="text-rose-600">chưa gắn mã</span>}</div>
+        {hasConversion && (
+          <div className={`text-[10px] mt-0.5 ${factor < 1 ? "text-amber-700 dark:text-amber-300 font-semibold" : "text-slate-500"}`}>
+            {factor < 1 ? "⚠️ " : ""}Quy đổi: 1 {line.kd_unit || "ĐV KD"} = {fmtQty(factor)} {line.base_uom || "ĐV kho"}
+            {factor < 1 ? " (kiểm tra hệ số quy đổi trên Danh mục vật tư nếu bị ngược)" : ""}
+          </div>
+        )}
+      </td>
       <td className="py-2 pr-3 whitespace-nowrap">{fmtQty(open)} {line.kd_unit}</td>
       <td className="py-2 pr-3 min-w-64">
-        <select className={inputClass} value={pick?.stockId ?? ""} onChange={(e) => onPick(e.target.value ? { stockId: e.target.value, qty: pick?.qty ?? String(open) } : undefined)}>
+        <select
+          className={inputClass}
+          value={pick?.stockId ?? ""}
+          onChange={(e) => {
+            const chosenRow = rows.find((r) => r.id === e.target.value);
+            onPick(
+              chosenRow
+                ? {
+                    stockId: chosenRow.id,
+                    lotId: chosenRow.lot_id,
+                    locationId: chosenRow.location_id,
+                    qty: pick?.qty ?? String(open),
+                  }
+                : undefined
+            );
+          }}
+        >
           <option value="">— không giao dòng này —</option>
-          {rows.map((r) => (
-            <option key={r.id} value={r.id}>
-              Lô {r.lot_code ?? "—"} · {r.location_code} · HSD {fmtDate(r.expiry_date)} · còn {fmtQty(Number(r.qty_available) / Number(line.kd_unit_factor || 1))} {line.kd_unit}
-            </option>
-          ))}
+          {rows.map((r) => {
+            const availBase = Number(r.qty_available);
+            const availKd = availBase / factor;
+            return (
+              <option key={r.id} value={r.id}>
+                Lô {r.lot_code ?? "—"} · {r.location_code} · HSD {fmtDate(r.expiry_date)} · còn {fmtQty(availKd)} {line.kd_unit}
+                {hasConversion ? ` (${fmtQty(availBase)} ${line.base_uom})` : ""}
+              </option>
+            );
+          })}
         </select>
         <ErrorNote error={stock.error} />
       </td>
@@ -71,19 +107,18 @@ export function ShipmentForm({
   const ship = useMutation({
     mutationFn: async () => {
       const chosen = Object.entries(picks);
-      const lookup = await api<{ rows: StockRow[] }>(`/api/factory/inv/stock?warehouse_id=${warehouseId}&status=RELEASED&page_size=200`);
-      const byId = new Map(lookup.rows.map((r) => [r.id, r]));
       return api("/api/factory/intake/shipments", {
         method: "POST",
         idempotent: true,
         json: {
           order_id: orderId,
           warehouse_id: warehouseId,
-          lines: chosen.map(([order_line_id, p]) => {
-            const r = byId.get(p.stockId);
-            if (!r) throw new Error("Tồn kho vừa thay đổi. Chọn lại lô.");
-            return { order_line_id, lot_id: r.lot_id, from_location_id: r.location_id, qty: Number(p.qty.replace(",", ".")) };
-          }),
+          lines: chosen.map(([order_line_id, p]) => ({
+            order_line_id,
+            lot_id: p.lotId,
+            from_location_id: p.locationId,
+            qty: Number(p.qty.replace(",", ".")),
+          })),
         },
       });
     },
