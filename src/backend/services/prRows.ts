@@ -4,15 +4,27 @@ import { todayVN, nowVNDateTime } from "@/backend/services/dates";
 
 /**
  * Đề xuất mua hàng (PR) được lưu trong bảng workflow_requests chung với "Quy trình phối hợp".
- * Một dòng là PR khi: mã PR…, loại PROCUREMENT / PURCHASE_REQUEST, hoặc phiếu phối hợp 1 bước gửi thẳng Cung Ứng
- * (quy trình nhiều bước khác — bảo trì, sửa chữa… — có 1 bước do Cung Ứng xử lý thì không phải PR).
+ * Một dòng là PR khi:
+ * - mã bắt đầu bằng PR… (PR26-…, PR-APP-…), HOẶC
+ * - không phải quy trình phối hợp nhiều bước (`steps` rỗng hoặc ≤ 1 bước) và mang dấu hiệu PR / gửi thẳng Cung Ứng.
  *
- * Cung ứng chỉ hiện các dòng này; Quy trình phối hợp KHÔNG hiện chúng (11/2026: mỗi ngày lên rất nhiều PR, để chung
- * với quy trình phối hợp làm rối — PR chỉ cần nằm ở Cung ứng cho người mua hàng xử lý).
+ * Ngược lại, mọi quy trình phối hợp nhiều bước (`WF…` có từ 2 bước trở lên, kể cả mẫu `TO_PROCUREMENT` sinh mã
+ * `WF26-PR-…` hoặc `FACTORY_TO_TECH_PROCUREMENT`) luôn thuộc "Quy trình phối hợp", KHÔNG bị ẩn như PR.
+ *
+ * Cung ứng chỉ hiện các dòng PR này; Quy trình phối hợp KHÔNG hiện chúng (11/2026: mỗi ngày lên rất nhiều PR,
+ * để chung với quy trình phối hợp làm rối — PR chỉ cần nằm ở Cung ứng cho người mua hàng xử lý).
  */
 export const PR_ROW_SQL = `(
-  workflow_code LIKE 'PR%' OR workflow_code ILIKE '%PR-%' OR workflow_type ILIKE '%PROCUREMENT%' OR workflow_type = 'PURCHASE_REQUEST'
-  OR (target_dept ILIKE '%Cung%' AND jsonb_array_length(CASE WHEN jsonb_typeof(steps) = 'array' THEN steps ELSE '[]'::jsonb END) <= 1)
+  workflow_code ILIKE 'PR%'
+  OR (
+    jsonb_array_length(CASE WHEN jsonb_typeof(steps) = 'array' THEN steps ELSE '[]'::jsonb END) <= 1
+    AND (
+      workflow_code ILIKE '%PR-%'
+      OR workflow_type ILIKE '%PROCUREMENT%'
+      OR workflow_type = 'PURCHASE_REQUEST'
+      OR target_dept ILIKE '%Cung%'
+    )
+  )
 )`;
 
 /** Điều kiện SQL: dòng KHÔNG phải PR (an toàn với giá trị NULL). */

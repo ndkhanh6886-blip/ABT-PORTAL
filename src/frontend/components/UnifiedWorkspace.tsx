@@ -4909,11 +4909,15 @@ export const UnifiedWorkspace: React.FC = () => {
       return true;
     }
 
-    // 4. Bất kỳ nhân sự nào thuộc phòng ban đang lọc là người yêu cầu hoặc người xử lý
+    // 4. Bất kỳ nhân sự nào thuộc phòng ban đang lọc là người yêu cầu, người xử lý, hoặc người theo dõi
     if (isSameWorkspaceDept(targetDept, filterDept)) {
       const staffInvolved = departmentStaffList.some((p: any) => {
         const pName = p.full_name || p;
-        if (sameStaffName(w.requester_name, pName) || taskHasAssignee(w.assignee_name, pName)) {
+        if (
+          sameStaffName(w.requester_name, pName) ||
+          taskHasAssignee(w.assignee_name, pName) ||
+          taskHasFollower(w.followers, pName)
+        ) {
           return true;
         }
         return steps.some((s: any) =>
@@ -4927,7 +4931,7 @@ export const UnifiedWorkspace: React.FC = () => {
     }
 
     return false;
-  }, [userDept, wfInvolvesMe, filterDept, departmentStaffList, taskHasAssignee]);
+  }, [userDept, wfInvolvesMe, filterDept, departmentStaffList, taskHasAssignee, taskHasFollower]);
 
   // Không hiển thị các hoạt động sản xuất, nghiên cứu, kiểm nghiệm, kho vận thường quy trên Bảng công việc điều hành chung
   const ROUTINE_PROD_HUB_SOURCES = useMemo(
