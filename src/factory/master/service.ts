@@ -203,16 +203,68 @@ async function assertUom(tx: Tx, code: string): Promise<string> {
   }
 }
 
+const ITEM_TYPE_LABEL_VI: Record<string, string> = {
+  FINISHED_KIT: "Thành phẩm Kit",
+  SEMI_FINISHED: "Bán thành phẩm / Hóa chất pha sẵn",
+  RAW_MATERIAL: "Nguyên liệu / Hóa chất",
+  REAGENT: "Thuốc thử",
+  CONSUMABLE: "Vật tư tiêu hao / Bao bì",
+  COMPONENT: "Linh kiện",
+  DEVICE: "Thiết bị",
+  OLIGO_SERVICE: "Dịch vụ Oligo",
+  SPARE_PART: "Phụ tùng thay thế",
+};
+
 export async function createItem(tx: Tx, actor: AuthzActor, input: unknown): Promise<Item> {
   await authorizeAnywhere(tx, actor, "master.item.manage");
-  const data = parseInput(createItemSchema, input);
+  const { upsert_existing_kit, ...data } = parseInput(createItemSchema, input);
   const canonicalUom = await assertUom(tx, data.base_uom);
   if (data.tracking === "SERIAL" && canonicalUom.toLowerCase() !== "pcs")
     throw invalid("Vật tư quản lý theo serial phải có đơn vị gốc là 'pcs' (cái).");
   const isIntegerUom = data.is_integer_uom ?? (data.tracking === "SERIAL" || isDiscreteUomCode(canonicalUom));
   const code = data.code ?? (await nextNumber(tx, "ITEM"));
-  const dup = await tx.query("SELECT 1 FROM master.item WHERE code = $1", [code]);
-  if (dup.rowCount) throw conflict(`Mã vật tư ${code} đã tồn tại.`, "DUPLICATE_CODE");
+  const dup = (
+    await tx.query(
+      "SELECT id, code, name, item_type, base_uom, status, version FROM master.item WHERE upper(code) = upper($1) LIMIT 1",
+      [code]
+    )
+  ).rows[0] as
+    | { id: string; code: string; name: string; item_type: string; base_uom: string; status: string; version: number }
+    | undefined;
+  if (dup) {
+    if (upsert_existing_kit && ["FINISHED_KIT", "SEMI_FINISHED"].includes(data.item_type)) {
+      const updated = (
+        await tx.query(
+          `UPDATE master.item
+              SET item_type = $2,
+                  is_manufacturable = true,
+                  is_saleable = CASE WHEN $2 = 'FINISHED_KIT' THEN true ELSE is_saleable END,
+                  status = 'ACTIVE',
+                  version = version + 1,
+                  updated_at = now(),
+                  updated_by = $3
+            WHERE id = $1
+            RETURNING *`,
+          [dup.id, data.item_type, actor.userId]
+        )
+      ).rows[0] as Item;
+      await writeAudit(tx, actor, {
+        entityType: "item",
+        entityId: dup.id,
+        action: "reclassify_for_kit_bom",
+        changes: {
+          item_type: [dup.item_type, data.item_type],
+          status: [dup.status, "ACTIVE"],
+        },
+      });
+      return updated;
+    }
+    const typeVi = ITEM_TYPE_LABEL_VI[dup.item_type] || dup.item_type;
+    throw conflict(
+      `Mã vật tư ${dup.code} đã tồn tại sẵn trong danh mục hệ thống (${dup.name} · Phân loại: ${typeVi} · ĐVT: ${dup.base_uom}). Bạn không cần tạo mã mới — hãy dùng mã có sẵn này để tạo công thức BOM.`,
+      "DUPLICATE_CODE"
+    );
+  }
   return insertRecord<Item>(tx, actor, "master.item", "item", {
     ...data,
     base_uom: canonicalUom,

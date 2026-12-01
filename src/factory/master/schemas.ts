@@ -39,7 +39,11 @@ export const itemFields = {
   notes: optionalText,
 };
 
-export const createItemSchema = z.object({ code: code.optional(), ...itemFields });
+export const createItemSchema = z.object({
+  code: code.optional(),
+  ...itemFields,
+  upsert_existing_kit: z.boolean().optional(),
+});
 
 // base_uom and tracking are fixed once stock exists unless repaired from placeholder '-' or explicitly rebased (checked in the service)
 export const updateItemSchema = z

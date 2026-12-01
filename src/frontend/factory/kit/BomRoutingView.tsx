@@ -1758,6 +1758,65 @@ export function BomRoutingView({
     }
   };
 
+  const [bomProductSearch, setBomProductSearch] = useState("");
+  const [reclassifyingQuickItem, setReclassifyingQuickItem] = useState(false);
+
+  const openBomFormForItem = (it: { id: string; code: string; name: string; item_type: string }) => {
+    const code = it.code || "";
+    const isSemi = it.item_type === "SEMI_FINISHED" || /^(BTP|SFG|ST|MIX)/i.test(code);
+    const parentCode = code.toUpperCase().endsWith(".D.IC") ? code.slice(0, -5) : "";
+    setBomForm((p) => ({
+      ...p,
+      product_item_id: it.id,
+      bom_type: isSemi ? "semi_finished" : "finished_good",
+      parent_item_code: parentCode,
+      name: `BOM chuẩn ${it.name}`,
+      tccs_code: isSemi ? `TCCS-BTP-${code}:2026/ABT` : `TCCS ${code.replace(/\.D\.IC$/i, "")}:2026/ABT`,
+    }));
+    setShowQuickItem(false);
+    setShowCreateBom(true);
+    setError(null);
+  };
+
+  const handleUseOrReclassifyExistingItem = async (
+    existing: { id: string; code: string; name: string; item_type: string; base_uom: string }
+  ) => {
+    setError(null);
+    const isAlreadyKit = ["FINISHED_KIT", "KIT", "SEMI_FINISHED"].includes(existing.item_type);
+    if (isAlreadyKit) {
+      openBomFormForItem(existing);
+      return;
+    }
+    setReclassifyingQuickItem(true);
+    try {
+      const targetType = quickItemForm.item_type === "SEMI_FINISHED" ? "SEMI_FINISHED" : "FINISHED_KIT";
+      const updated = await api<any>("/api/factory/master/items", {
+        method: "POST",
+        json: {
+          code: existing.code,
+          name: quickItemForm.name.trim() || existing.name,
+          item_type: targetType,
+          base_uom: existing.base_uom || quickItemForm.base_uom.trim() || "KIT",
+          storage_condition: "-20",
+          is_stocked: quickItemForm.is_stocked,
+          is_integer_uom: quickItemForm.is_integer_uom,
+          upsert_existing_kit: true,
+        },
+      });
+      await onRefreshOptions();
+      openBomFormForItem({
+        id: updated.id || existing.id,
+        code: updated.code || existing.code,
+        name: updated.name || existing.name,
+        item_type: updated.item_type || targetType,
+      });
+    } catch (err) {
+      setError(err);
+    } finally {
+      setReclassifyingQuickItem(false);
+    }
+  };
+
   const handleCreateQuickItem = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -1781,9 +1840,12 @@ export function BomRoutingView({
       setShowQuickItem(false);
       await onRefreshOptions();
       if (["FINISHED_KIT", "SEMI_FINISHED"].includes(created.item_type)) {
-        setBomForm((p) => ({ ...p, product_item_id: created.id }));
+        openBomFormForItem(created);
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.code === "DUPLICATE_CODE") {
+        Promise.resolve(onRefreshOptions()).catch(() => {});
+      }
       setError(err);
     }
   };
@@ -2486,6 +2548,63 @@ export function BomRoutingView({
                 🔢 Lưu kho số nguyên (Chai, ống, túi, tem… luôn làm tròn lên số nguyên)
               </label>
             </div>
+            {(() => {
+              const typedCode = quickItemForm.code.trim().toUpperCase();
+              if (!typedCode) return null;
+              const existingItem = mergedCatalogItems.find(
+                (i) => String(i.code || "").trim().toUpperCase() === typedCode
+              );
+              if (!existingItem) return null;
+              const existingBom = boms.find(
+                (b) =>
+                  b.product_item_id === existingItem.id ||
+                  String(b.product_code || "").trim().toUpperCase() === typedCode
+              );
+              const isKitType = ["FINISHED_KIT", "KIT", "SEMI_FINISHED"].includes(existingItem.item_type);
+              return (
+                <div className="mt-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/90 dark:bg-amber-950/40 px-3 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-amber-950 dark:text-amber-200 space-y-0.5">
+                    <div>
+                      💡 Mã <b className="font-mono">{existingItem.code}</b> đã có sẵn trong danh mục hệ thống:{" "}
+                      <b>{existingItem.name}</b> ({existingItem.item_type} · ĐVT: {existingItem.base_uom}).
+                    </div>
+                    <div className="text-[11px] text-amber-800 dark:text-amber-300">
+                      {existingBom
+                        ? `Mã này đã có công thức BOM ${existingBom.code}.`
+                        : isKitType
+                          ? "Mã này chưa có công thức BOM — bạn không cần tạo mã mới, chỉ cần bấm nút bên phải để lập BOM ngay."
+                          : "Mã này đang nằm ở nhóm khác nên chưa hiện trong danh sách chọn BOM — bấm nút bên phải để chuyển sang nhóm Kit/BTP và lập BOM ngay."}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {existingBom ? (
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          setSelectedBomId(existingBom.id);
+                          setShowQuickItem(false);
+                          setError(null);
+                        }}
+                      >
+                        🔎 Mở BOM {existingBom.code}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        disabled={reclassifyingQuickItem}
+                        onClick={() => handleUseOrReclassifyExistingItem(existingItem)}
+                      >
+                        {reclassifyingQuickItem
+                          ? "Đang xử lý..."
+                          : isKitType
+                            ? `✨ Dùng mã ${existingItem.code} tạo BOM ngay`
+                            : `🔄 Chuyển sang ${quickItemForm.item_type === "SEMI_FINISHED" ? "Bán TP" : "Thành phẩm Kit"} & Tạo BOM`}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
           </form>
         </Card>
       )}
@@ -2656,32 +2775,50 @@ export function BomRoutingView({
                       </select>
                     </Field>
                     <Field label="Sản phẩm Kit / Bán thành phẩm *">
-                      <select
-                        className={inputClass}
-                        value={bomForm.product_item_id}
-                        onChange={(e) => {
-                          const it = kitProducts.find((x) => x.id === e.target.value);
-                          const code = it?.code || "";
-                          const isSemi = it?.item_type === "SEMI_FINISHED" || /^(BTP|SFG|ST|MIX)/i.test(code);
-                          const parentCode = code.toUpperCase().endsWith(".D.IC") ? code.slice(0, -5) : "";
-                          setBomForm({
-                            ...bomForm,
-                            product_item_id: e.target.value,
-                            bom_type: isSemi ? "semi_finished" : "finished_good",
-                            parent_item_code: parentCode,
-                            name: it ? `BOM chuẩn ${it.name}` : bomForm.name,
-                            tccs_code: isSemi ? `TCCS-BTP-${code}:2026/ABT` : `TCCS ${code.replace(/\.D\.IC$/i, "")}:2026/ABT`,
-                          });
-                        }}
-                        required
-                      >
-                        <option value="">-- Chọn sản phẩm --</option>
-                        {kitProducts.map((i) => (
-                          <option key={i.id} value={i.id}>
-                            {i.code} — {i.name} ({i.base_uom})
-                          </option>
-                        ))}
-                      </select>
+                      <div className="space-y-1">
+                        <input
+                          type="text"
+                          className={`${inputClass} !py-1 text-xs`}
+                          placeholder="🔍 Gõ nhanh mã hoặc tên SP (VD: HI-002, SQV-101)..."
+                          value={bomProductSearch}
+                          onChange={(e) => setBomProductSearch(e.target.value)}
+                        />
+                        <select
+                          className={inputClass}
+                          value={bomForm.product_item_id}
+                          onChange={(e) => {
+                            const it = kitProducts.find((x) => x.id === e.target.value);
+                            const code = it?.code || "";
+                            const isSemi = it?.item_type === "SEMI_FINISHED" || /^(BTP|SFG|ST|MIX)/i.test(code);
+                            const parentCode = code.toUpperCase().endsWith(".D.IC") ? code.slice(0, -5) : "";
+                            setBomForm({
+                              ...bomForm,
+                              product_item_id: e.target.value,
+                              bom_type: isSemi ? "semi_finished" : "finished_good",
+                              parent_item_code: parentCode,
+                              name: it ? `BOM chuẩn ${it.name}` : bomForm.name,
+                              tccs_code: isSemi ? `TCCS-BTP-${code}:2026/ABT` : `TCCS ${code.replace(/\.D\.IC$/i, "")}:2026/ABT`,
+                            });
+                          }}
+                          required
+                        >
+                          <option value="">-- Chọn sản phẩm --</option>
+                          {kitProducts
+                            .filter((i) => {
+                              const q = bomProductSearch.trim().toLowerCase();
+                              if (!q) return true;
+                              return (
+                                i.id === bomForm.product_item_id ||
+                                `${i.code} ${i.name}`.toLowerCase().includes(q)
+                              );
+                            })
+                            .map((i) => (
+                              <option key={i.id} value={i.id}>
+                                {i.code} — {i.name} ({i.base_uom})
+                              </option>
+                            ))}
+                        </select>
+                      </div>
                     </Field>
                   </div>
 
