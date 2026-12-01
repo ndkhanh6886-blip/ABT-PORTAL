@@ -16404,11 +16404,77 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 );
               })()}
 
-              {/* Quick Staff Member Filter for Weekly Schedule (hiển thị cho cả Nhân viên, Quản lý và Ban Giám Đốc) */}
-              {departmentStaffList.length > 0 && (
+              {/* Quick Department & Staff Member Filter for Weekly Schedule (chọn phòng ban & nhân sự ngay tại lịch mà không cần kéo lên trên) */}
+              {(departmentStaffList.length > 0 || (rolePerspective !== "staff" && rolePerspective !== "manager")) && (
                 <div className="mb-3">
-                  <div className="flex items-center justify-between gap-2 pb-1.5">
+                  <div className="flex items-center justify-between gap-2 pb-1.5 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
+                      {/* Bộ chọn Phòng ban / Khối ngay tại Lịch công việc */}
+                      {rolePerspective !== "staff" && rolePerspective !== "manager" && (
+                        <div className="relative min-w-[200px] max-w-[260px]">
+                          <select
+                            aria-label="Chọn phòng ban xem lịch công việc"
+                            title="Đổi phòng ban / khối xem lịch công việc ngay tại đây"
+                            value={selectedDept}
+                            onChange={(e) => {
+                              const nextDept = e.target.value;
+                              setSelectedDept(nextDept);
+                              setSelectedAssignee("all");
+                              if (isWorkspaceBlockKey(nextDept) || nextDept === "all") {
+                                setTaskSourceFilter("all");
+                              }
+                            }}
+                            className="w-full appearance-none pl-7 pr-7 py-1 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-700 hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer transition-all truncate"
+                          >
+                            <option value="all" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                              🏢 Toàn công ty (Tất cả các Khối)
+                            </option>
+                            <optgroup label="⚡ Theo Khối (Toàn Khối)" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                              <option value="BLOCK_COMMERCIAL">🏢 Toàn Khối Kinh Doanh &amp; Văn Phòng (11 phòng)</option>
+                              <option value="BLOCK_TECHNICAL">🏭 Toàn Khối Kỹ Thuật – Nhà Máy (8 phòng)</option>
+                              <option value="BLOCK_EXECUTIVE">🏛️ Khối Ban Lãnh Đạo (BOD)</option>
+                            </optgroup>
+                            <optgroup label="🏢 Khối Kinh Doanh & Văn Phòng" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                              <option value="Kinh Doanh">💼 Kinh Doanh (Sales)</option>
+                              <option value="Sales Admin">📋 Sales Admin</option>
+                              <option value="Application">🔬 Application (Kỹ Thuật &amp; Ứng Dụng KD)</option>
+                              <option value="IT">💻 Phòng IT (Công nghệ thông tin &amp; Phần mềm)</option>
+                              <option value="Kho & Vận Hành">📦 Kho Kinh Doanh &amp; Vận Hành (Thương Mại)</option>
+                              <option value="Cung Ứng">🛒 Cung Ứng Kinh Doanh (Mua Hàng TM &amp; XNK)</option>
+                              <option value="PM">🎯 Quản Lý Sản Phẩm (PM)</option>
+                              <option value="Marketing">📢 Marketing &amp; Tiếp Thị</option>
+                              <option value="Kế Toán">💰 Kế Toán - Tài Chính</option>
+                              <option value="Pháp Chế">⚖️ Pháp Chế &amp; Tuân Thủ</option>
+                              <option value="Hành Chính Nhân Sự">👥 Hành Chính – Nhân Sự (HR)</option>
+                            </optgroup>
+                            <optgroup label="🏭 Khối Kỹ Thuật – Nhà Máy" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                              <option value="Đơn Nội Bộ">📑 Điều Phối Đơn Nội Bộ (KD ↔ Nhà Máy)</option>
+                              <option value="Nghiên Cứu R&D">🧬 Nghiên Cứu &amp; Phát Triển (R&amp;D)</option>
+                              <option value="Sản Xuất Kit">🧪 Sản Xuất Kit Sinh Học Phân Tử</option>
+                              <option value="Tổng Hợp Oligo">🧬 Tổng Hợp &amp; Tinh Sạch Oligo</option>
+                              <option value="Kỹ Thuật – Thiết Bị">⚙️ Kỹ Thuật – Công Nghệ Thiết Bị</option>
+                              <option value="QA/QC">🛡️ Đảm Bảo &amp; Kiểm Soát Chất Lượng (QA/QC)</option>
+                              <option value="Kho Nhà Máy">🏭 Kho Nhà Máy (Vật Tư, Hóa Chất &amp; TP SX)</option>
+                              <option value="Cung Ứng Kỹ Thuật">🧪 Cung Ứng Kỹ Thuật (Mua Sắm NVL Nhà Máy)</option>
+                            </optgroup>
+                            <optgroup label="🏛️ Ban Lãnh Đạo" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                              <option value="Ban Giám Đốc">🏛️ Ban Giám Đốc (BOD)</option>
+                            </optgroup>
+                            {functionalGroups.length > 0 && (
+                              <optgroup label="🏛️ Ban / Nhóm Chức Năng" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                                {functionalGroups.map((fg) => (
+                                  <option key={fg.id} value={fg.id}>
+                                    {fg.icon || "🏛️"} {fg.name || fg.id}
+                                    {fg.combinedDepts?.length ? ` (${fg.combinedDepts.length} phòng)` : ""}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
+                          </select>
+                          <Filter className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-indigo-600 dark:text-indigo-400" />
+                          <ChevronDown className="w-3.5 h-3.5 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-indigo-500" />
+                        </div>
+                      )}
                       {currentStaffName && (
                         <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700">
                           <button
@@ -16435,18 +16501,20 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           </button>
                         </div>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => setShowStaffQuickChips((v) => !v)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                          showStaffQuickChips
-                            ? "bg-indigo-600 text-white border-indigo-600 shadow-2xs"
-                            : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300"
-                        }`}
-                      >
-                        <Users className="w-3.5 h-3.5" />
-                        <span>{showStaffQuickChips ? "▲ Ẩn danh sách nhân sự" : `▼ Chọn xem theo từng cá nhân (${departmentStaffList.length})`}</span>
-                      </button>
+                      {departmentStaffList.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowStaffQuickChips((v) => !v)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                            showStaffQuickChips
+                              ? "bg-indigo-600 text-white border-indigo-600 shadow-2xs"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300"
+                          }`}
+                        >
+                          <Users className="w-3.5 h-3.5" />
+                          <span>{showStaffQuickChips ? "▲ Ẩn danh sách nhân sự" : `▼ Chọn xem theo từng cá nhân (${departmentStaffList.length})`}</span>
+                        </button>
+                      )}
                       {selectedAssignee !== "all" && !sameStaffName(selectedAssignee, currentStaffName) && (
                         <button
                           type="button"
