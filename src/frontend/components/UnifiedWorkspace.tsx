@@ -3412,12 +3412,14 @@ export const UnifiedWorkspace: React.FC = () => {
   >([]);
   const [sendingMeetingRemindId, setSendingMeetingRemindId] = useState<number | string | null>(null);
   const [weeklySchedule, setWeeklySchedule] = useState<any[]>([]);
+  const weeklyScheduleRef = useRef<any[]>([]);
+  weeklyScheduleRef.current = weeklySchedule;
   const [weeklyScheduleLoaded, setWeeklyScheduleLoaded] = useState<boolean>(false);
   // Lịch tuần / Lịch tháng theo NGÀY THẬT: tuần đang xem (0 = tuần này), chế độ xem 1 Tuần hoặc Nguyên Tháng (4 tuần), lịch đang sửa
   const [weekOffset, setWeekOffset] = useState(0);
   const [plannerTimeSpan, setPlannerTimeSpan] = useState<"week" | "month">("week");
   const [currentTodayIso, setCurrentTodayIso] = useState<string>(() => todayVN());
-  const [editingScheduleId, setEditingScheduleId] = useState<number | null>(null);
+  const [editingScheduleId, setEditingScheduleId] = useState<number | string | null>(null);
   // Xem chi tiết một lịch (họp / công tác) — mọi người liên quan đều xem được, kể cả không có quyền sửa
   const [viewingScheduleEvent, setViewingScheduleEvent] = useState<any | null>(null);
 
@@ -3645,7 +3647,7 @@ export const UnifiedWorkspace: React.FC = () => {
       resourceIdOrName: string,
       targetDates: string[],
       timeStr: string,
-      excludeScheduleId?: number | null
+      excludeScheduleId?: number | string | null
     ): Array<{ schedule: any; date: string; resource: CompanyResourceItem }> => {
       if (!resourceIdOrName) return [];
       const resObj =
@@ -4387,16 +4389,10 @@ export const UnifiedWorkspace: React.FC = () => {
           const cleanedSched = dedupeWeeklySchedules(rawSched);
           setWeeklySchedule(cleanedSched);
           setWeeklyScheduleLoaded(true);
-          // Lưu lại khi đã khử trùng HOẶC đã sửa ngày kết thúc của thẻ bị kéo dài (số thẻ có thể không đổi)
-          if (cleanedSched.length !== rawSched.length || JSON.stringify(cleanedSched) !== JSON.stringify(rawSched)) {
-            if (typeof window !== "undefined") {
+          if (typeof window !== "undefined" && cleanedSched.length > 0) {
+            try {
               localStorage.setItem("unified_weekly_schedule", JSON.stringify(cleanedSched));
-            }
-            fetch("/api/storage?key=unified_weekly_schedule", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(cleanedSched)
-            }).catch(() => {});
+            } catch {}
           }
         } catch (err) {
           console.warn("Could not load weekly schedule:", err);
@@ -5940,8 +5936,7 @@ export const UnifiedWorkspace: React.FC = () => {
         const nMsg = String(n.message || "").trim();
         const combined = `${nTitle} ${nMsg}`;
         const isMeetingNotif =
-          n.category === "plan" ||
-          n?.link?.subTab === "planner" ||
+          n?.metadata?.scheduleItem?.eventType === "MEETING" ||
           /thông báo lịch họp|nhắc lịch họp|\[mời họp\]|\[nhắc họp\]/i.test(combined);
         if (!isMeetingNotif) continue;
 
@@ -6199,7 +6194,7 @@ export const UnifiedWorkspace: React.FC = () => {
           if (rec.added) {
             fetch("/api/storage?key=unified_weekly_schedule", {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: { "Content-Type": "application/json", "x-storage-upsert-only": "1" },
               body: JSON.stringify(cleaned)
             }).catch(() => {});
           }
@@ -9810,7 +9805,7 @@ export const UnifiedWorkspace: React.FC = () => {
         }
         await fetch("/api/storage?key=unified_weekly_schedule", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "x-storage-upsert-only": "1" },
           body: JSON.stringify(updated)
         });
       } catch {}
@@ -10078,9 +10073,9 @@ export const UnifiedWorkspace: React.FC = () => {
     }
 
     const wasEditing = editingScheduleId !== null;
-    const baseId = editingScheduleId || Date.now();
+    const baseNonce = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     let createdItems = entriesToCreate.map((entry, idx) => ({
-      id: wasEditing && idx === 0 ? editingScheduleId : baseId + idx,
+      id: wasEditing && idx === 0 ? editingScheduleId : `sch-${baseNonce}-${idx}`,
       day: getDayNameFromIso(entry.date),
       date: entry.date,
       endDate: entry.date,
@@ -10111,31 +10106,34 @@ export const UnifiedWorkspace: React.FC = () => {
 
     // Sửa lịch nhiều ngày: bỏ các thẻ cũ cùng nội dung (bản tách từng ngày của chính lịch này) ở những ngày sắp tạo lại,
     // tránh mỗi lần sửa lại sinh thêm một bộ thẻ trùng
-    let baseList = weeklySchedule;
+    const latestScheduleList = weeklyScheduleRef.current;
+    let baseList = latestScheduleList;
     if (wasEditing) {
-      const orig = weeklySchedule.find((s) => s.id === editingScheduleId);
+      const orig = latestScheduleList.find((s) => s.id === editingScheduleId);
       if (orig) {
         const sigOf = (s: any) => `${String(s?.time || "").trim()}|${canonStaffName(s?.actor || "")}|${canonStaffName(s?.title || "")}|${canonStaffName(s?.location || "")}`;
         const origSig = sigOf(orig);
         const targetSet = new Set(targetIsoDates);
-        baseList = weeklySchedule.filter((s) =>
+        baseList = latestScheduleList.filter((s) =>
           s.id === editingScheduleId ||
           !(s.date && targetSet.has(String(s.date).slice(0, 10)) && sigOf(s) === origSig)
         );
       }
     }
     const buildUpdatedScheduleList = (items: any[]) => {
+      const cur = weeklyScheduleRef.current;
       const raw = wasEditing
         ? [
             ...baseList.map((s) => (s.id === editingScheduleId ? { ...s, ...items[0] } : s)),
             ...items.slice(1)
           ]
-        : [...weeklySchedule, ...items];
+        : [...cur, ...items];
       return dedupeWeeklySchedules(raw);
     };
 
     // Lưu lịch lên máy chủ TRƯỚC KHI phát thông báo chuông để người nhận bấm "Đi tới xem ↗" luôn tải được lịch mới nhất
     let updated = buildUpdatedScheduleList(createdItems);
+    weeklyScheduleRef.current = updated;
     setWeeklySchedule(updated);
     setEditingScheduleId(null);
     try {
@@ -10144,7 +10142,7 @@ export const UnifiedWorkspace: React.FC = () => {
       }
       await fetch("/api/storage?key=unified_weekly_schedule", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-storage-upsert-only": "1" },
         body: JSON.stringify(updated)
       });
     } catch (err) {
@@ -10164,6 +10162,7 @@ export const UnifiedWorkspace: React.FC = () => {
           chatChannelId: broadcastRes.groupChannelId
         }));
         updated = buildUpdatedScheduleList(createdItems);
+        weeklyScheduleRef.current = updated;
         setWeeklySchedule(updated);
         try {
           if (typeof window !== "undefined") {
@@ -10171,7 +10170,7 @@ export const UnifiedWorkspace: React.FC = () => {
           }
           await fetch("/api/storage?key=unified_weekly_schedule", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "x-storage-upsert-only": "1" },
             body: JSON.stringify(updated)
           });
         } catch {}
@@ -10257,6 +10256,7 @@ export const UnifiedWorkspace: React.FC = () => {
           sender: { name: currentStaffName },
           targetEmployeeNames: notifyRecipients,
           targetDept: scheduleForm.category,
+          metadata: { scheduleItem: createdItems[0], date: firstIso },
           link: { tab: "workspace", subTab: "planner" }
         });
       }
@@ -10277,8 +10277,9 @@ export const UnifiedWorkspace: React.FC = () => {
   };
 
   // Handle Delete Schedule Item
-  const handleDeleteSchedule = async (id: number) => {
-    const updated = weeklySchedule.filter((s) => s.id !== id);
+  const handleDeleteSchedule = async (id: number | string) => {
+    const updated = weeklyScheduleRef.current.filter((s) => s.id !== id);
+    weeklyScheduleRef.current = updated;
     setWeeklySchedule(updated);
     try {
       if (typeof window !== "undefined") {
@@ -11311,7 +11312,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
           }
           fetch("/api/storage?key=unified_weekly_schedule", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "x-storage-upsert-only": "1" },
             body: JSON.stringify(merged)
           }).catch(() => {});
         } catch {}
@@ -11409,7 +11410,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             }
             fetch("/api/storage?key=unified_weekly_schedule", {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: { "Content-Type": "application/json", "x-storage-upsert-only": "1" },
               body: JSON.stringify(rec.list)
             }).catch(() => {});
           } catch {}
@@ -11435,7 +11436,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
           if (rec.added) {
             fetch("/api/storage?key=unified_weekly_schedule", {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: { "Content-Type": "application/json", "x-storage-upsert-only": "1" },
               body: JSON.stringify(cleaned)
             }).catch(() => {});
           }
@@ -15736,7 +15737,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                     }
                                     await fetch("/api/storage?key=unified_weekly_schedule", {
                                       method: "POST",
-                                      headers: { "Content-Type": "application/json" },
+                                      headers: { "Content-Type": "application/json", "x-storage-upsert-only": "1" },
                                       body: JSON.stringify(updatedSchedules)
                                     });
                                   } catch {

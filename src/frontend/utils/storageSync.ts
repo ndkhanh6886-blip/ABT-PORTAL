@@ -241,29 +241,38 @@ function notifySaveOk(key: string) {
   window.dispatchEvent(new CustomEvent("tbr:storage-save-ok", { detail: { key } }));
 }
 
-async function postStorage(f: typeof fetch, key: string, body: string): Promise<Response> {
+async function postStorage(f: typeof fetch, key: string, body: string, extraHeaders?: Record<string, string>): Promise<Response> {
   try {
-    return await f("/api/storage", { method: "POST", headers: storageWriteHeaders(), body });
+    return await f("/api/storage", { method: "POST", headers: { ...storageWriteHeaders(), ...(extraHeaders || {}) }, body });
   } catch (err) {
     await notifySaveFailed(key, null, err);
     throw err;
   }
 }
 
-async function saveKey(key: string, nextData: any): Promise<Response> {
+async function saveKey(key: string, nextData: any, opts?: { upsertOnly?: boolean }): Promise<Response> {
   const f = originalFetch!;
   const base = bases.get(key);
   const patch = buildStoragePatch(base ? base.data : undefined, nextData);
 
   if (patch) {
+    if (opts?.upsertOnly && patch.kind === "array") {
+      patch.deletes = [];
+    }
     if (isEmptyPatch(patch)) {
       if (!base) recordBase(key, nextData, null);
       return jsonResponse({ success: true, version: base?.version ?? null, skipped: true });
     }
-    const res = await postStorage(f, key, JSON.stringify({ key, patch }));
+    const extraHeaders = opts?.upsertOnly ? { "x-storage-upsert-only": "1" } : undefined;
+    const res = await postStorage(f, key, JSON.stringify({ key, patch }), extraHeaders);
     if (res.ok) {
       const json = await res.clone().json().catch(() => ({}));
-      recordBase(key, nextData, json.version);
+      if (opts?.upsertOnly && Array.isArray(base?.data) && Array.isArray(nextData)) {
+        // Giữ nguyên các phần tử trong base chưa có trong nextData để không tạo lệch base ở lần lưu kế tiếp
+        recordBase(key, mergeLocalIntoServer(nextData, base.data), json.version);
+      } else {
+        recordBase(key, nextData, json.version);
+      }
       markCacheMutated("/api/storage");
       notifySaveOk(key);
     } else if (res.status === 401) {
@@ -314,9 +323,38 @@ function parseStorageBody(url: URL, rawBody: string): { key: string; data: any }
   return { key, data };
 }
 
-export function saveStorageKey(key: string, data: any): Promise<Response> {
+export function saveStorageKey(key: string, data: any, opts?: { upsertOnly?: boolean }): Promise<Response> {
   markCacheMutated("/api/storage");
-  return enqueue(key, () => saveKey(key, clone(data)));
+  return enqueue(key, () => saveKey(key, clone(data), opts));
+}
+
+function isCachedStorageOlderThanBase(url: URL, bodyText: string): boolean {
+  if (url.pathname !== "/api/storage") return false;
+  try {
+    const json = JSON.parse(bodyText);
+    const singleKey = url.searchParams.get("key");
+    if (singleKey) {
+      const existing = bases.get(singleKey);
+      const cachedVer = typeof json?.version === "number" ? json.version : null;
+      if (existing && typeof existing.version === "number" && (cachedVer === null || cachedVer < existing.version)) {
+        return true;
+      }
+      return false;
+    }
+    const versions = json?.versions;
+    if (versions && typeof versions === "object") {
+      for (const [k, v] of Object.entries(versions)) {
+        const existing = bases.get(k);
+        const cachedVer = typeof v === "number" ? v : null;
+        if (existing && typeof existing.version === "number" && (cachedVer === null || cachedVer < existing.version)) {
+          return true;
+        }
+      }
+    }
+  } catch {
+    return true;
+  }
+  return false;
 }
 
 /* ---------------- Instant Stale-While-Revalidate (SWR) Cache (RAM + IndexedDB) ---------------- */
@@ -490,7 +528,11 @@ export function installStorageSync() {
 
     if (url.pathname === "/api/storage" && method === "POST" && typeof init?.body === "string") {
       const parsed = parseStorageBody(url, init.body);
-      if (parsed) return saveStorageKey(parsed.key, parsed.data);
+      if (parsed) {
+        const reqHeaders = new Headers(init?.headers || (typeof input === "object" && "headers" in (input as any) ? (input as Request).headers : undefined));
+        const upsertOnly = reqHeaders.get("x-storage-upsert-only") === "1";
+        return saveStorageKey(parsed.key, parsed.data, upsertOnly ? { upsertOnly: true } : undefined);
+      }
     }
 
     if (method === "GET" && isCacheableApiGet(url)) {
@@ -504,7 +546,11 @@ export function installStorageSync() {
       const reqHeaders = new Headers(init?.headers || (typeof input === "object" && "headers" in (input as any) ? (input as Request).headers : undefined));
       const forceNetwork = Date.now() <= bypassCacheUntil || reqHeaders.get("x-no-cache") === "1";
 
-      const cached = !forceNetwork ? apiMemoryCache.get(cacheKey) : undefined;
+      const rawCached = !forceNetwork ? apiMemoryCache.get(cacheKey) : undefined;
+      const cached = rawCached && !isCachedStorageOlderThanBase(url, rawCached.bodyText) ? rawCached : undefined;
+      if (rawCached && !cached) {
+        apiMemoryCache.delete(cacheKey);
+      }
 
       const fetchAndStore = (isBackgroundRevalidate = false): Promise<{ status: number; bodyText: string; ok: boolean }> => {
         const existingInFlight = inFlightGets.get(cacheKey);
@@ -731,6 +777,7 @@ function installLocalStorageGuards() {
       SERVER_BACKED_SET.has(key) &&
       key !== "workspace_proposals" &&
       key !== "workspace_proposal_templates" &&
+      key !== "unified_weekly_schedule" &&
       !suppressMirror
     ) {
       scheduleMirror(key, String(value));
@@ -772,8 +819,12 @@ function mergeLocalIntoServer(server: any, local: any): any {
 export async function hydrateServerBackedKeys(): Promise<boolean> {
   if (typeof window === "undefined") return true;
   try {
-    const res = await fetch(`/api/storage?keys=${encodeURIComponent(SERVER_BACKED_LOCAL_KEYS.join(","))}`);
+    const res = await fetch(`/api/storage?keys=${encodeURIComponent(SERVER_BACKED_LOCAL_KEYS.join(","))}`, {
+      headers: { "x-no-cache": "1" },
+    });
     if (!res.ok) return false;
+    // Xóa các bản ghi đệm /api/storage cũ trong IndexedDB/RAM để các module tải sau không đọc nhầm snapshot cũ hơn bản vừa hydrate
+    clearInstantApiCache();
     const json = await res.json();
     const serverData = json?.data || {};
     for (const key of SERVER_BACKED_LOCAL_KEYS) {

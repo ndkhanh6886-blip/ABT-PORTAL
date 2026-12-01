@@ -24,6 +24,16 @@ import type { AuthorizedUser } from "@/backend/services/authz";
 import { syncCatalogSuppliersAndProducts } from "@/backend/services/supplierCatalogSync";
 import { withoutDeletedOrders } from "@/backend/services/deletedOrders";
 import { dedupeWeeklyScheduleList } from "@/backend/services/workspaceTasks";
+import {
+  PROTECTED_WEEKLY_SCHEDULE_KEY,
+  WEEKLY_SCHEDULE_ARCHIVE_KEY,
+  DELETED_WEEKLY_SCHEDULE_KEY,
+  filterAuthorizedWeeklyScheduleDeletes,
+  limitWeeklyScheduleDeletes,
+  keepMissingWeeklySchedules,
+  mergeWeeklySchedulesIntoArchive,
+  recoverWipedWeeklySchedulesFromNotifications,
+} from "@/backend/services/weeklyScheduleStoreGuard";
 
 /** Keys holding secrets or per-user permissions: readable / writable by administrators only. */
 function isSensitiveKey(key: string) {
@@ -179,6 +189,70 @@ async function syncSalesContractsTable(rawList: any) {
 let lastProposalRecoveryCheckAt = 0;
 let proposalRecoveryInFlight: Promise<void> | null = null;
 
+let lastScheduleRecoveryCheckAt = 0;
+let scheduleRecoveryInFlight: Promise<void> | null = null;
+
+/**
+ * Kiểm tra nền (tối đa 5 phút/lần) xem có nhân sự nào bị mất hàng loạt lịch công tác tuần (do lỗi cache cũ)
+ * mà nhật ký thông báo `tbr_activity_notifications` vẫn còn ghi nhận trong 72h gần nhất để khôi phục tự động.
+ */
+function triggerBackgroundWeeklyScheduleRecovery(currentList: any) {
+  if (!Array.isArray(currentList)) return;
+  const now = Date.now();
+  if (scheduleRecoveryInFlight || now - lastScheduleRecoveryCheckAt < 5 * 60 * 1000) return;
+  lastScheduleRecoveryCheckAt = now;
+  scheduleRecoveryInFlight = (async () => {
+    try {
+      await withTransaction(async (c) => {
+        const aux = await c.query(
+          `SELECT key, data FROM app_storage
+            WHERE key IN ($1, $2, $3, 'tbr_activity_notifications') FOR UPDATE`,
+          [PROTECTED_WEEKLY_SCHEDULE_KEY, WEEKLY_SCHEDULE_ARCHIVE_KEY, DELETED_WEEKLY_SCHEDULE_KEY]
+        );
+        let live: any[] = [];
+        let arch: any[] = [];
+        let delLog: any[] = [];
+        let notifs: any[] = [];
+        for (const r of aux.rows) {
+          if (r.key === PROTECTED_WEEKLY_SCHEDULE_KEY && Array.isArray(r.data)) live = r.data;
+          else if (r.key === WEEKLY_SCHEDULE_ARCHIVE_KEY && Array.isArray(r.data)) arch = r.data;
+          else if (r.key === DELETED_WEEKLY_SCHEDULE_KEY && Array.isArray(r.data)) delLog = r.data;
+          else if (r.key === "tbr_activity_notifications" && Array.isArray(r.data)) notifs = r.data;
+        }
+        const rec = recoverWipedWeeklySchedulesFromNotifications(live, notifs, delLog);
+        if (rec.recoveredCount > 0) {
+          await c.query(
+            `INSERT INTO app_storage (key, data, version, updated_at)
+             VALUES ($1, $2::jsonb, 1, now())
+             ON CONFLICT (key) DO UPDATE
+               SET data = EXCLUDED.data, version = COALESCE(app_storage.version, 1) + 1, updated_at = now()`,
+            [PROTECTED_WEEKLY_SCHEDULE_KEY, JSON.stringify(rec.list)]
+          );
+          const nextArch = mergeWeeklySchedulesIntoArchive(arch, rec.list, delLog);
+          await c.query(
+            `INSERT INTO app_storage (key, data, version, updated_at)
+             VALUES ($1, $2::jsonb, 1, now())
+             ON CONFLICT (key) DO UPDATE
+               SET data = EXCLUDED.data, version = COALESCE(app_storage.version, 1) + 1, updated_at = now()`,
+            [WEEKLY_SCHEDULE_ARCHIVE_KEY, JSON.stringify(nextArch)]
+          );
+          await logAudit(
+            "RECOVER",
+            "STORAGE",
+            `${PROTECTED_WEEKLY_SCHEDULE_KEY}: tự động khôi phục ${rec.recoveredCount} lịch công tác tuần bị mất từ nhật ký thông báo.`,
+            "system",
+            "Hệ thống"
+          ).catch(() => {});
+        }
+      });
+    } catch (err) {
+      console.warn("[Storage API] Background weekly schedule recovery warning:", err);
+    } finally {
+      scheduleRecoveryInFlight = null;
+    }
+  })();
+}
+
 function triggerBackgroundProposalRecovery(rawProposals: any): void {
   const now = Date.now();
   if (proposalRecoveryInFlight || now - lastProposalRecoveryCheckAt < 120_000) {
@@ -257,7 +331,8 @@ export async function GET(request: NextRequest) {
         if (row.key === CATALOG_KEY) continue; // danh mục đọc từ bảng catalog_items bên dưới
         if (!allowedBy(me, keyPolicy(row.key).read)) continue;
         let rowData = row.data;
-        if (row.key === "unified_weekly_schedule" && Array.isArray(rowData)) {
+        if (row.key === PROTECTED_WEEKLY_SCHEDULE_KEY && Array.isArray(rowData)) {
+          triggerBackgroundWeeklyScheduleRecovery(rowData);
           const cleaned = dedupeWeeklyScheduleList(rowData);
           if (cleaned.length !== rowData.length) {
             rowData = cleaned;
@@ -292,7 +367,8 @@ export async function GET(request: NextRequest) {
     }
 
     let singleRowData = res.rows[0].data;
-    if (key === "unified_weekly_schedule" && Array.isArray(singleRowData)) {
+    if (key === PROTECTED_WEEKLY_SCHEDULE_KEY && Array.isArray(singleRowData)) {
+      triggerBackgroundWeeklyScheduleRecovery(singleRowData);
       const cleaned = dedupeWeeklyScheduleList(singleRowData);
       if (cleaned.length !== singleRowData.length) {
         singleRowData = cleaned;
@@ -338,6 +414,7 @@ export async function POST(request: NextRequest) {
       return forbiddenResponse(`Bạn không có quyền sửa dữ liệu này (${key}).`);
     }
     const hideCost = COST_BEARING_KEYS.has(key) && !canSeeCost(me);
+    const upsertOnly = request.headers.get("x-storage-upsert-only") === "1";
 
     // Danh mục sản phẩm: ghi từng dòng vào catalog_items (không ghi lại cả khối)
     if (key === CATALOG_KEY) {
@@ -400,25 +477,75 @@ export async function POST(request: NextRequest) {
               );
             }
           }
-          // Một lần lưu không được xóa quá nửa danh sách (>= 10 bản ghi): thường do tab cũ / dữ liệu tải lỗi
-          else if (!BULK_DELETE_ALLOWED_KEYS.has(key) && Array.isArray(current) && current.length >= 10) {
-            const currentIds = new Set(current.map((item: any) => itemIdentity(item)).filter(Boolean) as string[]);
-            const effectiveDels = Array.isArray(patch.deletes)
-              ? patch.deletes.filter((delKey) => currentIds.has(String(delKey))).length
-              : 0;
-            if (effectiveDels >= 10 && effectiveDels >= current.length * 0.5) {
-              await logAudit(
-                "GUARD", "STORAGE",
-                `${key}: chặn lần lưu xóa ${effectiveDels}/${current.length} bản ghi.`,
-                me.username, me.full_name
-              ).catch(() => {});
-              throw new HttpError(409, `Lần lưu này sẽ xóa ${effectiveDels}/${current.length} bản ghi nên đã bị chặn. Vui lòng tải lại trang rồi thao tác lại.`);
+          // Lịch công tác & Lịch họp tuần: chặn xóa ngầm từ tab cũ/cache lệch phiên bản, chỉ cho phép xóa tường minh tối đa 1 mục của chính chủ/quản lý
+          else if (key === PROTECTED_WEEKLY_SCHEDULE_KEY) {
+            const authDel = filterAuthorizedWeeklyScheduleDeletes(current, patch.deletes || [], me);
+            patch.deletes = authDel.allowed;
+            const limitedDel = limitWeeklyScheduleDeletes(patch, upsertOnly);
+            droppedDeletes = authDel.rejected + limitedDel;
+            if (Array.isArray(patch.deletes) && patch.deletes.length > 0 && Array.isArray(current)) {
+              const delRes = await c.query("SELECT data FROM app_storage WHERE key = $1", [DELETED_WEEKLY_SCHEDULE_KEY]);
+              const delList: any[] = Array.isArray(delRes.rows[0]?.data) ? [...delRes.rows[0].data] : [];
+              for (const delId of patch.deletes) {
+                const found = current.find((s: any) => String(itemIdentity(s)) === String(delId));
+                const sig = found
+                  ? `${String(found.date || "").slice(0, 10)}|${String(found.time || "").trim()}|${String(found.actor || "").trim().toLowerCase()}|${String(found.title || "").trim().toLowerCase()}|${String(found.location || "").trim().toLowerCase()}`
+                  : "";
+                delList.push({
+                  id: String(delId),
+                  sig,
+                  deletedAt: new Date().toISOString(),
+                  deletedBy: me.username,
+                });
+              }
+              await c.query(
+                `INSERT INTO app_storage (key, data, version, updated_at)
+                 VALUES ($1, $2::jsonb, 1, now())
+                 ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, version = COALESCE(app_storage.version, 1) + 1, updated_at = now()`,
+                [DELETED_WEEKLY_SCHEDULE_KEY, JSON.stringify(delList.slice(-1000))]
+              );
+            }
+          }
+          // Một lần lưu không được xóa ngầm hàng loạt (thường do tab cũ / dữ liệu tải lỗi)
+          else if (!BULK_DELETE_ALLOWED_KEYS.has(key) && Array.isArray(current) && current.length >= 6) {
+            if (upsertOnly) {
+              patch.deletes = [];
+            } else {
+              const currentIds = new Set(current.map((item: any) => itemIdentity(item)).filter(Boolean) as string[]);
+              const effectiveDels = Array.isArray(patch.deletes)
+                ? patch.deletes.filter((delKey) => currentIds.has(String(delKey))).length
+                : 0;
+              if (effectiveDels >= 5 && effectiveDels >= current.length * 0.25) {
+                await logAudit(
+                  "GUARD", "STORAGE",
+                  `${key}: chặn lần lưu xóa ${effectiveDels}/${current.length} bản ghi.`,
+                  me.username, me.full_name
+                ).catch(() => {});
+                throw new HttpError(409, `Lần lưu này sẽ xóa ${effectiveDels}/${current.length} bản ghi nên đã bị chặn. Vui lòng tải lại trang rồi thao tác lại.`);
+              }
             }
           }
         }
         let next = applyStoragePatch(current, patch);
-        if (key === "unified_weekly_schedule" && Array.isArray(next)) {
+        if (key === PROTECTED_WEEKLY_SCHEDULE_KEY && Array.isArray(next)) {
           next = dedupeWeeklyScheduleList(next);
+          const archAux = await c.query(
+            "SELECT key, data FROM app_storage WHERE key IN ($1, $2)",
+            [WEEKLY_SCHEDULE_ARCHIVE_KEY, DELETED_WEEKLY_SCHEDULE_KEY]
+          );
+          let curArch: any = [];
+          let curDel: any = [];
+          for (const r of archAux.rows) {
+            if (r.key === WEEKLY_SCHEDULE_ARCHIVE_KEY) curArch = r.data;
+            if (r.key === DELETED_WEEKLY_SCHEDULE_KEY) curDel = r.data;
+          }
+          const nextArch = mergeWeeklySchedulesIntoArchive(curArch, next, curDel);
+          await c.query(
+            `INSERT INTO app_storage (key, data, version, updated_at)
+             VALUES ($1, $2::jsonb, 1, now())
+             ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, version = COALESCE(app_storage.version, 1) + 1, updated_at = now()`,
+            [WEEKLY_SCHEDULE_ARCHIVE_KEY, JSON.stringify(nextArch)]
+          );
         }
         if (key === "sales_contracts") next = stripNestedContractExtra(next);
         if (EMBEDDED_FILE_KEYS.has(key)) next = externalizeDataUrls(next).value;
@@ -491,6 +618,17 @@ export async function POST(request: NextRequest) {
           await logAudit(
             "GUARD", "STORAGE",
             `${key}: ${kept > 0 ? `giữ lại ${kept} đơn bị thiếu trong lần ghi đè. ` : ""}${recoded.map(([a, b]) => `cấp lại mã ${a} -> ${b}`).join(", ")}`,
+            me.username, me.full_name
+          ).catch(() => {});
+        }
+      } else if (key === PROTECTED_WEEKLY_SCHEDULE_KEY) {
+        const curList = cur.rows[0]?.data ?? null;
+        const { list, kept } = keepMissingWeeklySchedules(curList, data);
+        data = dedupeWeeklyScheduleList(list);
+        if (kept > 0) {
+          await logAudit(
+            "GUARD", "STORAGE",
+            `${key}: giữ lại ${kept} lịch công tác tuần bị thiếu trong lần ghi đè.`,
             me.username, me.full_name
           ).catch(() => {});
         }
