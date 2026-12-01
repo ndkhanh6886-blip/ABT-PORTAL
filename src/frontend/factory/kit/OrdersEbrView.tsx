@@ -1852,7 +1852,9 @@ export function OrdersEbrView({
                       </td>
                       <td className="px-3 py-2 text-xs">
                         <div className="font-bold text-stone-800 dark:text-slate-100">
-                          {o.product_code} ({fmtQty(o.planned_qty)} {o.uom})
+                          <span className="font-mono">{o.product_code}</span>
+                          {o.product_name ? <span className="font-medium"> — {o.product_name}</span> : null}{" "}
+                          <span className="font-semibold text-slate-600 dark:text-slate-300">({fmtQty(o.planned_qty)} {o.uom})</span>
                         </div>
                         <div className="text-sky-700 dark:text-sky-400 font-mono font-bold">
                           {o.lot_code ? `LOT: ${o.lot_code}` : "Chưa cấp lô"}

@@ -423,8 +423,8 @@ export function ProductionPlanView({
               <option value="ALL">Tất cả (gồm đã hoàn tất)</option>
             </select>
             <input
-              className={`${inputClass} !w-56 !py-1 text-xs`}
-              placeholder="Tìm PO, lệnh, lô, trưởng nhóm, QA..."
+              className={`${inputClass} !w-60 !py-1 text-xs`}
+              placeholder="Tìm PO, lệnh, mã/tên SP, lô, trưởng nhóm, QA..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -446,7 +446,7 @@ export function ProductionPlanView({
         ) : (
           <Table
             head={[
-              "Đơn PO / Lệnh SX / Lô",
+              "Đơn PO / Lệnh SX / Sản phẩm & Lô",
               "Kế hoạch (Trưởng nhóm)",
               "QA phụ trách giám sát",
               "Tiến độ theo công đoạn quy trình",
@@ -473,7 +473,7 @@ export function ProductionPlanView({
               return (
                 <React.Fragment key={o.id}>
                   <tr className={late ? "bg-rose-50/50 dark:bg-rose-950/20" : ""}>
-                    <td className="px-3 py-2 text-xs align-top">
+                    <td className="px-3 py-2 text-xs align-top max-w-[300px]">
                       {o.kd_po_code ? (
                         <div className="font-bold text-indigo-700 dark:text-indigo-300">📦 PO {o.kd_po_code}</div>
                       ) : (
@@ -482,8 +482,17 @@ export function ProductionPlanView({
                       <div className="font-mono font-semibold text-sky-700 dark:text-sky-400">
                         {o.code} · <StatusBadge status={o.status} />
                       </div>
+                      <div
+                        className="mt-0.5 text-xs font-semibold text-slate-800 dark:text-slate-100 leading-snug"
+                        title={o.product_name ? `${o.product_code} — ${o.product_name}` : o.product_code}
+                      >
+                        <span className="font-mono text-slate-700 dark:text-slate-200">{o.product_code}</span>
+                        {o.product_name && (
+                          <span className="font-medium text-slate-800 dark:text-slate-100"> — {o.product_name}</span>
+                        )}
+                      </div>
                       <div className="text-[11px] text-slate-600 dark:text-slate-300">
-                        {o.product_code} · Lô <b className="font-mono">{o.lot_code ?? "chưa cấp"}</b> · {fmtQty(o.planned_qty)} {o.uom}
+                        Lô <b className="font-mono">{o.lot_code ?? "chưa cấp"}</b> · {fmtQty(o.planned_qty)} {o.uom}
                       </div>
                       {o.po_committed_date && <div className="text-[11px] text-slate-500">Hạn giao PO: {fmtDate(o.po_committed_date)}</div>}
                     </td>
@@ -846,6 +855,7 @@ export function ProductionPlanView({
             <div className="text-xs text-slate-700 dark:text-slate-200 space-y-1">
               <p>
                 Bạn đang yêu cầu xóa lệnh sản xuất <b>{deletingOrder.code}</b> ({deletingOrder.product_code}
+                {deletingOrder.product_name ? ` — ${deletingOrder.product_name}` : ""}
                 {deletingOrder.lot_code ? ` · Lô dự kiến ${deletingOrder.lot_code}` : ""}).
               </p>
               <p className="text-slate-500 dark:text-slate-400">
