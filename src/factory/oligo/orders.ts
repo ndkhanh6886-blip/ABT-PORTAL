@@ -255,7 +255,11 @@ async function parseLines(tx: Tx, text: string, defaults: z.infer<typeof linesSc
     if (!sc) return void errors.push({ line, message: `Thang "${scale}" không có trong cấu hình (thang ngoài bảng không tự đoán).` });
     const rawPu = (purification || defaults.purification).toUpperCase().trim();
     const pu =
-      rawPu === "KIT PCR/GEL" || rawPu === "KIT PCR / GEL" || rawPu === "PCR/GEL" || rawPu === "PCR_GEL"
+      rawPu === "CARTRIDGE" || rawPu === "CARTRIGE" || rawPu === "OPC (CARTRIDGE)" || rawPu === "PUR-01"
+        ? "OPC"
+        : rawPu === "KHỬ MUỐI" || rawPu === "KHU MUOI" || rawPu === "LOẠI MUỐI" || rawPu === "LOAI MUOI" || rawPu === "DST"
+        ? "DESALT"
+        : rawPu === "KIT PCR/GEL" || rawPu === "KIT PCR / GEL" || rawPu === "PCR/GEL" || rawPu === "PCR_GEL"
         ? "PCR_GEL"
         : rawPu === "TÁCH CHIẾT PLASMID + KHỬ MUỐI" ||
           rawPu === "TACH CHIET PLASMID + KHU MUOI" ||

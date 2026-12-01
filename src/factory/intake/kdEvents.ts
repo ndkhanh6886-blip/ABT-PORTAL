@@ -224,15 +224,36 @@ function inferOligoScaleNmol(skus: string[], text: string): number | null {
   return nmMatch ? Number(nmMatch[1]) : null;
 }
 
-function inferOligoPurification(skus: string[], text: string): "DESALT" | "OPC" | "HPLC" | "PAGE" {
+function countOligoBaseLen(rawSeq: string): number {
+  return String(rawSeq || "")
+    .replace(/\[[^\]]*\]/g, "")
+    .replace(/^5['′]?-?/i, "")
+    .replace(/-?3['′]?$/i, "")
+    .replace(/[^A-Za-z]/g, "").length;
+}
+
+function inferOligoPurification(skus: string[], text: string, rawSeq?: string): "DESALT" | "OPC" | "HPLC" | "PAGE" {
   const hasHplcSku = skus.some((s) =>
     /^(PUR-02|[A-Za-z0-9-]+-Primer\.|FAM\.100|HEX\.100|TEX\.100|CY5\.100|Cy3-BHQ2\.|ROX-BHQ2\.|VIC-BHQ1\.|AF568-BHQ2\.|AF647-BHQ2\.|FAM-TAMRA\.|HEX-TAMRA\.|VIC-TAMRA\.|FAM-MGB\.|HEX-MGB\.|VIC-MGB\.)/i.test(
       s
     )
   );
   if (hasHplcSku || /\bHPLC\b/i.test(text)) return "HPLC";
-  if (skus.some((s) => /^PUR-03$/i.test(s)) || /\bPAGE\b/i.test(text)) return "PAGE";
-  if (skus.some((s) => /^PUR-01$/i.test(s)) || /\bOPC\b/i.test(text)) return "OPC";
+  if (skus.some((s) => /^(PUR-03|PRI-04\.|PRI-05\.)/i.test(s)) || /\bPAGE\b/i.test(text)) return "PAGE";
+  // Cartridge / Cartrige (PUR-01) và Long Primer 35–60 base (PRI-03.*) tương ứng phương pháp tinh sạch OPC
+  if (
+    skus.some((s) => /^(PUR-01|PRI-03\.)/i.test(s)) ||
+    /\b(OPC|Cartridge|Cartrige)\b/i.test(text)
+  ) {
+    return "OPC";
+  }
+  if (/\b(Desalt|Khử\s*muối|Khu\s*muoi|Loại\s*muối|Loai\s*muoi)\b/i.test(text)) {
+    return "DESALT";
+  }
+  // Mặc định theo độ dài chuẩn của bảng giá ABT (≤ 34 nt: DESALT; 35–60 nt: OPC; > 60 nt: PAGE)
+  const baseLen = countOligoBaseLen(rawSeq || "");
+  if (baseLen >= 61) return "PAGE";
+  if (baseLen >= 35) return "OPC";
   return "DESALT";
 }
 
@@ -306,6 +327,7 @@ async function ensureDownstreamDepartmentOrder(
         if (sku) cur.skus.push(sku);
         if (!cur.label && seqLabel) cur.label = seqLabel;
         if (!cur.rawSeq && rawSeq) cur.rawSeq = rawSeq;
+        if (ln.kd_item_name) cur.textParts.push(String(ln.kd_item_name));
         if (ln.specification) cur.textParts.push(String(ln.specification));
         if (ln.line_notes) cur.textParts.push(String(ln.line_notes));
         groups.set(key, cur);
@@ -331,7 +353,7 @@ async function ensureDownstreamDepartmentOrder(
                     )?.code
                   : undefined;
                 const scaleCode = matchedScale || defaultScale;
-                const purif = inferOligoPurification(g.skus, combined);
+                const purif = inferOligoPurification(g.skus, combined, g.rawSeq);
                 const format = inferOligoFormat(g.skus, combined);
                 const seqName = (g.label || g.fallbackName || `Oligo ${idx + 1}`).replace(/[;\t\r\n]+/g, " ").slice(0, 120);
                 const cleanSeq = g.rawSeq.replace(/[;\t\r\n]+/g, "");
