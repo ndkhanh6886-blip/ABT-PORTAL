@@ -19,6 +19,7 @@ import {
   type QcStaffSignatureEntry,
 } from "../qcSignatures";
 import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { LotLabelPrintModal } from "../warehouse/LotLabelPrintModal";
 import { QcDocumentPreview } from "./QcDocumentPreview";
 
 interface QcRow {
@@ -265,6 +266,7 @@ function QcDetailPanel({
   const me = useFactoryMe();
   const test = useQuery({ queryKey: ["factory", "qc-test", id], queryFn: () => api<QcDetail>(`/api/factory/qms/tests/${id}`) });
   const [previewMode, setPreviewMode] = useState<null | "QC_REPORT" | "COA">(null);
+  const [showLotLabelModal, setShowLotLabelModal] = useState(false);
   const reportQuery = useQuery({
     queryKey: ["factory", "qc-test-coa", id],
     queryFn: () => api<any>(`/api/factory/qms/tests/${id}/coa`),
@@ -636,6 +638,23 @@ function QcDetailPanel({
             </div>
           )}
 
+          {showLotLabelModal && t.lot_code && (
+            <LotLabelPrintModal
+              lot={{
+                lot_code: t.lot_code,
+                mfr_lot_no: (t.subject?.reference as any)?.mfr_lot_no ?? null,
+                item_code: (t as any).item_code || (t.subject?.reference as any)?.item_code || t.spec_code,
+                item_name: (t as any).item_name || (t.subject?.reference as any)?.item_name || t.subject?.label || t.spec_name,
+                status: t.overall_result === "PASS" ? "RELEASED" : t.overall_result || "RELEASED",
+                mfg_date: (t.subject?.reference as any)?.mfg_date ?? null,
+                expiry_date: (t.subject?.reference as any)?.expiry_date ?? null,
+                qc_code: t.code,
+                qc_date: t.created_at,
+              }}
+              onClose={() => setShowLotLabelModal(false)}
+            />
+          )}
+
           {t.status === "REVIEWED" && (
             <div className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
               <div className="flex flex-wrap items-end gap-2">
@@ -648,6 +667,11 @@ function QcDetailPanel({
                 <Button variant="ghost" onClick={() => printTestCoa(t.id, formsConfig).catch((e) => window.alert(e.message))}>
                   🖨️ In Phiếu Trả KQ QC (A4)
                 </Button>
+                {t.lot_code && (
+                  <Button variant="secondary" onClick={() => setShowLotLabelModal(true)}>
+                    🏷️ In tem dán Lô (35×22 / 50×25mm)
+                  </Button>
+                )}
                 {linkedCoa && (
                   <>
                     <Button

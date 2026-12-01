@@ -5,6 +5,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { api, fmtDate, fmtQty, useDebouncedValue, useFactoryMe } from "../api";
 import { Card, Empty, ErrorNote, inputClass, LOT_STATUS_LABEL, Pager, StatusBadge, Table } from "../ui";
 import { LotPanel, type LotPanelMode } from "./LotPanel";
+import { LotLabelPrintModal, type PrintableLotInfo } from "./LotLabelPrintModal";
 import { MaterialWhereUsedPanel } from "./MaterialWhereUsedPanel";
 
 export type StockItemGroup = "" | "RAW" | "SEMI_FINISHED" | "FINISHED";
@@ -166,6 +167,7 @@ export function StockView({
   const [page, setPage] = useState(1);
   const [lotId, setLotId] = useState<string | null>(null);
   const [lotMode, setLotMode] = useState<LotPanelMode>("VIEW");
+  const [printingLot, setPrintingLot] = useState<PrintableLotInfo | null>(null);
 
   React.useEffect(() => {
     if (!focusLotId) return;
@@ -266,6 +268,9 @@ export function StockView({
 
   return (
     <>
+    {printingLot && (
+      <LotLabelPrintModal lot={printingLot} onClose={() => setPrintingLot(null)} />
+    )}
     <MaterialWhereUsedPanel
       externalItemCode={whereUsedItemCode}
       onClearExternal={() => setWhereUsedItemCode(null)}
@@ -582,6 +587,25 @@ export function StockView({
                         </button>
                       {r.lot_id && (
                         <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPrintingLot({
+                                lot_code: r.lot_code || "",
+                                mfr_lot_no: r.mfr_lot_no,
+                                item_code: r.item_code,
+                                item_name: r.item_name,
+                                status: r.lot_status,
+                                expiry_date: r.expiry_date,
+                                warehouse_code: r.warehouse_code,
+                                location_code: r.location_code,
+                              })
+                            }
+                            title="In tem dán lô (khổ 35×22mm hoặc 50×25mm kèm mã vạch)"
+                            className="px-2 py-1 rounded-lg text-[11px] font-bold border bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-800 hover:bg-teal-100 transition cursor-pointer"
+                          >
+                            🏷️ In tem
+                          </button>
                           <button
                             type="button"
                             onClick={() => {

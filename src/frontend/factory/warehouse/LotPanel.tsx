@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate, fmtQty, useFactoryMe } from "../api";
 import { PutAway } from "./PutAway";
+import { LotLabelPrintModal } from "./LotLabelPrintModal";
 import { Button, Card, ErrorNote, inputClass, StatusBadge, Table } from "../ui";
 
 const LOT_MOVEMENT_REASON_LABEL: Record<string, string> = {
@@ -99,6 +100,7 @@ export function LotPanel({
   const qc = useQueryClient();
   const me = useFactoryMe();
   const [mode, setMode] = useState<LotPanelMode>(initialMode);
+  const [showLabelPrint, setShowLabelPrint] = useState(false);
   const [opSuccessMsg, setOpSuccessMsg] = useState<string | null>(null);
   const [prepQcNote, setPrepQcNote] = useState("");
   const lot = useQuery({ queryKey: ["factory", "lot", lotId], queryFn: () => api<LotDetail>(`/api/factory/inv/lots/${lotId}`) });
@@ -311,6 +313,14 @@ export function LotPanel({
               </button>
               <button
                 type="button"
+                onClick={() => setShowLabelPrint(true)}
+                className="px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-800 hover:bg-teal-100"
+                title="In tem dán lô (khổ 35×22mm hoặc 50×25mm)"
+              >
+                🏷️ In tem lô
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   setOpSuccessMsg(null);
                   setMode(mode === "ADJUST" ? "VIEW" : "ADJUST");
@@ -332,6 +342,24 @@ export function LotPanel({
       }
     >
       <ErrorNote error={lot.error} />
+      {showLabelPrint && l && (
+        <LotLabelPrintModal
+          lot={{
+            lot_code: l.code,
+            mfr_lot_no: l.mfr_lot_no,
+            item_code: l.item_code,
+            item_name: l.item_name,
+            status: l.status,
+            mfg_date: l.mfg_date,
+            expiry_date: l.expiry_date,
+            warehouse_code: l.balances[0]?.warehouse_code,
+            location_code: l.balances[0]?.location_code,
+            qc_code: l.qc_tests.find((q) => q.overall_result === "PASS")?.code ?? l.qc_tests[0]?.code ?? null,
+            qc_date: l.qc_tests.find((q) => q.overall_result === "PASS")?.created_at ?? null,
+          }}
+          onClose={() => setShowLabelPrint(false)}
+        />
+      )}
       {opSuccessMsg && (
         <div className="mb-3 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 px-3 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200 flex items-center justify-between gap-2">
           <span>{opSuccessMsg}</span>
