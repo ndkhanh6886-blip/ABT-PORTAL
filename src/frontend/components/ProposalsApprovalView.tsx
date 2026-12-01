@@ -658,6 +658,44 @@ export const DEFAULT_PROPOSAL_TEMPLATES: ProposalTemplate[] = [
       { stepOrder: 1, stepName: "Trưởng bộ phận / QA-QC / Pháp chế thẩm định", roleType: "REVIEWER", defaultDept: "Pháp Chế", defaultApprover: "Trưởng bộ phận thẩm định", slaHours: 8 },
       { stepOrder: 2, stepName: "Ban Giám Đốc phê duyệt chủ trương", roleType: "DIRECTOR", defaultDept: "Ban Giám Đốc", defaultApprover: "Ban Giám Đốc", slaHours: 16 }
     ]
+  },
+  {
+    id: "tmpl_direct_ad_hoc",
+    codePrefix: "DXTT",
+    category: "EXECUTIVE",
+    name: "Đề xuất Trực tiếp / Phát sinh (Không theo quy trình cố định)",
+    icon: "⚡",
+    description: "Dùng cho các đề xuất đột xuất, không lặp lại thường xuyên hoặc chưa có mẫu quy trình riêng (VD: đề xuất số lượng quà Tết, sự kiện nội bộ, hỗ trợ đặc thù...). Tự do điền danh mục số lượng/kinh phí (nếu có) và chọn trực tiếp người phê duyệt.",
+    hasAmount: true,
+    hasLineItems: true,
+    autoDirectorThreshold: 0,
+    slaTotalHours: 24,
+    defaultVisibility: "PRIVATE",
+    fields: [
+      {
+        key: "proposalContent",
+        label: "Nội dung đề xuất cụ thể",
+        type: "textarea",
+        placeholder: "VD: Đề xuất số lượng quà Tết cho khách hàng & nhân viên, phân bổ theo nhóm đối tượng, yêu cầu cụ thể...",
+        required: true
+      },
+      {
+        key: "executionPlan",
+        label: "Phương án thực hiện / Bộ phận phối hợp (nếu có)",
+        type: "textarea",
+        placeholder: "Thời gian dự kiến triển khai, đơn vị phối hợp hoặc ghi chú thêm..."
+      }
+    ],
+    defaultSteps: [
+      {
+        stepOrder: 1,
+        stepName: "Phê duyệt trực tiếp (có thể đổi người duyệt hoặc thêm cấp duyệt bên dưới)",
+        roleType: "DIRECTOR",
+        defaultDept: "Ban Giám Đốc",
+        defaultApprover: "Ban Giám Đốc",
+        slaHours: 24
+      }
+    ]
   }
 ];
 
@@ -1497,6 +1535,7 @@ export function resolveDefaultTemplateVisibility(
   const cat = String(tmpl?.category || "").toUpperCase();
 
   if (id === "tmpl_leave_request" || prefix === "DXNP") return "PUBLIC";
+  if (id === "tmpl_direct_ad_hoc" || prefix === "DXTT") return "PRIVATE";
   if (cat === "EXECUTIVE" || id === "tmpl_executive_memo" || prefix === "TTR") return "PUBLIC";
   if (id === "tmpl_business_trip" || prefix === "DXCT") return "DEPT";
   if (cat === "TECHNICAL_OPS") return "DEPT";
@@ -6759,24 +6798,72 @@ export function ProposalsApprovalView({
             size="4xl"
           >
             <div className="space-y-4 max-h-[78vh] overflow-y-auto pr-1">
-              {/* Bước 1: Chọn Biểu mẫu Đề xuất chuẩn (Ẩn khi BGĐ thông báo nghỉ phép trực tiếp) */}
+              {/* Bước 1: Chọn chế độ Đề xuất (Biểu mẫu chuẩn hoặc Đề xuất trực tiếp / phát sinh) */}
               {!isExecLeaveModal && (
-                <div className="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/80 space-y-2">
-                  <label className="block text-xs font-extrabold uppercase tracking-wider text-indigo-900 dark:text-indigo-200">
-                    1. Chọn Loại Biểu Mẫu Tờ Trình / Đề Xuất Chuẩn:
-                  </label>
-                  <select
-                    value={selectedTemplateId}
-                    onChange={(e) => handleSelectTemplateInModal(e.target.value)}
-                    disabled={Boolean(editingProposalId)}
-                    className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-slate-900 dark:text-white"
-                  >
-                    {templates.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.icon} [{PROPOSAL_CATEGORY_META[t.category]?.shortLabel}] {t.name} ({t.codePrefix})
-                      </option>
-                    ))}
-                  </select>
+                <div className="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/80 space-y-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={Boolean(editingProposalId)}
+                      onClick={() => {
+                        if (selectedTemplateId === "tmpl_direct_ad_hoc") {
+                          const firstStd = templates.find((t) => t.id !== "tmpl_direct_ad_hoc") ?? templates[0];
+                          if (firstStd) handleSelectTemplateInModal(firstStd.id);
+                        }
+                      }}
+                      className={`px-3 py-2 rounded-xl border text-left transition cursor-pointer disabled:opacity-60 ${
+                        selectedTemplateId !== "tmpl_direct_ad_hoc"
+                          ? "bg-white dark:bg-slate-900 border-indigo-500 ring-2 ring-indigo-200 dark:ring-indigo-900"
+                          : "bg-white/60 dark:bg-slate-900/50 border-slate-200 dark:border-slate-700 hover:bg-white"
+                      }`}
+                    >
+                      <div className="text-xs font-extrabold text-slate-900 dark:text-white">
+                        📋 1. Đề xuất theo Biểu mẫu chuẩn
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        Thanh toán, tạm ứng, nghỉ phép, mua sắm, công tác...
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(editingProposalId)}
+                      onClick={() => handleSelectTemplateInModal("tmpl_direct_ad_hoc")}
+                      className={`px-3 py-2 rounded-xl border text-left transition cursor-pointer disabled:opacity-60 ${
+                        selectedTemplateId === "tmpl_direct_ad_hoc"
+                          ? "bg-white dark:bg-slate-900 border-indigo-500 ring-2 ring-indigo-200 dark:ring-indigo-900"
+                          : "bg-white/60 dark:bg-slate-900/50 border-slate-200 dark:border-slate-700 hover:bg-white"
+                      }`}
+                    >
+                      <div className="text-xs font-extrabold text-indigo-700 dark:text-indigo-300">
+                        ⚡ 2. Đề xuất Trực tiếp / Phát sinh (DXTT)
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        Việc đột xuất, không theo quy trình cố định (VD: quà Tết...)
+                      </div>
+                    </button>
+                  </div>
+
+                  {selectedTemplateId !== "tmpl_direct_ad_hoc" && (
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-extrabold uppercase tracking-wider text-indigo-900 dark:text-indigo-200">
+                        Chọn Loại Biểu Mẫu Tờ Trình / Đề Xuất Chuẩn:
+                      </label>
+                      <select
+                        value={selectedTemplateId}
+                        onChange={(e) => handleSelectTemplateInModal(e.target.value)}
+                        disabled={Boolean(editingProposalId)}
+                        className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-slate-900 dark:text-white"
+                      >
+                        {templates
+                          .filter((t) => t.id !== "tmpl_direct_ad_hoc")
+                          .map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.icon} [{PROPOSAL_CATEGORY_META[t.category]?.shortLabel}] {t.name} ({t.codePrefix})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  )}
                   <p className="text-[11px] text-slate-600 dark:text-slate-400">
                     💡 {activeTemplate.description}
                   </p>
