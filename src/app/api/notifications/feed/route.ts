@@ -12,7 +12,7 @@ let personnelDobColEnsured = false;
 function resolveDefaultFactoryRoles(type: string, category: string): string[] {
   const t = (type || "").toUpperCase();
   const def = FACTORY_NOTICE_EVENTS.find((e) => e.type.toUpperCase() === t);
-  if (def?.defaultRoles && def.defaultRoles.length > 0) {
+  if (def && def.defaultRoles !== undefined) {
     return [...def.defaultRoles];
   }
   const dept = def?.dept || "";
@@ -305,10 +305,24 @@ export async function GET(req: NextRequest) {
               `SELECT DISTINCT ON (COALESCE(n.source_key, n.type || ':' || n.title || ':' || COALESCE(n.entity_id, n.id::text)))
                       n.id, n.user_id, n.type, n.title, n.body, n.entity_type, n.entity_id, n.link, n.source_key, n.read_at, n.created_at,
                       up.display_name AS recipient_name,
-                      ou.code AS recipient_org_code
+                      ou.code AS recipient_org_code,
+                      pr_ou.code AS pr_org_code,
+                      pr.status AS pr_status,
+                      io_ou.code AS io_org_code
                  FROM core.notification n
                  LEFT JOIN core.user_profile up ON up.user_id = n.user_id
                  LEFT JOIN core.org_unit ou ON ou.id = up.org_unit_id
+                 LEFT JOIN purchase.purchase_request pr ON n.entity_type = 'purchase_request' AND pr.id::text = n.entity_id
+                 LEFT JOIN core.org_unit pr_ou ON pr_ou.id = pr.org_unit_id
+                 LEFT JOIN intake.internal_order io ON n.entity_type = 'internal_order' AND io.id::text = n.entity_id
+                 LEFT JOIN core.org_unit io_ou ON io_ou.id = io.org_unit_id
+                WHERE NOT (
+                  ou.code IN ('P-RD', 'P-KIT', 'P-OLIGO', 'P-DEVICE', 'P-IT')
+                  AND (
+                    (n.entity_type = 'purchase_request' AND pr_ou.code IS NOT NULL AND pr_ou.code <> ou.code)
+                    OR (n.entity_type = 'internal_order' AND io_ou.code IS NOT NULL AND io_ou.code <> ou.code)
+                  )
+                )
                 ORDER BY COALESCE(n.source_key, n.type || ':' || n.title || ':' || COALESCE(n.entity_id, n.id::text)),
                          CASE WHEN n.user_id = $1 THEN 0 ELSE 1 END,
                          n.created_at DESC
@@ -319,11 +333,25 @@ export async function GET(req: NextRequest) {
           return await pool.query(
             `SELECT n.id, n.user_id, n.type, n.title, n.body, n.entity_type, n.entity_id, n.link, n.source_key, n.read_at, n.created_at,
                     up.display_name AS recipient_name,
-                    ou.code AS recipient_org_code
+                    ou.code AS recipient_org_code,
+                    pr_ou.code AS pr_org_code,
+                    pr.status AS pr_status,
+                    io_ou.code AS io_org_code
                FROM core.notification n
                LEFT JOIN core.user_profile up ON up.user_id = n.user_id
                LEFT JOIN core.org_unit ou ON ou.id = up.org_unit_id
+               LEFT JOIN purchase.purchase_request pr ON n.entity_type = 'purchase_request' AND pr.id::text = n.entity_id
+               LEFT JOIN core.org_unit pr_ou ON pr_ou.id = pr.org_unit_id
+               LEFT JOIN intake.internal_order io ON n.entity_type = 'internal_order' AND io.id::text = n.entity_id
+               LEFT JOIN core.org_unit io_ou ON io_ou.id = io.org_unit_id
               WHERE n.user_id = $1
+                AND NOT (
+                  ou.code IN ('P-RD', 'P-KIT', 'P-OLIGO', 'P-DEVICE', 'P-IT')
+                  AND (
+                    (n.entity_type = 'purchase_request' AND pr_ou.code IS NOT NULL AND pr_ou.code <> ou.code)
+                    OR (n.entity_type = 'internal_order' AND io_ou.code IS NOT NULL AND io_ou.code <> ou.code)
+                  )
+                )
               ORDER BY n.created_at DESC
               LIMIT 80`,
             [meId]
@@ -664,14 +692,32 @@ export async function GET(req: NextRequest) {
       const adminAllowedByMatrix = mRule.targetRoles.includes("admin") || mRule.targetRoles.includes("director");
       const recipientName = String(fn.recipient_name || "").trim();
       const recipientOrgCode = String(fn.recipient_org_code || "").trim();
+      const prOrgCode = String(fn.pr_org_code || "").trim();
+      const prStatus = String(fn.pr_status || "").trim().toUpperCase();
+      const ioOrgCode = String(fn.io_org_code || "").trim();
 
       // Kiểm tra thông báo nhà máy có thực sự thuộc phòng ban / vai trò được nhận của người nhận không
-      // (Loại bỏ các thông báo cũ trong core.notification từng gửi nhầm sang phòng khác do dùng chung quyền xem như qms.qc.view)
+      // (Loại bỏ các thông báo cũ trong core.notification từng gửi nhầm sang phòng khác do dùng chung quyền xem hoặc chưa khóa phạm vi phòng)
       const textCombined = `${fn.title || ""} ${fn.body || ""}`.toLowerCase();
       const isDirectlyNamedInText =
         Boolean(recipientName) &&
         (textCombined.includes(recipientName.toLowerCase()) ||
           mRule.targetEmployeeNames.some((nm) => nm.toLowerCase() === recipientName.toLowerCase()));
+      const isDeptScopedRecipient = ["P-RD", "P-KIT", "P-OLIGO", "P-DEVICE", "P-IT"].includes(recipientOrgCode);
+      const isCrossDeptPrNotice =
+        String(fn.entity_type || "").toLowerCase() === "purchase_request" &&
+        isDeptScopedRecipient &&
+        Boolean(prOrgCode) &&
+        prOrgCode !== recipientOrgCode;
+      const isCrossDeptOrderNotice =
+        String(fn.entity_type || "").toLowerCase() === "internal_order" &&
+        isDeptScopedRecipient &&
+        Boolean(ioOrgCode) &&
+        ioOrgCode !== recipientOrgCode;
+      if (!isDirectlyNamedInText && (isCrossDeptPrNotice || isCrossDeptOrderNotice)) {
+        continue;
+      }
+
       const allowedDeptOrgCodes = new Set(
         TECHNICAL_MATRIX_ROLES.filter((r) => mRule.targetRoles.includes(r.code) && r.orgUnitCode).map((r) => r.orgUnitCode!)
       );
@@ -719,9 +765,15 @@ export async function GET(req: NextRequest) {
         String(fn.entity_type || "").toLowerCase() === "rd_experiment" &&
         Boolean(liveElnStatus) &&
         liveElnStatus !== "SUBMITTED";
+      const isPrAlreadyResolved =
+        String(fn.entity_type || "").toLowerCase() === "purchase_request" &&
+        Boolean(prStatus) &&
+        ((String(fn.type || "").toUpperCase() === "PURCHASE_REQUEST_SUBMIT" && prStatus !== "SUBMITTED") ||
+          (String(fn.type || "").toUpperCase() === "PURCHASE_REQUEST_ESCALATE" && prStatus !== "PENDING_BOD"));
 
       const isFactoryApprovalEvent =
         !isElnAlreadyResolved &&
+        !isPrAlreadyResolved &&
         !includeRecipientAsPersonalTarget === false &&
         (/(?:RD_IDEA_SUBMIT|RD_IDEA_COMPLETE_EVALUATION|RD_PROJECT_GATE_SUBMIT|RD_EXPERIMENT_SUBMIT|RD_TECH_TRANSFER_SUBMIT|WORK_PLAN_SUBMIT|DEVICE_ECO_SUBMIT_APPROVAL|DEVICE_UNIT_TO_FQC|RD_SW_PROBLEM_FIX|RD_SW_VALIDATION_COMPLETE_PQ|KIT_BOM_SUBMIT_REVIEW|KIT_ROUTING_SUBMIT_REVIEW|KIT_PRODUCTION_STEP_COMPLETE_FOR_CHECK|KIT_IPC_GATE_REQUEST|KIT_PRODUCTION_ORDER_PASS_QC|QC_TEST_SUBMIT_RESULTS|NCR_PROPOSE|NCR_QA_APPROVE_CONCESSION|QMS_CONTROLLED_DOCUMENT_SUBMIT_REVIEW|PURCHASE_REQUEST_SUBMIT|PURCHASE_REQUEST_ESCALATE)$/i.test(
           String(fn.type || "")

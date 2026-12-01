@@ -17,7 +17,7 @@ export const TECHNICAL_MATRIX_ROLES: { code: string; label: string; short: strin
   { code: "factory_device", label: "Phòng Kỹ thuật – Thiết bị (Khối Kỹ thuật)", short: "KT–Thiết bị", permission: "device.view", orgUnitCode: "P-DEVICE" },
   { code: "factory_qa", label: "Phòng QA/QC Nhà máy (Khối Kỹ thuật)", short: "QA/QC NM", permission: "qms.qc.view", orgUnitCode: "P-QA" },
   { code: "factory_wh", label: "Kho Nhà máy – Vật tư & Thành phẩm SX (Khối Kỹ thuật)", short: "Kho Nhà Máy", permission: "inv.stock.view", orgUnitCode: "P-KHO" },
-  { code: "factory_purchase", label: "Cung ứng & Mua hàng Nhà máy – NVL/Hóa chất SX (Khối Kỹ thuật)", short: "Cung Ứng KT", permission: "purchase.po.view" },
+  { code: "factory_purchase", label: "Cung ứng & Mua hàng Nhà máy – NVL/Hóa chất SX (Khối Kỹ thuật)", short: "Cung Ứng KT", permission: "purchase.po.view", orgUnitCode: "P-KHO" },
   { code: "factory_intake", label: "Điều phối Đơn Nội Bộ (Khối Kỹ thuật)", short: "Đơn Nội Bộ", permission: "intake.order.accept" },
 ];
 
@@ -27,7 +27,7 @@ export const factoryNoticeKey = (type: string) => `factory_${type.toLowerCase()}
  * Workflow steps that notify whoever must act next: `notify` holders in the record's department (company-wide
  * holders too). Sent from the outbox event `<entity>.<action>`, never to the person who did the step.
  */
-export const TRANSITION_NOTICES: { entity: string; action: string; notify: string; dept: string; name: string; description: string }[] = [
+export const TRANSITION_NOTICES: { entity: string; action: string; notify: string; dept: string; name: string; description: string; defaultRoles?: string[] }[] = [
   // Nghiên cứu R&D
   { entity: "rd_idea", action: "submit", notify: "rd.idea.evaluate", dept: "Nghiên cứu R&D", name: "Ý tưởng mới chờ đánh giá", description: "Nhân sự gửi ý tưởng sản phẩm / cải tiến. Mặc định gửi người đánh giá ý tưởng." },
   { entity: "rd_idea", action: "complete_evaluation", notify: "rd.idea.approve", dept: "Nghiên cứu R&D", name: "Ý tưởng đã đánh giá — chờ phê duyệt", description: "Đánh giá khả thi / chấm điểm xong. Mặc định gửi người phê duyệt ý tưởng." },
@@ -81,18 +81,18 @@ export const TRANSITION_NOTICES: { entity: string; action: string; notify: strin
   // Kho & Mua hàng nhà máy (Khối Kỹ thuật)
   { entity: "lot", action: "reject", notify: "inv.document.post", dept: "Kho Nhà máy", name: "Lô vật tư/hóa chất bị loại (QC không đạt) — Kho Nhà máy", description: "Lô nguyên vật liệu/bán thành phẩm bị loại sau kiểm nghiệm QC, cần cô lập trả nhà cung cấp hoặc hủy theo SOP Kho Nhà máy." },
   { entity: "lot", action: "hold", notify: "inv.document.post", dept: "Kho Nhà máy", name: "Lô vật tư/hóa chất bị treo (Hold) — Kho Nhà máy", description: "Lô vật tư kỹ thuật tại Kho Nhà máy bị tạm khóa trạng thái Hold, chặn xuất cấp phát cho sản xuất." },
-  { entity: "purchase_request", action: "submit", notify: "purchase.pr.approve", dept: "Mua hàng Nhà máy", name: "Đề nghị mua sắm NVL/Hóa chất kỹ thuật (PR Nhà máy) chờ duyệt", description: "Các phòng R&D, Sản xuất Kit, Oligo, Thiết bị, QA/QC gửi PR mua sắm vật tư kỹ thuật. Mặc định gửi Trưởng bộ phận / người duyệt PR." },
-  { entity: "purchase_request", action: "escalate", notify: "purchase.pr.approve_bod", dept: "Mua hàng Nhà máy", name: "PR Kỹ thuật vượt hạn mức — trình BGĐ phê duyệt", description: "Đề nghị mua sắm vật tư/thiết bị kỹ thuật vượt thẩm quyền trưởng phòng. Mặc định gửi Ban Giám Đốc." },
-  { entity: "purchase_request", action: "approve", notify: "purchase.po.manage", dept: "Mua hàng Nhà máy", name: "PR Kỹ thuật đã duyệt — Cung ứng Nhà máy lập PO", description: "PR vật tư kỹ thuật được duyệt, chuyển bộ phận Cung ứng Kỹ thuật tìm nhà cung cấp và lập đơn mua PO Nhà máy." },
-  { entity: "purchase_request", action: "bod_approve", notify: "purchase.po.manage", dept: "Mua hàng Nhà máy", name: "PR Kỹ thuật được BGĐ duyệt — lập đơn mua (PO Nhà máy)", description: "BGĐ duyệt PR kỹ thuật vượt hạn mức, chuyển bộ phận Cung ứng Kỹ thuật phát hành đơn mua PO." },
-  { entity: "purchase_request", action: "reject", notify: "purchase.pr.create", dept: "Mua hàng Nhà máy", name: "PR Kỹ thuật bị từ chối", description: "Đề nghị mua sắm vật tư kỹ thuật không được phê duyệt. Mặc định gửi người lập PR của phòng kỹ thuật." },
+  { entity: "purchase_request", action: "submit", notify: "purchase.pr.approve", dept: "Mua hàng Nhà máy", name: "Đề nghị mua sắm NVL/Hóa chất kỹ thuật (PR Nhà máy) chờ duyệt", description: "Các phòng R&D, Sản xuất Kit, Oligo, Thiết bị, QA/QC gửi PR mua sắm vật tư kỹ thuật. Mặc định chỉ gửi đúng Trưởng phòng / người duyệt PR của phòng lập phiếu.", defaultRoles: [] },
+  { entity: "purchase_request", action: "escalate", notify: "purchase.pr.approve_bod", dept: "Mua hàng Nhà máy", name: "PR Kỹ thuật vượt hạn mức — trình BGĐ phê duyệt", description: "Đề nghị mua sắm vật tư/thiết bị kỹ thuật vượt thẩm quyền trưởng phòng. Mặc định gửi Ban Giám Đốc.", defaultRoles: ["admin"] },
+  { entity: "purchase_request", action: "approve", notify: "purchase.po.manage", dept: "Mua hàng Nhà máy", name: "PR Kỹ thuật đã duyệt — Cung ứng Nhà máy lập PO", description: "PR vật tư kỹ thuật được duyệt, chuyển bộ phận Cung ứng Kỹ thuật tìm nhà cung cấp và lập đơn mua PO Nhà máy.", defaultRoles: ["factory_purchase"] },
+  { entity: "purchase_request", action: "bod_approve", notify: "purchase.po.manage", dept: "Mua hàng Nhà máy", name: "PR Kỹ thuật được BGĐ duyệt — lập đơn mua (PO Nhà máy)", description: "BGĐ duyệt PR kỹ thuật vượt hạn mức, chuyển bộ phận Cung ứng Kỹ thuật phát hành đơn mua PO.", defaultRoles: ["factory_purchase"] },
+  { entity: "purchase_request", action: "reject", notify: "purchase.pr.create", dept: "Mua hàng Nhà máy", name: "PR Kỹ thuật bị từ chối", description: "Đề nghị mua sắm vật tư kỹ thuật không được phê duyệt. Mặc định gửi người lập PR của phòng kỹ thuật.", defaultRoles: [] },
 ];
 
 export const transitionNoticeType = (entity: string, action: string) => `${entity}_${action}`.toUpperCase();
 
 /** Factory notice types, with who is notified by default (always, whatever the matrix adds). */
 export const FACTORY_NOTICE_EVENTS: { type: string; dept: string; name: string; description: string; defaultRoles?: string[] }[] = [
-  ...TRANSITION_NOTICES.map((t) => ({ type: transitionNoticeType(t.entity, t.action), dept: t.dept, name: t.name, description: t.description })),
+  ...TRANSITION_NOTICES.map((t) => ({ type: transitionNoticeType(t.entity, t.action), dept: t.dept, name: t.name, description: t.description, ...(t.defaultRoles !== undefined ? { defaultRoles: t.defaultRoles } : {}) })),
   { type: "INTERNAL_ORDER_NEW", dept: "Đơn Nội Bộ", name: "Đơn đặt hàng nội bộ mới (KD → Nhà máy)", description: "Khối Kinh doanh hoặc phòng ban phát hành đơn đặt hàng nội bộ (Kit / Oligo / Thiết bị) sang Nhà máy sản xuất.", defaultRoles: ["factory_intake", "factory_kit", "factory_oligo", "factory_device", "sales_head"] },
   { type: "INTERNAL_ORDER_CANCEL_CONFLICT", dept: "Đơn Nội Bộ", name: "Cảnh báo hủy/điều chỉnh đơn nội bộ đang sản xuất", description: "Bên đặt yêu cầu hủy hoặc sửa đơn nội bộ khi phòng sản xuất đã triển khai lệnh.", defaultRoles: ["factory_intake", "factory_kit", "factory_oligo", "sales_head", "admin"] },
   { type: "KIT_QA_ASSIGNED", dept: "Sản xuất Kit", name: "Phân công QA giám sát lệnh sản xuất Kit", description: "QA/QC được phân công giám sát hồ sơ lô điện tử (eBR) lệnh sản xuất Kit.", defaultRoles: ["factory_kit", "factory_qa"] },

@@ -497,6 +497,7 @@ async function cancelPo(tx: Tx, payload: any): Promise<void> {
       title: `Kinh doanh hủy PO ${payload.kd_po_code} nhưng đơn ${o.code} đã giao hàng`,
       entityType: "internal_order",
       entityId: o.id,
+      orgUnitId: o.org_unit_id,
       sourceKey: `cancel:${o.id}`,
     });
   }

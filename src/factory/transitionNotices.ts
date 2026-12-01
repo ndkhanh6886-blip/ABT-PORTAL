@@ -92,6 +92,7 @@ for (const n of TRANSITION_NOTICES) {
         body: row.title && row.title !== label ? row.title : null,
         entityType: n.entity,
         entityId: targetId,
+        orgUnitId: scope ?? null,
         link: linkUrl,
         sourceKey: `notice_${ev.id}`,
       }

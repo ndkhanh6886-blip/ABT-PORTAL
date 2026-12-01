@@ -412,7 +412,7 @@ function resolveFactoryCategoryAndRoles(ev: { type: string; dept: string; defaul
             return {
                 category: "factory_procurement",
                 categoryLabel: "Cung Ứng Kỹ Thuật – Mua Hàng Nhà Máy",
-                targetRoles: ev.defaultRoles || Array.from(new Set(roles))
+                targetRoles: ev.defaultRoles !== undefined ? ev.defaultRoles : Array.from(new Set(roles))
             };
         }
         default:

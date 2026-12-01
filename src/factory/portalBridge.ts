@@ -86,12 +86,22 @@ setNoticePolicy({
     if (ev) {
       roles = Array.isArray(ev.targetRoles) ? ev.targetRoles : [];
     } else {
-      const builtRoles = new Set<string>(def!.defaultRoles ?? (DEPT_DEFAULT_ROLE[def!.dept] ? [DEPT_DEFAULT_ROLE[def!.dept]] : []));
-      if (ADMIN_ESCALATION_RE.test(type.toUpperCase())) builtRoles.add("admin");
+      const builtRoles = new Set<string>(
+        def!.defaultRoles !== undefined
+          ? def!.defaultRoles
+          : DEPT_DEFAULT_ROLE[def!.dept]
+          ? [DEPT_DEFAULT_ROLE[def!.dept]]
+          : []
+      );
+      const upperType = type.toUpperCase();
+      if (ADMIN_ESCALATION_RE.test(upperType) && upperType !== "PURCHASE_REQUEST_APPROVE" && upperType !== "PURCHASE_REQUEST_BOD_APPROVE") {
+        builtRoles.add("admin");
+      }
       roles = Array.from(builtRoles);
     }
 
     const names: string[] = ev && Array.isArray(ev.targetEmployeeNames) ? ev.targetEmployeeNames : [];
+    const excludedNames: string[] = ev && Array.isArray(ev.excludedEmployeeNames) ? ev.excludedEmployeeNames : [];
     const includeAdmin = roles.includes("admin") || roles.includes("director");
     const userIds = includeAdmin || names.length
       ? (
@@ -101,14 +111,17 @@ setNoticePolicy({
           )
         ).rows.map((r: any) => Number(r.id))
       : [];
-    const excludedUserIds = !includeAdmin
-      ? (
-          await query(
-            "SELECT id FROM users WHERE is_active IS NOT FALSE AND role IN ('admin', 'director') AND NOT (full_name = ANY($1::text[]))",
-            [names]
-          )
-        ).rows.map((r: any) => Number(r.id))
-      : [];
+    const excludedUserIds = (
+      await query(
+        `SELECT id FROM users
+          WHERE is_active IS NOT FALSE
+            AND (
+              ($1 AND role IN ('admin', 'director') AND NOT (full_name = ANY($2::text[])))
+              OR full_name = ANY($3::text[])
+            )`,
+        [!includeAdmin, names, excludedNames]
+      )
+    ).rows.map((r: any) => Number(r.id));
     return {
       enabled: ev ? ev.enabled !== false : true,
       permissions: [],

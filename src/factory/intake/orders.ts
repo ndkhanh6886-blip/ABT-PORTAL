@@ -459,6 +459,7 @@ export async function notifyNewOrder(tx: Tx, order: { id: string; code: string; 
     title: `Đơn nội bộ mới ${order.code} (PO ${order.kd_po_code})`,
     entityType: "internal_order",
     entityId: order.id,
+    orgUnitId: order.org_unit_id,
     link: "/?tab=factory-orders",
     sourceKey: `order:${order.id}`,
   });
