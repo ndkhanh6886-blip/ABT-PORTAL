@@ -228,8 +228,15 @@ const createManualOrderSchema = z.object({
     .min(1, "Cần ít nhất 1 dòng sản phẩm"),
 });
 
-export async function createInternalOrderManual(tx: Tx, actor: AuthzActor, input: unknown) {
-  await authorizeAnywhere(tx, actor, "intake.order.view");
+export async function createInternalOrderManual(
+  tx: Tx,
+  actor: AuthzActor,
+  input: unknown,
+  options?: { trustedSystem?: boolean }
+) {
+  if (!(options?.trustedSystem && actor.isSystem)) {
+    await authorizeAnywhere(tx, actor, "intake.order.view");
+  }
   const d = parseInput(createManualOrderSchema, input);
 
   const unit = (

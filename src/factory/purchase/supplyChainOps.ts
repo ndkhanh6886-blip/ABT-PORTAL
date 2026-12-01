@@ -446,23 +446,29 @@ export async function dispatchPrLineToProduction(tx: Tx, actor: AuthzActor, inpu
   if (!line) throw notFound("Dòng đề nghị cấp vật tư");
   const qtyToProduce = Math.max(1, Number(line.qty_open) || 1);
 
-  const internalOrder = await createInternalOrderManual(tx, actor, {
-    target_module: "KIT",
-    kd_po_code: `PO-${line.pr_code}-${line.item_code}`,
-    kd_so_code: line.pr_code,
-    ship_mode: "TO_KD",
-    customer_name: `${line.requester_org_name} (${line.target_warehouse_code})`,
-    requested_date: line.needed_by || undefined,
-    notes: `[Pha chế / SX cấp cho ${line.requester_org_name} theo ${line.pr_code}] ${line.reason || ""}`.trim(),
-    auto_accept: true,
-    lines: [
-      {
-        item_id: line.item_id,
-        qty: qtyToProduce,
-        transfer_price: 0,
-      },
-    ],
-  });
+  const sysActor: AuthzActor = { ...actor, isSystem: true };
+  const internalOrder = await createInternalOrderManual(
+    tx,
+    sysActor,
+    {
+      target_module: "KIT",
+      kd_po_code: `PO-${line.pr_code}-${line.item_code}`,
+      kd_so_code: line.pr_code,
+      ship_mode: "TO_KD",
+      customer_name: `${line.requester_org_name} (${line.target_warehouse_code})`,
+      requested_date: line.needed_by || undefined,
+      notes: `[Pha chế / SX cấp cho ${line.requester_org_name} theo ${line.pr_code}] ${line.reason || ""}`.trim(),
+      auto_accept: true,
+      lines: [
+        {
+          item_id: line.item_id,
+          qty: qtyToProduce,
+          transfer_price: 0,
+        },
+      ],
+    },
+    { trustedSystem: true }
+  );
 
   const ioLine = (
     await tx.query("SELECT id FROM intake.internal_order_line WHERE order_id = $1 ORDER BY line_no ASC LIMIT 1", [internalOrder.id])
@@ -687,24 +693,29 @@ async function dispatchSinglePrLineToOligo(tx: Tx, actor: AuthzActor, prLineId: 
       { trustedSystem: true }
     );
   } else {
-    const internalOrder = await createInternalOrderManual(tx, sysActor, {
-      target_module: "OLIGO",
-      kd_po_code: `PO-${line.pr_code}-OLIGO`,
-      kd_so_code: line.pr_code,
-      ship_mode: "TO_KD",
-      customer_name: `${line.requester_org_name} (${line.target_warehouse_code})`,
-      requested_date: line.needed_by || undefined,
-      notes: `[Tổng hợp Oligo nội bộ cấp cho ${line.requester_org_name} theo ${line.pr_code}] ${line.reason || ""}`.trim(),
-      auto_accept: true,
-      lines: [
-        {
-          item_id: line.item_id,
-          qty: qtyToProduce,
-          transfer_price: 0,
-        },
-      ],
-      oligo_sequences_text: seqLineText,
-    });
+    const internalOrder = await createInternalOrderManual(
+      tx,
+      sysActor,
+      {
+        target_module: "OLIGO",
+        kd_po_code: `PO-${line.pr_code}-OLIGO`,
+        kd_so_code: line.pr_code,
+        ship_mode: "TO_KD",
+        customer_name: `${line.requester_org_name} (${line.target_warehouse_code})`,
+        requested_date: line.needed_by || undefined,
+        notes: `[Tổng hợp Oligo nội bộ cấp cho ${line.requester_org_name} theo ${line.pr_code}] ${line.reason || ""}`.trim(),
+        auto_accept: true,
+        lines: [
+          {
+            item_id: line.item_id,
+            qty: qtyToProduce,
+            transfer_price: 0,
+          },
+        ],
+        oligo_sequences_text: seqLineText,
+      },
+      { trustedSystem: true }
+    );
     internalOrderCode = internalOrder.code;
     const oo = (
       await tx.query("SELECT code FROM oligo.oligo_order WHERE internal_order_id = $1 ORDER BY created_at DESC LIMIT 1", [
