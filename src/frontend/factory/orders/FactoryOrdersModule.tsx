@@ -2971,6 +2971,15 @@ export function FactoryOrdersModule() {
     }
     return null;
   });
+  useEffect(() => {
+    if (!selected) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelected(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selected]);
+
   const [creating, setCreating] = useState(false);
   const [creatingForecast, setCreatingForecast] = useState(false);
 
@@ -3205,7 +3214,18 @@ export function FactoryOrdersModule() {
         />
       )}
 
-      {selected && <OrderPanel key={selected} id={selected} onClose={() => setSelected(null)} />}
+      {selected && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-[2px] flex items-start justify-center overflow-y-auto p-3 sm:p-6"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelected(null);
+          }}
+        >
+          <div className="w-full max-w-6xl my-2 sm:my-4">
+            <OrderPanel key={selected} id={selected} onClose={() => setSelected(null)} />
+          </div>
+        </div>
+      )}
 
       {/* TRUNG TÂM TRA CỨU & LẤY COA THÀNH PHẨM (OLIGO · KIT · THIẾT BỊ) DÀNH CHO BỘ PHẬN KINH DOANH */}
       <Card

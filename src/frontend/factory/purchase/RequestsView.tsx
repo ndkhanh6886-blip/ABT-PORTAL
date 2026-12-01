@@ -787,6 +787,14 @@ function RequestDetail({ id, onClose }: { id: string; onClose: () => void }) {
 export function RequestsView({ focusId, focusCode }: { focusId?: string; focusCode?: string } = {}) {
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selected) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelected(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selected]);
   const [status, setStatus] = useState("");
   const [deptFilter, setDeptFilter] = useState("");
   const list = useQuery({
@@ -815,7 +823,18 @@ export function RequestsView({ focusId, focusCode }: { focusId?: string; focusCo
   return (
     <div className="flex flex-col gap-3">
       {creating && <NewRequestForm onDone={() => setCreating(false)} />}
-      {selected && <RequestDetail key={selected} id={selected} onClose={() => setSelected(null)} />}
+      {selected && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-[2px] flex items-start justify-center overflow-y-auto p-3 sm:p-6"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelected(null);
+          }}
+        >
+          <div className="w-full max-w-6xl my-2 sm:my-4">
+            <RequestDetail key={selected} id={selected} onClose={() => setSelected(null)} />
+          </div>
+        </div>
+      )}
       <Card
         title="Đề nghị mua NVL tập trung (R&D · Sản xuất Kit · Oligo · Kỹ thuật Thiết bị · QA/QC)"
         actions={
