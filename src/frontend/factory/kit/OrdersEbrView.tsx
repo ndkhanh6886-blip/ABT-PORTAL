@@ -976,6 +976,12 @@ export function OrdersEbrView({
     setMultiLotEditLineId(eb.bom_line_id);
   };
 
+  // Lỗi chọn / chia lô hiện ngay dưới dòng nguyên vật liệu đó: bảng dài, người dùng thường đã cuộn xa
+  // khỏi vùng báo lỗi chung ở đầu bảng nên trước đây chỉ thấy ô chọn tự nhảy về "Tự động".
+  const [lotLineError, setLotLineError] = useState<{ orderId: string; lineId: string; error: unknown } | null>(null);
+  const lineErrorFor = (lineId: string) =>
+    lotLineError && lotLineError.orderId === selectedOrderId && lotLineError.lineId === lineId ? lotLineError.error : null;
+
   const handleSaveMultiLotDraft = async (bomLineId: string) => {
     if (!selectedOrderId) return;
     const cleaned = multiLotRows
@@ -985,10 +991,11 @@ export function OrdersEbrView({
       }))
       .filter((r) => r.lot_id && Number.isFinite(r.qty) && r.qty > 0);
     if (cleaned.length === 0) {
-      setError(new Error("Vui lòng chọn ít nhất 1 lô và nhập số lượng lớn hơn 0."));
+      setLotLineError({ orderId: selectedOrderId, lineId: bomLineId, error: new Error("Vui lòng chọn ít nhất 1 lô và nhập số lượng lớn hơn 0.") });
       return;
     }
     setError(null);
+    setLotLineError(null);
     setLotSwapNotice(null);
     setSavingMultiLot(true);
     try {
@@ -1008,7 +1015,7 @@ export function OrdersEbrView({
         `Đã lưu phân bổ ${cleaned.length} lô cho dòng nguyên vật liệu (sẽ giữ chỗ & xuất kho chính xác từng lô khi Xác nhận lệnh).`
       );
     } catch (err) {
-      setError(err);
+      setLotLineError({ orderId: selectedOrderId, lineId: bomLineId, error: err });
     } finally {
       setSavingMultiLot(false);
     }
@@ -1017,6 +1024,7 @@ export function OrdersEbrView({
   const handleSelectDraftLot = async (bomLineId: string, lotId: string, reason?: string) => {
     if (!selectedOrderId) return;
     setError(null);
+    setLotLineError(null);
     setLotSwapNotice(null);
     try {
       const updated = await api<any>(`/api/factory/kit/orders/${selectedOrderId}`, {
@@ -1035,7 +1043,7 @@ export function OrdersEbrView({
           : "Đã chuyển dòng nguyên vật liệu về chế độ Tự động phân bổ theo FEFO."
       );
     } catch (err) {
-      setError(err);
+      setLotLineError({ orderId: selectedOrderId, lineId: bomLineId, error: err });
     }
   };
 
@@ -2038,6 +2046,11 @@ export function OrdersEbrView({
                               ) : (
                                 <span className="text-slate-400">Đã khóa khi xác nhận lệnh</span>
                               )}
+                              {lineErrorFor(`acc:${it.code}`) ? (
+                                <div className="mt-1">
+                                  <ErrorNote error={lineErrorFor(`acc:${it.code}`)} />
+                                </div>
+                              ) : null}
                             </td>
                             <td className="py-1">
                               {it.consumptions.length === 0
@@ -3277,6 +3290,7 @@ export function OrdersEbrView({
                                           ) : null}
                                         </>
                                       )}
+                                      {lineErrorFor(eb.bom_line_id) ? <ErrorNote error={lineErrorFor(eb.bom_line_id)} /> : null}
                                     </div>
                                   )}
                                 </td>
