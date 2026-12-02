@@ -4398,6 +4398,7 @@ export async function listProductionPlan(tx: Tx, actor: AuthzActor) {
       `SELECT l.id AS line_id, io.code AS internal_order_code, io.kd_po_code, io.status AS po_status,
               io.committed_date::text AS committed_date, io.requested_date::text AS requested_date,
               COALESCE(i.code, l.kd_item_code) AS item_code, COALESCE(i.name, l.kd_item_name) AS item_name,
+              l.line_notes,
               l.qty::float AS qty, COALESCE(l.qty_delivered, 0)::float AS qty_delivered,
               COALESCE(i.base_uom, l.kd_unit, 'kit') AS uom
          FROM intake.internal_order_line l

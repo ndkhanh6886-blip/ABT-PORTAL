@@ -1707,6 +1707,12 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                         </span>
                       )}
                     </div>
+                    {(l as any).line_notes && (
+                      <div className="mt-1 inline-flex items-start gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-[11px] text-amber-900 dark:text-amber-200">
+                        <span className="shrink-0">📝</span>
+                        <span className="font-medium break-words">{String((l as any).line_notes)}</span>
+                      </div>
+                    )}
                   </td>
                   <td className="py-2 pr-3 whitespace-nowrap">
                     <div className="font-bold">

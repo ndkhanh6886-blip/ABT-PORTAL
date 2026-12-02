@@ -386,7 +386,14 @@ export function ProductionPlanView({
                       </div>
                     </td>
                     <td className="px-3 py-2 text-xs">
-                      <span className="font-mono font-semibold">{p.item_code}</span> — {p.item_name}
+                      <div>
+                        <span className="font-mono font-semibold">{p.item_code}</span> — {p.item_name}
+                      </div>
+                      {p.line_notes && (
+                        <div className="mt-0.5 text-[11px] text-amber-800 dark:text-amber-300 font-medium">
+                          📝 {p.line_notes}
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-2 text-xs font-mono font-bold">
                       {fmtQty(remain)} {p.uom}

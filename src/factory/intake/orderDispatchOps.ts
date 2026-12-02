@@ -1066,8 +1066,8 @@ export async function syncKdOrderOrPoToInternalOrder(tx: Tx, input: SyncKdOrderT
         const kdCode = entry.item.kd_item_code || entry.item.code;
         await tx.query(
           `INSERT INTO intake.internal_order_line
-             (order_id, line_no, kd_line_index, kd_item_code, kd_item_name, kd_unit, item_id, qty, transfer_price, accessory_set)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+             (order_id, line_no, kd_line_index, kd_item_code, kd_item_name, kd_unit, item_id, qty, transfer_price, specification, line_notes, accessory_set)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
           [
             order.id,
             ++lineNo,
@@ -1078,6 +1078,8 @@ export async function syncKdOrderOrPoToInternalOrder(tx: Tx, input: SyncKdOrderT
             entry.item.id,
             entry.qty,
             entry.price,
+            entry.raw.specification ? String(entry.raw.specification).trim() : null,
+            entry.raw.notes ? String(entry.raw.notes).trim() : null,
             entry.accessorySetKey,
           ]
         );

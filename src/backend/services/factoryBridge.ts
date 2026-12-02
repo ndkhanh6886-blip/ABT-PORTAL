@@ -595,6 +595,66 @@ export async function syncPoWithFactoryIfInternal(
         }
       }
     }
+    // Nếu dòng PO chưa có ghi chú riêng, tự động đối chiếu ngược từ ghi chú từng dòng hàng trong Đơn SO gốc (sales_orders.items[*].notes)
+    const missingNoteLines = lines.filter((l) => !l.notes);
+    if (missingNoteLines.length > 0) {
+      const candidateSoCodes = Array.from(
+        new Set(
+          [
+            ...(kdSoCode ? String(kdSoCode).split(/[,;\s]+/) : []),
+            ...rawItems.map((it: any) => String(it?.order_code || it?.so_code || "").trim()),
+            ...(String(po.notes || "").match(/\b(SO\d{2}-[A-Z0-9-]+|SO-[A-Z0-9-]+)\b/gi) || []),
+          ]
+            .map((s) => s.trim())
+            .filter(Boolean)
+        )
+      );
+      const candidatePrCodes = Array.from(
+        new Set(
+          [
+            ...(Array.isArray(po.pr_ids) ? po.pr_ids.map((x: any) => String(x || "").trim()) : []),
+            ...rawItems.map((it: any) => String(it?.source_pr_code || "").trim()),
+          ].filter(Boolean)
+        )
+      );
+      if (candidateSoCodes.length > 0 || candidatePrCodes.length > 0 || po.po_code) {
+        const soNoteRows = (
+          await c.query(
+            `SELECT items FROM sales_orders
+              WHERE ($1::text[] <> '{}'::text[] AND order_code = ANY($1::text[]))
+                 OR ($2::text[] <> '{}'::text[] AND pr_code = ANY($2::text[]))
+                 OR procure_order_code = $3
+              ORDER BY id ASC`,
+            [candidateSoCodes, candidatePrCodes, po.po_code]
+          ).catch(() => ({ rows: [] as any[] }))
+        ).rows;
+        const notesBySku = new Map<string, string[]>();
+        for (const sr of soNoteRows) {
+          let sItems: any[] = sr.items;
+          if (typeof sItems === "string") {
+            try { sItems = JSON.parse(sItems); } catch { sItems = []; }
+          }
+          if (!Array.isArray(sItems)) continue;
+          for (const si of sItems) {
+            const pc = String(si?.productCode || si?.product_code || si?.code || "").trim().toUpperCase();
+            const n = String(si?.notes || si?.note || "").trim();
+            if (!pc || !n) continue;
+            const list = notesBySku.get(pc) ?? [];
+            if (!list.includes(n)) list.push(n);
+            notesBySku.set(pc, list);
+          }
+        }
+        if (notesBySku.size > 0) {
+          for (const l of missingNoteLines) {
+            const matched = notesBySku.get(String(l.product_code || "").trim().toUpperCase());
+            if (matched && matched.length > 0) {
+              l.notes = matched.join(" · ");
+            }
+          }
+        }
+      }
+    }
+
     const requestedDate =
       po.expected_delivery_date && /^\d{4}-\d{2}-\d{2}/.test(String(po.expected_delivery_date))
         ? String(po.expected_delivery_date).slice(0, 10)
