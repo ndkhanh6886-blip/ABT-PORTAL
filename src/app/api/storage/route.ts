@@ -99,8 +99,12 @@ function keyPolicy(key: string): KeyPolicy {
 }
 
 function isHrDepartmentUser(me: AuthorizedUser): boolean {
-  const hay = `${me.department || ""} ${me.role || ""}`;
-  return /(nhân sự|nhan su|hành chính|hanh chinh|hcns|\bhr\b)/i.test(hay);
+  const raw = `${me.department || ""} ${me.role || ""}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D");
+  return /(nhan\s*su|hanh\s*chinh|hc\s*-?\s*ns|\bhr\b|ke\s*toan)/i.test(raw);
 }
 
 function allowedBy(me: AuthorizedUser, perms: string[] | null, key?: string) {

@@ -1944,17 +1944,18 @@ export function ProposalsApprovalView({
           j?.data && typeof j.data === "object" ? (j.data as Record<string, number>) : {};
         const serverKeys = Object.keys(serverData);
         const localKeys = Object.keys(localData);
-        // Nếu server đã có dữ liệu, ưu tiên dữ liệu máy chủ cho mọi nhân viên;
-        // nếu máy chủ chưa có nhưng máy Nhân sự đang có dữ liệu đã sửa sẵn trong localStorage, tự đồng bộ lên máy chủ.
-        if (serverKeys.length > 0) {
+        if (localKeys.length > serverKeys.length) {
+          // Máy Nhân sự đang có dữ liệu đã nhập trong localStorage nhiều hơn máy chủ -> gộp và đẩy lên máy chủ
+          const merged = { ...serverData, ...localData };
+          setLeaveQuotaByStaff(merged);
+          void persistLeaveQuotasToServer(merged);
+        } else if (serverKeys.length > 0) {
           setLeaveQuotaByStaff(serverData);
           try {
             if (typeof window !== "undefined") {
               localStorage.setItem("workspace_hr_leave_quotas", JSON.stringify(serverData));
             }
           } catch {}
-        } else if (localKeys.length > 0) {
-          void persistLeaveQuotasToServer(localData);
         }
       })
       .catch(() => {});
