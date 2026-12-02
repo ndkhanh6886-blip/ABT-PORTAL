@@ -58,7 +58,7 @@ import {
 import { getIssueSlip, signIssueSlip } from "../issueSlip";
 import { saveSpecEvaluation } from "../../rd/projects";
 import { approveSpec, createSpecDraft, specMachine } from "../../qms/specs";
-import { qcTestMachine, saveResults } from "../../qms/qcTests";
+import { qcTestMachine, qcTestOrgUnit, saveResults } from "../../qms/qcTests";
 import "../../modules";
 
 afterAll(closeFactoryPool);
@@ -104,6 +104,11 @@ async function passFqcTest(unitId: string) {
   await grant(reviewer, ["qms.qc.review", "qms.qc.view"]);
   const testId = (await getFactoryPool().query("SELECT fqc_test_id FROM device.device_unit WHERE id = $1", [unitId])).rows[0].fqc_test_id;
   expect(testId).toBeTruthy();
+  // the FQC test belongs to the department of the device's assembly order
+  const orderUnit = (
+    await getFactoryPool().query("SELECT o.org_unit_id FROM device.device_unit u JOIN device.device_order o ON o.id = u.order_id WHERE u.id = $1", [unitId])
+  ).rows[0].org_unit_id;
+  expect(await withTransaction((tx) => qcTestOrgUnit(tx, { entity_type: "DEVICE_UNIT", entity_id: unitId }))).toBe(orderUnit);
   const params = (await getFactoryPool().query("SELECT p.id FROM qms.qc_spec_parameter p JOIN qms.qc_test t ON t.spec_id = p.spec_id WHERE t.id = $1", [testId])).rows;
   await act(qcTestMachine, analyst, testId, "start");
   await withTransaction((tx) => saveResults(tx, analyst, testId, { results: params.map((p) => ({ parameter_id: p.id, value_text: "PASS" })) }));

@@ -4,7 +4,8 @@ import { closeFactoryPool, getFactoryPool, withTransaction } from "../../core/db
 import type { AuthzActor } from "../../core/authz";
 import { preAuthenticate, runTransition, type MachineDef, type TransitionRequest } from "../../core/stateMachine";
 import { approveSpec, createSpecDraft, specMachine } from "../../qms/specs";
-import { getQcTest, qcTestMachine, saveResults } from "../../qms/qcTests";
+import { getQcTest, qcTestMachine, qcTestOrgUnit, saveResults } from "../../qms/qcTests";
+import { processOutbox } from "../../core/worker";
 import { addSequences, createOligoOrder } from "../orders";
 import { getPostProcess, quantify, savePostProcess, sendToQc, startPostProcess } from "../postProcess";
 import { coaForTest } from "../../qms/coa";
@@ -170,6 +171,43 @@ describe("post-synthesis and Oligo QC", () => {
     expect(again.code).not.toBe(t2.code);
     const detail = await withTransaction((tx) => getPostProcess(tx, op, other.s.id));
     expect(detail.qc_tests.map((q: any) => q.status)).toEqual(["CANCELLED", "PLANNED"]);
+  });
+
+  it("an Oligo QC test belongs to the Oligo department: its head and QA/QC are notified and may review, other heads may not", async () => {
+    await oligoSpec();
+    const oligoHead = await createUser("Trưởng phòng Oligo", PIN);
+    await grant(oligoHead, ["qms.qc.view", "qms.qc.review"], dept);
+    const kitDept = await createOrgUnit("KIT");
+    const kitHead = await createUser("Trưởng phòng Kit", PIN);
+    await grant(kitHead, ["qms.qc.view", "qms.qc.review"], kitDept);
+    const qaDept = await createOrgUnit("QA");
+    await db().query("UPDATE core.org_unit SET module_key = 'QA' WHERE id = $1", [qaDept]);
+    const qaStaff = await createUser("QA phòng QA/QC", PIN);
+    await grant(qaStaff, ["qms.qc.view", "qms.qc.review"], qaDept);
+
+    const { s } = await synthesized();
+    await withTransaction((tx) => startPostProcess(tx, op, s.id));
+    await measureAll(s.id);
+    const test = await withTransaction((tx) => sendToQc(tx, op, s.id));
+    expect(await withTransaction((tx) => qcTestOrgUnit(tx, test))).toBe(dept);
+    await analyse(test.id, Number(s.mw) + 0.5);
+    await processOutbox(500);
+
+    const notified = async (u: number) =>
+      (await db().query("SELECT 1 FROM core.notification WHERE user_id = $1 AND type = 'QC_TEST_SUBMIT_RESULTS' AND entity_id = $2", [u, test.id])).rowCount;
+    expect(await notified(oligoHead.userId)).toBe(1);
+    expect(await notified(qaStaff.userId)).toBe(1);
+    expect(await notified(kitHead.userId)).toBe(0);
+
+    await expect(act(qcTestMachine, kitHead, "qms.qc_test", test.id, "review", signed)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await act(qcTestMachine, oligoHead, "qms.qc_test", test.id, "review", signed);
+    expect(await seqStatus(s.id)).toBe("COMPLETED");
+  });
+
+  it("a QC test whose department cannot be traced (incoming lot / unknown record) belongs to Phòng QA/QC", async () => {
+    const qaId = (await db().query("SELECT id FROM core.org_unit WHERE code = 'P-QA' LIMIT 1")).rows[0]?.id ?? null;
+    const unit = await withTransaction((tx) => qcTestOrgUnit(tx, { entity_type: "LOT", entity_id: "00000000-0000-0000-0000-000000000000" }));
+    expect(unit).toBe(qaId);
   });
 
   it("refuses Oligo-only parameter settings on other specifications", async () => {
