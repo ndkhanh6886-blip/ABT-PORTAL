@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback, useDeferredValue } from "react";
 import { sanitizeProposalList } from "@/frontend/utils/recoveredProposals";
 import { printAttachmentFromViewer } from "@/frontend/utils/safePrint";
+import { resolveNotificationTarget } from "@/frontend/utils/notificationTarget";
 import { BufferedField, FastInput, FastTextarea } from "./BufferedField";
 import {
   WORKSPACE_BLOCKS,
@@ -6380,15 +6381,52 @@ export const UnifiedWorkspace: React.FC = () => {
       );
     };
 
+    // Phiếu phối hợp và Công việc đánh số riêng (#37 có thể là cả hai): thông báo về phiếu phối hợp chỉ được
+    // so với danh sách phiếu phối hợp, không bao giờ rơi sang một công việc trùng số.
+    const target = resolveNotificationTarget(
+      { id: rawId, code: rawCode, subTab, title: rawTitle, message: rawMsg, notification: notif },
+      workflows || [],
+      tasks || []
+    );
+    if (target.kind === "workflow-missing") {
+      const fuzzyWf = findMatchingWorkflow();
+      if (!fuzzyWf) {
+        // danh sách chưa tải xong: để lần tải sau thử lại
+        if (!workflows || workflows.length === 0) return false;
+        setSelectedDept(defaultDeptForRole);
+        setWfStatusFilter("all");
+        setWfMineFilter("all");
+        setActiveSubTab("workflows");
+        showToast(
+          `Không tìm thấy phiếu phối hợp ${target.code ? `[${target.code}] ` : ""}của thông báo này — phiếu có thể đã bị xóa hoặc đổi mã.`,
+          "warning"
+        );
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("workspace_open_task_detail");
+        }
+        return true;
+      }
+    }
+
     const preferWorkflow =
       subTab === "workflows" ||
       /^WF\d*-/i.test(extractedCode) ||
       fullText.includes("phối hợp") ||
       fullText.includes("quy trình");
 
-    const matchedWf = preferWorkflow ? (findMatchingWorkflow() || null) : null;
-    const matchedTask = !matchedWf ? (findMatchingTask() || null) : null;
-    const fallbackWf = !matchedWf && !matchedTask ? findMatchingWorkflow() : null;
+    const matchedWf =
+      target.kind === "workflow"
+        ? target.item
+        : target.kind === "workflow-missing"
+        ? findMatchingWorkflow() || null
+        : target.kind === "task"
+        ? null
+        : preferWorkflow
+        ? findMatchingWorkflow() || null
+        : null;
+    const matchedTask =
+      target.kind === "task" ? target.item : !matchedWf && target.kind === "none" ? findMatchingTask() || null : null;
+    const fallbackWf = !matchedWf && !matchedTask && target.kind === "none" ? findMatchingWorkflow() : null;
 
     const finalWf = matchedWf || fallbackWf;
     if (finalWf) {
@@ -8794,8 +8832,8 @@ export const UnifiedWorkspace: React.FC = () => {
         notifyActivity({
           title: isLastStep ? "Hoàn tất quy trình phối hợp" : "Bàn giao bước phối hợp liên phòng",
           message: isLastStep
-            ? `${currentStaffName} đã hoàn tất dứt điểm quy trình "${advanceStepData.workflow?.title}".`
-            : `${currentStaffName} đã hoàn thành bước "${advanceStepData.currentStep?.title || 'bước quy trình'}" và chuyển tiếp cho ${advanceStepData.nextAssigneeName || "nhân sự phụ trách"}.`,
+            ? `${currentStaffName} đã hoàn tất dứt điểm quy trình ${advanceStepData.workflow?.workflow_code ? `[${advanceStepData.workflow.workflow_code}] ` : ""}"${advanceStepData.workflow?.title}".`
+            : `${currentStaffName} đã hoàn thành bước "${advanceStepData.currentStep?.title || 'bước quy trình'}" của phiếu phối hợp ${advanceStepData.workflow?.workflow_code ? `[${advanceStepData.workflow.workflow_code}] ` : ""}"${advanceStepData.workflow?.title || ""}" và chuyển tiếp cho ${advanceStepData.nextAssigneeName || "nhân sự phụ trách"}.`,
           type: isLastStep ? "success" : "info",
           category: "application",
           sender: { name: currentStaffName },
