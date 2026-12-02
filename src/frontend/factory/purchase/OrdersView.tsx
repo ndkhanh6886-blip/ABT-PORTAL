@@ -706,7 +706,8 @@ function InternalPoDetailPanel({ id, onClose }: { id: string; onClose: () => voi
             </span>
             {o.kd_so_code && (
               <span>
-                SO liên kết: <b className="font-mono">{o.kd_so_code}</b>
+                {/^PR\d{4}-\d+/i.test(o.kd_so_code) ? "PR gốc:" : "SO liên kết:"}{" "}
+                <b className="font-mono">{o.kd_so_code}</b>
               </span>
             )}
             <span>
@@ -721,7 +722,14 @@ function InternalPoDetailPanel({ id, onClose }: { id: string; onClose: () => voi
               )}
             </span>
             <span>
-              Hình thức: <b>{o.ship_mode === "DROP_SHIP" ? "🚚 Giao thẳng khách" : "🏢 Về kho KD"}</b>
+              Hình thức:{" "}
+              <b>
+                {/^PR\d{4}-\d+/i.test(String(o.kd_so_code || "")) || String(o.kd_po_code || "").toUpperCase().startsWith("PO-PR")
+                  ? "🏭 Cấp nội bộ Kỹ thuật"
+                  : o.ship_mode === "DROP_SHIP"
+                    ? "🚚 Giao thẳng khách"
+                    : "🏢 Về kho KD"}
+              </b>
             </span>
           </div>
 
@@ -816,10 +824,14 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
 
   const externalRows = list.data ?? [];
   const internalRows = (internalList.data ?? []).filter((r) => {
-    const isForecast =
-      String(r.kd_po_code || "").toUpperCase().startsWith("FC-") ||
-      String(r.notes || "").toUpperCase().includes("FORECAST");
+    const poCode = String(r.kd_po_code || "").toUpperCase();
+    const soCode = String(r.kd_so_code || "").toUpperCase();
+    const isForecast = poCode.startsWith("FC-") || String(r.notes || "").toUpperCase().includes("FORECAST");
     if (isForecast) return false;
+    // Chỉ hiển thị PO đặt SX nội bộ phát sinh từ Yêu cầu cấp/mua (PR) của Khối Kỹ thuật,
+    // không hiển thị các đơn PO/SO thương mại từ Phòng Kinh doanh (PO26-TB-..., SO26-...)
+    const isTechPrInternalPo = poCode.startsWith("PO-PR") || /^PR\d{4}-\d+/i.test(soCode);
+    if (!isTechPrInternalPo) return false;
     return matchesInternalStatusFilter(r.status, status);
   });
 
@@ -941,15 +953,16 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
                         <span className="font-semibold text-slate-600 dark:text-slate-300">{r.line_count} mã hàng</span>
                         {r.kd_so_code && (
                           <span>
-                            · SO: <span className="font-mono">{r.kd_so_code}</span>
+                            · {/^PR\d{4}-\d+/i.test(r.kd_so_code) ? "PR:" : "SO:"}{" "}
+                            <span className="font-mono">{r.kd_so_code}</span>
                           </span>
                         )}
                         <span className="text-indigo-600 dark:text-indigo-400">· Bấm xem chi tiết</span>
                       </div>
                     </td>
                     <td className="py-2.5 pr-3 whitespace-nowrap">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-semibold">
-                        {r.ship_mode === "DROP_SHIP" ? "🚚 Giao thẳng khách" : "🏢 Về kho KD"}
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold">
+                        🏭 Cấp nội bộ Kỹ thuật
                       </span>
                     </td>
                     <td className="py-2.5 pr-3">
