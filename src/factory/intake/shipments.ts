@@ -10,6 +10,7 @@ import { parseInput } from "../core/records";
 import { runTransition } from "../core/stateMachine";
 import { createStockDocument, stockDocumentMachine } from "../inv/documents";
 import { orderMachine, visibleUnits } from "./orders";
+import { matchLotVariant } from "@/frontend/utils/lotVariant";
 
 const shipmentSchema = z.object({
   order_id: z.string().uuid(),
@@ -22,11 +23,23 @@ const shipmentSchema = z.object({
         lot_id: z.string().uuid().optional().nullable(),
         from_location_id: z.string().uuid(),
         qty: z.coerce.number().positive("số lượng giao phải lớn hơn 0"),
+        /** Người xuất xác nhận giao lô khác mã phụ / dạng cung cấp của dòng đặt (ghi nhật ký). */
+        allow_variant_mismatch: z.boolean().optional(),
       })
     )
     .min(1, "chọn ít nhất một dòng giao")
     .max(200),
 });
+
+/** Lệnh sản xuất Kit sinh ra lô: nguồn chuẩn của mã phụ / dạng cung cấp của lô. */
+const LOT_VARIANT_SOURCE_SQL = `
+  SELECT po.accessory_set, po.supply_form
+    FROM inv.lot l
+    JOIN kit.production_order po
+      ON (l.origin_entity_type = 'KIT_ORDER' AND po.id = l.origin_entity_id) OR po.lot_id = l.id
+   WHERE l.id = $1
+   ORDER BY (po.id = l.origin_entity_id) IS TRUE DESC
+   LIMIT 1`;
 
 /** Re-derives the order status from delivered quantities and acknowledged shipments (never set by hand). */
 export async function syncOrderStatus(tx: Tx, actor: AuthzActor, orderId: string): Promise<void> {
@@ -74,6 +87,7 @@ export async function postShipment(tx: Tx, actor: AuthzActor, input: unknown) {
 
   const stockLines: any[] = [];
   const eventLines: any[] = [];
+  const variantOverrides: string[] = [];
   for (const [i, l] of data.lines.entries()) {
     const ol = (
       await tx.query(
@@ -88,6 +102,20 @@ export async function postShipment(tx: Tx, actor: AuthzActor, input: unknown) {
     }
     const lot = l.lot_id ? (await tx.query("SELECT code, expiry_date, mfg_date, item_id FROM inv.lot WHERE id = $1", [l.lot_id])).rows[0] : null;
     if (l.lot_id && (!lot || lot.item_id !== ol.item_id)) throw invalid(`Dòng ${i + 1}: lô không thuộc mã hàng ${ol.item_code}.`);
+    if (l.lot_id && lot) {
+      const src = (await tx.query(LOT_VARIANT_SOURCE_SQL, [l.lot_id])).rows[0];
+      const m = matchLotVariant(ol, { lot_code: lot.code, accessory_set: src?.accessory_set, supply_form: src?.supply_form });
+      if (m.status === "MISMATCH") {
+        if (!l.allow_variant_mismatch) {
+          throw invalid(
+            `Dòng ${i + 1} (${ol.kd_item_code}): ${m.message} Chọn lô đúng biến thể hoặc xác nhận giao thay thế.`,
+            undefined,
+            "LOT_VARIANT_MISMATCH"
+          );
+        }
+        variantOverrides.push(`Dòng ${i + 1}: ${m.message}`);
+      }
+    }
     await tx.query("UPDATE intake.internal_order_line SET qty_delivered = qty_delivered + $2 WHERE id = $1", [ol.id, l.qty]);
     await tx.query(
       "INSERT INTO intake.shipment_line (shipment_id, order_line_id, item_id, lot_id, from_location_id, qty) VALUES ($1, $2, $3, $4, $5, $6)",
@@ -122,7 +150,12 @@ export async function postShipment(tx: Tx, actor: AuthzActor, input: unknown) {
     { shipment_id: shipment.id, shipment_code: code, kd_po_code: order.kd_po_code, ship_mode: order.ship_mode, ship_to: order.ship_to, lines: eventLines },
     "KD"
   );
-  await writeAudit(tx, actor, { entityType: "shipment", entityId: shipment.id, action: "post", changes: { code: [null, code], order: [null, order.code] } });
+  await writeAudit(tx, actor, { entityType: "shipment", entityId: shipment.id, action: "post", changes: {
+      code: [null, code],
+      order: [null, order.code],
+      ...(variantOverrides.length ? { variant_mismatch_confirmed: [null, variantOverrides] } : {}),
+    },
+  });
   return shipment;
 }
 
