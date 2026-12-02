@@ -577,15 +577,10 @@ describe("Phase 4b — Module Phòng Sản xuất Kit (kit schema)", () => {
       })
     );
 
-    // Self-release by operator who performed step 1 must fail SELF_RELEASE
+    // Không còn bước QA xuất xưởng độc lập: Trưởng / Phó phòng Kit (có kit.order.release), kể cả người đã làm công đoạn,
+    // ký giải phóng lô & nhập kho thành phẩm sau khi lô Đạt QC
     await grant(operator, ["kit.order.release"], site.dept);
-    await expect(act(productionOrderMachine, operator, order.id, "release", signed)).rejects.toMatchObject({
-      code: "GUARD_FAILED",
-      details: [{ code: "SELF_RELEASE" }],
-    });
-
-    // Independent QA releases the order
-    const released = await act(productionOrderMachine, qa, order.id, "release", signed);
+    const released = await act(productionOrderMachine, operator, order.id, "release", signed);
     expect(released.status).toBe("COMPLETED");
 
     const finalDetail = await withTransaction((tx) => getProductionOrderDetail(tx, qa, order.id));

@@ -50,7 +50,6 @@ const QA_CROSS_DEPT_SET = new Set([
   "kit.view",
   "kit.bom.approve",
   "kit.ebr.check",
-  "kit.order.release",
   "kit.quality.manage",
   "oligo.view",
   "device.view",
