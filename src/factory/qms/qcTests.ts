@@ -85,9 +85,37 @@ async function subjectOf(tx: Tx, test: QcTest) {
   return { item_id: lot.item_id, lot_id: lot.id, label: `lô ${lot.code} (${lot.item_code})` };
 }
 
+/**
+ * The department a QC test belongs to: the department of what is tested. Kit order (or the finished lot of a Kit
+ * order) → that order's department; Oligo sequence → its Oligo department; device unit → its assembly order's
+ * department; any other lot (incoming material / IQC) or a record that cannot be traced → Phòng QA/QC (P-QA).
+ * Used for authorization of the test's actions and for who is notified ("Kết quả kiểm nghiệm chờ xem xét"):
+ * holders in that department (and its teams) plus QA/QC roles, never the heads of other departments.
+ */
+export async function qcTestOrgUnit(tx: Tx, test: Pick<QcTest, "entity_type" | "entity_id">): Promise<string | null> {
+  const id = String(test.entity_id);
+  let unit: string | null | undefined = null;
+  if (test.entity_type === "PRODUCTION_ORDER") {
+    unit = (await tx.query("SELECT org_unit_id FROM kit.production_order WHERE id::text = $1", [id])).rows[0]?.org_unit_id;
+  } else if (test.entity_type === "OLIGO_SEQUENCE") {
+    unit = (await tx.query("SELECT org_unit_id FROM oligo.oligo_sequence WHERE id::text = $1", [id])).rows[0]?.org_unit_id;
+  } else if (test.entity_type === "DEVICE_UNIT") {
+    unit = (
+      await tx.query("SELECT o.org_unit_id FROM device.device_unit u JOIN device.device_order o ON o.id = u.order_id WHERE u.id::text = $1", [id])
+    ).rows[0]?.org_unit_id;
+  } else if (test.entity_type === "LOT") {
+    unit = (
+      await tx.query("SELECT org_unit_id FROM kit.production_order WHERE lot_id::text = $1 ORDER BY created_at DESC LIMIT 1", [id])
+    ).rows[0]?.org_unit_id;
+  }
+  if (unit) return unit;
+  return (await tx.query("SELECT id FROM core.org_unit WHERE code = 'P-QA' LIMIT 1")).rows[0]?.id ?? null;
+}
+
 export const qcTestMachine = defineMachine<QcStatus, QcTest>({
   entityType: "qc_test",
   table: "qms.qc_test",
+  scopeOf: (row, tx) => qcTestOrgUnit(tx, row),
   states: ["PLANNED", "IN_PROGRESS", "RESULTS_ENTERED", "REVIEWED", "CANCELLED"],
   terminal: ["REVIEWED", "CANCELLED"],
   transitions: [

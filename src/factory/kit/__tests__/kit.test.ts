@@ -54,7 +54,7 @@ import {
 import { lotMachine } from "../../inv/lots";
 import { ncrMachine } from "../../qms/ncr";
 import { receiveAndCreateQcTest } from "../../qms/qaOps";
-import { createQcTest } from "../../qms/qcTests";
+import { createQcTest, qcTestOrgUnit } from "../../qms/qcTests";
 import { approveSpec, createSpecDraft, specMachine } from "../../qms/specs";
 import "../../modules";
 
@@ -1442,6 +1442,10 @@ describe("Phase 4b — Module Phòng Sản xuất Kit (kit schema)", () => {
     await expect(
       withTransaction((tx) => receiveAndCreateQcTest(tx, operator, { lot_id: draftOrder.lot_id! }))
     ).rejects.toMatchObject({ code: "INVALID" });
+
+    // 1b''. A QC test of the Kit order (or of its finished lot) belongs to the order's department
+    expect(await withTransaction((tx) => qcTestOrgUnit(tx, { entity_type: "PRODUCTION_ORDER", entity_id: draftOrder.id }))).toBe(site.dept);
+    expect(await withTransaction((tx) => qcTestOrgUnit(tx, { entity_type: "LOT", entity_id: draftOrder.lot_id! }))).toBe(site.dept);
 
     // 1c. Simulate legacy corrupted state on a DRAFT order (unsigned IN_PROGRESS/WAITING_QC step + premature PENDING_QC lot, PLANNED test & cur.qc_test_id)
     const legacyQcTest = await withTransaction(async (tx) => {

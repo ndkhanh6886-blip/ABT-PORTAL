@@ -203,8 +203,17 @@ export async function usersWithPermission(tx: Tx, permission: string, orgUnitId:
               OR r.code = ANY($3::text[])
             )
           )
+          -- QA/QC acts on every department's QC records (same rule as hasFactoryPermission for qms.*):
+          -- a QA role scoped to Phòng QA/QC is a recipient for a QC record of Kit / Oligo / Thiết bị.
+          OR (
+            $4::boolean
+            AND (
+              r.code IN ('QA_HEAD', 'QA_STAFF')
+              OR EXISTS (SELECT 1 FROM core.org_unit g WHERE g.id = ur.scope_org_unit_id AND g.module_key = 'QA')
+            )
+          )
         )`,
-    [permission, orgUnitId, COMPANY_WIDE_ROLE_CODES]
+    [permission, orgUnitId, COMPANY_WIDE_ROLE_CODES, permission.startsWith("qms.")]
   );
   return res.rows.map((r) => r.user_id);
 }
