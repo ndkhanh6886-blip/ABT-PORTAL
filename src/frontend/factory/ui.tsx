@@ -235,6 +235,22 @@ export function DetailModal({
   );
 }
 
+export function usePagination<T>(items: T[], pageSize = 15, resetDeps: readonly unknown[] = []) {
+  const [page, setPage] = React.useState(1);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  React.useEffect(() => {
+    setPage(1);
+  }, resetDeps);
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paged = React.useMemo(
+    () => items.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [items, safePage, pageSize]
+  );
+  return { page: safePage, pageSize, total, paged, setPage };
+}
+
 export function Pager({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (p: number) => void }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (

@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate, fmtQty, fmtVnd } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, Empty, ErrorNote, Field, inputClass, Pager, StatusBadge, Table, usePagination } from "../ui";
 import { SUBCONTRACT_STATUS, useDeviceOptions } from "./shared";
 import { LineDrawings } from "./LineDrawings";
 
@@ -117,6 +117,8 @@ export function SubcontractView({ focusId, focusCode }: { focusId?: string; focu
     queryKey: ["factory", "device", "subcontracts"],
     queryFn: () => api<SubcontractData>("/api/factory/device/subcontracts"),
   });
+  const subOrdersPg = usePagination(sub.data?.orders ?? [], 15);
+  const subPartsPg = usePagination(sub.data?.parts ?? [], 15);
 
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
@@ -406,8 +408,9 @@ export function SubcontractView({ focusId, focusCode }: { focusId?: string; focu
             )}
 
             {sub.data && sub.data.orders.length > 0 ? (
+              <>
               <Table head={["Số đơn gia công", "PR Cung ứng", "Nhà cung cấp & Kho nhận", "Hẹn giao", "Trạng thái"]}>
-                {sub.data.orders.map((r) => {
+                {subOrdersPg.paged.map((r) => {
                   const st = SUBCONTRACT_STATUS[r.status] ?? ["PENDING_QC", r.status];
                   return (
                     <tr
@@ -439,6 +442,8 @@ export function SubcontractView({ focusId, focusCode }: { focusId?: string; focu
                   );
                 })}
               </Table>
+              <Pager page={subOrdersPg.page} pageSize={subOrdersPg.pageSize} total={subOrdersPg.total} onPage={subOrdersPg.setPage} />
+              </>
             ) : (
               <Empty>Chưa có đơn đặt gia công thuê ngoài nào.</Empty>
             )}
@@ -907,8 +912,9 @@ export function SubcontractView({ focusId, focusCode }: { focusId?: string; focu
           )}
 
           {sub.data && sub.data.parts.length > 0 ? (
+            <>
             <Table head={["Mã", "Tên chi tiết", "Đơn vị gia công (NCC)", "Công nghệ", "Vật tư kho", "Dung sai", "Thao tác"]}>
-              {sub.data.parts.map((p) => (
+              {subPartsPg.paged.map((p) => (
                 <tr key={p.id}>
                   <td className="py-2 pr-3 font-mono font-bold">{p.code}</td>
                   <td className="py-2 pr-3">{p.name}</td>
@@ -974,6 +980,8 @@ export function SubcontractView({ focusId, focusCode }: { focusId?: string; focu
                 </tr>
               ))}
             </Table>
+            <Pager page={subPartsPg.page} pageSize={subPartsPg.pageSize} total={subPartsPg.total} onPage={subPartsPg.setPage} />
+            </>
           ) : (
             <Empty>Chưa có chi tiết bản vẽ gia công nào. Bấm &ldquo;+ Thêm đơn vị gia công&rdquo; và &ldquo;+ Khai báo chi tiết&rdquo; ở góc trên để gán đơn vị gia công cho từng linh kiện.</Empty>
           )}

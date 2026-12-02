@@ -4406,6 +4406,8 @@ export async function listProductionPlan(tx: Tx, actor: AuthzActor) {
          LEFT JOIN master.item i ON i.id = l.item_id
         WHERE u.code = 'P-KIT'
           AND io.status IN ('RECEIVED', 'ACCEPTED', 'IN_PRODUCTION')
+          AND upper(COALESCE(io.kd_po_code, '')) NOT LIKE 'FC-%'
+          AND upper(COALESCE(io.notes, '')) NOT LIKE '%FORECAST%'
           AND NOT EXISTS (
             SELECT 1 FROM kit.production_order po
              WHERE po.internal_order_line_id = l.id AND po.status <> 'CANCELLED'

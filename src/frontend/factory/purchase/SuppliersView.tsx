@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fmtQty } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, Table } from "../ui";
+import { Button, Card, Empty, ErrorNote, Field, inputClass, Pager, Table, usePagination } from "../ui";
 
 interface SupplierScorecard {
   id: string;
@@ -113,6 +113,8 @@ export function SuppliersView({ canManage }: { canManage: boolean }) {
       (s.tax_code ?? "").includes(q)
   );
 
+  const supPg = usePagination(rows, 15, [q]);
+
   return (
     <Card
       title="Danh mục Nhà Cung Cấp Được Phê Duyệt (`ASL — ISO 13485 §7.4`) & Bảng Điểm Đánh Giá Hiệu Suất"
@@ -192,6 +194,7 @@ export function SuppliersView({ canManage }: { canManage: boolean }) {
       <ErrorNote error={ops.error ?? updateAsl.error} />
       {rows.length === 0 && <Empty>Chưa có đối tác phù hợp.</Empty>}
       {rows.length > 0 && (
+        <>
         <Table
           head={[
             "Mã & Tên Nhà Cung Cấp",
@@ -203,7 +206,7 @@ export function SuppliersView({ canManage }: { canManage: boolean }) {
             "Phân hạng ASL (ISO 13485)",
           ]}
         >
-          {rows.map((p) => {
+          {supPg.paged.map((p) => {
             const badge = ASL_BADGE[p.asl_status] ?? ASL_BADGE.APPROVED;
             return (
               <tr key={p.id}>
@@ -263,6 +266,8 @@ export function SuppliersView({ canManage }: { canManage: boolean }) {
             );
           })}
         </Table>
+        <Pager page={supPg.page} pageSize={supPg.pageSize} total={supPg.total} onPage={supPg.setPage} />
+        </>
       )}
     </Card>
   );

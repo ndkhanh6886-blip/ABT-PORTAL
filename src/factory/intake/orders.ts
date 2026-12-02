@@ -173,7 +173,14 @@ export async function listOrders(tx: Tx, actor: AuthzActor, status?: string) {
               o.due_date_change_count, o.notes, o.status, o.created_at,
               u.id AS org_unit_id, u.code AS org_unit_code, u.name AS org_unit_name, u.module_key,
               (SELECT count(*)::int FROM intake.internal_order_line l WHERE l.order_id = o.id) AS line_count,
-              (SELECT string_agg(COALESCE(l.kd_item_code, '') || ' (' || l.qty::float || ' ' || COALESCE(l.kd_unit, 'ĐV') || ')', ', ' ORDER BY l.line_no)
+              (SELECT string_agg(
+                 COALESCE(l.kd_item_code, '') || ' (' || l.qty::float || ' ' ||
+                 CASE
+                   WHEN u.module_key = 'DEVICE' AND (l.kd_unit IS NULL OR lower(trim(l.kd_unit)) IN ('hộp', 'hop', 'box', 'pcs', '')) THEN 'Máy'
+                   ELSE COALESCE(NULLIF(trim(l.kd_unit), ''), 'ĐV')
+                 END || ')',
+                 ', ' ORDER BY l.line_no
+               )
                  FROM intake.internal_order_line l WHERE l.order_id = o.id) AS items_summary,
               COALESCE((
                 SELECT jsonb_agg(jsonb_build_object('id', oo.id, 'code', oo.code, 'status', oo.status) ORDER BY oo.created_at DESC)
@@ -263,7 +270,17 @@ export async function getOrder(tx: Tx, actor: AuthzActor, id: string) {
   if (units !== "ALL" && !units.includes(order.org_unit_id)) throw notFound("đơn nội bộ");
   const lines = (
     await tx.query(
-      `SELECT l.id, l.line_no, l.kd_item_code, l.kd_item_name, l.kd_unit, l.item_id, i.code AS item_code, i.name AS item_name, i.base_uom, i.kd_unit_factor::text AS kd_unit_factor,
+      `SELECT l.id, l.line_no, l.kd_item_code, l.kd_item_name,
+              CASE
+                WHEN $2 = 'DEVICE' AND (l.kd_unit IS NULL OR lower(trim(l.kd_unit)) IN ('hộp', 'hop', 'box', 'pcs', '')) THEN 'Máy'
+                ELSE l.kd_unit
+              END AS kd_unit,
+              l.item_id, i.code AS item_code, i.name AS item_name,
+              CASE
+                WHEN $2 = 'DEVICE' AND (i.base_uom IS NULL OR lower(trim(i.base_uom)) IN ('hộp', 'hop', 'box', 'pcs', '')) THEN 'Máy'
+                ELSE i.base_uom
+              END AS base_uom,
+              i.kd_unit_factor::text AS kd_unit_factor,
               l.qty::text AS qty, l.qty_delivered::text AS qty_delivered, l.transfer_price::text AS transfer_price,
               l.supply_form, l.tube_code, l.accessory_set, l.specification, l.line_notes,
               COALESCE((
@@ -307,7 +324,7 @@ export async function getOrder(tx: Tx, actor: AuthzActor, id: string) {
          LEFT JOIN device.model_revision mr ON mr.id = dm.current_revision_id
         WHERE l.order_id = $1
         ORDER BY l.line_no`,
-      [id]
+      [id, order.module_key ?? null]
     )
   ).rows;
   let device_po_summary: {

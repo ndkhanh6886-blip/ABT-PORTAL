@@ -942,7 +942,7 @@ export async function syncKdOrderOrPoToInternalOrder(tx: Tx, input: SyncKdOrderT
 
   const grouped: Record<
     "KIT" | "OLIGO" | "DEVICE",
-    Array<{ item: any; raw: KdSyncItemInput; qty: number; price: number; accessorySetKey: string | null }>
+    Array<{ item: any; raw: KdSyncItemInput; qty: number; price: number; unit: string; accessorySetKey: string | null }>
   > = {
     KIT: [],
     OLIGO: [],
@@ -954,7 +954,7 @@ export async function syncKdOrderOrPoToInternalOrder(tx: Tx, input: SyncKdOrderT
     const code = parsedAcc.baseCode || String(raw.product_code || "").trim();
     const accessorySetKey = parsedAcc.accessorySet?.key ?? null;
     const name = String(raw.product_name || code).trim();
-    const uom = String(raw.unit || "Hộp").trim();
+    const rawUnit = String(raw.unit || "").trim();
     const qty = Math.max(1, Number(raw.quantity) || 1);
     const price = Math.max(0, Number(raw.unit_price) || 1500000);
     const spec = String(raw.specification || "").trim();
@@ -976,6 +976,19 @@ export async function syncKdOrderOrPoToInternalOrder(tx: Tx, input: SyncKdOrderT
     ).rows[0];
 
     const domain = (masterItem?.domain_key as "KIT" | "OLIGO" | "DEVICE") || classifyKdItemDomain(code, name, cat, spec);
+    const isGenericBoxUnit = (u: string) => /^(hộp|hop|box|pcs)$/i.test(u.trim());
+    const defaultDomainUnit =
+      domain === "DEVICE"
+        ? "Máy"
+        : domain === "OLIGO"
+          ? "Ống"
+          : code.toUpperCase().startsWith("DD-")
+            ? "Chai"
+            : "Hộp";
+    const resolvedUnit =
+      domain === "DEVICE" && (!rawUnit || isGenericBoxUnit(rawUnit))
+        ? "Máy"
+        : rawUnit || (masterItem?.base_uom && !(domain === "DEVICE" && isGenericBoxUnit(String(masterItem.base_uom))) ? String(masterItem.base_uom) : defaultDomainUnit);
 
     if (!masterItem) {
       const itemType = domain === "DEVICE" ? "DEVICE" : domain === "OLIGO" ? "OLIGO_SERVICE" : "FINISHED_KIT";
@@ -985,12 +998,12 @@ export async function syncKdOrderOrPoToInternalOrder(tx: Tx, input: SyncKdOrderT
            VALUES ($1, $2, $3, $4, $1, 'ACTIVE', $5)
            ON CONFLICT (code) DO UPDATE SET kd_item_code = COALESCE(master.item.kd_item_code, EXCLUDED.kd_item_code)
            RETURNING *`,
-          [code, name, itemType, domain === "OLIGO" ? "tube" : domain === "DEVICE" ? "Máy" : uom, spec || null]
+          [code, name, itemType, domain === "OLIGO" ? "tube" : domain === "DEVICE" ? "Máy" : resolvedUnit, spec || null]
         )
       ).rows[0];
     }
 
-    grouped[domain].push({ item: masterItem, raw, qty, price, accessorySetKey });
+    grouped[domain].push({ item: masterItem, raw, qty, price, unit: resolvedUnit, accessorySetKey });
   }
 
   const activeDomains = (["KIT", "OLIGO", "DEVICE"] as const).filter((k) => grouped[k].length > 0);
@@ -1061,7 +1074,7 @@ export async function syncKdOrderOrPoToInternalOrder(tx: Tx, input: SyncKdOrderT
             lineNo - 1,
             kdCode,
             entry.raw.product_name || entry.item.name,
-            entry.raw.unit || entry.item.base_uom,
+            entry.unit || entry.item.base_uom,
             entry.item.id,
             entry.qty,
             entry.price,
@@ -1200,7 +1213,7 @@ export async function createQuarterlyForecastAndSplitToDepartments(tx: Tx, actor
     items: d.items.map((it) => ({
       product_code: it.product_code.trim().toUpperCase(),
       product_name: it.product_name?.trim() || it.product_code.trim().toUpperCase(),
-      unit: it.unit?.trim() || (it.product_code.toUpperCase().startsWith("DD-") ? "Chai" : "Hộp"),
+      unit: it.unit?.trim() || undefined,
       quantity: it.quantity,
       category: it.category || undefined,
       specification: it.specification || undefined,
@@ -1387,16 +1400,117 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
   } else {
     // MODULE = KIT (Phòng Sản xuất Kit: Kit PCR, Kit tách chiết, LBC-*, DD-*, Giải pháp tự pha...)
     const accQtyOverrides = new Map<string, number>();
-    try {
+    const accTableExists = Boolean(
+      (await tx.query("SELECT to_regclass('kit.extraction_accessory_qty') IS NOT NULL AS ok")).rows[0]?.ok
+    );
+    if (accTableExists) {
       const ovRows = (
         await tx.query("SELECT accessory_set, item_code, qty_per_kit::float AS qty FROM kit.extraction_accessory_qty")
       ).rows;
       for (const r of ovRows) {
         accQtyOverrides.set(`${r.accessory_set}|${String(r.item_code).toUpperCase()}`, Number(r.qty));
       }
-    } catch {
-      // Bảng định mức mã phụ chưa khởi tạo -> dùng mặc định qty = 1 / kit
     }
+
+    // Batch-fetch BOMs + BOM lines for all product_item_ids in orderLines (tránh N+1 query với Forecast 200+ dòng)
+    const productItemIds = Array.from(
+      new Set(orderLines.map((ln) => ln.item_id).filter((id): id is string => Boolean(id)))
+    );
+    const bomLinesByProductId = new Map<string, any[]>();
+    if (productItemIds.length > 0) {
+      const latestBoms = (
+        await tx.query(
+          `SELECT DISTINCT ON (product_item_id) id, product_item_id, base_qty
+             FROM kit.bom
+            WHERE product_item_id = ANY($1::uuid[])
+              AND status IN ('EFFECTIVE', 'IN_REVIEW', 'DRAFT')
+            ORDER BY product_item_id,
+                     CASE status WHEN 'EFFECTIVE' THEN 0 WHEN 'IN_REVIEW' THEN 1 ELSE 2 END,
+                     bom_version DESC`,
+          [productItemIds]
+        )
+      ).rows;
+      if (latestBoms.length > 0) {
+        const bomIds = latestBoms.map((b) => b.id);
+        const bomMetaById = new Map<string, { product_item_id: string; base_qty: number }>();
+        for (const b of latestBoms) {
+          bomMetaById.set(b.id, { product_item_id: b.product_item_id, base_qty: Math.max(1, Number(b.base_qty || 1)) });
+        }
+        const allBomLines = (
+          await tx.query(
+            `SELECT bl.bom_id, bl.component_item_id, bl.qty_per_base::float AS qty_per_base, bl.uom,
+                    bl.scrap_factor::float AS scrap_factor, bl.stage_type,
+                    COALESCE(bl.is_bundled, false) AS is_bundled,
+                    COALESCE(bl.is_stocked, true) AS is_stocked,
+                    ci.code AS comp_code, ci.name AS comp_name, ci.base_uom AS comp_uom, ci.item_type AS comp_type
+               FROM kit.bom_line bl
+               JOIN master.item ci ON ci.id = bl.component_item_id
+              WHERE bl.bom_id = ANY($1::uuid[])
+              ORDER BY bl.bom_id, bl.line_no ASC`,
+            [bomIds]
+          )
+        ).rows;
+        for (const r of allBomLines) {
+          const meta = bomMetaById.get(r.bom_id);
+          if (!meta) continue;
+          const arr = bomLinesByProductId.get(meta.product_item_id) ?? [];
+          arr.push({ ...r, base_qty: meta.base_qty });
+          bomLinesByProductId.set(meta.product_item_id, arr);
+        }
+      }
+    }
+
+    // Batch-fetch master.item for accessory items and seed BOM components
+    const lookupCodes = new Set<string>();
+    const seedBySku = new Map<string, typeof DEFAULT_ABT_KIT_BOM_COMPONENTS>();
+    for (const s of DEFAULT_ABT_KIT_BOM_COMPONENTS) {
+      const k = s.parent_product_code.toUpperCase();
+      const arr = seedBySku.get(k) ?? [];
+      arr.push(s);
+      seedBySku.set(k, arr);
+    }
+    for (const ln of orderLines) {
+      const sku = String(ln.item_code || ln.kd_item_code || "").trim().toUpperCase();
+      const accSet = ln.accessory_set
+        ? findAccessorySet(ln.accessory_set)
+        : parseProductCodeWithAccessory(ln.kd_item_code, ln.accessory_set).accessorySet;
+      if (accSet) {
+        for (const accItem of accSet.items) lookupCodes.add(accItem.code.toUpperCase());
+      }
+      const hasDbBom = Boolean(ln.item_id && (bomLinesByProductId.get(ln.item_id)?.length ?? 0) > 0);
+      if (!hasDbBom) {
+        const seeds = seedBySku.get(sku) ?? [];
+        for (const s of seeds) lookupCodes.add(s.component_code.toUpperCase());
+      }
+    }
+    const masterByCode = new Map<string, any>();
+    if (lookupCodes.size > 0) {
+      const matchedItems = (
+        await tx.query(
+          `SELECT id, code, name, base_uom, item_type, kd_item_code
+             FROM master.item
+            WHERE upper(code) = ANY($1::text[])
+               OR upper(COALESCE(kd_item_code, '')) = ANY($1::text[])`,
+          [Array.from(lookupCodes)]
+        )
+      ).rows;
+      for (const m of matchedItems) {
+        if (m.code) masterByCode.set(String(m.code).toUpperCase(), m);
+        if (m.kd_item_code) masterByCode.set(String(m.kd_item_code).toUpperCase(), m);
+      }
+    }
+
+    // Fetch fallback raw items ONCE outside the loop
+    const fallbackRawItems = (
+      await tx.query(
+        `SELECT id, code, name, base_uom, item_type
+           FROM master.item
+          WHERE status = 'ACTIVE'
+            AND item_type IN ('RAW_CHEMICAL', 'PACKAGING')
+          ORDER BY CASE item_type WHEN 'RAW_CHEMICAL' THEN 0 ELSE 1 END, code ASC
+          LIMIT 4`
+      )
+    ).rows;
 
     for (const ln of orderLines) {
       const lineQty = Math.max(1, Number(ln.qty) - Number(ln.qty_delivered || 0));
@@ -1411,12 +1525,7 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
         for (const accItem of accSet.items) {
           const qtyPerKit = accQtyOverrides.get(`${accSet.key}|${accItem.code.toUpperCase()}`) ?? accItem.qty;
           if (!Number.isFinite(qtyPerKit) || qtyPerKit <= 0) continue;
-          const matchedAcc = (
-            await tx.query(
-              "SELECT id, code, name, base_uom FROM master.item WHERE upper(code) = upper($1) OR upper(COALESCE(kd_item_code, '')) = upper($1) LIMIT 1",
-              [accItem.code]
-            )
-          ).rows[0];
+          const matchedAcc = masterByCode.get(accItem.code.toUpperCase());
           addRequirement({
             component_item_id: matchedAcc?.id ?? null,
             component_code: matchedAcc?.code ?? accItem.code,
@@ -1431,36 +1540,12 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
       }
 
       // 1. Kiểm tra định mức BOM trong DB (`kit.bom` + `kit.bom_line`)
-      let dbBomLines: any[] = [];
-      if (ln.item_id) {
-        const bom = (
-          await tx.query(
-            `SELECT id, base_qty FROM kit.bom
-              WHERE product_item_id = $1 AND status IN ('EFFECTIVE', 'IN_REVIEW', 'DRAFT')
-              ORDER BY CASE status WHEN 'EFFECTIVE' THEN 0 WHEN 'IN_REVIEW' THEN 1 ELSE 2 END, bom_version DESC
-              LIMIT 1`,
-            [ln.item_id]
-          )
-        ).rows[0];
-        if (bom) {
-          const baseQty = Math.max(1, Number(bom.base_qty || 1));
-          dbBomLines = (
-            await tx.query(
-              `SELECT bl.component_item_id, bl.qty_per_base::float AS qty_per_base, bl.uom,
-                      bl.scrap_factor::float AS scrap_factor, bl.stage_type,
-                      ci.code AS comp_code, ci.name AS comp_name, ci.base_uom AS comp_uom, ci.item_type AS comp_type
-                 FROM kit.bom_line bl
-                 JOIN master.item ci ON ci.id = bl.component_item_id
-                WHERE bl.bom_id = $1
-                ORDER BY bl.line_no ASC`,
-              [bom.id]
-            )
-          ).rows.map((r) => ({ ...r, base_qty: baseQty }));
-        }
-      }
+      const dbBomLines = ln.item_id ? (bomLinesByProductId.get(ln.item_id) ?? []) : [];
 
       if (dbBomLines.length > 0) {
         for (const b of dbBomLines) {
+          // Bỏ qua vật tư dùng kèm theo NVL khác (VD: nước kèm theo Master Mix) hoặc không lưu kho -> không tính dự trù mua NVL
+          if (b.is_bundled || b.is_stocked === false) continue;
           const reqQty =
             (lineQty / Number(b.base_qty || 1)) *
             Number(b.qty_per_base || 1) *
@@ -1480,17 +1565,10 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
       }
 
       // 2. Kiểm tra danh mục BOM mẫu chuẩn (`DEFAULT_ABT_KIT_BOM_COMPONENTS`)
-      const seedMatches = DEFAULT_ABT_KIT_BOM_COMPONENTS.filter(
-        (s) => s.parent_product_code.toUpperCase() === sku
-      );
+      const seedMatches = seedBySku.get(sku) ?? [];
       if (seedMatches.length > 0) {
         for (const s of seedMatches) {
-          const matchedComp = (
-            await tx.query(
-              "SELECT id, code, name, base_uom, item_type FROM master.item WHERE upper(code) = upper($1) OR upper(COALESCE(kd_item_code, '')) = upper($1) LIMIT 1",
-              [s.component_code]
-            )
-          ).rows[0];
+          const matchedComp = masterByCode.get(s.component_code.toUpperCase());
           addRequirement({
             component_item_id: matchedComp?.id ?? null,
             component_code: matchedComp?.code ?? s.component_code,
@@ -1507,17 +1585,6 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
 
       // 3. Định mức chuẩn cho nhóm Hóa chất / Dung dịch (`DD-*`), Tế bào học (`LBC-*`) hoặc Kit mới chưa cấu hình chi tiết dòng BOM:
       // Tự động ánh xạ sang Hóa chất cơ sở + Chai/Hộp bao bì chuẩn trong `master.item` để phục vụ dự trù NVL Quý
-      const fallbackRawItems = (
-        await tx.query(
-          `SELECT id, code, name, base_uom, item_type
-             FROM master.item
-            WHERE status = 'ACTIVE'
-              AND item_type IN ('RAW_CHEMICAL', 'PACKAGING')
-            ORDER BY CASE item_type WHEN 'RAW_CHEMICAL' THEN 0 ELSE 1 END, code ASC
-            LIMIT 4`
-        )
-      ).rows;
-
       if (sku.startsWith("DD-") || sku.startsWith("LBC-")) {
         // Mỗi chai/bộ dung dịch (`DD-*` / `LBC-*`) cần Hóa chất gốc pha đệm + Chai HDPE/PP + Tem nhãn & Hộp ngoài
         const rawChem = fallbackRawItems.find((x) => x.item_type === "RAW_CHEMICAL");
@@ -1563,78 +1630,109 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
     }
   }
 
-  // Đối chiếu Tồn kho khả dụng (Kho Phòng + Kho Tổng) & PR/PO đang mở cho toàn bộ danh sách NVL sau nổ BOM
+  // Đối chiếu Tồn kho khả dụng (Kho Phòng + Kho Tổng) & PR/PO đang mở theo batch (tránh N+1 query)
+  const missingItemCodes = Array.from(
+    new Set(
+      Array.from(aggMap.values())
+        .filter((e) => !e.component_item_id && e.component_code)
+        .map((e) => e.component_code.toUpperCase())
+    )
+  );
+  const resolvedIdByCode = new Map<string, string>();
+  if (missingItemCodes.length > 0) {
+    const foundRows = (
+      await tx.query(
+        `SELECT id, code, kd_item_code
+           FROM master.item
+          WHERE upper(code) = ANY($1::text[])
+             OR upper(COALESCE(kd_item_code, '')) = ANY($1::text[])`,
+        [missingItemCodes]
+      )
+    ).rows;
+    for (const r of foundRows) {
+      if (r.code) resolvedIdByCode.set(String(r.code).toUpperCase(), r.id);
+      if (r.kd_item_code) resolvedIdByCode.set(String(r.kd_item_code).toUpperCase(), r.id);
+    }
+  }
+
+  const allComponentItemIds = Array.from(
+    new Set(
+      Array.from(aggMap.values())
+        .map((e) => e.component_item_id ?? resolvedIdByCode.get(e.component_code.toUpperCase()) ?? null)
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+
+  const stockByItemId = new Map<string, { dept: number; hub: number }>();
+  const openPrByItemId = new Map<string, number>();
+  const openPoByItemId = new Map<string, number>();
+
+  if (allComponentItemIds.length > 0) {
+    const stockRows = (
+      await tx.query(
+        `SELECT
+           b.item_id,
+           COALESCE(sum(b.qty_on_hand - b.qty_reserved) FILTER (
+             WHERE ($2::uuid IS NOT NULL AND loc.warehouse_id = $2)
+               AND loc.is_quarantine = false
+               AND COALESCE(lot.status, 'RELEASED') = 'RELEASED'
+               AND (b.qty_on_hand - b.qty_reserved) > 0
+           ), 0)::float AS dept_avail,
+           COALESCE(sum(b.qty_on_hand - b.qty_reserved) FILTER (
+             WHERE wh.code = 'KHO-TONG'
+               AND loc.is_quarantine = false
+               AND COALESCE(lot.status, 'RELEASED') = 'RELEASED'
+               AND (b.qty_on_hand - b.qty_reserved) > 0
+           ), 0)::float AS hub_avail
+         FROM inv.stock_balance b
+         JOIN master.location loc ON loc.id = b.location_id
+         JOIN master.warehouse wh ON wh.id = loc.warehouse_id
+         LEFT JOIN inv.lot lot ON lot.id = b.lot_id
+        WHERE b.item_id = ANY($1::uuid[]) AND b.qty_on_hand > 0
+        GROUP BY b.item_id`,
+        [allComponentItemIds, deptWh?.id ?? null]
+      )
+    ).rows;
+    for (const r of stockRows) {
+      stockByItemId.set(r.item_id, { dept: Number(r.dept_avail ?? 0), hub: Number(r.hub_avail ?? 0) });
+    }
+
+    const prRows = (
+      await tx.query(
+        `SELECT prl.item_id, COALESCE(sum(prl.qty - prl.qty_ordered), 0)::float AS open_pr
+           FROM purchase.purchase_request_line prl
+           JOIN purchase.purchase_request pr ON pr.id = prl.pr_id
+          WHERE prl.item_id = ANY($1::uuid[])
+            AND pr.status IN ('DRAFT', 'SUBMITTED', 'PENDING_BOD', 'APPROVED')
+            AND prl.qty > prl.qty_ordered
+          GROUP BY prl.item_id`,
+        [allComponentItemIds]
+      )
+    ).rows;
+    for (const r of prRows) openPrByItemId.set(r.item_id, Number(r.open_pr ?? 0));
+
+    const poRows = (
+      await tx.query(
+        `SELECT pol.item_id, COALESCE(sum(pol.qty_ordered - pol.qty_received), 0)::float AS open_po
+           FROM purchase.purchase_order_line pol
+           JOIN purchase.purchase_order po ON po.id = pol.po_id
+          WHERE pol.item_id = ANY($1::uuid[])
+            AND po.status IN ('DRAFT', 'ISSUED', 'PARTIALLY_RECEIVED')
+            AND pol.qty_ordered > pol.qty_received
+          GROUP BY pol.item_id`,
+        [allComponentItemIds]
+      )
+    ).rows;
+    for (const r of poRows) openPoByItemId.set(r.item_id, Number(r.open_po ?? 0));
+  }
+
   const components: ForecastMrpComponentLine[] = [];
   for (const entry of aggMap.values()) {
-    let itemId = entry.component_item_id;
-    if (!itemId) {
-      const found = (
-        await tx.query(
-          "SELECT id FROM master.item WHERE upper(code) = upper($1) OR upper(COALESCE(kd_item_code, '')) = upper($1) LIMIT 1",
-          [entry.component_code]
-        )
-      ).rows[0];
-      itemId = found?.id ?? null;
-    }
-
-    let deptAvail = 0;
-    let hubAvail = 0;
-    let openPrPo = 0;
-
-    if (itemId) {
-      const stockRow = (
-        await tx.query(
-          `SELECT
-             COALESCE(sum(b.qty_on_hand - b.qty_reserved) FILTER (
-               WHERE ($2::uuid IS NOT NULL AND loc.warehouse_id = $2)
-                 AND loc.is_quarantine = false
-                 AND COALESCE(lot.status, 'RELEASED') = 'RELEASED'
-                 AND (b.qty_on_hand - b.qty_reserved) > 0
-             ), 0)::float AS dept_avail,
-             COALESCE(sum(b.qty_on_hand - b.qty_reserved) FILTER (
-               WHERE wh.code = 'KHO-TONG'
-                 AND loc.is_quarantine = false
-                 AND COALESCE(lot.status, 'RELEASED') = 'RELEASED'
-                 AND (b.qty_on_hand - b.qty_reserved) > 0
-             ), 0)::float AS hub_avail
-           FROM inv.stock_balance b
-           JOIN master.location loc ON loc.id = b.location_id
-           JOIN master.warehouse wh ON wh.id = loc.warehouse_id
-           LEFT JOIN inv.lot lot ON lot.id = b.lot_id
-          WHERE b.item_id = $1 AND b.qty_on_hand > 0`,
-          [itemId, deptWh?.id ?? null]
-        )
-      ).rows[0];
-
-      deptAvail = Number(stockRow?.dept_avail ?? 0);
-      hubAvail = Number(stockRow?.hub_avail ?? 0);
-
-      const prRow = (
-        await tx.query(
-          `SELECT COALESCE(sum(prl.qty - prl.qty_ordered), 0)::float AS open_pr
-             FROM purchase.purchase_request_line prl
-             JOIN purchase.purchase_request pr ON pr.id = prl.pr_id
-            WHERE prl.item_id = $1
-              AND pr.status IN ('DRAFT', 'SUBMITTED', 'PENDING_BOD', 'APPROVED')
-              AND prl.qty > prl.qty_ordered`,
-          [itemId]
-        )
-      ).rows[0];
-
-      const poRow = (
-        await tx.query(
-          `SELECT COALESCE(sum(pol.qty_ordered - pol.qty_received), 0)::float AS open_po
-             FROM purchase.purchase_order_line pol
-             JOIN purchase.purchase_order po ON po.id = pol.po_id
-            WHERE pol.item_id = $1
-              AND po.status IN ('DRAFT', 'ISSUED', 'PARTIALLY_RECEIVED')
-              AND pol.qty_ordered > pol.qty_received`,
-          [itemId]
-        )
-      ).rows[0];
-
-      openPrPo = Number(prRow?.open_pr ?? 0) + Number(poRow?.open_po ?? 0);
-    }
+    const itemId = entry.component_item_id ?? resolvedIdByCode.get(entry.component_code.toUpperCase()) ?? null;
+    const stock = itemId ? stockByItemId.get(itemId) : undefined;
+    const deptAvail = stock?.dept ?? 0;
+    const hubAvail = stock?.hub ?? 0;
+    const openPrPo = itemId ? (openPrByItemId.get(itemId) ?? 0) + (openPoByItemId.get(itemId) ?? 0) : 0;
 
     const totalAvail = Number((deptAvail + hubAvail).toFixed(4));
     const netShortage = Math.max(0, Number((entry.gross_required_qty - totalAvail - openPrPo).toFixed(4)));

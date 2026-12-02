@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate, fmtQty } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, Empty, ErrorNote, Field, inputClass, Pager, StatusBadge, Table, usePagination } from "../ui";
 import { CatalogItemCombobox, type CatalogMasterItemOption } from "../warehouse/CatalogItemCombobox";
 import { CollapsibleOligoSpecBadge } from "../oligo/CollapsibleOligoSeq";
 
@@ -819,6 +819,7 @@ export function RequestsView({ focusId, focusCode }: { focusId?: string; focusCo
   }, [focusId, focusCode, list.data]);
   const departments = Array.from(new Set((list.data ?? []).map((r) => r.org_unit_name).filter(Boolean)));
   const filteredRows = (list.data ?? []).filter((r) => !deptFilter || r.org_unit_name === deptFilter);
+  const prPg = usePagination(filteredRows, 15, [deptFilter, status]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -856,8 +857,9 @@ export function RequestsView({ focusId, focusCode }: { focusId?: string; focusCo
         <ErrorNote error={list.error} />
         {filteredRows.length === 0 && <Empty>Chưa có đề nghị mua phù hợp bộ lọc.</Empty>}
         {filteredRows.length > 0 && (
+          <>
           <Table head={["Mã", "Phòng đề xuất", "Kho nhánh nhận", "Người lập", "Mục đích / Lý do", "Cần trước", "Ước tính", "Dòng", "Trạng thái"]}>
-            {filteredRows.map((r) => (
+            {prPg.paged.map((r) => (
               <tr key={r.id} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50" onClick={() => setSelected(r.id)}>
                 <td className="py-2 pr-3 font-mono font-semibold text-sky-700 dark:text-sky-400">{r.code}</td>
                 <td className="py-2 pr-3 font-semibold">{r.org_unit_name}</td>
@@ -871,6 +873,8 @@ export function RequestsView({ focusId, focusCode }: { focusId?: string; focusCo
               </tr>
             ))}
           </Table>
+          <Pager page={prPg.page} pageSize={prPg.pageSize} total={prPg.total} onPage={prPg.setPage} />
+          </>
         )}
       </Card>
     </div>

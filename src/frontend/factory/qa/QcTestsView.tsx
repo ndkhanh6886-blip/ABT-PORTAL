@@ -18,7 +18,7 @@ import {
   type QcFormsConfig,
   type QcStaffSignatureEntry,
 } from "../qcSignatures";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, Empty, ErrorNote, Field, inputClass, Pager, StatusBadge, Table, usePagination } from "../ui";
 import { LotLabelPrintModal } from "../warehouse/LotLabelPrintModal";
 import { QcDocumentPreview } from "./QcDocumentPreview";
 
@@ -1218,6 +1218,9 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
   const ticketedQueue = queue.filter((q) => hasActiveTicket(q));
   const visibleBaseQueue = showTicketedInQueue ? queue : unticketedQueue;
   const filteredQueue = queueFilter === "ALL" ? visibleBaseQueue : visibleBaseQueue.filter((q) => q.qc_category === queueFilter);
+  const queuePg = usePagination(filteredQueue, 15, [queueFilter, showTicketedInQueue]);
+  const testsPg = usePagination(list.data ?? [], 15, [status]);
+  const coasPg = usePagination(qaOps.data?.issued_coas ?? [], 15);
   const openingQueueCount = queue.filter((q) => q.origin === "OPENING").length;
   const canReleaseOpening = Boolean(me.data?.is_root || me.data?.permissions?.includes("inv.lot.release"));
 
@@ -1429,8 +1432,9 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
             <Empty>Hiện không có lô hàng mới nào đang chờ tiếp nhận lập phiếu QC trong hàng đợi này.</Empty>
           )
         ) : (
+          <>
           <Table head={["Phân loại QC", "Số Lô / Serial", "Mã & Tên Vật tư / BTP / Thành phẩm", "Số lượng · Kho", "Hạn dùng", "Trạng thái", "🛡️ QA phụ trách", "Phiếu QC hiện tại", "Thao tác tại QC"]}>
-            {filteredQueue.map((q) => {
+            {queuePg.paged.map((q) => {
               const rowExpanded = isQueueRowSelected(q);
               const isDeviceRow = q.queue_entity_type === "DEVICE_UNIT";
               const currentQaIdStr =
@@ -1542,6 +1546,8 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
               );
             })}
           </Table>
+          <Pager page={queuePg.page} pageSize={queuePg.pageSize} total={queuePg.total} onPage={queuePg.setPage} />
+          </>
         )}
       </Card>
 
@@ -1561,8 +1567,9 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
         )}
         {list.data?.length === 0 && <Empty>Không có phiếu QC nào.</Empty>}
         {list.data && list.data.length > 0 && (
+          <>
           <Table head={["Mã phiếu", "Đối tượng (Lô NVL / BTP / Thành phẩm)", "Loại QC", "Tiêu chuẩn áp dụng", "🛡️ QA phụ trách", "Trạng thái", "Kết luận", "COA (Do QC cấp)", "Thao tác"]}>
-            {list.data.map((r) => {
+            {testsPg.paged.map((r) => {
               const rowExpanded = selected === r.id && selectedSource === "list";
               return (
                 <Fragment key={r.id}>
@@ -1717,6 +1724,8 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
               );
             })}
           </Table>
+          <Pager page={testsPg.page} pageSize={testsPg.pageSize} total={testsPg.total} onPage={testsPg.setPage} />
+          </>
         )}
       </Card>
 
@@ -2730,8 +2739,9 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
         {(qaOps.data?.issued_coas ?? []).length === 0 ? (
           <Empty>Chưa có COA nào được cấp phát. Duyệt đạt Phiếu QC để cấp COA và tự động ánh xạ sang Phòng Sản xuất Kit &amp; Kinh doanh.</Empty>
         ) : (
+          <>
           <Table head={["Số COA (Do QC cấp)", "Phiếu QC gốc", "Mã Lô & Sản phẩm", "NSX → HSD", "Quy cách / SL Đạt", "Người kiểm nghiệm & Người ký duyệt COA", "Trạng thái Ánh xạ", "Thao tác"]}>
-            {(qaOps.data?.issued_coas ?? []).map((c: any) => {
+            {coasPg.paged.map((c: any) => {
               const rowExpanded =
                 selected &&
                 selectedSource === "coa" &&
@@ -2858,6 +2868,8 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
               );
             })}
           </Table>
+          <Pager page={coasPg.page} pageSize={coasPg.pageSize} total={coasPg.total} onPage={coasPg.setPage} />
+          </>
         )}
       </Card>
 

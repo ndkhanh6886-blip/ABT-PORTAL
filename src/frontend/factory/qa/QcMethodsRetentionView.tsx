@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fmtDate, fmtQty } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, Empty, ErrorNote, Field, inputClass, Pager, StatusBadge, Table, usePagination } from "../ui";
 
 import { todayVN } from "@/backend/services/dates";
 const METHOD_CATEGORY_LABEL: Record<string, string> = {
@@ -136,6 +136,8 @@ export function QcMethodsRetentionView() {
 
   const methods: any[] = qaOps.data?.methods ?? [];
   const retentions: any[] = qaOps.data?.retention_samples ?? [];
+  const methodsPg = usePagination(methods, 15);
+  const retentionsPg = usePagination(retentions, 15);
   const allItems = itemsQuery.data?.rows ?? [];
 
   return (
@@ -223,8 +225,9 @@ export function QcMethodsRetentionView() {
             {methods.length === 0 ? (
               <Empty>Chưa có phương pháp kiểm nghiệm nào.</Empty>
             ) : (
+              <>
               <Table head={["Mã PP", "Tên Phương pháp Kiểm nghiệm", "Nhóm kỹ thuật", "Thiết bị chính", "Thông số Thẩm định (CV% / LoD)", "Trạng thái", "Chi tiết SOP"]}>
-                {methods.map((m) => {
+                {methodsPg.paged.map((m) => {
                   const isRowOpen = selectedMethod?.id === m.id;
                   return (
                     <React.Fragment key={m.id}>
@@ -303,6 +306,8 @@ export function QcMethodsRetentionView() {
                   );
                 })}
               </Table>
+              <Pager page={methodsPg.page} pageSize={methodsPg.pageSize} total={methodsPg.total} onPage={methodsPg.setPage} />
+              </>
             )}
           </Card>
         </>
@@ -385,8 +390,9 @@ export function QcMethodsRetentionView() {
           {retentions.length === 0 ? (
             <Empty>Chưa có mẫu lưu QC nào.</Empty>
           ) : (
+            <>
             <Table head={["Mã Mẫu lưu", "Số Lô (Lot)", "Sản phẩm / Vật tư", "Lượng lưu", "Điều kiện · Vị trí", "Ngày lưu · Lưu đến", "Mốc Độ ổn định", "Trạng thái", "Kiểm định Độ ổn định"]}>
-              {retentions.map((r) => (
+              {retentionsPg.paged.map((r) => (
                 <tr key={r.id}>
                   <td className="py-2 pr-3 font-mono font-bold text-sky-700 dark:text-sky-400">{r.code}</td>
                   <td className="py-2 pr-3 font-mono">{r.lot_code || "—"}</td>
@@ -431,6 +437,8 @@ export function QcMethodsRetentionView() {
                 </tr>
               ))}
             </Table>
+            <Pager page={retentionsPg.page} pageSize={retentionsPg.pageSize} total={retentionsPg.total} onPage={retentionsPg.setPage} />
+            </>
           )}
         </Card>
       )}

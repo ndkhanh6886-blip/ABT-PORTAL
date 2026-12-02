@@ -147,7 +147,12 @@ export function DevicePoMrpView({
     notes: "Đặt hàng máy mới kèm bộ phụ kiện tiêu chuẩn",
   });
 
-  const pos = poQuery.data?.po_orders ?? [];
+  const pos = (poQuery.data?.po_orders ?? []).filter((p) => {
+    const isForecast =
+      String(p.kd_po_code || "").toUpperCase().startsWith("FC-") ||
+      String(p.notes || "").toUpperCase().includes("FORECAST");
+    return !isForecast;
+  });
   const selectedPo = pos.find((p) => p.id === selectedPoId) ?? pos[0] ?? null;
 
   const refreshAll = () => {
@@ -157,6 +162,9 @@ export function DevicePoMrpView({
     qc.invalidateQueries({ queryKey: ["factory", "prs"] });
     qc.invalidateQueries({ queryKey: ["factory", "internal-orders"] });
   };
+
+  const [expandedMrpLineIds, setExpandedMrpLineIds] = useState<Record<string, boolean>>({});
+  const [analysisQtyByLineId, setAnalysisQtyByLineId] = useState<Record<string, string>>({});
 
   const deletePoMut = useMutation({
     mutationFn: (poId: string) =>
@@ -671,81 +679,145 @@ export function DevicePoMrpView({
                   </div>
                 </div>
 
-                {/* MRP BOM Explosion & Shortage Table */}
-                {selectedPo.lines.map((line) => (
-                  <div key={line.id} className="flex flex-col gap-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                        Bảng Phân Tích Định Mức BOM &amp; Tồn Kho Linh Kiện (MRP): {line.model_code ?? line.kd_item_code} (Rev{" "}
-                        {line.current_revision ?? "A"}) × {fmtQty(line.qty)} máy
-                      </span>
-                      <span className="text-[11px] text-slate-500">
-                        Đã bàn giao: <b>{fmtQty(line.qty_delivered)} / {fmtQty(line.qty)} máy</b>
-                      </span>
-                    </div>
+                {/* MRP BOM Explosion & Shortage Table (Thu gọn mặc định — chỉ mở & tính theo SL máy người dùng chọn) */}
+                <div className="flex flex-col gap-2">
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    Danh sách Model trên đơn ({selectedPo.lines.length} dòng) — Bấm &ldquo;📊 Phân tích BOM&rdquo; để xem định mức &amp; tồn kho linh kiện
+                  </div>
+                  {selectedPo.lines.map((line) => {
+                    const isOpen = Boolean(expandedMrpLineIds[line.id]);
+                    const rawQtyInput = analysisQtyByLineId[line.id] ?? String(line.qty);
+                    const parsedQty = Number(String(rawQtyInput).replace(",", "."));
+                    const analysisQty = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : Number(line.qty) || 1;
+                    const computedLines = line.mrp_lines.map((m) => {
+                      const totalReq = Math.round(Number(m.qty_per_unit) * analysisQty * 1e6) / 1e6;
+                      const avail = Number(m.qty_available) || 0;
+                      const short = Math.max(0, Math.round((totalReq - avail) * 1e6) / 1e6);
+                      return { ...m, totalReq, short };
+                    });
+                    const shortageCount = computedLines.filter((x) => x.short > 0).length;
 
-                    {line.mrp_lines.length === 0 ? (
-                      <Empty>Model thiết bị này chưa có cấu trúc BOM phát hành.</Empty>
-                    ) : (
-                      <Table
-                        head={[
-                          "Trạm lắp ráp",
-                          "Mã LK & Bản vẽ",
-                          "Tên chi tiết / Linh kiện",
-                          "Nguồn cung",
-                          "ĐM/máy",
-                          `Tổng cần (${line.qty} máy)`,
-                          "Tồn kho khả dụng",
-                          "Đủ / Thiếu hụt",
-                        ]}
+                    return (
+                      <div
+                        key={line.id}
+                        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 p-2.5 flex flex-col gap-2.5"
                       >
-                        {line.mrp_lines.map((m) => (
-                          <tr key={m.bom_line_id}>
-                            <td className="py-1.5 pr-2">{STATION_LABELS[m.station_code] ?? m.station_code}</td>
-                            <td className="py-1.5 pr-2 font-mono font-bold">
-                              {m.item_code}
-                              {m.drawing_code && (
-                                <div className="text-[10px] text-sky-600 font-normal">[{m.drawing_code}]</div>
-                              )}
-                            </td>
-                            <td className="py-1.5 pr-2">{m.item_name}</td>
-                            <td className="py-1.5 pr-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono font-extrabold text-xs text-slate-800 dark:text-slate-100">
+                              {line.model_code ?? line.kd_item_code} (Rev {line.current_revision ?? "A"})
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-mono text-[11px] font-bold">
+                              SL đơn: {fmtQty(line.qty)} máy
+                            </span>
+                            <span className="text-[11px] text-slate-500">
+                              Đã bàn giao: <b>{fmtQty(line.qty_delivered)} / {fmtQty(line.qty)} máy</b>
+                            </span>
+                            {line.mrp_lines.length > 0 && (
                               <span
-                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold font-mono ${
-                                  m.source_type === "SUBCONTRACT"
-                                    ? "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300"
-                                    : "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  shortageCount > 0
+                                    ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                                    : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
                                 }`}
                               >
-                                {m.source_type === "SUBCONTRACT" ? "GIA CÔNG NGOÀI" : "MUA THƯƠNG MẠI"}
+                                {shortageCount > 0 ? `⚠️ Thiếu ${shortageCount}/${line.mrp_lines.length} LK` : `✅ Đủ tồn (${line.mrp_lines.length} LK)`}
                               </span>
-                            </td>
-                            <td className="py-1.5 pr-2 font-mono">
-                              {fmtQty(m.qty_per_unit)} {m.uom}
-                            </td>
-                            <td className="py-1.5 pr-2 font-mono font-bold">
-                              {fmtQty(m.total_required)} {m.uom}
-                            </td>
-                            <td className="py-1.5 pr-2 font-mono">
-                              {fmtQty(m.qty_available)} {m.base_uom}
-                            </td>
-                            <td className="py-1.5 pr-2 font-mono">
-                              {m.shortage > 0 ? (
-                                <span className="px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-bold">
-                                  Thiếu {fmtQty(m.shortage)} {m.uom}
-                                </span>
-                              ) : (
-                                <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold">
-                                  Đủ tồn kho
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </Table>
-                    )}
-                  </div>
-                ))}
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                              <span>SL phân tích:</span>
+                              <input
+                                type="number"
+                                min="1"
+                                step="1"
+                                className={`${inputClass} !w-20 !min-h-7 !py-0.5 !px-2 text-xs font-mono font-bold text-center`}
+                                value={rawQtyInput}
+                                onChange={(e) =>
+                                  setAnalysisQtyByLineId((prev) => ({ ...prev, [line.id]: e.target.value }))
+                                }
+                                title="Mặc định theo số lượng trên lệnh/đơn; có thể đổi để tính thử cho số lượng máy mong muốn"
+                              />
+                              <span>máy</span>
+                            </label>
+                            <Button
+                              variant={isOpen ? "ghost" : "secondary"}
+                              onClick={() =>
+                                setExpandedMrpLineIds((prev) => ({ ...prev, [line.id]: !prev[line.id] }))
+                              }
+                            >
+                              {isOpen ? "Thu gọn BOM ▲" : `📊 Phân tích BOM (${fmtQty(analysisQty)} máy) ▼`}
+                            </Button>
+                          </div>
+                        </div>
+
+                        {isOpen &&
+                          (line.mrp_lines.length === 0 ? (
+                            <Empty>Model thiết bị này chưa có cấu trúc BOM phát hành.</Empty>
+                          ) : (
+                            <Table
+                              head={[
+                                "Trạm lắp ráp",
+                                "Mã LK & Bản vẽ",
+                                "Tên chi tiết / Linh kiện",
+                                "Nguồn cung",
+                                "ĐM/máy",
+                                `Tổng cần (${fmtQty(analysisQty)} máy)`,
+                                "Tồn kho khả dụng",
+                                "Đủ / Thiếu hụt",
+                              ]}
+                            >
+                              {computedLines.map((m) => (
+                                <tr key={m.bom_line_id}>
+                                  <td className="py-1.5 pr-2">{STATION_LABELS[m.station_code] ?? m.station_code}</td>
+                                  <td className="py-1.5 pr-2 font-mono font-bold">
+                                    {m.item_code}
+                                    {m.drawing_code && (
+                                      <div className="text-[10px] text-sky-600 font-normal">[{m.drawing_code}]</div>
+                                    )}
+                                  </td>
+                                  <td className="py-1.5 pr-2">{m.item_name}</td>
+                                  <td className="py-1.5 pr-2">
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold font-mono ${
+                                        m.source_type === "SUBCONTRACT"
+                                          ? "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300"
+                                          : "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
+                                      }`}
+                                    >
+                                      {m.source_type === "SUBCONTRACT" ? "GIA CÔNG NGOÀI" : "MUA THƯƠNG MẠI"}
+                                    </span>
+                                  </td>
+                                  <td className="py-1.5 pr-2 font-mono">
+                                    {fmtQty(m.qty_per_unit)} {m.uom}
+                                  </td>
+                                  <td className="py-1.5 pr-2 font-mono font-bold">
+                                    {fmtQty(m.totalReq)} {m.uom}
+                                  </td>
+                                  <td className="py-1.5 pr-2 font-mono">
+                                    {fmtQty(m.qty_available)} {m.base_uom}
+                                  </td>
+                                  <td className="py-1.5 pr-2 font-mono">
+                                    {m.short > 0 ? (
+                                      <span className="px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-bold">
+                                        Thiếu {fmtQty(m.short)} {m.uom}
+                                      </span>
+                                    ) : (
+                                      <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold">
+                                        Đủ tồn kho
+                                      </span>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                            </Table>
+                          ))}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </Card>
           </div>

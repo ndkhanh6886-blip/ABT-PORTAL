@@ -7,7 +7,7 @@ import QRCode from "qrcode";
 import JsBarcode from "jsbarcode";
 import { ActionBar } from "../actions";
 import { api, fmtDate, fmtDateTime, fmtQty, useFactoryMe, vnToday } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, Empty, ErrorNote, Field, inputClass, Pager, StatusBadge, Table } from "../ui";
 import { BarcodeScanVerifier } from "../BarcodeScanVerifier";
 import { barcode128SvgMarkup } from "../barcodeSvg";
 import {
@@ -195,6 +195,8 @@ export function OrdersEbrView({
   const [expandAllSteps, setExpandAllSteps] = useState(false);
   const [editingAssignStepId, setEditingAssignStepId] = useState<string | null>(null);
   const [lotSwapNotice, setLotSwapNotice] = useState<string | null>(null);
+  const [ordersPage, setOrdersPage] = useState(1);
+  const ORDERS_PAGE_SIZE = 15;
   const [reconciliationNote, setReconciliationNote] = useState("");
   const [qcForm, setQcForm] = useState({
     good_qty: "",
@@ -1837,9 +1839,17 @@ export function OrdersEbrView({
 
             {orders.length === 0 ? (
               <Empty>Chưa có lệnh sản xuất Kit nào. Bấm &ldquo;+ Phát hành Lệnh sản xuất Kit&rdquo; ở góc phải để tạo mới.</Empty>
-            ) : (
+            ) : (() => {
+              const totalOrderPages = Math.max(1, Math.ceil(orders.length / ORDERS_PAGE_SIZE));
+              const safeOrdersPage = Math.min(ordersPage, totalOrderPages);
+              const pagedOrders = orders.slice(
+                (safeOrdersPage - 1) * ORDERS_PAGE_SIZE,
+                safeOrdersPage * ORDERS_PAGE_SIZE
+              );
+              return (
+              <>
               <Table head={["Mã lệnh", "Mã Chính & Số Lô Phân Biệt Quy Cách", "Tiến độ EBR", "Trạng thái"]}>
-                {orders.map((o) => {
+                {pagedOrders.map((o) => {
                   const decoded = parseAbtKitLotCode(o.lot_code);
                   return (
                     <tr
@@ -1906,7 +1916,10 @@ export function OrdersEbrView({
                   );
                 })}
               </Table>
-            )}
+              <Pager page={safeOrdersPage} pageSize={ORDERS_PAGE_SIZE} total={orders.length} onPage={setOrdersPage} />
+              </>
+              );
+            })()}
           </Card>
         </div>
 
@@ -2557,8 +2570,12 @@ export function OrdersEbrView({
                           <td className="px-3 py-1.5 text-xs font-mono font-bold text-sky-800">
                             <div>
                               {fmtQty(eb.required_qty)} {eb.uom}
-                              {eb.is_bundled && " (Đi kèm)"}
-                              {eb.is_stocked === false && " (Không lưu kho)"}
+                              {eb.is_bundled && (
+                                <span className="ml-1 font-sans text-[11px] font-semibold text-amber-700">
+                                  (Dùng kèm{eb.bundle_parent_code ? ` theo ${eb.bundle_parent_code}` : ""} — không xuất kho NVL)
+                                </span>
+                              )}
+                              {!eb.is_bundled && eb.is_stocked === false && " (Không lưu kho)"}
                             </div>
                             {eb.is_integer_qty && eb.raw_qty != null && Math.abs(Number(eb.required_qty) - Number(eb.raw_qty)) > 1e-6 && (
                               <div className="text-[10px] font-sans font-normal text-indigo-600">
@@ -4563,6 +4580,17 @@ function DailyOperatorTrackerSection({
   );
 
   const totalOrdersCount = scheduledOrdersForView.length;
+  const [dailyPage, setDailyPage] = useState(1);
+  const DAILY_PAGE_SIZE = 15;
+  useEffect(() => {
+    setDailyPage(1);
+  }, [selectedPlanDate, dateScope, dailyShiftFilter, dailyStatusFilter, dailySearch]);
+  const totalDailyPages = Math.max(1, Math.ceil(scheduledOrdersForView.length / DAILY_PAGE_SIZE));
+  const safeDailyPage = Math.min(dailyPage, totalDailyPages);
+  const pagedScheduledOrders = useMemo(
+    () => scheduledOrdersForView.slice((safeDailyPage - 1) * DAILY_PAGE_SIZE, safeDailyPage * DAILY_PAGE_SIZE),
+    [scheduledOrdersForView, safeDailyPage]
+  );
   const totalSteps = visibleSteps.length;
   const doneSteps = visibleSteps.filter((s) => s.status === "DONE" || s.status === "SKIPPED").length;
   const inProgressSteps = visibleSteps.filter((s) => s.status === "IN_PROGRESS" || s.status === "AWAITING_CHECK").length;
@@ -5006,6 +5034,7 @@ function DailyOperatorTrackerSection({
             )}
           </div>
         ) : (
+          <>
           <Table
             head={[
               "Lệnh SX / Sản phẩm / Lô",
@@ -5015,7 +5044,7 @@ function DailyOperatorTrackerSection({
               "Thao tác",
             ]}
           >
-            {scheduledOrdersForView.map((g) => {
+            {pagedScheduledOrders.map((g) => {
               const isExpanded = Boolean(expandedOrderIds[g.order_id]);
               const ordEdit = orderAssignEdits[g.order_id] ?? {
                 assigned_to_name: g.primary_assignee,
@@ -5430,6 +5459,8 @@ function DailyOperatorTrackerSection({
               );
             })}
           </Table>
+          <Pager page={safeDailyPage} pageSize={DAILY_PAGE_SIZE} total={scheduledOrdersForView.length} onPage={setDailyPage} />
+          </>
         )}
       </Card>
 

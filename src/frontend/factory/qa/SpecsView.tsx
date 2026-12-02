@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, useDebouncedValue, useFactoryMe } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, Empty, ErrorNote, Field, inputClass, Pager, StatusBadge, Table, usePagination } from "../ui";
 
 interface AssignedItem {
   id: string;
@@ -806,6 +806,16 @@ export function SpecsView() {
     );
   };
 
+  const filteredSpecs = (specs.data ?? []).filter((s) => {
+    if (appliesFilter && s.applies_to !== appliesFilter) return false;
+    const q = searchQ.trim().toLowerCase();
+    if (!q) return true;
+    const assignedText = (s.assigned_items ?? []).map((x) => `${x.code} ${x.name}`).join(" ");
+    const hay = `${s.code} ${s.name} ${s.item_code ?? ""} ${s.item_name ?? ""} ${assignedText}`.toLowerCase();
+    return hay.includes(q);
+  });
+  const specsPg = usePagination(filteredSpecs, 15, [appliesFilter, searchQ]);
+
   return (
     <div className="flex flex-col gap-3">
       {creating && <SpecEditor mode="new" onClose={() => setCreating(false)} />}
@@ -869,17 +879,9 @@ export function SpecsView() {
         )}
         {specs.data?.length === 0 && <Empty>Chưa có tiêu chuẩn QC. Không có tiêu chuẩn hiệu lực thì không lấy mẫu QC được.</Empty>}
         {specs.data && specs.data.length > 0 && (
+          <>
           <Table head={["Mã", "Rev", "Tên", "Áp dụng", "Vật tư / Sản phẩm được gán", "Chỉ tiêu", "Trạng thái", "Thao tác"]}>
-            {specs.data
-              .filter((s) => {
-                if (appliesFilter && s.applies_to !== appliesFilter) return false;
-                const q = searchQ.trim().toLowerCase();
-                if (!q) return true;
-                const assignedText = (s.assigned_items ?? []).map((x) => `${x.code} ${x.name}`).join(" ");
-                const hay = `${s.code} ${s.name} ${s.item_code ?? ""} ${s.item_name ?? ""} ${assignedText}`.toLowerCase();
-                return hay.includes(q);
-              })
-              .map((s) => {
+            {specsPg.paged.map((s) => {
                 const isRowSelected = selected === s.id && !creating;
                 const isRowAssign = assignTarget?.spec.id === s.id;
                 return (
@@ -992,6 +994,8 @@ export function SpecsView() {
                 );
               })}
           </Table>
+          <Pager page={specsPg.page} pageSize={specsPg.pageSize} total={specsPg.total} onPage={specsPg.setPage} />
+          </>
         )}
       </Card>
     </div>

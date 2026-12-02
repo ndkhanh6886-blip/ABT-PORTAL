@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fmtDate } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, Empty, ErrorNote, Field, inputClass, Pager, StatusBadge, Table, usePagination } from "../ui";
 
 const STD_TYPE_LABEL: Record<string, string> = {
   POSITIVE_CONTROL: "Chứng dương chuẩn (Positive Control)",
@@ -88,6 +88,8 @@ export function ReferenceStandardsView() {
   const standards: any[] = qaOps.data?.standards ?? [];
   const usages: any[] = qaOps.data?.standard_usages ?? [];
   const filtered = typeFilter ? standards.filter((s) => s.standard_type === typeFilter) : standards;
+  const stdPg = usePagination(filtered, 15, [typeFilter]);
+  const usagesPg = usePagination(usages, 15);
 
   return (
     <div className="flex flex-col gap-3">
@@ -189,8 +191,9 @@ export function ReferenceStandardsView() {
         {filtered.length === 0 ? (
           <Empty>Chưa có bộ mẫu chuẩn nào.</Empty>
         ) : (
+          <>
           <Table head={["Mã & Lô Chuẩn", "Tên Bộ Mẫu Chuẩn & Nguồn gốc", "Phân loại", "Nồng độ", "Ngưỡng Hợp Lệ (Target ± Range)", "Tồn ống Aliquot", "Rã đông (Freeze-Thaw)", "Vị trí · Hạn dùng", "Trạng thái"]}>
-            {filtered.map((s) => {
+            {stdPg.paged.map((s) => {
               const ftOver = Number(s.current_freeze_thaw) >= Number(s.max_freeze_thaw);
               return (
                 <tr key={s.id}>
@@ -232,6 +235,8 @@ export function ReferenceStandardsView() {
               );
             })}
           </Table>
+          <Pager page={stdPg.page} pageSize={stdPg.pageSize} total={stdPg.total} onPage={stdPg.setPage} />
+          </>
         )}
       </Card>
 
@@ -240,8 +245,9 @@ export function ReferenceStandardsView() {
         {usages.length === 0 ? (
           <Empty>Chưa có bản ghi chạy đối chiếu mẫu chuẩn nào.</Empty>
         ) : (
+          <>
           <Table head={["Thời gian", "Phiếu QC", "Mã Mẫu Chuẩn", "Tên Mẫu Chuẩn", "Khoảng Cho Phép", "Giá trị Đo được", "Kết luận Mẻ chạy", "Người thực hiện"]}>
-            {usages.map((u) => (
+            {usagesPg.paged.map((u) => (
               <tr key={u.id}>
                 <td className="py-2 pr-3 whitespace-nowrap">{fmtDate(u.used_at)}</td>
                 <td className="py-2 pr-3 font-mono font-semibold text-sky-700 dark:text-sky-400">{u.test_code || "Chạy chuẩn định kỳ"}</td>
@@ -263,6 +269,8 @@ export function ReferenceStandardsView() {
               </tr>
             ))}
           </Table>
+          <Pager page={usagesPg.page} pageSize={usagesPg.pageSize} total={usagesPg.total} onPage={usagesPg.setPage} />
+          </>
         )}
       </Card>
     </div>

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, Empty, ErrorNote, Field, inputClass, Pager, StatusBadge, Table, usePagination } from "../ui";
 
 interface Dev {
   id: string; code: string; title: string | null; severity: string; status: string; description: string; step_ref: string | null; entity_type: string; entity_code: string | null;
@@ -160,6 +160,7 @@ export function IncidentsView({
         `/api/factory/qms/deviations?status=${status}&q=${encodeURIComponent(q)}&module_key=${encodeURIComponent(scopeFilter)}`
       ),
   });
+  const incPg = usePagination(list.data ?? [], 15, [status, q, scopeFilter]);
 
   useEffect(() => {
     if (!focusId && !focusCode) return;
@@ -216,8 +217,9 @@ export function IncidentsView({
       <ErrorNote error={list.error} />
       {list.data?.length === 0 && <Empty>Không có sự cố.</Empty>}
       {list.data && list.data.length > 0 && (
+        <>
         <Table head={["Mã", "Sự cố", "Đối tượng / bước", "Mức độ", "Người báo / ngày", "Trạng thái", ""]}>
-          {list.data.map((d) => (
+          {incPg.paged.map((d) => (
             <React.Fragment key={d.id}>
               <tr>
                 <td className="py-1.5 pr-3 font-mono text-xs">{d.code}{d.ncr_code && <div className="text-slate-500">NCR {d.ncr_code}</div>}</td>
@@ -255,6 +257,8 @@ export function IncidentsView({
             </React.Fragment>
           ))}
         </Table>
+        <Pager page={incPg.page} pageSize={incPg.pageSize} total={incPg.total} onPage={incPg.setPage} />
+        </>
       )}
     </Card>
   );

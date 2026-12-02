@@ -26,6 +26,7 @@ interface Seq {
   purification: string; format: string; mw: number; tm: number; nmol_per_od: number; ug_per_od: number; ext_coeff_260: number; gc_percent: number;
   raw_sequence: string; modifications: string[]; warnings: string[]; status: string;
   oligo_role?: string | null; target_pathogen?: string | null;
+  source_item_code?: string | null; requested_qty?: number | null; requested_unit?: string | null;
   unit_price?: number; price?: number; price_lines_json?: PriceLine[];
   relation: string | null; pool_master_code: string | null; version: number;
 }
@@ -1788,10 +1789,17 @@ export function OligoOrderPanel({
 
           {editSeqMut.error && <ErrorNote error={editSeqMut.error} />}
 
-          {o.sequences.length > 0 && (
+          {o.sequences.length > 0 && (() => {
+            const totalRequestedTubes = activeSeqs.reduce(
+              (sum, s) => sum + (s.requested_qty && s.requested_qty > 0 ? s.requested_qty : 1),
+              0
+            );
+            const hasRequestedQtyInfo = activeSeqs.some((s) => Boolean(s.source_item_code || (s.requested_qty && s.requested_qty > 0)));
+            return (
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
-                📋 Danh sách trình tự đã lưu trong Đơn {o.code} ({activeSeqs.length} trình tự)
+                📋 Danh sách trình tự đã lưu trong Đơn {o.code} ({activeSeqs.length} trình tự
+                {hasRequestedQtyInfo ? ` · Tổng ${totalRequestedTubes.toLocaleString("vi-VN")} ống` : ""})
               </div>
               {!["COMPLETED", "DELIVERED", "CANCELLED"].includes(o.status) && !showAddSeq && (
                 <button
@@ -1803,7 +1811,8 @@ export function OligoOrderPanel({
                 </button>
               )}
             </div>
-          )}
+            );
+          })()}
 
           {o.sequences.length > 0 && (
             <Table
@@ -1812,6 +1821,7 @@ export function OligoOrderPanel({
                 "Trình tự (5' → 3') & Biến đổi",
                 "Thông số Lý hóa",
                 "Thang · Tinh sạch · Định dạng",
+                "SL đặt",
                 "Trạng thái",
                 "Thao tác",
               ]}
@@ -1827,6 +1837,14 @@ export function OligoOrderPanel({
                           {s.molecule_type === "RNA" ? "RNA " : ""}
                           {PRODUCT[s.product_type as keyof typeof PRODUCT]}
                         </span>
+                        {s.source_item_code && (
+                          <span
+                            className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 font-mono text-[10px] font-bold text-indigo-700 dark:text-indigo-300"
+                            title="Mã vật tư đặt từ Đơn nội bộ / PR"
+                          >
+                            {s.source_item_code}
+                          </span>
+                        )}
                       </div>
                       <div className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
                         {isEditingThis ? (
@@ -1921,6 +1939,21 @@ export function OligoOrderPanel({
                             {FORMAT[s.format as keyof typeof FORMAT]}
                           </div>
                         </>
+                      )}
+                    </td>
+                    <td className="py-2 pr-3 whitespace-nowrap text-xs">
+                      {s.requested_qty && s.requested_qty > 0 ? (
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-md font-bold ${
+                            s.requested_qty > 1
+                              ? "bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-800"
+                              : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          }`}
+                        >
+                          {s.requested_qty.toLocaleString("vi-VN")} {s.requested_unit || "Ống"}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">1 ống</span>
                       )}
                     </td>
                     <td className="py-2 pr-3 whitespace-nowrap">

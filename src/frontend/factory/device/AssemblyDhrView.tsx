@@ -5,7 +5,7 @@ import { writeSafePrintDocument } from "@/frontend/utils/safePrint";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, escHtml, fmtDate, fmtDateTime, fmtQty } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, Empty, ErrorNote, Field, inputClass, Pager, StatusBadge, Table, usePagination } from "../ui";
 import { barcode128SvgMarkup } from "../barcodeSvg";
 import { ORDER_STATUS, STATION_LABELS, UNIT_STATUS, useDeviceOptions } from "./shared";
 import { IssueSlipPanel } from "./IssueSlipPanel";
@@ -169,6 +169,7 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
     queryKey: ["factory", "device", "orders"],
     queryFn: () => api<OrderRow[]>("/api/factory/device/orders"),
   });
+  const ordersPg = usePagination(orders.data ?? [], 15);
 
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
@@ -548,8 +549,9 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
             )}
 
             {orders.data && orders.data.length > 0 ? (
+              <>
               <Table head={["Số lệnh", "Model / DMR & Số Serial", "SL máy", "Trạng thái"]}>
-                {orders.data.map((r) => {
+                {ordersPg.paged.map((r) => {
                   const blockedByShortage =
                     Boolean(r.has_bom_shortage) &&
                     Number(r.installed_component_qty ?? 0) === 0 &&
@@ -590,6 +592,8 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
                   );
                 })}
               </Table>
+              <Pager page={ordersPg.page} pageSize={ordersPg.pageSize} total={ordersPg.total} onPage={ordersPg.setPage} />
+              </>
             ) : (
               <Empty>Chưa có lệnh lắp ráp thiết bị nào.</Empty>
             )}

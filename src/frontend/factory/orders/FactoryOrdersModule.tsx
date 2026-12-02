@@ -1172,6 +1172,9 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
     ["ACCEPTED", "IN_PRODUCTION", "READY", "PARTIALLY_DELIVERED"].includes(o.status);
   const canDeleteOrder = Boolean(me.data?.is_root || me.data?.permissions.includes("intake.order.manage"));
 
+  const [mrpProductFilter, setMrpProductFilter] = useState<string | null>(null);
+  const mrpSectionRef = React.useRef<HTMLDivElement | null>(null);
+
   const deleteOrderMut = useMutation({
     mutationFn: () =>
       api(`/api/factory/intake/orders/${id}`, {
@@ -1559,16 +1562,31 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
 
           {/* Cảnh báo rõ ràng nếu là phiếu Forecast Quý (chỉ dự trù NVL, không phát lệnh SX) */}
           {isForecastOrder(o) && (
-            <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/25 border border-amber-300/80 dark:border-amber-800/70 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="space-y-0.5">
-                <div className="font-extrabold text-amber-900 dark:text-amber-200">
-                  📊 Phiếu Forecast Quý — Chỉ Dùng Để Nổ BOM &amp; Dự Trù Nguyên Vật Liệu (MRP / PR)
+            <>
+              <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/25 border border-amber-300/80 dark:border-amber-800/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="space-y-0.5">
+                  <div className="font-extrabold text-amber-900 dark:text-amber-200">
+                    📊 Phiếu Forecast Quý — Chỉ Dùng Để Nổ BOM &amp; Dự Trù Nguyên Vật Liệu (MRP / PR)
+                  </div>
+                  <div className="text-[11px] text-amber-800/90 dark:text-amber-300/90">
+                    Forecast không dùng để phát lệnh sản xuất hay xuất giao hàng. Bấm <b>&ldquo;📊 Nổ BOM dự trù NVL&rdquo;</b> trên từng mã bên dưới để lọc riêng mã đó, hoặc xem bảng tổng hợp toàn bộ Forecast ngay bên dưới.
+                  </div>
                 </div>
-                <div className="text-[11px] text-amber-800/90 dark:text-amber-300/90">
-                  Forecast không dùng để phát lệnh sản xuất hay xuất giao hàng. Khi có nhu cầu thực tế, Phòng Kinh doanh vẫn tạo <b>Đơn Nội Bộ</b> riêng ở tab Danh sách Đơn Nội Bộ.
-                </div>
+                {mrpProductFilter && (
+                  <Button variant="secondary" onClick={() => setMrpProductFilter(null)}>
+                    📊 Xem dự trù toàn bộ Forecast
+                  </Button>
+                )}
               </div>
-            </div>
+              <OrderMrpForecastSection
+                orderId={o.id}
+                kdPoCode={o.kd_po_code}
+                isForecast={true}
+                productFilter={mrpProductFilter}
+                onClearProductFilter={() => setMrpProductFilter(null)}
+                sectionRef={mrpSectionRef}
+              />
+            </>
           )}
 
           {/* Liên kết đồng bộ trực tiếp với Đơn PO Sản Xuất Thiết Bị & Nổ BOM (MRP) tại Phòng Kỹ thuật – Công nghệ */}
@@ -1708,11 +1726,34 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                     )}
                   </td>
                   <td className="py-2 pr-3">
-                    {isForecast ? (
-                      <span className="inline-block px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-                        📊 Nổ BOM dự trù NVL (MRP)
-                      </span>
-                    ) : tracked.length > 0 ? (
+                    {isForecast ? (() => {
+                      const sku = String(l.item_code || l.kd_item_code || "").trim().toUpperCase();
+                      const filterKey = accSet ? `${sku}.${accSet.variant}` : sku;
+                      const isSelectedFilter = mrpProductFilter === filterKey;
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMrpProductFilter(isSelectedFilter ? null : filterKey);
+                            setTimeout(() => {
+                              mrpSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                            }, 50);
+                          }}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer ${
+                            isSelectedFilter
+                              ? "bg-amber-600 text-white border-amber-600 shadow-xs"
+                              : "bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60"
+                          }`}
+                          title={
+                            isSelectedFilter
+                              ? "Đang lọc BOM cho mã này — bấm để xem lại toàn bộ Forecast"
+                              : `Bấm để xem nổ định mức BOM & dự trù NVL riêng cho mã ${filterKey}`
+                          }
+                        >
+                          <span>{isSelectedFilter ? "✅ Đang lọc BOM mã này" : "📊 Nổ BOM dự trù NVL (MRP)"}</span>
+                        </button>
+                      );
+                    })() : tracked.length > 0 ? (
                       <div className="flex flex-col gap-1">
                         {tracked.map((t, idx) => (
                           <span
@@ -1859,8 +1900,10 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
 
           {o.actions.some((a) => a.action === "accept") && <AcceptForm order={o} onDone={refresh} />}
 
-          {/* BẢNG NỔ ĐỊNH MỨC BOM & DỰ TRÙ NGUYÊN LIỆU THEO FORECAST / ĐƠN NỘI BỘ (MRP) */}
-          <OrderMrpForecastSection orderId={o.id} kdPoCode={o.kd_po_code} isForecast={Boolean(o.kd_po_code?.startsWith("FC-") || o.notes?.includes("FORECAST"))} />
+          {/* BẢNG NỔ ĐỊNH MỨC BOM & DỰ TRÙ NGUYÊN LIỆU CHO ĐƠN NỘI BỘ THƯỜNG (với Forecast đã hiển thị ngay phía trên cùng) */}
+          {!isForecastOrder(o) && (
+            <OrderMrpForecastSection orderId={o.id} kdPoCode={o.kd_po_code} isForecast={false} />
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <ActionBar
@@ -2139,16 +2182,26 @@ function OrderMrpForecastSection({
   orderId,
   kdPoCode,
   isForecast,
+  productFilter,
+  onClearProductFilter,
+  sectionRef,
 }: {
   orderId: string;
   kdPoCode: string;
   isForecast: boolean;
+  productFilter?: string | null;
+  onClearProductFilter?: () => void;
+  sectionRef?: React.RefObject<HTMLDivElement | null>;
 }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(isForecast);
   const [prMode, setPrMode] = useState<"SHORTAGE_ONLY" | "FULL_GROSS">("SHORTAGE_ONLY");
   const [bufferPct, setBufferPct] = useState("5");
   const [createdPrBanner, setCreatedPrBanner] = useState<{ pr_code: string; message: string } | null>(null);
+
+  useEffect(() => {
+    if (productFilter) setOpen(true);
+  }, [productFilter]);
 
   const mrpQuery = useQuery({
     queryKey: ["factory", "order-mrp", orderId],
@@ -2176,9 +2229,20 @@ function OrderMrpForecastSection({
   });
 
   const data = mrpQuery.data;
+  const visibleComponents = React.useMemo(() => {
+    const all = data?.components ?? [];
+    if (!productFilter) return all;
+    const fUp = productFilter.trim().toUpperCase();
+    return all.filter((c) =>
+      (c.used_by_products ?? []).some((p) => {
+        const pUp = String(p || "").trim().toUpperCase();
+        return pUp === fUp || pUp.startsWith(`${fUp} `) || pUp.startsWith(`${fUp}(`) || pUp.startsWith(`${fUp}.`);
+      })
+    );
+  }, [data?.components, productFilter]);
 
   return (
-    <div className="p-3.5 rounded-xl bg-amber-50/60 dark:bg-amber-950/25 border border-amber-300/80 dark:border-amber-800/70 flex flex-col gap-2.5">
+    <div ref={sectionRef} className="p-3.5 rounded-xl bg-amber-50/60 dark:bg-amber-950/25 border border-amber-300/80 dark:border-amber-800/70 flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="text-xs font-extrabold text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
@@ -2290,6 +2354,30 @@ function OrderMrpForecastSection({
                 </div>
               )}
 
+              {productFilter && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-sky-50 dark:bg-sky-950/50 border border-sky-300 dark:border-sky-800 text-xs">
+                  <span className="text-sky-900 dark:text-sky-200 font-semibold">
+                    🔍 Đang lọc bảng nổ BOM riêng cho mã sản phẩm: <b className="font-mono">{productFilter}</b> ({visibleComponents.length} / {data.components.length} mã NVL)
+                  </span>
+                  {onClearProductFilter && (
+                    <button
+                      type="button"
+                      onClick={onClearProductFilter}
+                      className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      ✕ Xem toàn bộ Forecast ({data.components.length} mã NVL)
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {visibleComponents.length === 0 ? (
+                <Empty>
+                  {productFilter
+                    ? `Mã ${productFilter} chưa có định mức BOM nguyên liệu nào được nổ trong bảng dự trù.`
+                    : "Chưa có dòng định mức nguyên vật liệu nào."}
+                </Empty>
+              ) : (
               <Table
                 head={[
                   "Mã & Tên Nguyên Vật Liệu / Hóa Chất / Linh Kiện",
@@ -2301,7 +2389,7 @@ function OrderMrpForecastSection({
                   "SL Thiếu Cần Mua (Net Shortage)",
                 ]}
               >
-                {data.components.map((c) => {
+                {visibleComponents.map((c) => {
                   const isShort = c.net_shortage_qty > 0;
                   return (
                     <tr key={c.component_code}>
@@ -2352,6 +2440,7 @@ function OrderMrpForecastSection({
                   );
                 })}
               </Table>
+              )}
             </>
           )}
         </div>

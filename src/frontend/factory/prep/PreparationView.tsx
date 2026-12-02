@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as XLSX from "xlsx";
 import { api, fmtDate, fmtQty, useFactoryMe } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, Empty, ErrorNote, Field, inputClass, Pager, StatusBadge, Table } from "../ui";
 import { openExcelImportTemplate } from "../import/FactoryExcelImportModule";
 import { ItemPicker } from "../oligo/EquipmentView";
 import { printPreparation } from "./printPrep";
@@ -453,6 +453,17 @@ export function PreparationView({
   }, [allFormulas, formulaQ, categoryFilter, statusFilter, qcFilter]);
 
   const hasFormulaFilter = Boolean(formulaQ.trim() || categoryFilter || qcFilter || statusFilter);
+  const [formulaPage, setFormulaPage] = useState(1);
+  const FORMULA_PAGE_SIZE = 15;
+  React.useEffect(() => {
+    setFormulaPage(1);
+  }, [formulaQ, categoryFilter, qcFilter, statusFilter, deptScope]);
+  const totalFormulaPages = Math.max(1, Math.ceil(filteredFormulas.length / FORMULA_PAGE_SIZE));
+  const safeFormulaPage = Math.min(formulaPage, totalFormulaPages);
+  const pagedFormulas = React.useMemo(
+    () => filteredFormulas.slice((safeFormulaPage - 1) * FORMULA_PAGE_SIZE, safeFormulaPage * FORMULA_PAGE_SIZE),
+    [filteredFormulas, safeFormulaPage]
+  );
 
   const allPreps = preps.data ?? [];
   const filteredPreps = React.useMemo(() => {
@@ -467,6 +478,18 @@ export function PreparationView({
       return needle.split(/\s+/).every((tok) => hay.includes(tok));
     });
   }, [allPreps, prepLogQ, prepLotStatusFilter]);
+
+  const [prepPage, setPrepPage] = useState(1);
+  const PREP_PAGE_SIZE = 15;
+  React.useEffect(() => {
+    setPrepPage(1);
+  }, [prepLogQ, prepLotStatusFilter, deptScope]);
+  const totalPrepPages = Math.max(1, Math.ceil(filteredPreps.length / PREP_PAGE_SIZE));
+  const safePrepPage = Math.min(prepPage, totalPrepPages);
+  const pagedPreps = React.useMemo(
+    () => filteredPreps.slice((safePrepPage - 1) * PREP_PAGE_SIZE, safePrepPage * PREP_PAGE_SIZE),
+    [filteredPreps, safePrepPage]
+  );
 
   return (
     <div className="flex flex-col gap-3">
@@ -646,8 +669,9 @@ export function PreparationView({
           <Empty>Không tìm thấy công thức pha chế nào khớp từ khóa hoặc bộ lọc đang chọn.</Empty>
         )}
         {filteredFormulas.length > 0 && (
+          <>
           <Table head={["Mã sản phẩm / Công thức", "Tên hóa chất / Nhóm pha chế", "Mẻ chuẩn", "Nguyên liệu thành phần", "Hạn dùng / QC", ""]}>
-            {filteredFormulas.map((f) => {
+            {pagedFormulas.map((f) => {
               const isRowEditing = editing?.item?.id === f.id;
               const isRowPreparing = preparing?.id === f.id;
               return (
@@ -745,6 +769,8 @@ export function PreparationView({
               );
             })}
           </Table>
+          <Pager page={safeFormulaPage} pageSize={FORMULA_PAGE_SIZE} total={filteredFormulas.length} onPage={setFormulaPage} />
+          </>
         )}
       </Card>
       <Card title="Lệnh pha chế chờ thực hiện">
@@ -825,8 +851,9 @@ export function PreparationView({
         {allPreps.length === 0 && <Empty>Chưa có lệnh pha.</Empty>}
         {allPreps.length > 0 && filteredPreps.length === 0 && <Empty>Không có nhật ký pha chế nào khớp bộ lọc.</Empty>}
         {filteredPreps.length > 0 && (
+          <>
           <Table head={["Lệnh", "Công thức", "Lô pha", "Lượng", "Nguyên liệu đã dùng (lô)", "Hạn dùng", "Người / lúc", "Thao tác"]}>
-            {filteredPreps.map((p) => {
+            {pagedPreps.map((p) => {
               const needsQcConfirm =
                 p.status === "DONE" &&
                 ["QUARANTINE", "PENDING_QC"].includes(p.lot_status) &&
@@ -980,6 +1007,8 @@ export function PreparationView({
               );
             })}
           </Table>
+          <Pager page={safePrepPage} pageSize={PREP_PAGE_SIZE} total={filteredPreps.length} onPage={setPrepPage} />
+          </>
         )}
       </Card>
     </div>

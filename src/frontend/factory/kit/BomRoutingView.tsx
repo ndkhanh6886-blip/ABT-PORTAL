@@ -4653,15 +4653,29 @@ export function BomRoutingView({
                             />
                           </div>
                         </Field>
-                        <Field label="🫙 Đựng trong Vật chứa (Mã Ống/Chai trong BOM)">
+                        <Field
+                          label={
+                            lineForm.is_bundled
+                              ? "🔗 Đi kèm theo NVL nào trong BOM (không xuất kho riêng)"
+                              : "🫙 Đựng trong Vật chứa (Mã Ống/Chai trong BOM)"
+                          }
+                        >
                           <select
                             className={inputClass}
                             value={lineForm.bundle_parent_code}
                             onChange={(e) => setLineForm({ ...lineForm, bundle_parent_code: e.target.value })}
                           >
-                            <option value="">-- Tự động ghép hoặc Không áp dụng --</option>
+                            <option value="">
+                              {lineForm.is_bundled
+                                ? "-- Chọn NVL chính đi kèm (VD: Master Mix) --"
+                                : "-- Tự động ghép hoặc Không áp dụng --"}
+                            </option>
                             {bomDetail.lines
-                              .filter((cand: any) => classifyBomLineForPackaging(cand).kind === "PRIMARY_CONTAINER")
+                              .filter((cand: any) =>
+                                lineForm.is_bundled
+                                  ? cand.id !== editingLineId && !cand.is_bundled
+                                  : classifyBomLineForPackaging(cand).kind === "PRIMARY_CONTAINER"
+                              )
                               .map((cand: any) => (
                                 <option key={cand.id} value={cand.component_code}>
                                   {cand.component_code} — {cand.component_name} ({fmtQty(cand.qty_per_base)} {cand.uom})
@@ -4726,13 +4740,16 @@ export function BomRoutingView({
                             />
                             Cho phép mã thay thế
                           </label>
-                          <label className="flex items-center gap-1">
+                          <label
+                            className="flex items-center gap-1 font-semibold text-amber-800 dark:text-amber-300 cursor-pointer"
+                            title="Thành phần có sẵn đi kèm trong bộ NVL khác (VD: nước đi kèm theo Master Mix) — không xuất kho NVL và không tính dự trù mua riêng"
+                          >
                             <input
                               type="checkbox"
                               checked={lineForm.is_bundled}
                               onChange={(e) => setLineForm({ ...lineForm, is_bundled: e.target.checked })}
                             />
-                            Vật tư bán kèm
+                            🔗 Dùng kèm theo NVL khác (không xuất kho NVL)
                           </label>
                         </div>
                         <div className="flex gap-2">
@@ -4887,23 +4904,64 @@ export function BomRoutingView({
                               <td className="px-2 py-2 text-[10px] text-stone-600 max-w-[210px]">
                                 <div className="flex flex-wrap gap-1">
                                   {l.is_bundled ? (
-                                    <span className="px-1.5 py-0.5 rounded bg-stone-100 whitespace-nowrap">
-                                      Đi kèm ({l.bundle_parent_code || "ngoài"})
-                                    </span>
+                                    <div className="flex flex-col gap-1 w-full">
+                                      <button
+                                        type="button"
+                                        disabled={bomDetail.bom.status === "OBSOLETE"}
+                                        onClick={() => handleQuickToggleBomLineFlag(l, { is_bundled: false })}
+                                        title="Đang bật chế độ Dùng kèm (không xuất kho NVL, không tính dự trù mua). Bấm để tắt."
+                                        className="px-1.5 py-0.5 rounded font-semibold whitespace-nowrap bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200 cursor-pointer text-left disabled:opacity-60 disabled:cursor-default"
+                                      >
+                                        🔗 Dùng kèm{l.bundle_parent_code ? ` (${l.bundle_parent_code})` : " · Không xuất kho"}
+                                      </button>
+                                      {bomDetail.bom.status !== "OBSOLETE" && (
+                                        <select
+                                          className="rounded border border-amber-300 bg-white dark:bg-slate-900 px-1 py-0.5 text-[10px] text-amber-900 dark:text-amber-200 max-w-[195px]"
+                                          value={l.bundle_parent_code || ""}
+                                          onChange={(e) =>
+                                            handleQuickToggleBomLineFlag(l, {
+                                              is_bundled: true,
+                                              bundle_parent_code: e.target.value || null,
+                                            })
+                                          }
+                                          title="Chọn NVL chính mà thành phần này đi kèm theo (VD: Master Mix)"
+                                        >
+                                          <option value="">-- Kèm theo NVL nào? --</option>
+                                          {bomDetail.lines
+                                            .filter((cand: any) => cand.id !== l.id && !cand.is_bundled)
+                                            .map((cand: any) => (
+                                              <option key={cand.id} value={cand.component_code}>
+                                                {cand.component_code} — {cand.component_name}
+                                              </option>
+                                            ))}
+                                        </select>
+                                      )}
+                                    </div>
                                   ) : (
-                                    <button
-                                      type="button"
-                                      disabled={bomDetail.bom.status === "OBSOLETE"}
-                                      onClick={() => handleQuickToggleBomLineFlag(l, { is_stocked: l.is_stocked === false })}
-                                      title="Bấm để bật/tắt chế độ Có lưu kho (trừ tồn kho khi sản xuất)"
-                                      className={`px-1.5 py-0.5 rounded font-semibold whitespace-nowrap transition ${
-                                        l.is_stocked !== false
-                                          ? "bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200 cursor-pointer"
-                                          : "bg-slate-100 text-slate-500 border border-dashed border-slate-400 hover:bg-slate-200 cursor-pointer"
-                                      } disabled:opacity-60 disabled:cursor-default`}
-                                    >
-                                      {l.is_stocked !== false ? "📦 Có lưu kho" : "⚪ Không lưu kho"}
-                                    </button>
+                                    <>
+                                      <button
+                                        type="button"
+                                        disabled={bomDetail.bom.status === "OBSOLETE"}
+                                        onClick={() => handleQuickToggleBomLineFlag(l, { is_stocked: l.is_stocked === false })}
+                                        title="Bấm để bật/tắt chế độ Có lưu kho (trừ tồn kho khi sản xuất)"
+                                        className={`px-1.5 py-0.5 rounded font-semibold whitespace-nowrap transition ${
+                                          l.is_stocked !== false
+                                            ? "bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200 cursor-pointer"
+                                            : "bg-slate-100 text-slate-500 border border-dashed border-slate-400 hover:bg-slate-200 cursor-pointer"
+                                        } disabled:opacity-60 disabled:cursor-default`}
+                                      >
+                                        {l.is_stocked !== false ? "📦 Có lưu kho" : "⚪ Không lưu kho"}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={bomDetail.bom.status === "OBSOLETE"}
+                                        onClick={() => handleQuickToggleBomLineFlag(l, { is_bundled: true })}
+                                        title="Đánh dấu thành phần dùng kèm theo NVL khác (VD: nước kèm Master Mix) — không xuất kho NVL & không tính dự trù mua"
+                                        className="px-1.5 py-0.5 rounded font-medium whitespace-nowrap bg-amber-50/70 text-amber-800 border border-dashed border-amber-300 hover:bg-amber-100 cursor-pointer disabled:opacity-60 disabled:cursor-default"
+                                      >
+                                        🔗 Dùng kèm
+                                      </button>
+                                    </>
                                   )}
                                   {!l.is_bundled && l.is_stocked !== false && (
                                     <button

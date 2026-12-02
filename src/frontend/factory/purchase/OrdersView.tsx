@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate, fmtDateTime, fmtQty, useFactoryMe, vnToday } from "../api";
-import { Button, Card, DetailModal, Empty, ErrorNote, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, DetailModal, Empty, ErrorNote, inputClass, Pager, StatusBadge, Table, usePagination } from "../ui";
 
 const PO_STATUS: Record<string, [string, string]> = {
   DRAFT: ["PENDING_QC", "Nháp"],
@@ -835,6 +835,7 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
       ? []
       : internalRows.map((d): UnifiedPoRow => ({ kind: "INTERNAL", sortKey: d.created_at || d.requested_date || "", data: d }))),
   ].sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+  const poPg = usePagination(unifiedRows, 15, [poScope, status]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -895,6 +896,7 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
         <ErrorNote error={list.error ?? internalList.error} />
         {unifiedRows.length === 0 && <Empty>Chưa có đơn đặt hàng (PO) nào trong mục này.</Empty>}
         {unifiedRows.length > 0 && (
+          <>
           <Table
             head={[
               "Mã đơn",
@@ -907,7 +909,7 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
               "Trạng thái & Chi tiết",
             ]}
           >
-            {unifiedRows.map((entry) => {
+            {poPg.paged.map((entry) => {
               if (entry.kind === "INTERNAL") {
                 const r = entry.data;
                 const st = INTERNAL_PO_STATUS[r.status] ?? ["PENDING_QC", r.status];
@@ -1141,6 +1143,8 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
               );
             })}
           </Table>
+          <Pager page={poPg.page} pageSize={poPg.pageSize} total={poPg.total} onPage={poPg.setPage} />
+          </>
         )}
       </Card>
     </div>

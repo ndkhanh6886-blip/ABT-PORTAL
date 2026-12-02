@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, fmtDate, fmtQty, vnToday } from "../api";
-import { Button, Card, Empty, ErrorNote, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, Empty, ErrorNote, inputClass, Pager, StatusBadge, Table } from "../ui";
 
 export const TEAM_LEAD_PRESETS = [
   "Nguyễn Cao Mỹ Anh (NV-ABT-039 · Trưởng nhóm Sản xuất tách chiết)",
@@ -177,6 +177,8 @@ export function ProductionPlanView({
   const [deleteModalError, setDeleteModalError] = useState<unknown>(null);
   const [expandedStepsIds, setExpandedStepsIds] = useState<Record<string, boolean>>({});
   const [hoveredStep, setHoveredStep] = useState<{ orderId: string; stepId: string } | null>(null);
+  const [planPage, setPlanPage] = useState(1);
+  const PLAN_PAGE_SIZE = 15;
 
   const load = useCallback(async () => {
     setError(null);
@@ -223,6 +225,17 @@ export function ProductionPlanView({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orders, filter, search, today]);
+
+  useEffect(() => {
+    setPlanPage(1);
+  }, [filter, search]);
+
+  const totalPlanPages = Math.max(1, Math.ceil(filtered.length / PLAN_PAGE_SIZE));
+  const safePlanPage = Math.min(planPage, totalPlanPages);
+  const pagedFiltered = useMemo(
+    () => filtered.slice((safePlanPage - 1) * PLAN_PAGE_SIZE, safePlanPage * PLAN_PAGE_SIZE),
+    [filtered, safePlanPage]
+  );
 
   const activeOrders = orders.filter((o) => o.status !== "COMPLETED");
   const lateCount = activeOrders.filter(isLate).length;
@@ -448,6 +461,7 @@ export function ProductionPlanView({
         ) : filtered.length === 0 ? (
           <Empty>Không có lệnh sản xuất nào khớp bộ lọc hiện tại.</Empty>
         ) : (
+          <>
           <Table
             head={[
               "Đơn PO / Lệnh SX / Sản phẩm & Lô",
@@ -457,7 +471,7 @@ export function ProductionPlanView({
               "Thao tác",
             ]}
           >
-            {filtered.map((o) => {
+            {pagedFiltered.map((o) => {
               const total = o.steps.length;
               const done = o.steps.filter((s) => isDoneStatus(s.status)).length;
               const pct = total ? Math.round((done / total) * 100) : 0;
@@ -782,6 +796,8 @@ export function ProductionPlanView({
               );
             })}
           </Table>
+          <Pager page={safePlanPage} pageSize={PLAN_PAGE_SIZE} total={filtered.length} onPage={setPlanPage} />
+          </>
         )}
         <div className="mt-2 flex flex-wrap gap-2 text-[10px] text-slate-500">
           <Legend cls="bg-emerald-500" label="✓ Đã hoàn tất" />

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
+  BarChart3,
   Cpu,
   FileCog,
   FlaskConical,
@@ -20,11 +21,13 @@ import { SubcontractView } from "./SubcontractView";
 import { ServiceTicketsView } from "./ServiceTicketsView";
 import { IncidentsView } from "../qa/IncidentsView";
 import { DeptMaterialActionBar } from "../warehouse/DeptMaterialActionBar";
+import { DepartmentForecastView } from "../orders/DepartmentForecastView";
 
 type TabKey =
   | "rd_transfer"
   | "models"
   | "po_mrp"
+  | "forecast"
   | "assembly"
   | "subcontract"
   | "service"
@@ -46,7 +49,7 @@ export function FactoryDeviceModule() {
       setInitialPoId(pendingPoId);
       setTab("po_mrp");
     }
-    const validSubTabs: TabKey[] = ["rd_transfer", "models", "po_mrp", "assembly", "subcontract", "service", "incidents"];
+    const validSubTabs: TabKey[] = ["rd_transfer", "models", "po_mrp", "forecast", "assembly", "subcontract", "service", "incidents"];
     const applyPayload = (payload: any) => {
       if (!payload || (payload.tab && payload.tab !== "factory-device")) return;
       let nextSub = String(payload.subTab || "").trim() as TabKey;
@@ -102,6 +105,7 @@ export function FactoryDeviceModule() {
     { key: "rd_transfer", label: "R&D & Chuyển giao", icon: FlaskConical },
     { key: "models", label: "Model, BOM & ECO", icon: FileCog },
     { key: "po_mrp", label: "Đơn PO & Tách PR", icon: ShoppingCart },
+    { key: "forecast", label: "Forecast & Dự trù NVL", icon: BarChart3 },
     { key: "assembly", label: "Lệnh lắp ráp & DHR", icon: Cpu },
     { key: "subcontract", label: "Gia công ngoài & IQC", icon: Hammer },
     { key: "service", label: "Bảo hành & Bảo trì", icon: Wrench },
@@ -138,6 +142,9 @@ export function FactoryDeviceModule() {
             setTab(target);
           }}
         />
+      )}
+      {tab === "forecast" && (
+        <DepartmentForecastView moduleKey="DEVICE" deptLabel="Phòng Kỹ thuật – Thiết bị" />
       )}
       {tab === "assembly" && <AssemblyDhrView focusId={focusItemId} focusCode={focusItemCode} />}
       {tab === "subcontract" && <SubcontractView focusId={focusItemId} focusCode={focusItemCode} />}

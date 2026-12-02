@@ -706,37 +706,76 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
     )
   ).rows;
 
-  // Tự động bổ sung tên trình tự bị thiếu (VD: "(27F)", "(VpPirA-284F)") từ dòng Đơn nội bộ / PO Kinh doanh liên kết
-  if (order.internal_order_id && sequences.some((s: any) => GENERIC_SEQ_NAME_RE.test(String(s.name || "").trim()))) {
+  // Liên kết ngược dòng Đơn nội bộ / PO (Mã VT + Số lượng ống đặt) và bổ sung tên trình tự bị thiếu
+  if (order.internal_order_id && sequences.length > 0) {
     try {
       const ioLines = (
         await tx.query(
-          "SELECT kd_item_name, specification, line_notes FROM intake.internal_order_line WHERE order_id = $1 ORDER BY line_no",
+          `SELECT l.line_no, l.kd_item_code, l.kd_item_name, l.kd_unit, l.qty::float AS qty,
+                  l.specification, l.line_notes, i.code AS item_code, i.name AS item_name, i.base_uom
+             FROM intake.internal_order_line l
+             LEFT JOIN master.item i ON i.id = l.item_id
+            WHERE l.order_id = $1
+            ORDER BY l.line_no ASC`,
           [order.internal_order_id]
         )
       ).rows;
+
       const labelBySeq = new Map<string, string>();
+      const ioLineBySeq = new Map<string, any>();
+      const ioLineByLineNo = new Map<number, any>();
+      const ioLineByNameNorm = new Map<string, any>();
       for (const ln of ioLines) {
+        if (ln.line_no != null) ioLineByLineNo.set(Number(ln.line_no), ln);
         const parsed = extractLabelAndSeqFromIoLine(ln.specification, ln.line_notes, ln.kd_item_name);
         if (parsed.label && parsed.normSeq && !labelBySeq.has(parsed.normSeq)) {
           labelBySeq.set(parsed.normSeq, parsed.label);
         }
+        if (parsed.normSeq && !ioLineBySeq.has(parsed.normSeq)) {
+          ioLineBySeq.set(parsed.normSeq, ln);
+        }
+        for (const nm of [parsed.label, ln.kd_item_name, ln.item_name]) {
+          const norm = String(nm || "").trim().toLowerCase();
+          if (norm && !ioLineByNameNorm.has(norm)) ioLineByNameNorm.set(norm, ln);
+        }
       }
-      if (labelBySeq.size > 0) {
-        for (const s of sequences) {
-          if (!GENERIC_SEQ_NAME_RE.test(String(s.name || "").trim())) continue;
-          const seqKey = String(s.normalized_sequence || s.raw_sequence || "")
-            .replace(/\[[^\]]+\]|\/[^/]+\/|5['’`´]?|3['’`´]?|[-+\s()]/g, "")
-            .toUpperCase();
+
+      const normSeqOf = (s: any) =>
+        String(s.normalized_sequence || s.raw_sequence || "")
+          .replace(/\[[^\]]+\]|\/[^/]+\/|5['’`´]?|3['’`´]?|[-+\s()]/g, "")
+          .toUpperCase();
+
+      for (const s of sequences) {
+        const seqKey = normSeqOf(s);
+        if (GENERIC_SEQ_NAME_RE.test(String(s.name || "").trim())) {
           const matchedLabel = labelBySeq.get(seqKey);
           if (matchedLabel && matchedLabel !== s.name) {
             await tx.query("UPDATE oligo.oligo_sequence SET name = $2, updated_at = now() WHERE id = $1", [s.id, matchedLabel]);
             s.name = matchedLabel;
           }
         }
+
+        if (s.relation === "FRAGMENT") continue;
+        const seqNameLower = String(s.name || "").trim().toLowerCase();
+        let matchedLine = ioLineBySeq.get(seqKey) ?? (seqNameLower ? ioLineByNameNorm.get(seqNameLower) : undefined);
+        if (!matchedLine && seqNameLower) {
+          matchedLine = ioLines.find((ln: any) => {
+            const hay = `${ln.kd_item_name || ""} ${ln.item_name || ""}`.toLowerCase();
+            return hay.includes(seqNameLower);
+          });
+        }
+        if (!matchedLine && s.relation !== "SPLIT" && s.relation !== "RESYNTH" && s.line_no != null) {
+          matchedLine = ioLineByLineNo.get(Number(s.line_no));
+        }
+
+        if (matchedLine) {
+          s.source_item_code = matchedLine.kd_item_code || matchedLine.item_code || null;
+          s.requested_qty = Number(matchedLine.qty) > 0 ? Number(matchedLine.qty) : null;
+          s.requested_unit = matchedLine.kd_unit || matchedLine.base_uom || "Ống";
+        }
       }
     } catch {
-      // Không làm lỗi thao tác xem đơn nếu bổ sung tên thất bại
+      // Không làm lỗi thao tác xem đơn nếu đối chiếu dòng PO thất bại
     }
   }
 

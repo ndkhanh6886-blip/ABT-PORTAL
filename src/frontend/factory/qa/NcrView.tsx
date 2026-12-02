@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate } from "../api";
-import { Button, Card, DetailModal, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, DetailModal, Empty, ErrorNote, Field, inputClass, Pager, StatusBadge, Table, usePagination } from "../ui";
 
 const DISPOSITION: Record<string, string> = {
   PENDING: "Chưa có",
@@ -94,6 +94,7 @@ function NcrPanel({ id, onClose }: { id: string; onClose: () => void }) {
 export function NcrView({ focusId, focusCode }: { focusId?: string; focusCode?: string } = {}) {
   const [selected, setSelected] = useState<string | null>(null);
   const list = useQuery({ queryKey: ["factory", "ncrs"], queryFn: () => api<NcrRow[]>("/api/factory/qms/ncrs") });
+  const ncrPg = usePagination(list.data ?? [], 15);
 
   useEffect(() => {
     if (!focusId && !focusCode) return;
@@ -124,8 +125,9 @@ export function NcrView({ focusId, focusCode }: { focusId?: string; focusCode?: 
         <ErrorNote error={list.error} />
         {list.data?.length === 0 && <Empty>Chưa có NCR nào.</Empty>}
         {list.data && list.data.length > 0 && (
+          <>
           <Table head={["NCR", "Sai lệch", "Mức độ", "Lô / vật tư", "Hướng xử lý", "Trạng thái", "Ngày"]}>
-            {list.data.map((n) => (
+            {ncrPg.paged.map((n) => (
               <tr key={n.id} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50" onClick={() => setSelected(n.id)}>
                 <td className="py-2 pr-3 font-mono font-semibold text-sky-700 dark:text-sky-400">{n.code}</td>
                 <td className="py-2 pr-3 font-mono">{n.deviation_code ?? "—"}</td>
@@ -137,6 +139,8 @@ export function NcrView({ focusId, focusCode }: { focusId?: string; focusCode?: 
               </tr>
             ))}
           </Table>
+          <Pager page={ncrPg.page} pageSize={ncrPg.pageSize} total={ncrPg.total} onPage={ncrPg.setPage} />
+          </>
         )}
       </Card>
     </div>

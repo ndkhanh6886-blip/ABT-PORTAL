@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Boxes, ClipboardList, ShieldCheck, Wrench } from "lucide-react";
+import { BarChart3, Boxes, ClipboardList, ShieldCheck, Wrench } from "lucide-react";
 import { api, useFactoryMe } from "../api";
 import { Empty, ErrorNote, SubTabBar } from "../ui";
 import { BomRoutingView } from "./BomRoutingView";
@@ -10,6 +10,7 @@ import { AccessorySetsPanel } from "./AccessorySetsPanel";
 import { QualityTraceView } from "./QualityTraceView";
 import { DepartmentEquipmentView } from "../asset/DepartmentEquipmentView";
 import { DeptMaterialActionBar } from "../warehouse/DeptMaterialActionBar";
+import { DepartmentForecastView } from "../orders/DepartmentForecastView";
 import type { KitOptions } from "./shared";
 
 const EMPTY_OPTIONS: KitOptions = {
@@ -20,7 +21,7 @@ const EMPTY_OPTIONS: KitOptions = {
   lots: [],
 };
 
-type TabKey = "orders" | "bom" | "quality" | "equipment";
+type TabKey = "orders" | "forecast" | "bom" | "quality" | "equipment";
 
 export default function FactoryKitModule() {
   const me = useFactoryMe();
@@ -34,7 +35,7 @@ export default function FactoryKitModule() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const validSubTabs: TabKey[] = ["orders", "bom", "quality", "equipment"];
+    const validSubTabs: TabKey[] = ["orders", "forecast", "bom", "quality", "equipment"];
     const applyPayload = (payload: any) => {
       if (!payload || (payload.tab && payload.tab !== "factory-kit")) return;
       let nextSub = String(payload.subTab || "").trim() as TabKey;
@@ -93,6 +94,7 @@ export default function FactoryKitModule() {
 
   const tabs: { key: TabKey; label: string; icon: React.ElementType }[] = [
     { key: "orders", label: "Lệnh SX & eBR", icon: ClipboardList },
+    { key: "forecast", label: "Forecast & Dự trù NVL", icon: BarChart3 },
     { key: "bom", label: "Định mức BOM & Quy trình", icon: Boxes },
     { key: "quality", label: "Truy xuất lô, COA & Ổn định", icon: ShieldCheck },
     { key: "equipment", label: "Thiết bị & Bảo trì", icon: Wrench },
@@ -131,6 +133,9 @@ export default function FactoryKitModule() {
           focusOrderId={focusOrderId}
           onClearFocusOrder={() => setFocusOrderId("")}
         />
+      )}
+      {tab === "forecast" && (
+        <DepartmentForecastView moduleKey="KIT" deptLabel="Phòng Sản xuất Kit" />
       )}
       {tab === "bom" && <AccessorySetsPanel canEdit={perms.has("kit.bom.manage")} />}
       {tab === "bom" && (

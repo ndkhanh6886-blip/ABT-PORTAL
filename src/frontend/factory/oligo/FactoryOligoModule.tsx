@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Calculator, ClipboardList, AlertTriangle, Beaker, Dna, FlaskConical, ListTree, Microscope, Settings2 } from "lucide-react";
+import { BarChart3, Calculator, ClipboardList, AlertTriangle, Beaker, Dna, FlaskConical, ListTree, Microscope, Settings2 } from "lucide-react";
 import { useFactoryMe } from "../api";
 import { Empty, SubTabBar } from "../ui";
 import { AnalysisView } from "./AnalysisView";
@@ -17,8 +17,9 @@ import { PreparationView } from "../prep/PreparationView";
 import { OligoOrdersView } from "./OligoOrdersView";
 import { PricingConfigView } from "./PricingConfigView";
 import { DeptMaterialActionBar } from "../warehouse/DeptMaterialActionBar";
+import { DepartmentForecastView } from "../orders/DepartmentForecastView";
 
-type SubTab = "orders" | "analysis" | "batches" | "post" | "equipment" | "rules" | "prep" | "quality" | "catalog" | "pricing";
+type SubTab = "orders" | "forecast" | "analysis" | "batches" | "post" | "equipment" | "rules" | "prep" | "quality" | "catalog" | "pricing";
 
 /** "Tổng Hợp Oligo": screens of the Oligo department (post-synthesis and QC follow). */
 export function FactoryOligoModule() {
@@ -30,7 +31,7 @@ export function FactoryOligoModule() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const validSubTabs: SubTab[] = ["orders", "analysis", "batches", "post", "equipment", "rules", "prep", "quality", "catalog", "pricing"];
+    const validSubTabs: SubTab[] = ["orders", "forecast", "analysis", "batches", "post", "equipment", "rules", "prep", "quality", "catalog", "pricing"];
     const applyPayload = (payload: any) => {
       if (!payload || (payload.tab && payload.tab !== "factory-oligo")) return;
       let nextSub = String(payload.subTab || "").trim() as SubTab;
@@ -71,6 +72,7 @@ export function FactoryOligoModule() {
   }, []);
   const tabs: { key: SubTab; label: string; icon: React.ElementType }[] = [
     { key: "orders", label: "Đơn Oligo & Giao hàng", icon: ClipboardList },
+    { key: "forecast", label: "Forecast & Dự trù NVL", icon: BarChart3 },
     { key: "analysis", label: "Phân tích trình tự", icon: Dna },
     { key: "batches", label: "Mẻ tổng hợp", icon: FlaskConical },
     { key: "post", label: "Hậu tổng hợp & QC", icon: Microscope },
@@ -92,6 +94,7 @@ export function FactoryOligoModule() {
         defaultReasonPlaceholder="VD: Hóa chất Amidite / Cột CPG / Dung môi tinh sạch HPLC..."
       />
       {tab === "orders" && <OligoOrdersView canManage={perms.has("oligo.order.manage")} canDeliver={perms.has("oligo.delivery.manage")} focusId={focusItemId} focusCode={focusItemCode} />}
+      {tab === "forecast" && <DepartmentForecastView moduleKey="OLIGO" deptLabel="Phòng Tổng hợp Oligo" />}
       {tab === "analysis" && <AnalysisView canManageOrders={perms.has("oligo.order.manage")} canManageCatalog={perms.has("oligo.catalog.manage")} />}
       {tab === "batches" && <BatchesView canManage={perms.has("oligo.batch.manage")} canApplyRules={perms.has("oligo.reagent.manage")} focusId={focusItemId} focusCode={focusItemCode} />}
       {tab === "post" && <PostProcessView canManage={perms.has("oligo.post.manage")} canLabel={perms.has("oligo.delivery.manage")} focusId={focusItemId} focusCode={focusItemCode} />}
