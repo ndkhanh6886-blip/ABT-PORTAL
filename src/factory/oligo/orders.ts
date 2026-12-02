@@ -770,7 +770,7 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
 
         if (matchedLine) {
           s.source_item_code = matchedLine.kd_item_code || matchedLine.item_code || null;
-          s.requested_qty = Number(matchedLine.qty) > 0 ? Number(matchedLine.qty) : null;
+          s.requested_qty = s.relation === "SPLIT" ? 1 : (Number(matchedLine.qty) > 0 ? Number(matchedLine.qty) : null);
           s.requested_unit = matchedLine.kd_unit || matchedLine.base_uom || "Ống";
         }
       }

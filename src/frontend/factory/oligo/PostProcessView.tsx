@@ -43,6 +43,8 @@ interface Row {
   stock_volume_ul?: number | null;
   target_conc_um?: number | null;
   tube_count?: number | null;
+  source_item_code?: string | null;
+  requested_qty?: number | null;
   od_total: number | null;
   nmol: number | null;
   ug?: number | null;
@@ -220,7 +222,11 @@ function StepExecutionModal({
     setPathCm(rec.path_cm != null ? String(Number(rec.path_cm)) : "1");
     setStockVolUl(rec.stock_volume_ul != null ? String(Number(rec.stock_volume_ul)) : "200");
     setTargetConcUm(rec.target_conc_um != null ? String(Number(rec.target_conc_um)) : "100");
-    setTubeCount(String(rec.tube_count || 1));
+    const defaultTubes =
+      rec.status === "DRAFT" && (!rec.tube_count || Number(rec.tube_count) <= 1) && row.requested_qty && row.requested_qty > 1
+        ? Math.round(Number(row.requested_qty))
+        : Number(rec.tube_count || 1);
+    setTubeCount(String(defaultTubes));
     setNotes(rec.notes ?? "");
     if (rec.workflow_id) setPickedWfId(rec.workflow_id);
   }, [rec]);
@@ -515,7 +521,13 @@ function StepExecutionModal({
                           onChange={(e) => setPathCm(e.target.value)}
                         />
                       </Field>
-                      <Field label="Số ống chia">
+                      <Field
+                        label={
+                          row.requested_qty && row.requested_qty > 1
+                            ? `Số ống chia (Đơn đặt: ${row.requested_qty} ống)`
+                            : "Số ống chia"
+                        }
+                      >
                         <input
                           className={inputClass}
                           inputMode="numeric"

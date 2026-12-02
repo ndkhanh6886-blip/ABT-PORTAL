@@ -446,8 +446,23 @@ export async function listPostQueue(tx: Tx, actor: AuthzActor, status?: string) 
               last_log.performed_at AS last_step_at,
               last_log.performed_by_name AS last_step_by,
               last_log.stock_document_code AS last_step_doc,
-              qt.code AS qc_code, qt.status AS qc_status, qt.overall_result AS qc_result
+              qt.code AS qc_code, qt.status AS qc_status, qt.overall_result AS qc_result,
+              iol.kd_item_code AS source_item_code,
+              CASE WHEN COALESCE(s.relation, '') = 'SPLIT' THEN 1 ELSE iol.qty::float END AS requested_qty
          FROM oligo.oligo_sequence s LEFT JOIN oligo.oligo_order o ON o.id = s.order_id
+         LEFT JOIN LATERAL (
+           SELECT l.kd_item_code, l.qty
+             FROM intake.internal_order_line l
+            WHERE o.internal_order_id IS NOT NULL
+              AND l.order_id = o.internal_order_id
+              AND (
+                lower(COALESCE(l.kd_item_name, '')) = lower(COALESCE(s.name, ''))
+                OR lower(COALESCE(l.kd_item_name, '')) LIKE '%' || lower(COALESCE(s.name, '')) || '%'
+                OR (s.line_no IS NOT NULL AND l.line_no = s.line_no)
+              )
+            ORDER BY CASE WHEN lower(COALESCE(l.kd_item_name, '')) = lower(COALESCE(s.name, '')) THEN 0 ELSE 1 END, l.line_no ASC
+            LIMIT 1
+         ) iol ON true
          LEFT JOIN oligo.post_process pp ON pp.sequence_id = s.id AND pp.status <> 'VOID'
          LEFT JOIN oligo.ps_workflow pw ON pw.id = pp.workflow_id
          LEFT JOIN LATERAL (

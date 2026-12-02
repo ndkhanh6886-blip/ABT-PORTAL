@@ -2004,8 +2004,25 @@ export function OligoOrderPanel({
                                 🧬 COA Amplicon
                               </button>
                             )}
+                            {s.status === "PENDING" && !s.relation && s.requested_qty && s.requested_qty > 1 && (
+                              <button
+                                type="button"
+                                title={`Tách thành ${s.requested_qty} ống riêng (${s.scale_code}) để mỗi ống chạy 1 cột tổng hợp độc lập`}
+                                onClick={() => {
+                                  const n = Math.round(Number(s.requested_qty));
+                                  if (n >= 2 && window.confirm(`Tách "${s.name}" thành ${n} ống riêng (${s.scale_code}) để mỗi ống tổng hợp trên 1 cột CPG độc lập?\n(Nếu muốn tổng hợp gộp 1 cột rồi chia ${n} ống ở Hậu tổng hợp, bấm Hủy và giữ nguyên dòng này.)`)) {
+                                    post(`/api/factory/oligo/sequences/${s.id}/split`, {
+                                      parts: Array.from({ length: n }, () => ({ scale_code: s.scale_code })),
+                                    });
+                                  }
+                                }}
+                                className="px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/70 hover:bg-amber-200 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800 text-[11px] font-bold cursor-pointer"
+                              >
+                                ✂️ Tách {s.requested_qty} cột
+                              </button>
+                            )}
                             {s.status === "PENDING" && !s.relation && (
-                              <Button variant="ghost" onClick={() => { const n = Number(window.prompt("Tách thành mấy ống?", "2")); const sc = n >= 2 && window.prompt(`Thang cho mỗi ống (${scales.data?.map((x) => x.code).join(", ")}):`, s.scale_code); if (n >= 2 && sc) post(`/api/factory/oligo/sequences/${s.id}/split`, { parts: Array.from({ length: n }, () => ({ scale_code: sc })) }); }}>
+                              <Button variant="ghost" onClick={() => { const n = Number(window.prompt("Tách thành mấy ống?", String(s.requested_qty && s.requested_qty > 1 ? s.requested_qty : 2))); const sc = n >= 2 && window.prompt(`Thang cho mỗi ống (${scales.data?.map((x) => x.code).join(", ")}):`, s.scale_code); if (n >= 2 && sc) post(`/api/factory/oligo/sequences/${s.id}/split`, { parts: Array.from({ length: n }, () => ({ scale_code: sc })) }); }}>
                                 Tách
                               </Button>
                             )}
