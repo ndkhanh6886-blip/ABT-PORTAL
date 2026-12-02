@@ -2178,6 +2178,24 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
   const [isSubmittingReceive, setIsSubmittingReceive] = useState(false);
   const receiveRequestId = useRef<string>("");
   const [poReceipts, setPOReceipts] = useState<any[]>([]);
+  const [receiveSoAllocations, setReceiveSoAllocations] = useState<Array<{
+    key: string;
+    order_code: string;
+    customer_name: string;
+    sales_rep_name: string;
+    order_date: string | null;
+    product_code: string;
+    product_name: string;
+    ordered: number;
+    delivered: number;
+    held: number;
+    need: number;
+    linked_to_po: boolean;
+    selected: boolean;
+    qty: number;
+  }>>([]);
+  const [receiveSoLoading, setReceiveSoLoading] = useState(false);
+  const [showOtherOpenSos, setShowOtherOpenSos] = useState(false);
 
   const openEditInboundSlipFromPO = (inboundCode?: string) => {
     const code = String(inboundCode || "").trim();
@@ -2274,7 +2292,59 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
     setReceiveSearchQuery("");
     setHideUnselectedReceiveLines(false);
     setReceiveLines(lines);
+    setReceiveSoAllocations([]);
+    setShowOtherOpenSos(false);
+    setReceiveSoLoading(true);
     setReceiveTarget(po);
+
+    // Tải danh sách Đơn SO & Sale đang chờ hàng theo PO này (và các SO mở khác cùng mã hàng)
+    fetch(`/api/procurement?action=po_so_allocations&po_id=${encodeURIComponent(String(po.id || ""))}&po_code=${encodeURIComponent(String(po.po_code || ""))}`)
+      .then((r) => r.json())
+      .then((d) => {
+        const cands: any[] = Array.isArray(d?.candidates) ? d.candidates : [];
+        const remBySku = new Map<string, number>();
+        for (const l of lines) {
+          if (l.selected === false) continue;
+          const sku = String(l.product_code || "").trim().toUpperCase();
+          if (!sku) continue;
+          remBySku.set(sku, (remBySku.get(sku) || 0) + (Number(l.quantity) || 0));
+        }
+        const hasLinked = cands.some((c) => c.linked_to_po);
+        if (!hasLinked && cands.length > 0) setShowOtherOpenSos(true);
+        const mapped = cands.map((c) => {
+          const sku = String(c.product_code || "").trim().toUpperCase();
+          const need = Math.max(0, Number(c.need) || 0);
+          let allocQty = 0;
+          let sel = false;
+          if (c.linked_to_po) {
+            const avail = remBySku.get(sku) || 0;
+            if (avail > 0 && need > 0) {
+              allocQty = Math.min(avail, need);
+              remBySku.set(sku, Math.max(0, avail - allocQty));
+              sel = true;
+            }
+          }
+          return {
+            key: `${c.order_code}|${sku}`,
+            order_code: String(c.order_code || ""),
+            customer_name: String(c.customer_name || ""),
+            sales_rep_name: String(c.sales_rep_name || "Chưa gán Sale"),
+            order_date: c.order_date ? String(c.order_date).slice(0, 10) : null,
+            product_code: sku,
+            product_name: String(c.product_name || sku),
+            ordered: Number(c.ordered) || 0,
+            delivered: Number(c.delivered) || 0,
+            held: Number(c.held) || 0,
+            need,
+            linked_to_po: Boolean(c.linked_to_po),
+            selected: sel,
+            qty: allocQty > 0 ? allocQty : need,
+          };
+        });
+        setReceiveSoAllocations(mapped);
+      })
+      .catch(() => setReceiveSoAllocations([]))
+      .finally(() => setReceiveSoLoading(false));
   };
 
   const submitReceive = async () => {
@@ -2323,6 +2393,26 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
       );
       if (!ok) return;
     }
+    const receivedBySkuCheck = new Map<string, number>();
+    for (const l of lines) {
+      const sku = String(l.product_code || "").trim().toUpperCase();
+      receivedBySkuCheck.set(sku, (receivedBySkuCheck.get(sku) || 0) + (Number(l.quantity) || 0));
+    }
+    const activeAllocations = receiveSoAllocations.filter(
+      (a) => a.selected && (Number(a.qty) || 0) > 0 && (receivedBySkuCheck.get(a.product_code) || 0) > 0
+    );
+    const allocSumBySku = new Map<string, number>();
+    for (const a of activeAllocations) {
+      allocSumBySku.set(a.product_code, (allocSumBySku.get(a.product_code) || 0) + (Number(a.qty) || 0));
+    }
+    for (const [sku, sumQty] of allocSumBySku.entries()) {
+      const recQty = receivedBySkuCheck.get(sku) || 0;
+      if (sumQty > recQty + 1e-6) {
+        alert(`Mã hàng ${sku}: tổng SL phân bổ cho Sale/SO (${sumQty}) đang vượt quá SL thực nhận đợt này (${recQty}). Vui lòng điều chỉnh lại trước khi nhập kho.`);
+        return;
+      }
+    }
+
     setIsSubmittingReceive(true);
     try {
       const res = await fetch("/api/procurement?action=receive_to_inventory", {
@@ -2341,6 +2431,11 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
           shipping_unit: receiveHeader.shipping_unit,
           inbound_type: receiveHeader.inbound_type,
           receipt_notes: receiveNotes,
+          allocations: activeAllocations.map((a) => ({
+            order_code: a.order_code,
+            product_code: a.product_code,
+            qty: Number(a.qty) || 0,
+          })),
           lines: lines.map(l => ({
             line_index: l.line_index,
             product_code: l.product_code,
@@ -2374,7 +2469,12 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
         eventKey: "po_received",
         link: { tab: "warehouse", subTab: "stock" }
       });
-      alert(`Nhập kho thành công: phiếu ${data.inbound_code}.\n${data.status === "COMPLETED" ? "PO đã nhập kho đủ." : "PO còn hàng chưa về (nhập kho 1 phần)."}`);
+      const reservedList: any[] = Array.isArray(data.reserved_summary) ? data.reserved_summary : [];
+      const reservedNote = reservedList.length > 0
+        ? `\n\nĐã phân bổ giữ hàng ngay cho ${reservedList.length} dòng SO:\n` +
+          reservedList.map((r) => `• ${r.order_code} (${r.sales_rep_name}): ${r.product_code} × ${r.qty}`).join("\n")
+        : "";
+      alert(`Nhập kho thành công: phiếu ${data.inbound_code}.\n${data.status === "COMPLETED" ? "PO đã nhập kho đủ." : "PO còn hàng chưa về (nhập kho 1 phần)."}${reservedNote}`);
       setReceiveTarget(null);
       if (selectedPODetail?.po_code === receiveTarget.po_code) setSelectedPODetail(null);
       fetchData();
@@ -8106,6 +8206,155 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
                   </span>
                 </div>
               </div>
+
+              {/* PHẦN 2B: ĐIỀU PHỐI PHÂN BỔ / GIỮ HÀNG NGAY CHO ĐƠN SO & SALE */}
+              {(() => {
+                const receivedBySku = new Map<string, number>();
+                for (const l of activeReceiveLines) {
+                  const sku = String(l.product_code || "").trim().toUpperCase();
+                  if (!sku) continue;
+                  receivedBySku.set(sku, (receivedBySku.get(sku) || 0) + (Number(l.quantity) || 0));
+                }
+                const relevantAllocs = receiveSoAllocations.filter((a) => (receivedBySku.get(a.product_code) || 0) > 0);
+                const linkedCount = relevantAllocs.filter((a) => a.linked_to_po).length;
+                const otherCount = relevantAllocs.length - linkedCount;
+                const visibleAllocs = showOtherOpenSos
+                  ? relevantAllocs
+                  : relevantAllocs.filter((a) => a.linked_to_po);
+                const chosenAllocs = relevantAllocs.filter((a) => a.selected && (Number(a.qty) || 0) > 0);
+
+                return (
+                  <div className="p-3.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/25 border border-sky-200 dark:border-sky-800/70 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-sky-900 dark:text-sky-200 uppercase text-[11px] tracking-wide flex items-center gap-1.5">
+                          <span>2. Gợi ý Phân bổ / Giữ hàng ngay cho Đơn SO &amp; Sale (Điều phối 1 bước)</span>
+                          {chosenAllocs.length > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 font-bold text-[10px] normal-case">
+                              Đang chọn phân bổ {chosenAllocs.length} dòng SO
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                          Tồn kho vẫn quản lý chuẩn theo Lô; Admin có thể tích chọn giữ hàng (Reserve) ngay cho đúng Đơn SO &amp; Sale mà không cần quay lại từng đơn để dò.
+                        </div>
+                      </div>
+                      {otherCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowOtherOpenSos((v) => !v)}
+                          className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-sky-300 dark:border-sky-700 text-sky-800 dark:text-sky-300 font-semibold text-[11px] hover:bg-sky-100 cursor-pointer"
+                        >
+                          {showOtherOpenSos ? `Ẩn bớt ${otherCount} SO ngoài PO này` : `+ Xem thêm ${otherCount} SO đang chờ cùng mã hàng`}
+                        </button>
+                      )}
+                    </div>
+
+                    {receiveSoLoading ? (
+                      <div className="text-[11px] text-slate-500 py-1">Đang đối chiếu các Đơn SO &amp; Sale đang chờ hàng từ PO {receiveTarget.po_code}...</div>
+                    ) : visibleAllocs.length === 0 ? (
+                      <div className="text-[11px] text-slate-500 py-1">
+                        {relevantAllocs.length === 0
+                          ? "Không có Đơn SO nào đang thiếu các mã hàng nhập đợt này — toàn bộ sẽ nhập vào tồn kho tự do."
+                          : "PO này không gắn trực tiếp SO nào. Bấm nút bên trên nếu muốn phân bổ ngay cho các SO đang chờ cùng mã hàng."}
+                      </div>
+                    ) : (
+                      <div className="border border-sky-200/80 dark:border-sky-800/60 rounded-lg overflow-x-auto bg-white dark:bg-slate-900">
+                        <table className="w-full text-left text-[11px]">
+                          <thead>
+                            <tr className="bg-sky-100/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold">
+                              <th className="p-2 w-8 text-center">Chọn</th>
+                              <th className="p-2">Đơn SO &amp; Nguồn</th>
+                              <th className="p-2">Sale phụ trách &amp; Khách hàng</th>
+                              <th className="p-2">Mã hàng</th>
+                              <th className="p-2 text-right">Cần thêm / Đặt</th>
+                              <th className="p-2 text-right">Nhập đợt này</th>
+                              <th className="p-2 w-28 text-right">SL phân bổ giữ</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {visibleAllocs.map((a) => {
+                              const recSkuQty = receivedBySku.get(a.product_code) || 0;
+                              return (
+                                <tr key={a.key} className={a.selected ? "bg-emerald-50/40 dark:bg-emerald-950/20" : ""}>
+                                  <td className="p-2 text-center">
+                                    <input
+                                      type="checkbox"
+                                      checked={a.selected}
+                                      onChange={(e) => {
+                                        const checked = e.target.checked;
+                                        setReceiveSoAllocations((prev) =>
+                                          prev.map((x) =>
+                                            x.key === a.key
+                                              ? {
+                                                  ...x,
+                                                  selected: checked,
+                                                  qty: checked && (Number(x.qty) || 0) <= 0 ? Math.min(x.need, recSkuQty) : x.qty,
+                                                }
+                                              : x
+                                          )
+                                        );
+                                      }}
+                                      className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer"
+                                    />
+                                  </td>
+                                  <td className="p-2 whitespace-nowrap">
+                                    <div className="font-mono font-bold text-sky-700 dark:text-sky-400">{a.order_code}</div>
+                                    <div className="mt-0.5 flex items-center gap-1">
+                                      {a.linked_to_po ? (
+                                        <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 text-[10px] font-semibold">
+                                          Liên kết PO này
+                                        </span>
+                                      ) : (
+                                        <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[10px]">
+                                          SO khác cùng mã
+                                        </span>
+                                      )}
+                                      {a.order_date && <span className="text-[10px] text-slate-400">{a.order_date}</span>}
+                                    </div>
+                                  </td>
+                                  <td className="p-2">
+                                    <div className="font-semibold text-slate-900 dark:text-white">{a.sales_rep_name}</div>
+                                    <div className="text-[10px] text-slate-500 truncate max-w-[220px]" title={a.customer_name}>{a.customer_name}</div>
+                                  </td>
+                                  <td className="p-2">
+                                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{a.product_code}</span>
+                                    <div className="text-[10px] text-slate-500 truncate max-w-[180px]" title={a.product_name}>{a.product_name}</div>
+                                  </td>
+                                  <td className="p-2 text-right font-mono">
+                                    <strong className="text-amber-700 dark:text-amber-400">{a.need}</strong>
+                                    <span className="text-slate-400"> / {a.ordered}</span>
+                                  </td>
+                                  <td className="p-2 text-right font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                                    {recSkuQty}
+                                  </td>
+                                  <td className="p-2 text-right">
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={Math.min(a.need, recSkuQty)}
+                                      step="any"
+                                      disabled={!a.selected}
+                                      value={a.selected ? a.qty : 0}
+                                      onChange={(e) => {
+                                        const val = Math.max(0, Number(e.target.value) || 0);
+                                        setReceiveSoAllocations((prev) =>
+                                          prev.map((x) => (x.key === a.key ? { ...x, qty: val } : x))
+                                        );
+                                      }}
+                                      className="w-20 px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-right font-mono font-bold text-slate-900 dark:text-white disabled:opacity-40"
+                                    />
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* PHẦN 3: GHI CHÚ PHIẾU NHẬP & TỔNG HỢP */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">

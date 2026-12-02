@@ -184,6 +184,152 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ payments: r.rows });
     }
 
+    // Gợi ý phân bổ / giữ hàng cho các Đơn SO & Sale liên quan ngay tại màn hình Nhập kho theo PO
+    if (action === "po_so_allocations") {
+      const poIdParam = searchParams.get("po_id");
+      const poCodeParam = searchParams.get("po_code");
+      const poRes = await query(
+        `SELECT * FROM procurement_orders
+          WHERE ($1::int IS NOT NULL AND id = $1) OR ($1::int IS NULL AND po_code = $2)
+          LIMIT 1`,
+        [poIdParam ? Number(poIdParam) : null, poCodeParam || null]
+      );
+      const po = poRes.rows[0];
+      if (!po) return NextResponse.json({ po_code: poCodeParam || "", candidates: [] });
+
+      let poItems: any[] = po.items;
+      if (typeof poItems === "string") {
+        try { poItems = JSON.parse(poItems); } catch { poItems = []; }
+      }
+      if (!Array.isArray(poItems)) poItems = [];
+
+      const poProductCodes = new Set(
+        poItems.map((it: any) => String(it?.product_code || it?.productCode || "").trim().toUpperCase()).filter(Boolean)
+      );
+      const linkedPrCodes = new Set(
+        [
+          ...(Array.isArray(po.pr_ids) ? po.pr_ids.map((x: any) => String(x || "").trim()) : []),
+          ...poItems.map((it: any) => String(it?.source_pr_code || "").trim()),
+        ].filter(Boolean)
+      );
+      const linkedSoCodes = new Set(
+        [
+          ...poItems.map((it: any) => String(it?.order_code || it?.so_code || it?.linked_order_code || "").trim()),
+          ...(String(po.notes || "").match(SO_CODE_RE) || []),
+        ].filter(Boolean)
+      );
+
+      if (poProductCodes.size === 0) {
+        return NextResponse.json({ po_code: po.po_code, candidates: [] });
+      }
+
+      const [soRes, slipRes, resvRes] = await Promise.all([
+        query(
+          `SELECT id, order_code, customer_name, sales_rep_name, order_date, delivery_status, procure_order_code, pr_code, items
+             FROM sales_orders
+            WHERE COALESCE(UPPER(delivery_status), '') NOT IN ('CANCELLED', 'REJECTED', 'COMPLETED', 'DELIVERED')
+              AND COALESCE(order_code, '') NOT ILIKE '%-STOCK-%'
+            ORDER BY order_date ASC NULLS LAST, id ASC
+            LIMIT 500`
+        ),
+        query(`SELECT order_code, items, extra_data FROM sales_delivery_slips`),
+        query(
+          `SELECT order_code, product_code, COALESCE(SUM(quantity_reserved), 0)::float AS held
+             FROM inventory_reservations
+            WHERE status = 'ACTIVE'
+            GROUP BY order_code, product_code`
+        ),
+      ]);
+
+      const deliveredMap = new Map<string, number>();
+      for (const sl of slipRes.rows) {
+        let ex: any = sl.extra_data;
+        if (typeof ex === "string") { try { ex = JSON.parse(ex); } catch { ex = {}; } }
+        if (String(ex?.deliveryStatus || "").toUpperCase() === "CANCELLED") continue;
+        let sItems: any[] = sl.items;
+        if (typeof sItems === "string") { try { sItems = JSON.parse(sItems); } catch { sItems = []; } }
+        for (const si of Array.isArray(sItems) ? sItems : []) {
+          const pc = String(si?.productCode || si?.product_code || "").trim().toUpperCase();
+          if (!pc || !poProductCodes.has(pc)) continue;
+          const k = `${sl.order_code}|${pc}`;
+          deliveredMap.set(k, (deliveredMap.get(k) || 0) + (Number(si?.quantity) || 0));
+        }
+      }
+
+      const heldMap = new Map<string, number>();
+      for (const r of resvRes.rows) {
+        const pc = String(r.product_code || "").trim().toUpperCase();
+        heldMap.set(`${r.order_code}|${pc}`, Number(r.held) || 0);
+      }
+
+      const candidates: Array<{
+        order_code: string;
+        customer_name: string;
+        sales_rep_name: string;
+        order_date: string | null;
+        product_code: string;
+        product_name: string;
+        ordered: number;
+        delivered: number;
+        held: number;
+        need: number;
+        linked_to_po: boolean;
+      }> = [];
+
+      for (const ord of soRes.rows) {
+        const isLinked =
+          String(ord.procure_order_code || "").trim() === po.po_code ||
+          (ord.pr_code && linkedPrCodes.has(String(ord.pr_code).trim())) ||
+          linkedSoCodes.has(String(ord.order_code || "").trim());
+
+        let oItems: any[] = ord.items;
+        if (typeof oItems === "string") { try { oItems = JSON.parse(oItems); } catch { oItems = []; } }
+        if (!Array.isArray(oItems)) continue;
+
+        const orderedBySku = new Map<string, { qty: number; name: string }>();
+        for (const oi of oItems) {
+          if (String(oi?.status || "").toUpperCase() === "CANCELLED") continue;
+          const pc = String(oi?.productCode || oi?.product_code || "").trim().toUpperCase();
+          if (!pc || !poProductCodes.has(pc)) continue;
+          const prev = orderedBySku.get(pc);
+          const q = Number(oi?.quantity) || 0;
+          if (q <= 0) continue;
+          orderedBySku.set(pc, {
+            qty: (prev?.qty || 0) + q,
+            name: prev?.name || String(oi?.productName || oi?.product_name || pc).trim(),
+          });
+        }
+
+        for (const [pc, info] of orderedBySku.entries()) {
+          const k = `${ord.order_code}|${pc}`;
+          const delivered = deliveredMap.get(k) || 0;
+          const held = heldMap.get(k) || 0;
+          const need = Math.max(0, info.qty - delivered - held);
+          if (need <= 0) continue;
+          candidates.push({
+            order_code: ord.order_code,
+            customer_name: ord.customer_name || "Khách hàng",
+            sales_rep_name: ord.sales_rep_name || "Chưa gán Sale",
+            order_date: ord.order_date ? String(ord.order_date).slice(0, 10) : null,
+            product_code: pc,
+            product_name: info.name,
+            ordered: info.qty,
+            delivered,
+            held,
+            need,
+            linked_to_po: isLinked,
+          });
+        }
+      }
+
+      candidates.sort((a, b) => {
+        if (a.linked_to_po !== b.linked_to_po) return a.linked_to_po ? -1 : 1;
+        return String(a.order_date || "").localeCompare(String(b.order_date || "")) || a.order_code.localeCompare(b.order_code);
+      });
+
+      return NextResponse.json({ po_code: po.po_code, candidates });
+    }
+
     // Nhu cầu giao hàng: từng dòng SO còn chờ giao (SL đặt − SL đã lập phiếu giao chưa hủy), bỏ đơn đã giao xong /
     // đã hủy / từ chối và đơn SO Stock (lưu kho nội bộ)
     if (action === "so_demand") {
@@ -1808,7 +1954,8 @@ export async function POST(req: NextRequest) {
         shipping_unit,
         inbound_type,
         receipt_notes,
-        request_id
+        request_id,
+        allocations
       } = body;
       if (!Array.isArray(lines) || lines.length === 0) {
         throw new HttpError(400, "Nhập kho PO cần khai báo từng dòng hàng thực nhận: số lô, hạn dùng và số lượng. Vui lòng nhập kho tại màn hình Cung ứng → Đơn PO → Nhập kho.");
@@ -2025,8 +2172,10 @@ export async function POST(req: NextRequest) {
             unitCost: uPrice
           });
 
-          // Hold the received goods for the customer order the line was bought for (never more than it still needs)
-          await reserveReceiptForSalesOrder(c, po, it, { pCode: x.pCode, pName, qty: x.qty, lot: x.lot }, inboundCode);
+          // Hold the received goods for the customer order the line was bought for (only when Admin didn't send explicit allocations)
+          if (!Array.isArray(allocations)) {
+            await reserveReceiptForSalesOrder(c, po, it, { pCode: x.pCode, pName, qty: x.qty, lot: x.lot }, inboundCode);
+          }
 
           await appendCommercialCatalogEntry(c, {
             code: x.pCode,
@@ -2044,6 +2193,54 @@ export async function POST(req: NextRequest) {
             leadTime: "Có sẵn kho",
             notes: `Tự động tạo từ Nhập kho PO ${po.po_code}`
           });
+        }
+
+        // Phân bổ / giữ hàng ngay cho các Đơn SO & Sale do Admin chọn trong màn hình Nhập kho theo PO
+        const reservedSummary: Array<{ order_code: string; sales_rep_name: string; customer_name: string; product_code: string; qty: number }> = [];
+        if (Array.isArray(allocations) && allocations.length > 0) {
+          const receivedBySku = new Map<string, { qty: number; name: string }>();
+          for (const x of clean) {
+            const sku = String(x.pCode || "").trim().toUpperCase();
+            const prev = receivedBySku.get(sku);
+            const pName = String(x.poIt.product_name || x.poIt.name || x.pCode).replace(/^\[[A-Z]{2}\d{2}-[^\]]+\]\s*/, "").trim();
+            receivedBySku.set(sku, { qty: (prev?.qty || 0) + (Number(x.qty) || 0), name: prev?.name || pName });
+          }
+          for (const alloc of allocations) {
+            const orderCode = String(alloc?.order_code || "").trim();
+            const sku = String(alloc?.product_code || "").trim().toUpperCase();
+            const reqQty = Math.max(0, Number(alloc?.qty) || 0);
+            if (!orderCode || !sku || reqQty <= 0) continue;
+            const availInfo = receivedBySku.get(sku);
+            if (!availInfo || availInfo.qty <= 0) continue;
+            const ord = (
+              await c.query(
+                "SELECT order_code, customer_name, sales_rep_name, delivery_status FROM sales_orders WHERE order_code = $1 LIMIT 1",
+                [orderCode]
+              )
+            ).rows[0];
+            if (!ord || String(ord.delivery_status || "").toUpperCase() === "CANCELLED") continue;
+            const qty = Math.min(reqQty, availInfo.qty);
+            if (qty <= 0) continue;
+            availInfo.qty = Number((availInfo.qty - qty).toFixed(4));
+            await reserveStock(c, {
+              orderCode,
+              customerName: ord.customer_name || "Khách hàng theo SO",
+              salesRepName: ord.sales_rep_name || "Phòng Kinh Doanh",
+              productCode: sku,
+              productName: availInfo.name,
+              lotNumber: null,
+              qty,
+              holdUntil: toVNDateString(new Date(Date.now() + 15 * 86400000)),
+              notes: `Admin phân bổ giữ hàng cho ${orderCode} (${ord.sales_rep_name || "Sale"}) khi nhập kho PO ${po.po_code} (${inboundCode})`
+            });
+            reservedSummary.push({
+              order_code: orderCode,
+              sales_rep_name: ord.sales_rep_name || "Sale",
+              customer_name: ord.customer_name || "",
+              product_code: sku,
+              qty
+            });
+          }
         }
 
         for (const [k, q] of Object.entries(thisReceipt)) received[k] = (Number(received[k]) || 0) + q;
@@ -2096,13 +2293,19 @@ export async function POST(req: NextRequest) {
             );
           }
         }
-        return { already: false, inbound_code: inboundCode, po, status: newStatus };
+        return { already: false, inbound_code: inboundCode, po, status: newStatus, reserved_summary: reservedSummary };
       });
 
       if (!result.already) {
         await logAudit("RECEIVE_PO", "PROCUREMENT", `Nhập kho PO ${result.po.po_code} -> Phiếu nhập ${result.inbound_code} (${result.status === "COMPLETED" ? "đã nhập đủ" : "nhập 1 phần"})`);
       }
-      return NextResponse.json({ success: true, inbound_code: result.inbound_code, status: result.status, already_received: result.already });
+      return NextResponse.json({
+        success: true,
+        inbound_code: result.inbound_code,
+        status: result.status,
+        already_received: result.already,
+        reserved_summary: (result as any).reserved_summary ?? []
+      });
     }
 
     // 8. Create or Update Purchase Request (PR)
