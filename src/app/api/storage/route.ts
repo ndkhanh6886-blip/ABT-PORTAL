@@ -87,6 +87,10 @@ function keyPolicy(key: string): KeyPolicy {
   if (key === "workspace_proposals" || key === "workspace_proposal_templates" || key === "workspace_custom_workflow_templates") {
     return { read: null, write: null };
   }
+  // Quỹ ngày phép năm còn lại do phòng Hành chính - Nhân sự quản lý: mọi nhân viên đọc, Nhân sự / Quản trị viên ghi
+  if (key === "workspace_hr_leave_quotas") {
+    return { read: null, write: ["settings.view", "hr.manage", "hr.view"] };
+  }
   // Danh mục phân loại công việc: mọi người đọc, Quản trị viên sửa
   if (key === "workspace_task_categories") return { read: null, write: ["settings.view"] };
   // Khối dữ liệu chưa khai báo quyền: ai cũng đọc được nhưng chỉ Quản trị viên được ghi
@@ -94,9 +98,15 @@ function keyPolicy(key: string): KeyPolicy {
   return { read: null, write: [] };
 }
 
-function allowedBy(me: AuthorizedUser, perms: string[] | null) {
+function isHrDepartmentUser(me: AuthorizedUser): boolean {
+  const hay = `${me.department || ""} ${me.role || ""}`;
+  return /(nhân sự|nhan su|hành chính|hanh chinh|hcns|\bhr\b)/i.test(hay);
+}
+
+function allowedBy(me: AuthorizedUser, perms: string[] | null, key?: string) {
   if (perms === null) return true;
   if (isAdminUser(me)) return true;
+  if (key === "workspace_hr_leave_quotas" && isHrDepartmentUser(me)) return true;
   return perms.some(k => hasPermission(me, k));
 }
 
@@ -409,7 +419,7 @@ export async function POST(request: NextRequest) {
     const me = await getAuthorizedUser(request);
     setAuditActor(me);
     if (!me) return unauthorizedResponse();
-    if (!allowedBy(me, keyPolicy(key).write)) {
+    if (!allowedBy(me, keyPolicy(key).write, key)) {
       console.warn(`[storage] Từ chối ghi khối "${key}" của ${me.username}: không có quyền.`);
       return forbiddenResponse(`Bạn không có quyền sửa dữ liệu này (${key}).`);
     }

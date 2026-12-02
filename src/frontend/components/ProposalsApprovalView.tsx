@@ -1893,35 +1893,74 @@ export function ProposalsApprovalView({
   const [leaveStatusFilter, setLeaveStatusFilter] = useState<string>("all");
   const [hideStaffLeaveForDirector, setHideStaffLeaveForDirector] = useState<boolean>(false);
   const [leaveQuotaByStaff, setLeaveQuotaByStaff] = useState<Record<string, number>>({});
+  const [leaveQuotaSaveState, setLeaveQuotaSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [leaveQuotaSaveErr, setLeaveQuotaSaveErr] = useState<string>("");
+  const leaveQuotaSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isLeaveSummaryExpanded, setIsLeaveSummaryExpanded] = useState<boolean>(false);
   const [showAllPersonnelInLeaveSummary, setShowAllPersonnelInLeaveSummary] = useState<boolean>(false);
 
+  const persistLeaveQuotasToServer = async (dataToSave: Record<string, number>) => {
+    setLeaveQuotaSaveState("saving");
+    setLeaveQuotaSaveErr("");
+    try {
+      const res = await fetch("/api/storage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: "workspace_hr_leave_quotas", data: dataToSave }),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        setLeaveQuotaSaveState("error");
+        setLeaveQuotaSaveErr(errBody?.error || `Không lưu được quỹ phép lên máy chủ (HTTP ${res.status}).`);
+        return false;
+      }
+      setLeaveQuotaSaveState("saved");
+      return true;
+    } catch {
+      setLeaveQuotaSaveState("error");
+      setLeaveQuotaSaveErr("Lỗi kết nối khi lưu quỹ phép lên máy chủ.");
+      return false;
+    }
+  };
+
   useEffect(() => {
+    let localData: Record<string, number> = {};
     if (typeof window !== "undefined") {
       try {
         const saved = localStorage.getItem("workspace_hr_leave_quotas");
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (parsed && typeof parsed === "object") setLeaveQuotaByStaff(parsed);
+          if (parsed && typeof parsed === "object") {
+            localData = parsed;
+            setLeaveQuotaByStaff(parsed);
+          }
         }
       } catch {}
     }
     fetch("/api/storage?key=workspace_hr_leave_quotas", { headers: { "x-no-cache": "1" } })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (j?.data && typeof j.data === "object") {
-          setLeaveQuotaByStaff((prev) => {
-            const merged = { ...prev, ...j.data };
-            try {
-              if (typeof window !== "undefined") {
-                localStorage.setItem("workspace_hr_leave_quotas", JSON.stringify(merged));
-              }
-            } catch {}
-            return merged;
-          });
+        const serverData: Record<string, number> =
+          j?.data && typeof j.data === "object" ? (j.data as Record<string, number>) : {};
+        const serverKeys = Object.keys(serverData);
+        const localKeys = Object.keys(localData);
+        // Nếu server đã có dữ liệu, ưu tiên dữ liệu máy chủ cho mọi nhân viên;
+        // nếu máy chủ chưa có nhưng máy Nhân sự đang có dữ liệu đã sửa sẵn trong localStorage, tự đồng bộ lên máy chủ.
+        if (serverKeys.length > 0) {
+          setLeaveQuotaByStaff(serverData);
+          try {
+            if (typeof window !== "undefined") {
+              localStorage.setItem("workspace_hr_leave_quotas", JSON.stringify(serverData));
+            }
+          } catch {}
+        } else if (localKeys.length > 0) {
+          void persistLeaveQuotasToServer(localData);
         }
       })
       .catch(() => {});
+    return () => {
+      if (leaveQuotaSaveTimerRef.current) clearTimeout(leaveQuotaSaveTimerRef.current);
+    };
   }, []);
 
   const updateStaffLeaveQuota = (staffName: string, nextVal: number) => {
@@ -1933,11 +1972,11 @@ export function ProposalsApprovalView({
           localStorage.setItem("workspace_hr_leave_quotas", JSON.stringify(next));
         }
       } catch {}
-      fetch("/api/storage", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: "workspace_hr_leave_quotas", data: next })
-      }).catch(() => {});
+      if (leaveQuotaSaveTimerRef.current) clearTimeout(leaveQuotaSaveTimerRef.current);
+      setLeaveQuotaSaveState("saving");
+      leaveQuotaSaveTimerRef.current = setTimeout(() => {
+        void persistLeaveQuotasToServer(next);
+      }, 350);
       return next;
     });
   };
@@ -5954,6 +5993,28 @@ export function ProposalsApprovalView({
 
                 <button
                   type="button"
+                  onClick={() => void persistLeaveQuotasToServer(leaveQuotaByStaff)}
+                  disabled={leaveQuotaSaveState === "saving"}
+                  title="Lưu và đồng bộ bảng Quỹ phép năm lên máy chủ cho toàn bộ nhân viên"
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer transition-all flex items-center gap-1.5 ${
+                    leaveQuotaSaveState === "error"
+                      ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-800"
+                      : leaveQuotaSaveState === "saved"
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800"
+                        : "bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700 hover:bg-indigo-50"
+                  }`}
+                >
+                  {leaveQuotaSaveState === "saving"
+                    ? "⏳ Đang lưu máy chủ..."
+                    : leaveQuotaSaveState === "saved"
+                      ? "✓ Đã đồng bộ quỹ phép"
+                      : leaveQuotaSaveState === "error"
+                        ? "⚠️ Thử lưu lại quỹ phép"
+                        : "☁️ Lưu quỹ phép"}
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setIsLeaveSummaryExpanded((prev) => !prev)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer transition-all flex items-center gap-1.5 ${
                     isLeaveSummaryExpanded
@@ -5965,6 +6026,12 @@ export function ProposalsApprovalView({
                 </button>
               </div>
             </div>
+
+            {leaveQuotaSaveState === "error" && leaveQuotaSaveErr && (
+              <div className="mb-2 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-xs font-semibold text-rose-800 dark:text-rose-200">
+                ⚠️ {leaveQuotaSaveErr}
+              </div>
+            )}
 
             {isLeaveSummaryExpanded && (
               leaveSummaryByStaff.length === 0 ? (
