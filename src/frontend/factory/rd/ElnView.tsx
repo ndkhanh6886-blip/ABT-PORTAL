@@ -1090,11 +1090,21 @@ export function ElnView({
                   <td className="py-2 pr-3 font-mono">v{r.revision}</td>
                   <td className="py-2 pr-3">
                     <div className="font-semibold">{r.title}</div>
-                    {r.wbs_task_code && (
-                      <span className="mt-0.5 px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-mono text-[10px] inline-block">
-                        📌 WBS: {r.wbs_task_code}
-                      </span>
-                    )}
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                      {r.wbs_task_code && (
+                        <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-mono text-[10px] inline-block">
+                          📌 WBS: {r.wbs_task_code}
+                        </span>
+                      )}
+                      {Number(r.review_feedback_count ?? 0) > 0 && (
+                        <span
+                          title={r.latest_review_reason || undefined}
+                          className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800 text-[10px] font-bold inline-block max-w-[320px] truncate"
+                        >
+                          💬 {r.review_feedback_count} phản hồi{r.latest_review_reason ? `: ${r.latest_review_reason}` : ""}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="py-2 pr-3 font-mono">
                     {r.project_code ? (

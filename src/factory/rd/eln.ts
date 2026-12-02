@@ -772,7 +772,14 @@ export async function listExperiments(tx: Tx, actor: AuthzActor, projectFilter?:
               coalesce(nullif(e.performer_name, ''), cb.display_name) AS performer_name,
               ab.display_name AS approved_by_name,
               (SELECT count(*)::int FROM rd.experiment_entry en WHERE en.experiment_id = e.id) AS entry_count,
-              (SELECT count(*)::int FROM rd.experiment_material em WHERE em.experiment_id = e.id) AS material_count
+              (SELECT count(*)::int FROM rd.experiment_material em WHERE em.experiment_id = e.id) AS material_count,
+              (SELECT count(*)::int FROM core.audit_log al
+                WHERE al.entity_type = 'rd_experiment' AND al.entity_id = e.id::text
+                  AND al.reason IS NOT NULL AND trim(al.reason) <> '') AS review_feedback_count,
+              (SELECT al.reason FROM core.audit_log al
+                WHERE al.entity_type = 'rd_experiment' AND al.entity_id = e.id::text
+                  AND al.reason IS NOT NULL AND trim(al.reason) <> ''
+                ORDER BY al.occurred_at DESC, al.id DESC LIMIT 1) AS latest_review_reason
          FROM rd.experiment e
          LEFT JOIN rd.project p ON p.id = e.project_id
          LEFT JOIN core.org_unit ou ON ou.id = coalesce(e.org_unit_id, p.owner_org_unit_id)
