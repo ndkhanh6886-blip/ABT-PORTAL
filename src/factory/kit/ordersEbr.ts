@@ -426,13 +426,28 @@ export async function explodeKitBom(
     )
   ).rows;
 
-  // Look up selected tube strip item if tubeCode is specified (e.g. T02 -> VT-TUBE-T02)
+  // Look up selected tube strip item if tubeCode is specified (e.g. MIC -> TUBE-MIC, VT-TUBE-MIC, or MIC).
+  // Prioritize whichever active item actually has RELEASED available stock in inv.stock_balance.
   let selectedTubeItem: any = null;
   if (tubeCode) {
     selectedTubeItem = (
       await tx.query(
-        "SELECT * FROM master.item WHERE upper(code) IN ($1, $2) AND status = 'ACTIVE' LIMIT 1",
-        [`VT-TUBE-${tubeCode}`, tubeCode]
+        `SELECT i.*
+           FROM master.item i
+          WHERE upper(i.code) IN ($1, $2, $3)
+            AND i.status = 'ACTIVE'
+          ORDER BY
+            CASE WHEN EXISTS (
+              SELECT 1
+                FROM inv.stock_balance sb
+                JOIN inv.lot lt ON lt.id = sb.lot_id
+               WHERE sb.item_id = i.id
+                 AND (sb.qty_on_hand - sb.qty_reserved) > 0
+                 AND lt.status = 'RELEASED'
+            ) THEN 0 ELSE 1 END,
+            CASE upper(i.code) WHEN $2 THEN 0 WHEN $1 THEN 1 ELSE 2 END
+          LIMIT 1`,
+        [`VT-TUBE-${tubeCode}`, `TUBE-${tubeCode}`, tubeCode]
       )
     ).rows[0];
   }

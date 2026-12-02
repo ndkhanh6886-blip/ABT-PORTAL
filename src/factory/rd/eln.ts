@@ -867,6 +867,20 @@ export async function getExperimentDetail(tx: Tx, actor: AuthzActor, id: string)
     )
   ).rows;
 
+  const review_history = (
+    await tx.query(
+      `SELECT al.id, al.occurred_at, COALESCE(up.display_name, al.user_name) AS user_name, al.action, al.reason
+         FROM core.audit_log al
+         LEFT JOIN core.user_profile up ON up.user_id = al.user_id
+        WHERE al.entity_type = 'rd_experiment'
+          AND al.entity_id = $1
+          AND al.reason IS NOT NULL
+          AND trim(al.reason) <> ''
+        ORDER BY al.occurred_at DESC, al.id DESC`,
+      [id]
+    )
+  ).rows;
+
   const actions = await listAllowedActions(tx, experimentMachine, actor, exp);
-  return { ...exp, entries, materials, assets, signatures, actions };
+  return { ...exp, entries, materials, assets, signatures, review_history, actions };
 }

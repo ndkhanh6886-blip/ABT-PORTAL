@@ -93,6 +93,13 @@ interface ExperimentDetail {
     auth_method: string;
     record_hash: string;
   }[];
+  review_history?: {
+    id: number;
+    occurred_at: string;
+    user_name: string | null;
+    action: string;
+    reason: string;
+  }[];
   actions: AllowedAction[];
 }
 
@@ -306,6 +313,44 @@ function ExperimentPanel({
             {e.parent_code && <span>· Sửa đổi từ bản gốc: <b className="font-mono">{e.parent_code}</b></span>}
             {e.approved_by_name && <span className="text-emerald-700 dark:text-emerald-400 font-bold">· Đã ký duyệt bởi {e.approved_by_name} ({fmtDate(e.approved_at)})</span>}
           </div>
+
+          {e.review_history && e.review_history.length > 0 && (
+            <div className="p-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/40 space-y-2">
+              <div className="text-xs font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                <span>💬 Phản hồi &amp; Yêu cầu chỉnh sửa từ Người duyệt ({e.review_history.length})</span>
+              </div>
+              <div className="space-y-1.5">
+                {e.review_history.map((rv) => {
+                  const actionLabel =
+                    rv.action === "return"
+                      ? "↩ Yêu cầu sửa lại"
+                      : rv.action === "withdraw"
+                        ? "⏪ Thu hồi"
+                        : rv.action === "supersede"
+                          ? "♻️ Thay thế bản cũ"
+                          : rv.action === "cancel"
+                            ? "✖ Hủy thí nghiệm"
+                            : rv.action;
+                  return (
+                    <div
+                      key={rv.id}
+                      className="rounded-lg bg-white/90 dark:bg-slate-900/70 border border-amber-200 dark:border-amber-900/70 px-3 py-2 space-y-1"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+                        <span className="font-bold text-amber-900 dark:text-amber-200">
+                          {actionLabel} · {rv.user_name || "Người duyệt"}
+                        </span>
+                        <span>{fmtDate(rv.occurred_at)}</span>
+                      </div>
+                      <div className="text-xs text-slate-900 dark:text-slate-100 whitespace-pre-wrap leading-relaxed">
+                        {rv.reason}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/30 space-y-1">
             <div><b>Mục tiêu thí nghiệm:</b> {e.objective}</div>
