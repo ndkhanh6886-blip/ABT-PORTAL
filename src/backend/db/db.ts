@@ -290,6 +290,29 @@ async function runIntegrityMigrations() {
         CREATE UNIQUE INDEX IF NOT EXISTS inventory_transactions_code_uidx ON inventory_transactions (transaction_code);
       `);
     });
+    // Mã công việc (TSK-…) và mã phiếu phối hợp (WF…) phải duy nhất: trước đây mã công việc lấy 5–6 số cuối của
+    // đồng hồ (lặp lại sau vài phút) và không có ràng buộc nào chặn mã trùng. Bản trùng (nếu có) được đổi tên
+    // `-DUP-<id>` (giữ bản cũ nhất), không xóa dữ liệu; sau đó CSDL từ chối mọi mã trùng.
+    await step("unique_task_code", async () => {
+      if (await indexExists("company_tasks_task_code_uidx")) return;
+      await client.query(`
+        UPDATE company_tasks t
+           SET task_code = LEFT(t.task_code, 30) || '-DUP-' || t.id
+          FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY task_code ORDER BY id) AS rn FROM company_tasks WHERE task_code IS NOT NULL) d
+         WHERE d.id = t.id AND d.rn > 1;
+        CREATE UNIQUE INDEX IF NOT EXISTS company_tasks_task_code_uidx ON company_tasks (task_code);
+      `);
+    });
+    await step("unique_workflow_code", async () => {
+      if (await indexExists("workflow_requests_workflow_code_uidx")) return;
+      await client.query(`
+        UPDATE workflow_requests w
+           SET workflow_code = LEFT(w.workflow_code, 30) || '-DUP-' || w.id
+          FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY workflow_code ORDER BY id) AS rn FROM workflow_requests WHERE workflow_code IS NOT NULL) d
+         WHERE d.id = w.id AND d.rn > 1;
+        CREATE UNIQUE INDEX IF NOT EXISTS workflow_requests_workflow_code_uidx ON workflow_requests (workflow_code);
+      `);
+    });
     await step("unique_rma_code", async () => {
       if (await indexExists("rma_returns_code_uidx")) return;
       await client.query(`

@@ -288,3 +288,33 @@ export async function generateDocumentCode(opts: GenerateCodeOptions): Promise<s
     throw new Error("Không cấp được mã chứng từ (lỗi bộ đếm). Vui lòng thử lại.");
   }
 }
+
+/**
+ * Mã công việc mới: TSK-YYMM-NNNN (vd. TSK-2612-0001), cấp từ bộ đếm nguyên tử `document_sequences`
+ * theo tháng (giờ Việt Nam) nên hai người tạo cùng lúc không bao giờ nhận cùng một mã.
+ * Trước đây mã lấy 5–6 số cuối của đồng hồ mili-giây (TSK-747959), lặp lại sau vài phút và có thể trùng.
+ * `exists` (nếu có) cho phép bỏ qua một mã đã được dùng (vd. ai đó nhập tay đúng mã đó).
+ */
+export async function generateTaskCode(exists?: (code: string) => Promise<boolean>): Promise<string> {
+  const vn = todayVN();
+  const yymm = `${vn.slice(2, 4)}${vn.slice(5, 7)}`;
+  await ensureSequenceTableSchema();
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const res = await query(
+      `INSERT INTO document_sequences (doc_type, prefix, current_seq)
+       VALUES ('TSK', $1, 1)
+       ON CONFLICT (doc_type, prefix)
+       DO UPDATE SET current_seq = document_sequences.current_seq + 1, updated_at = CURRENT_TIMESTAMP
+       RETURNING current_seq`,
+      [`TSK${yymm}`]
+    );
+    const code = `TSK-${yymm}-${String(res.rows[0].current_seq).padStart(4, "0")}`;
+    if (!exists || !(await exists(code))) return code;
+  }
+  throw new Error("Không cấp được mã công việc (bộ đếm). Vui lòng thử lại.");
+}
+
+/** True khi lỗi CSDL là vi phạm ràng buộc duy nhất (mã đã tồn tại). */
+export function isUniqueViolation(err: unknown): boolean {
+  return Boolean(err && typeof err === "object" && (err as { code?: string }).code === "23505");
+}

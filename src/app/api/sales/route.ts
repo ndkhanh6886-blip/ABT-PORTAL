@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/backend/services/apiErrors";
 import { query, logAudit, withTransaction, HttpError, httpErrorStatus } from "@/backend/db/db";
-import { generateDocumentCode, getShortRepCode, getShortCustCode } from "@/backend/services/codeGenerator";
+import { generateDocumentCode, generateTaskCode, getShortRepCode, getShortCustCode } from "@/backend/services/codeGenerator";
 import { addStock, sortByProductCode, reserveStock, releaseReservation, releaseReservationsFor } from "@/backend/services/inventoryLedger";
 import { stableStringify } from "@/backend/services/storagePatch";
 import { quoteTotalsFromItems } from "@/backend/services/quoteTotals";
@@ -3301,7 +3301,9 @@ export async function POST(req: NextRequest) {
           [title, assignee_code, assignee_name, customer_name, priority, status, deadline, description, JSON.stringify(logs || []), id]
         );
       } else {
-        const code = task_code || `TSK-${Date.now().toString().slice(-5)}`;
+        const code =
+          String(task_code || "").trim() ||
+          (await generateTaskCode(async (c) => (await query("SELECT 1 FROM sales_tasks WHERE task_code = $1 LIMIT 1", [c])).rows.length > 0));
         await query(
           `INSERT INTO sales_tasks (task_code, title, assignee_code, assignee_name, customer_name, priority, status, deadline, description, logs)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,

@@ -175,7 +175,7 @@ function canActOnWorkflow(me: AuthorizedUser, wf: any, step?: any) {
 }
 
 const PR_DECISION_STATUSES = new Set(["APPROVED", "REJECTED", "CONVERTED", "PARTIAL_CONVERTED", "COMPLETED"]);
-import { generateDocumentCode } from "@/backend/services/codeGenerator";
+import { generateDocumentCode, generateTaskCode, isUniqueViolation } from "@/backend/services/codeGenerator";
 import { NOT_PR_ROW_SQL } from "@/backend/services/prRows";
 
 const DEFAULT_DB_WORKFLOW_TEMPLATES = [
@@ -550,7 +550,8 @@ async function ensureFictionalAssigneesCleaned() {
                    task_code, title, department, task_category, assignee_name, customer_name,
                    priority, status, deadline, description, related_workflow_code, logs,
                    created_by_name
-                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+             ON CONFLICT (task_code) DO NOTHING`,
                 [
                   nextTaskCode,
                   `[Bước ${nextPendingIdx + 1}/${cleanedSteps.length}] ${cleanedSteps[nextPendingIdx].title} (${wfCode})`,
@@ -935,7 +936,8 @@ export async function POST(req: NextRequest) {
                          task_code, title, department, task_category, assignee_name, customer_name,
                          priority, status, deadline, description, related_workflow_code, logs,
                          created_by, created_by_name, followers
-                       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb)`,
+                       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb)
+             ON CONFLICT (task_code) DO NOTHING`,
                       [
                         nextTaskCode,
                         `[Bước ${nextPendingIdx + 1}/${wfSteps.length}] ${wfSteps[nextPendingIdx].title} (${wfCode})`,
@@ -1125,7 +1127,15 @@ export async function POST(req: NextRequest) {
         if (dup) {
           return NextResponse.json({ success: true, duplicate: true, task: { task_code: dup.task_code } });
         }
-        const code = task_code || `TSK-${Date.now().toString().slice(-6)}`;
+        // Mã do màn hình gửi (vd. TSK-PRJ-…-S1 của giai đoạn dự án) là mã cố định: nếu đã có thì trả về việc đó,
+        // không tạo bản thứ hai. Mã tự cấp lấy từ bộ đếm của máy chủ (không dùng giờ hệ thống → không trùng).
+        const requestedCode = String(task_code || "").trim();
+        const taskCodeExists = async (c: string) => (await query("SELECT 1 FROM company_tasks WHERE task_code = $1 LIMIT 1", [c])).rows.length > 0;
+        if (requestedCode && (await taskCodeExists(requestedCode))) {
+          return NextResponse.json({ success: true, duplicate: true, task: { task_code: requestedCode } });
+        }
+        const code = requestedCode || (await generateTaskCode(taskCodeExists));
+        try {
         await query(
           `INSERT INTO company_tasks (
              task_code, title, department, task_category, assignee_name, customer_name,
@@ -1154,6 +1164,11 @@ export async function POST(req: NextRequest) {
             JSON.stringify(normalizedFollowers)
           ]
         );
+        } catch (e) {
+          // hai lần lưu cùng một mã cố định gần như cùng lúc: ràng buộc duy nhất chặn bản thứ hai
+          if (isUniqueViolation(e)) return NextResponse.json({ success: true, duplicate: true, task: { task_code: code } });
+          throw e;
+        }
         await postReportToWorkflow(code);
         await logAudit("CREATE", "TASKS", `Tạo mới công việc: ${code} - ${title} (${department})`);
         return NextResponse.json({ success: true, task: { task_code: code } });
@@ -1288,13 +1303,16 @@ export async function POST(req: NextRequest) {
       }
 
       let insertedCount = 0;
+      const skippedCodes: string[] = [];
       for (const item of items) {
-        const code = item.task_code || `TSK-EXCEL-${Date.now().toString().slice(-6)}-${insertedCount + 1}`;
-        await query(
+        const excelCodeExists = async (c: string) => (await query("SELECT 1 FROM company_tasks WHERE task_code = $1 LIMIT 1", [c])).rows.length > 0;
+        const code = String(item.task_code || "").trim() || (await generateTaskCode(excelCodeExists));
+        const ins = await query(
           `INSERT INTO company_tasks (
              task_code, title, department, task_category, assignee_name, customer_name,
              priority, status, deadline, description, logs
-           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+           ON CONFLICT (task_code) DO NOTHING`,
           [
             code,
             item.title || "Công việc từ Excel",
@@ -1309,11 +1327,12 @@ export async function POST(req: NextRequest) {
             JSON.stringify([{ time: nowVNDateTime(), action: "Nhập khẩu từ file Excel", actor: "Hệ Thống" }])
           ]
         );
-        insertedCount++;
+        if ((ins.rowCount ?? 0) > 0) insertedCount++;
+        else skippedCodes.push(code);
       }
 
-      await logAudit("IMPORT_EXCEL", "TASKS", `Nhập thành công ${insertedCount} công việc từ file Excel`);
-      return NextResponse.json({ success: true, count: insertedCount });
+      await logAudit("IMPORT_EXCEL", "TASKS", `Nhập thành công ${insertedCount} công việc từ file Excel${skippedCodes.length ? ` (bỏ qua ${skippedCodes.length} mã đã có: ${skippedCodes.slice(0, 10).join(", ")})` : ""}`);
+      return NextResponse.json({ success: true, count: insertedCount, skipped: skippedCodes });
     }
 
     // 3. Workflow Request Create / Update
@@ -1514,7 +1533,11 @@ export async function POST(req: NextRequest) {
           );
         }
         const subTag = workflow_type === "SALES_TO_APP" ? "APP" : (workflow_type === "TO_PROCUREMENT" ? "PROC" : (workflow_type === "SALES_TO_WAREHOUSE" ? "WH" : "REQ"));
-        const code = workflow_code || await generateDocumentCode({
+        const requestedWfCode = String(workflow_code || "").trim();
+        if (requestedWfCode && (await query("SELECT 1 FROM workflow_requests WHERE workflow_code = $1 LIMIT 1", [requestedWfCode])).rows.length > 0) {
+          return NextResponse.json({ error: `Mã phiếu ${requestedWfCode} đã tồn tại — không tạo phiếu trùng mã.` }, { status: 409 });
+        }
+        const code = requestedWfCode || await generateDocumentCode({
           docType: "WF",
           customPrefix: subTag,
           tagMode: "GENERAL"
@@ -1564,7 +1587,9 @@ export async function POST(req: NextRequest) {
             : status || "PENDING";
         const initialFollowers = parseTaskFollowers(body.followers);
 
-        const wfInsertRes = await query(
+        let wfInsertRes;
+        try {
+        wfInsertRes = await query(
           `INSERT INTO workflow_requests (
              workflow_code, workflow_type, title, priority, status,
              requester_name, requester_dept, assignee_name, target_dept,
@@ -1595,6 +1620,12 @@ export async function POST(req: NextRequest) {
             JSON.stringify(initialFollowers)
           ]
         );
+        } catch (e) {
+          if (isUniqueViolation(e)) {
+            return NextResponse.json({ error: `Mã phiếu ${code} đã tồn tại — không tạo phiếu trùng mã.` }, { status: 409 });
+          }
+          throw e;
+        }
         const createdWfId = wfInsertRes.rows[0]?.id;
 
         // Auto-create task for target department / initial step
@@ -1608,7 +1639,8 @@ export async function POST(req: NextRequest) {
              task_code, title, department, task_category, assignee_name, customer_name,
              priority, status, deadline, description, related_workflow_code, logs,
              created_by, created_by_name, followers
-           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb)`,
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb)
+             ON CONFLICT (task_code) DO NOTHING`,
           [
             autoTaskCode,
             taskTitle,
@@ -2128,7 +2160,8 @@ export async function POST(req: NextRequest) {
                task_code, title, department, task_category, assignee_name, customer_name,
                priority, status, deadline, description, related_workflow_code, logs,
                created_by, created_by_name, followers
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb)`,
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb)
+             ON CONFLICT (task_code) DO NOTHING`,
             [
               nextTaskCode,
               `[Bước ${nextIdx + 1}/${steps.length}] ${steps[nextIdx].title} (${wf.workflow_code})`,
