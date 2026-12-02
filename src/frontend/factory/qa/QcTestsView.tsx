@@ -273,6 +273,7 @@ function QcDetailPanel({
     enabled: test.data?.status === "REVIEWED" && (previewMode !== null || Boolean(test.data?.coa_code)),
   });
   const [values, setValues] = useState<Record<string, string>>({});
+  const [textPassed, setTextPassed] = useState<Record<string, boolean>>({});
 
   // Reference Standard usage form state
   const [stdId, setStdId] = useState("");
@@ -311,6 +312,13 @@ function QcDetailPanel({
         ])
       )
     );
+    setTextPassed(
+      Object.fromEntries(
+        test.data.results
+          .filter((r) => typeof r.passed === "boolean")
+          .map((r) => [r.parameter_id, Boolean(r.passed)])
+      )
+    );
   }, [test.data]);
 
   const refresh = () => {
@@ -333,7 +341,9 @@ function QcDetailPanel({
                 ? { parameter_id: p.id }
                 : p.value_type === "NUMERIC"
                   ? { parameter_id: p.id, value_numeric: Number(values[p.id].replace(",", ".")) }
-                  : { parameter_id: p.id, value_text: values[p.id] }
+                  : p.value_type === "TEXT"
+                    ? { parameter_id: p.id, value_text: values[p.id], passed: textPassed[p.id] ?? true }
+                    : { parameter_id: p.id, value_text: values[p.id] }
             ),
         },
       }),
@@ -574,7 +584,7 @@ function QcDetailPanel({
                     {editable && fromSubject(p) ? (
                       <span className="text-[11px] text-slate-500">Tự lấy {DERIVED_HINT[p.derived_metric!]} từ hậu tổng hợp khi lưu</span>
                     ) : editable ? (
-                      p.value_type === "PASS_FAIL" || p.value_type === "TEXT" ? (
+                      p.value_type === "PASS_FAIL" ? (
                         <select
                           className={inputClass}
                           value={
@@ -590,6 +600,61 @@ function QcDetailPanel({
                           <option value="PASS">✓ Đạt</option>
                           <option value="FAIL">✕ Không đạt</option>
                         </select>
+                      ) : p.value_type === "TEXT" ? (
+                        <div className="flex flex-col gap-1 min-w-[200px]">
+                          <input
+                            className={inputClass}
+                            type="text"
+                            placeholder="Nhập nội dung / kích thước cụ thể..."
+                            value={
+                              values[p.id] === "PASS"
+                                ? "Đạt"
+                                : values[p.id] === "FAIL"
+                                  ? "Không đạt"
+                                  : values[p.id] ?? ""
+                            }
+                            onChange={(e) => {
+                              const nextVal = e.target.value;
+                              setValues({ ...values, [p.id]: nextVal });
+                              const up = nextVal.trim().toUpperCase();
+                              if (up === "FAIL" || up === "KHÔNG ĐẠT" || up === "KHONG DAT") {
+                                setTextPassed((prev) => ({ ...prev, [p.id]: false }));
+                              } else if (up === "PASS" || up === "ĐẠT" || up === "DAT") {
+                                setTextPassed((prev) => ({ ...prev, [p.id]: true }));
+                              }
+                            }}
+                          />
+                          <div className="flex items-center gap-1 text-[10px]">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTextPassed((prev) => ({ ...prev, [p.id]: true }));
+                                if (!(values[p.id] ?? "").trim()) setValues({ ...values, [p.id]: "Đạt" });
+                              }}
+                              className={`px-1.5 py-0.5 rounded font-semibold cursor-pointer ${
+                                (textPassed[p.id] ?? true)
+                                  ? "bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                  : "bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800"
+                              }`}
+                            >
+                              ✓ Đạt
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTextPassed((prev) => ({ ...prev, [p.id]: false }));
+                                if (!(values[p.id] ?? "").trim()) setValues({ ...values, [p.id]: "Không đạt" });
+                              }}
+                              className={`px-1.5 py-0.5 rounded font-semibold cursor-pointer ${
+                                textPassed[p.id] === false
+                                  ? "bg-rose-100 text-rose-800 border border-rose-300 dark:bg-rose-950/60 dark:text-rose-300"
+                                  : "bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800"
+                              }`}
+                            >
+                              ✕ Không đạt
+                            </button>
+                          </div>
+                        </div>
                       ) : (
                         <input
                           className={inputClass}

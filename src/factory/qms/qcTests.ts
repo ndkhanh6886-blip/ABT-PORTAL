@@ -267,6 +267,7 @@ const resultsSchema = z.object({
         parameter_id: z.string().uuid(),
         value_numeric: z.coerce.number().optional().nullable(),
         value_text: z.string().trim().max(500).optional().nullable(),
+        passed: z.boolean().optional().nullable(),
         raw_attachment_id: z.string().uuid().optional().nullable(),
         instrument_asset_id: z.string().uuid().nullable().optional(),
       })
@@ -308,7 +309,8 @@ export async function saveResults(tx: Tx, actor: AuthzActor, testId: string, inp
     }
     let passed: boolean | null;
     try {
-      passed = evaluateResult(p, r);
+      const evaluated = evaluateResult(p, r);
+      passed = p.value_type === "TEXT" && typeof r.passed === "boolean" ? r.passed : evaluated;
     } catch (e: any) {
       throw invalid(e.message);
     }

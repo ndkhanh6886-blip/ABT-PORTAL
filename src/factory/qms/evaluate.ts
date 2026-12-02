@@ -34,7 +34,8 @@ export function evaluateResult(p: ParameterSpec, v: ResultValue): boolean | null
   }
   if (upper === "PASS" || upper === "ĐẠT" || upper === "DAT") return true;
   if (upper === "FAIL" || upper === "KHÔNG ĐẠT" || upper === "KHONG DAT") return false;
-  return p.target ? text.localeCompare(p.target.trim(), "vi", { sensitivity: "base" }) === 0 : true;
+  // Kiểu Mô tả (TEXT): người kiểm nghiệm điền giá trị/mô tả thực tế (VD kích thước, điện áp đo được) -> mặc định Đạt trừ khi chọn Không đạt
+  return true;
 }
 
 /**
