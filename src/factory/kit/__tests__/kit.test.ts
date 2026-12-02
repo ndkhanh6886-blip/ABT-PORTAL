@@ -13,6 +13,7 @@ import {
   createBom,
   createRouting,
   deleteCustomStepFunction,
+  deleteRouting,
   ensureStandardVtTubeItems,
   getBomDetail,
   getRoutingDetail,
@@ -2134,5 +2135,79 @@ describe("Phase 4b — Module Phòng Sản xuất Kit (kit schema)", () => {
     expect(ctt10?.required_qty).toBe(1);
     expect(tube10?.required_qty).toBe(16);
     expect(detail10.order.pcr_tubes_per_kit).toBe(16);
+  });
+
+  it("11. Không cho xóa quy trình đang được lệnh sản xuất dùng; lệnh thiếu quy trình báo đúng nguyên nhân khi xác nhận", async () => {
+    const site = await makeSite();
+    const { operator, checker } = await setupKitTeam(site);
+    const admin: AuthzActor = { ...operator, isPortalAdmin: true };
+    const suffix = Date.now().toString(36).slice(-4).toUpperCase();
+
+    const kitItem = await makeItem(site, { code: `KIT-RTG-${suffix}`, item_type: "FINISHED_KIT", base_uom: "pcs", shelf_life_days: 365 });
+    const enzymeItem = await makeItem(site, { code: `ENZ-RTG-${suffix}`, item_type: "REAGENT", base_uom: "µL" });
+    await stockedLot(site, enzymeItem.id, 5000, "2027-09-30");
+
+    const bom = await withTransaction(async (tx) => {
+      const b = await createBom(tx, operator, { org_unit_id: site.dept, product_item_id: kitItem.id, name: `BOM chặn xóa Routing ${suffix}` });
+      await addBomLine(tx, operator, { bom_id: b.id, component_item_id: enzymeItem.id, qty_per_base: 100, uom: "µL", box_no: 1, component_role: "ENZYME" });
+      return b;
+    });
+    await act(bomMachine, operator, bom.id, "submit_review");
+    await act(bomMachine, checker, bom.id, "approve", signed);
+
+    const makeRouting = async (name: string) => {
+      const rt = await withTransaction(async (tx) => {
+        const r = await createRouting(tx, operator, { org_unit_id: site.dept, product_item_id: kitItem.id, name });
+        await addRoutingStep(tx, operator, {
+          routing_id: r.id,
+          seq: 10,
+          step_code: "S10",
+          step_name: "Đóng gói Kit",
+          category: "PACKAGING",
+          instructions: "Đóng hộp & dán tem.",
+          requires_check_signature: false,
+        });
+        return r;
+      });
+      await act(routingMachine, operator, rt.id, "submit_review");
+      await act(routingMachine, checker, rt.id, "approve", signed);
+      return rt;
+    };
+    const used = await makeRouting(`Routing đang dùng ${suffix}`);
+
+    const order = await withTransaction((tx) =>
+      createProductionOrder(tx, operator, {
+        org_unit_id: site.dept,
+        product_item_id: kitItem.id,
+        warehouse_id: site.warehouse,
+        planned_qty: 10,
+        no_retention: true,
+        routing_id: used.id,
+      })
+    );
+
+    // 1. Quy trình đang được lệnh dùng: không xóa được, lệnh vẫn giữ quy trình
+    await expect(withTransaction((tx) => deleteRouting(tx, admin, used.id, { reason: "thử xóa" }))).rejects.toMatchObject({
+      code: "ROUTING_IN_USE",
+    });
+    const kept = (await getFactoryPool().query("SELECT routing_id FROM kit.production_order WHERE id = $1", [order.id])).rows[0];
+    expect(kept.routing_id).toBe(used.id);
+    const stillThere = (await getFactoryPool().query("SELECT 1 FROM kit.routing WHERE id = $1", [used.id])).rowCount;
+    expect(stillThere).toBe(1);
+
+    // 2. Quy trình chưa lệnh nào dùng: vẫn xóa được
+    const unused = await makeRouting(`Routing chưa dùng ${suffix}`);
+    const res = await withTransaction((tx) => deleteRouting(tx, admin, unused.id, { reason: "dọn quy trình thừa" }));
+    expect(res.deleted).toBe(true);
+
+    // 3. Lệnh mất quy trình (dữ liệu cũ, trước khi có chặn xóa): xác nhận báo ROUTING_MISSING thay cho câu chung
+    await getFactoryPool().query("UPDATE kit.production_order SET routing_id = NULL WHERE id = $1", [order.id]);
+    await expect(act(productionOrderMachine, operator, order.id, "confirm")).rejects.toMatchObject({
+      code: "GUARD_FAILED",
+      message: expect.stringContaining("Lệnh chưa gắn quy trình công đoạn"),
+    });
+    await expect(act(productionOrderMachine, operator, order.id, "confirm")).rejects.not.toMatchObject({
+      message: expect.stringContaining("phải đang ở trạng thái Có hiệu lực"),
+    });
   });
 });
