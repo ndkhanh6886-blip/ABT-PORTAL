@@ -1024,6 +1024,20 @@ export function buildCoaCertificateSheetHtml(m: CoaCertificateViewModel): string
     ${m.config.footer_note ? `<div class="doc-foot">${esc(m.config.footer_note)}</div>` : ""}`;
 }
 
+function buildCoaPdfTitle(coa: any, fallbackCode?: string): string {
+  const clean = (s: unknown) =>
+    String(s ?? "")
+      .replace(/[\\/:*?"<>|]+/g, "-")
+      .trim();
+  const productCode = clean(coa?.product_code || coa?.item_code);
+  const lotCode = clean(coa?.lot_code);
+  const coaCode = clean(coa?.code || fallbackCode || "COA");
+  if (productCode && lotCode) return `COA - ${productCode} - ${lotCode}`;
+  if (productCode) return `COA - ${productCode}`;
+  if (lotCode) return `${coaCode} - ${lotCode}`;
+  return coaCode;
+}
+
 export function buildCoaCertificateHtml(
   coa: any,
   configOverrides?: Partial<QcFormsConfig> | null,
@@ -1032,7 +1046,8 @@ export function buildCoaCertificateHtml(
 ): string {
   const m = prepareCoaCertificateModel(coa, configOverrides, lang, signerOverrides);
   const sheetHtml = buildCoaCertificateSheetHtml(m);
-  return `<!doctype html><html lang="${lang === "EN" ? "en" : "vi"}"><head><meta charset="utf-8">${safeOriginBase()}<title>${esc(m.coaCode)} - ${esc(m.lotCode)}</title><style>${OFFICIAL_SHEET_CSS}</style></head><body>
+  const pdfTitle = buildCoaPdfTitle(coa, m.coaCode);
+  return `<!doctype html><html lang="${lang === "EN" ? "en" : "vi"}"><head><meta charset="utf-8">${safeOriginBase()}<title>${esc(pdfTitle)}</title><style>${OFFICIAL_SHEET_CSS}</style></head><body>
 <div class="no-print">
   <div><b>📜 ${esc(m.coaCode)}</b> (${esc(m.formCode)} · ${lang === "EN" ? "English" : lang === "VI" ? "Tiếng Việt" : "Song ngữ Mẫu chuẩn"})</div>
   <div style="display:flex;gap:8px">
@@ -1051,8 +1066,9 @@ function wrapCoaPopupWithLangSwitcher(
   signerOverrides?: QcSignerOverrides | null
 ): { html: string; alternates: { label: string; html: string }[] } {
   // One static document per language; the safe print window swaps between them (no inline script needed)
+  const pdfTitle = buildCoaPdfTitle(coa);
   const pageFor = (lang: CoaExportLang) =>
-    `<!doctype html><html lang="${lang === "EN" ? "en" : "vi"}"><head><meta charset="utf-8">${safeOriginBase()}<title>${esc(coa?.code || "COA")} - ${esc(coa?.lot_code || "")}</title><style>${OFFICIAL_SHEET_CSS}</style></head><body>
+    `<!doctype html><html lang="${lang === "EN" ? "en" : "vi"}"><head><meta charset="utf-8">${safeOriginBase()}<title>${esc(pdfTitle)}</title><style>${OFFICIAL_SHEET_CSS}</style></head><body>
 <div id="coa-sheet" class="print-sheet">${buildCoaCertificateSheetHtml(prepareCoaCertificateModel(coa, configOverrides, lang, signerOverrides))}</div>
 </body></html>`;
   const labels: Record<CoaExportLang, string> = { BI: "Song ngữ (Mẫu chuẩn)", VI: "🇻🇳 Tiếng Việt", EN: "🇬🇧 English" };
@@ -1270,7 +1286,7 @@ export function printKitCoaCertificate(
       configOverrides = normalizeQcFormsConfig(obj, null);
     }
   }
-  const win = openPrintWindowSync(`Phiếu COA ${coa.code ?? ""} - Lô ${coa.lot_code ?? ""}`);
+  const win = openPrintWindowSync(buildCoaPdfTitle(coa));
   const { html, alternates } = wrapCoaPopupWithLangSwitcher(coa, configOverrides, lang, signerOverrides);
   renderHtmlToPrintWindow(html, win, alternates);
 }
