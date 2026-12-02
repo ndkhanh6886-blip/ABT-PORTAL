@@ -109,6 +109,30 @@ describe("internal orders from Kinh doanh", () => {
     expect((await orderOf(code)).status).toBe("CLOSED");
   });
 
+  it("blocks a lot whose accessory set (mã phụ) differs from the ordered line unless the substitution is confirmed", async () => {
+    const { site, item, head, code, kd } = await setup();
+    await handleKdEvent(poEvent(code, kd));
+    const order = await orderOf(code);
+    await accept(head, order.id);
+    const pool = getFactoryPool();
+    const line = (await pool.query("SELECT id FROM intake.internal_order_line WHERE order_id = $1", [order.id])).rows[0];
+    await pool.query("UPDATE intake.internal_order_line SET accessory_set = 'HI.A:B32' WHERE id = $1", [line.id]);
+    const plain = await stockedLot(site, item.id, 10, "2031-06-30");
+    const b32 = await stockedLot(site, item.id, 10, "2031-06-30");
+    await pool.query("UPDATE inv.lot SET code = code || '.B32' WHERE id = $1", [b32.id]);
+    const ship = (lotId: string, extra: Record<string, unknown> = {}) =>
+      withTransaction((tx) =>
+        postShipment(tx, head, { order_id: order.id, warehouse_id: site.warehouse, lines: [{ order_line_id: line.id, lot_id: lotId, from_location_id: site.shelf, qty: 1, ...extra }] })
+      );
+
+    await expect(ship(plain.id)).rejects.toMatchObject({ code: "LOT_VARIANT_MISMATCH" });
+    await expect(ship(plain.id)).rejects.toThrow(/lô mã chính.*mã phụ B32/);
+    await ship(b32.id);
+    const s = await ship(plain.id, { allow_variant_mismatch: true });
+    const audit = (await pool.query("SELECT changes FROM core.audit_log WHERE entity_type = 'shipment' AND entity_id = $1 AND action = 'post'", [s.id])).rows[0];
+    expect(JSON.stringify(audit.changes)).toMatch(/variant_mismatch_confirmed/);
+  });
+
   it("never ships an unreleased lot or from another department's warehouse", async () => {
     const { site, item, head, code, kd } = await setup();
     await handleKdEvent(poEvent(code, kd));

@@ -331,6 +331,15 @@ export async function listStock(tx: Tx, actor: AuthzActor, query: unknown) {
       JOIN master.location loc ON loc.id = b.location_id
       JOIN master.warehouse w ON w.id = loc.warehouse_id
       LEFT JOIN inv.lot l ON l.id = b.lot_id
+      -- Mã phụ / dạng cung cấp của lô thành phẩm Kit, lấy từ lệnh sản xuất sinh ra lô (so khớp khi xuất giao).
+      LEFT JOIN LATERAL (
+        SELECT po.accessory_set, po.supply_form
+          FROM kit.production_order po
+         WHERE i.item_type = 'FINISHED_KIT'
+           AND ((l.origin_entity_type = 'KIT_ORDER' AND po.id = l.origin_entity_id) OR po.lot_id = l.id)
+         ORDER BY (po.id = l.origin_entity_id) IS TRUE DESC
+         LIMIT 1
+      ) kpo ON true
      WHERE ${where.join(" AND ")}`;
   params.push(q.page_size, (q.page - 1) * q.page_size);
   const rows = (
@@ -347,6 +356,7 @@ export async function listStock(tx: Tx, actor: AuthzActor, query: unknown) {
               (SELECT pr.incubation_until FROM prep.preparation pr WHERE pr.lot_id = l.id AND pr.status = 'DONE' AND pr.incubated_at IS NULL) AS incubation_until,
               b.qty_on_hand::text AS qty_on_hand, b.qty_reserved::text AS qty_reserved,
               (b.qty_on_hand - b.qty_reserved)::text AS qty_available,
+              kpo.accessory_set AS lot_accessory_set, kpo.supply_form AS lot_supply_form,
               COUNT(*) OVER()::int AS total_count
        ${from}
        ORDER BY i.code, l.expiry_date NULLS LAST, l.code, loc.code

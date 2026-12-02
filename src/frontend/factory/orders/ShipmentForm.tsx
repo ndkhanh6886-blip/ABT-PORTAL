@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, fmtDate, fmtQty } from "../api";
 import { Button, ErrorNote, Field, inputClass, Table } from "../ui";
+import { findAccessorySet } from "@/frontend/utils/extractionAccessories";
+import { lineVariantLabel, matchLotVariant, type LotVariantMatch } from "@/frontend/utils/lotVariant";
 
 export interface OrderLine {
   id: string;
@@ -17,13 +19,31 @@ export interface OrderLine {
   kd_unit_factor: string | null;
   qty: string;
   qty_delivered: string;
+  accessory_set?: string | null;
+  supply_form?: string | null;
 }
-interface StockRow { id: string; item_id: string; location_id: string; lot_id: string | null; lot_code: string | null; lot_status: string | null; expiry_date: string | null; location_code: string; is_quarantine: boolean; qty_available: string }
+interface StockRow {
+  id: string;
+  item_id: string;
+  location_id: string;
+  lot_id: string | null;
+  lot_code: string | null;
+  lot_status: string | null;
+  expiry_date: string | null;
+  location_code: string;
+  is_quarantine: boolean;
+  qty_available: string;
+  lot_accessory_set?: string | null;
+  lot_supply_form?: string | null;
+}
 interface Pick {
   stockId: string;
   lotId: string | null;
   locationId: string;
   qty: string;
+  /** Lô khác mã phụ / dạng cung cấp của dòng đặt: bắt buộc người xuất xác nhận. */
+  mismatch: string | null;
+  confirmMismatch: boolean;
 }
 
 function LineStock({ warehouseId, line, pick, onPick }: { warehouseId: string; line: OrderLine; pick?: Pick; onPick: (p: Pick | undefined) => void }) {
@@ -32,14 +52,32 @@ function LineStock({ warehouseId, line, pick, onPick }: { warehouseId: string; l
     queryFn: () => api<{ rows: StockRow[] }>(`/api/factory/inv/stock?warehouse_id=${warehouseId}&status=RELEASED&page_size=200&q=${encodeURIComponent(line.item_code ?? "")}`),
     enabled: Boolean(warehouseId && line.item_code),
   });
-  const rows = stock.data?.rows.filter((r) => r.item_id === line.item_id && !r.is_quarantine) ?? [];
+  const variant = lineVariantLabel(line);
+  const accVariant = line.accessory_set ? findAccessorySet(line.accessory_set)?.variant ?? null : null;
+  const rows: (StockRow & { match: LotVariantMatch })[] = (stock.data?.rows ?? [])
+    .filter((r) => r.item_id === line.item_id && !r.is_quarantine)
+    .map((r) => ({ ...r, match: matchLotVariant(line, { lot_code: r.lot_code, accessory_set: r.lot_accessory_set, supply_form: r.lot_supply_form }) }));
+  const matching = rows.filter((r) => r.match.status !== "MISMATCH");
+  const others = rows.filter((r) => r.match.status === "MISMATCH");
   const open = Number(line.qty) - Number(line.qty_delivered);
   const factor = Number(line.kd_unit_factor || 1) || 1;
   const hasConversion = Math.abs(factor - 1) > 1e-6;
+  const optionLabel = (r: StockRow) => {
+    const availBase = Number(r.qty_available);
+    const availKd = availBase / factor;
+    return `Lô ${r.lot_code ?? "—"} · ${r.location_code} · HSD ${fmtDate(r.expiry_date)} · còn ${fmtQty(availKd)} ${line.kd_unit ?? ""}${
+      hasConversion ? ` (${fmtQty(availBase)} ${line.base_uom ?? ""})` : ""
+    }`;
+  };
   return (
     <tr>
       <td className="py-2 pr-3">
-        <div>{line.kd_item_code} → {line.item_code ?? <span className="text-rose-600">chưa gắn mã</span>}</div>
+        <div>
+          {line.kd_item_code}
+          {accVariant ? <span className="font-bold text-indigo-700 dark:text-indigo-300">.{accVariant}</span> : null} →{" "}
+          {line.item_code ?? <span className="text-rose-600">chưa gắn mã</span>}
+        </div>
+        {variant && <div className="text-[10px] mt-0.5 font-semibold text-indigo-700 dark:text-indigo-300">Giao đúng: {variant}</div>}
         {hasConversion && (
           <div className={`text-[10px] mt-0.5 ${factor < 1 ? "text-amber-700 dark:text-amber-300 font-semibold" : "text-slate-500"}`}>
             {factor < 1 ? "⚠️ " : ""}Quy đổi: 1 {line.kd_unit || "ĐV KD"} = {fmtQty(factor)} {line.base_uom || "ĐV kho"}
@@ -61,23 +99,37 @@ function LineStock({ warehouseId, line, pick, onPick }: { warehouseId: string; l
                     lotId: chosenRow.lot_id,
                     locationId: chosenRow.location_id,
                     qty: pick?.qty ?? String(open),
+                    mismatch: chosenRow.match.status === "MISMATCH" ? chosenRow.match.message : null,
+                    confirmMismatch: false,
                   }
                 : undefined
             );
           }}
         >
           <option value="">— không giao dòng này —</option>
-          {rows.map((r) => {
-            const availBase = Number(r.qty_available);
-            const availKd = availBase / factor;
-            return (
-              <option key={r.id} value={r.id}>
-                Lô {r.lot_code ?? "—"} · {r.location_code} · HSD {fmtDate(r.expiry_date)} · còn {fmtQty(availKd)} {line.kd_unit}
-                {hasConversion ? ` (${fmtQty(availBase)} ${line.base_uom})` : ""}
-              </option>
-            );
-          })}
+          {variant && matching.length === 0 && rows.length > 0 && <option value="" disabled>(không có lô đúng {variant})</option>}
+          {matching.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.match.status === "UNKNOWN" ? "❔ " : ""}
+              {optionLabel(r)}
+            </option>
+          ))}
+          {others.length > 0 && (
+            <optgroup label={`⚠️ Khác biến thể dòng đặt (${variant})`}>
+              {others.map((r) => (
+                <option key={r.id} value={r.id}>
+                  ⚠️ {optionLabel(r)} · {r.match.actual ?? "lô mã chính"}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
+        {pick?.mismatch && (
+          <label className="mt-1 flex items-start gap-1.5 text-[11px] text-amber-800 dark:text-amber-200">
+            <input type="checkbox" checked={pick.confirmMismatch} onChange={(e) => onPick({ ...pick, confirmMismatch: e.target.checked })} />
+            <span>⚠️ {pick.mismatch} Xác nhận giao lô thay thế (ghi nhật ký).</span>
+          </label>
+        )}
         <ErrorNote error={stock.error} />
       </td>
       <td className="py-2 pr-3 w-28">{pick && <input className={inputClass} inputMode="decimal" value={pick.qty} onChange={(e) => onPick({ ...pick, qty: e.target.value })} />}</td>
@@ -118,6 +170,7 @@ export function ShipmentForm({
             lot_id: p.lotId,
             from_location_id: p.locationId,
             qty: Number(p.qty.replace(",", ".")),
+            allow_variant_mismatch: p.mismatch ? p.confirmMismatch : undefined,
           })),
         },
       });
@@ -125,6 +178,7 @@ export function ShipmentForm({
     onSuccess: onDone,
   });
   const open = lines.filter((l) => Number(l.qty_delivered) < Number(l.qty));
+  const unconfirmed = Object.values(picks).some((p) => p.mismatch && !p.confirmMismatch);
 
   return (
     <form className="flex flex-col gap-2 p-3 rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50/60 dark:bg-sky-950/30" onSubmit={(e) => { e.preventDefault(); ship.mutate(); }}>
@@ -154,7 +208,7 @@ export function ShipmentForm({
         </Table>
       )}
       <ErrorNote error={ship.error ?? warehouses.error} />
-      <div><Button type="submit" disabled={ship.isPending || !Object.keys(picks).length}>{ship.isPending ? "Đang xuất…" : "Xuất giao hàng"}</Button></div>
+      <div><Button type="submit" disabled={ship.isPending || !Object.keys(picks).length || unconfirmed}>{ship.isPending ? "Đang xuất…" : "Xuất giao hàng"}</Button></div>
     </form>
   );
 }
