@@ -634,43 +634,43 @@ export function prepareCoaCertificateModel(
 const OFFICIAL_SHEET_CSS = `
 @page { size: A4; margin: 12mm 13mm; }
 * { box-sizing: border-box; }
-body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 16px; background: #f1f5f9; font-size: 9pt; line-height: 1.38; }
+body { font-family: 'Segoe UI', Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 16px; background: #f1f5f9; font-size: 9pt; line-height: 1.38; }
 .no-print { max-width: 210mm; margin: 0 auto 12px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; background: #fff; padding: 10px 14px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 12px; }
-.no-print-btn { background: #1e40af; color: #fff; border: none; padding: 7px 13px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
+.no-print-btn { background: #1e40af; color: #fff; border: none; padding: 7px 13px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px; }
 .no-print-btn.alt { background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; }
 .no-print-btn.active { background: #0f766e; color: #fff; border-color: #0f766e; }
 .print-sheet { width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; padding: 12mm 13mm; box-shadow: 0 4px 20px rgba(15,23,42,0.09); border-radius: 4px; }
 .doc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #1e40af; padding-bottom: 9px; margin-bottom: 12px; }
 .doc-head-left { flex: 1; }
-.co-name-vi { font-size: 10.5pt; font-weight: 800; color: #1e3a8a; line-height: 1.25; }
+.co-name-vi { font-size: 10.5pt; font-weight: 700; color: #1e3a8a; line-height: 1.25; }
 .co-name-en { font-size: 8.5pt; font-weight: 700; color: #475569; margin-top: 2px; line-height: 1.25; }
 .co-addr { font-size: 7.8pt; color: #475569; margin-top: 3px; line-height: 1.3; }
 .doc-head-right { text-align: right; font-size: 8.3pt; color: #334155; white-space: nowrap; line-height: 1.48; }
 .doc-title-wrap { text-align: center; margin: 6px 0 12px; }
-.doc-title-main { font-size: 15.5pt; font-weight: 800; color: #1e3a8a; letter-spacing: 0.3px; margin: 0; }
+.doc-title-main { font-size: 15.5pt; font-weight: 700; color: #1e3a8a; letter-spacing: 0.3px; margin: 0; }
 .doc-title-sub { font-size: 10.5pt; font-weight: 700; color: #334155; margin-top: 2px; }
 .doc-iso { font-size: 8pt; font-weight: 600; color: #15803d; margin-top: 4px; }
-.sec-title { font-size: 9.5pt; font-weight: 800; color: #1e3a8a; text-transform: uppercase; margin: 11px 0 5px; }
+.sec-title { font-size: 9.5pt; font-weight: 700; color: #1e3a8a; text-transform: uppercase; margin: 11px 0 5px; }
 table.official { width: 100%; border-collapse: collapse; margin: 0 0 8px; font-size: 8.6pt; }
 table.official th, table.official td { border: 0.75pt solid #cbd5e1; padding: 5px 7px; vertical-align: middle; text-align: left; }
 table.trace td.lbl { background: #f8fafc; font-weight: 600; color: #334155; width: 22%; }
 table.trace td.val { color: #0f172a; width: 28%; }
 table.results th { background: #eef2ff; color: #1e3a8a; font-weight: 700; text-align: center; line-height: 1.25; }
 table.results td { vertical-align: middle; line-height: 1.35; }
-.pass-text { color: #15803d; font-weight: 800; text-align: center; white-space: nowrap; }
-.fail-text { color: #b91c1c; font-weight: 800; text-align: center; white-space: nowrap; }
+.pass-text { color: #15803d; font-weight: 700; text-align: center; white-space: nowrap; }
+.fail-text { color: #b91c1c; font-weight: 700; text-align: center; white-space: nowrap; }
 .conclusion-box { border: 1pt solid #86efac; background: #f0fdf4; color: #166534; padding: 8px 11px; border-radius: 4px; font-size: 8.7pt; line-height: 1.42; margin: 5px 0 14px; page-break-inside: avoid; }
 .conclusion-box.fail { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
 .sig-grid { display: flex; justify-content: space-between; gap: 20px; margin-top: 12px; page-break-inside: avoid; }
 .sig-col { flex: 1; text-align: center; }
-.sig-title { font-size: 8.8pt; font-weight: 800; color: #0f172a; text-transform: uppercase; }
+.sig-title { font-size: 8.8pt; font-weight: 700; color: #0f172a; text-transform: uppercase; }
 .sig-sub { font-size: 8.2pt; color: #334155; margin-top: 1px; }
 .sig-img-wrap { height: 64px; display: flex; align-items: center; justify-content: center; margin: 4px 0 2px; }
 .sig-img-wrap img { max-height: 58px; max-width: 175px; object-fit: contain; display: block; }
-.sig-name { font-size: 9pt; font-weight: 800; color: #0f172a; }
+.sig-name { font-size: 9pt; font-weight: 700; color: #0f172a; }
 .sig-verified { font-size: 7.7pt; color: #15803d; font-weight: 600; margin-top: 2px; }
 .doc-foot { margin-top: 14px; font-size: 7.5pt; color: #64748b; text-align: center; border-top: 0.5pt solid #e2e8f0; padding-top: 5px; }
-.superseded-banner { border: 2px solid #dc2626; background: #fef2f2; color: #b91c1c; padding: 6px 10px; margin-bottom: 8px; text-align: center; font-weight: bold; }
+.superseded-banner { border: 2px solid #dc2626; background: #fef2f2; color: #b91c1c; padding: 6px 10px; margin-bottom: 8px; text-align: center; font-weight: 700; }
 @media print {
   body { background: #fff; padding: 0; }
   .no-print { display: none !important; }
@@ -1289,6 +1289,133 @@ export function printKitCoaCertificate(
   const win = openPrintWindowSync(buildCoaPdfTitle(coa));
   const { html, alternates } = wrapCoaPopupWithLangSwitcher(coa, configOverrides, lang, signerOverrides);
   renderHtmlToPrintWindow(html, win, alternates);
+}
+
+/**
+ * Tải trực tiếp file PDF COA (`COA - <Mã bộ kit> - <Số lô>.pdf`) về máy tính bằng 1 chạm
+ * (không cần mở hộp thoại In của trình duyệt). Render trong iframe cô lập với CSS thuần `#hex`
+ * và font Tiếng Việt chuẩn (`Segoe UI` / `Arial`, weight `700`).
+ */
+export async function downloadKitCoaPdf(
+  coa: any,
+  configOrTemplate?: Partial<QcFormsConfig> | Record<string, any> | null,
+  lang: CoaExportLang = "BI",
+  signerOverrides?: QcSignerOverrides | null
+): Promise<void> {
+  if (!coa || typeof window === "undefined") return;
+  let configOverrides: Partial<QcFormsConfig> | null = null;
+  if (configOrTemplate && typeof configOrTemplate === "object") {
+    const obj = configOrTemplate as Record<string, any>;
+    if ("company_name_vi" in obj || "qc_report" in obj || "coa" in obj || "staff_signatures" in obj) {
+      configOverrides = obj as Partial<QcFormsConfig>;
+    } else {
+      configOverrides = normalizeQcFormsConfig(obj, null);
+    }
+  }
+
+  const m = prepareCoaCertificateModel(coa, configOverrides, lang, signerOverrides);
+  const sheetHtml = buildCoaCertificateSheetHtml(m);
+  const langSuffix = lang === "EN" ? " (EN)" : lang === "VI" ? " (VI)" : "";
+  const fileName = `${buildCoaPdfTitle(coa, m.coaCode)}${langSuffix}.pdf`;
+
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+    import("html2canvas"),
+    import("jspdf"),
+  ]);
+
+  const frame = document.createElement("iframe");
+  frame.style.cssText =
+    "position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;opacity:0;pointer-events:none;";
+  document.body.appendChild(frame);
+
+  try {
+    const fdoc = frame.contentDocument;
+    if (!fdoc) throw new Error("Không khởi tạo được khung xuất PDF.");
+    fdoc.open();
+    fdoc.write(
+      `<!doctype html><html lang="${lang === "EN" ? "en" : "vi"}"><head><meta charset="utf-8">${safeOriginBase()}<style>${OFFICIAL_SHEET_CSS}
+body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
+.print-sheet { width: 794px !important; min-height: auto !important; margin: 0 !important; padding: 42px 48px !important; box-shadow: none !important; border-radius: 0 !important; }
+</style></head><body><div class="print-sheet">${sheetHtml}</div></body></html>`
+    );
+    fdoc.close();
+
+    // Đợi toàn bộ ảnh chữ ký tải xong (tối đa 1.5s) và ẩn ảnh lỗi để không làm hỏng canvas
+    const imgs = Array.from(fdoc.images || []);
+    await Promise.all(
+      imgs.map(
+        (img) =>
+          new Promise<void>((resolve) => {
+            if (img.complete) {
+              if (img.naturalWidth === 0) img.style.display = "none";
+              resolve();
+              return;
+            }
+            const timer = setTimeout(resolve, 1500);
+            img.addEventListener(
+              "load",
+              () => {
+                clearTimeout(timer);
+                resolve();
+              },
+              { once: true }
+            );
+            img.addEventListener(
+              "error",
+              () => {
+                clearTimeout(timer);
+                img.style.display = "none";
+                resolve();
+              },
+              { once: true }
+            );
+          })
+      )
+    );
+
+    const sheetEl = fdoc.querySelector(".print-sheet") as HTMLElement | null;
+    if (!sheetEl) throw new Error("Không tìm thấy nội dung COA để xuất PDF.");
+
+    const canvas = await html2canvas(sheetEl, {
+      scale: 2.2,
+      useCORS: true,
+      allowTaint: false,
+      backgroundColor: "#ffffff",
+      width: 794,
+      windowWidth: 794,
+      logging: false,
+    });
+
+    const pdf = new jsPDF({
+      orientation: "portrait",
+      unit: "mm",
+      format: "a4",
+      compress: true,
+    });
+
+    const pageWidthMm = 210;
+    const pageHeightMm = 297;
+    const imgWidthMm = pageWidthMm;
+    const imgHeightMm = (canvas.height * imgWidthMm) / canvas.width;
+    const imgData = canvas.toDataURL("image/png");
+
+    let heightLeft = imgHeightMm;
+    let positionY = 0;
+
+    pdf.addImage(imgData, "PNG", 0, positionY, imgWidthMm, imgHeightMm, undefined, "FAST");
+    heightLeft -= pageHeightMm;
+
+    while (heightLeft > 1.5) {
+      positionY -= pageHeightMm;
+      pdf.addPage();
+      pdf.addImage(imgData, "PNG", 0, positionY, imgWidthMm, imgHeightMm, undefined, "FAST");
+      heightLeft -= pageHeightMm;
+    }
+
+    pdf.save(fileName);
+  } finally {
+    frame.remove();
+  }
 }
 
 /**

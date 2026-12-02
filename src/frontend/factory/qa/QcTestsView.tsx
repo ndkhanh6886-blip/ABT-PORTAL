@@ -4,7 +4,7 @@ import React, { Fragment, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate, fmtQty, useFactoryMe } from "../api";
-import { printKitCoaCertificate, printTestCoa } from "../coa";
+import { downloadKitCoaPdf, printKitCoaCertificate, printTestCoa } from "../coa";
 import {
   DEFAULT_COA_TEMPLATES,
   DEFAULT_QC_FORMS_CONFIG,
@@ -2822,25 +2822,25 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                         </button>
                         <button
                           type="button"
-                          title="Tải / Lưu COA dạng PDF (Mẫu chuẩn A4 — lưu trữ QC)"
+                          title="Tải trực tiếp file PDF COA (Mẫu chuẩn A4 — lưu trữ QC)"
                           className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-300 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-200 dark:border-sky-800 cursor-pointer"
-                          onClick={() => printKitCoaCertificate(c, formsConfig, "BI")}
+                          onClick={() => downloadKitCoaPdf(c, formsConfig, "BI").catch((e) => window.alert(e?.message || "Lỗi tải PDF COA"))}
                         >
                           📥 Tải PDF
                         </button>
                         <button
                           type="button"
-                          title="Tải / In COA PDF Tiếng Việt"
+                          title="Tải trực tiếp file PDF COA Tiếng Việt"
                           className="px-2 py-1 rounded-lg text-[11px] font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                          onClick={() => printKitCoaCertificate(c, formsConfig, "VI")}
+                          onClick={() => downloadKitCoaPdf(c, formsConfig, "VI").catch((e) => window.alert(e?.message || "Lỗi tải PDF COA"))}
                         >
                           🇻🇳 Việt
                         </button>
                         <button
                           type="button"
-                          title="Export / Save COA PDF in English"
+                          title="Download COA PDF in English"
                           className="px-2 py-1 rounded-lg text-[11px] font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                          onClick={() => printKitCoaCertificate(c, formsConfig, "EN")}
+                          onClick={() => downloadKitCoaPdf(c, formsConfig, "EN").catch((e) => window.alert(e?.message || "Lỗi tải PDF COA"))}
                         >
                           🇬🇧 EN
                         </button>
@@ -2889,9 +2889,10 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
               <Button variant="ghost" onClick={() => (editingCoa ? setEditingCoa(null) : startEditingCoa(selectedCoa))}>
                 {editingCoa ? "👁️ Xem trước Bản in COA" : "✏️ Chỉnh sửa thông tin & chỉ tiêu COA"}
               </Button>
-              <Button onClick={() => printKitCoaCertificate(selectedCoa, formsConfig, "BI")}>📥 Tải / In COA PDF (Mẫu chuẩn)</Button>
-              <Button variant="secondary" onClick={() => printKitCoaCertificate(selectedCoa, formsConfig, "VI")}>🇻🇳 Tải PDF Tiếng Việt</Button>
-              <Button variant="secondary" onClick={() => printKitCoaCertificate(selectedCoa, formsConfig, "EN")}>🇬🇧 Export PDF English</Button>
+              <Button onClick={() => downloadKitCoaPdf(selectedCoa, formsConfig, "BI").catch((e) => window.alert(e?.message || "Lỗi tải PDF COA"))}>📥 Tải PDF (Mẫu chuẩn)</Button>
+              <Button variant="secondary" onClick={() => downloadKitCoaPdf(selectedCoa, formsConfig, "VI").catch((e) => window.alert(e?.message || "Lỗi tải PDF COA"))}>🇻🇳 Tải PDF Việt</Button>
+              <Button variant="secondary" onClick={() => downloadKitCoaPdf(selectedCoa, formsConfig, "EN").catch((e) => window.alert(e?.message || "Lỗi tải PDF COA"))}>🇬🇧 Download PDF EN</Button>
+              <Button variant="ghost" onClick={() => printKitCoaCertificate(selectedCoa, formsConfig, "BI")}>🖨️ In bản A4</Button>
               <Button
                 variant="ghost"
                 onClick={() => {
