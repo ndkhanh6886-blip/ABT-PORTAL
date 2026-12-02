@@ -2822,7 +2822,15 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                         </button>
                         <button
                           type="button"
-                          title="Xuất COA Tiếng Việt"
+                          title="Tải / Lưu COA dạng PDF (Mẫu chuẩn A4 — lưu trữ QC)"
+                          className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-300 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-200 dark:border-sky-800 cursor-pointer"
+                          onClick={() => printKitCoaCertificate(c, formsConfig, "BI")}
+                        >
+                          📥 Tải PDF
+                        </button>
+                        <button
+                          type="button"
+                          title="Tải / In COA PDF Tiếng Việt"
                           className="px-2 py-1 rounded-lg text-[11px] font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                           onClick={() => printKitCoaCertificate(c, formsConfig, "VI")}
                         >
@@ -2830,7 +2838,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                         </button>
                         <button
                           type="button"
-                          title="Export COA in English"
+                          title="Export / Save COA PDF in English"
                           className="px-2 py-1 rounded-lg text-[11px] font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                           onClick={() => printKitCoaCertificate(c, formsConfig, "EN")}
                         >
@@ -2881,9 +2889,9 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
               <Button variant="ghost" onClick={() => (editingCoa ? setEditingCoa(null) : startEditingCoa(selectedCoa))}>
                 {editingCoa ? "👁️ Xem trước Bản in COA" : "✏️ Chỉnh sửa thông tin & chỉ tiêu COA"}
               </Button>
-              <Button onClick={() => printKitCoaCertificate(selectedCoa, formsConfig, "BI")}>📄 In COA (Mẫu chuẩn)</Button>
-              <Button variant="secondary" onClick={() => printKitCoaCertificate(selectedCoa, formsConfig, "VI")}>🇻🇳 Xuất Tiếng Việt</Button>
-              <Button variant="secondary" onClick={() => printKitCoaCertificate(selectedCoa, formsConfig, "EN")}>🇬🇧 Export English</Button>
+              <Button onClick={() => printKitCoaCertificate(selectedCoa, formsConfig, "BI")}>📥 Tải / In COA PDF (Mẫu chuẩn)</Button>
+              <Button variant="secondary" onClick={() => printKitCoaCertificate(selectedCoa, formsConfig, "VI")}>🇻🇳 Tải PDF Tiếng Việt</Button>
+              <Button variant="secondary" onClick={() => printKitCoaCertificate(selectedCoa, formsConfig, "EN")}>🇬🇧 Export PDF English</Button>
               <Button
                 variant="ghost"
                 onClick={() => {

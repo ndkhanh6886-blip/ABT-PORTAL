@@ -36,7 +36,7 @@ export function writeSafePrintDocument(
   }
 </style></head><body><div class="bar">
   <button id="tbr-orient-btn" class="secondary" type="button" title="Đổi khổ giấy dọc / ngang"></button>
-  <button id="tbr-print-btn" type="button">🖨 In tài liệu</button>
+  <button id="tbr-print-btn" type="button">🖨 In / Lưu PDF</button>
   <button id="tbr-close-btn" class="secondary" type="button" title="Đóng (Esc)">✕ Đóng</button>
 </div></body></html>`);
   doc.close();
