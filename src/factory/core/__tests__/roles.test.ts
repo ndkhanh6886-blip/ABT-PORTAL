@@ -175,7 +175,7 @@ describe("root administrator", () => {
       createRole(tx, a, {
         code: code(),
         name: "QA Scope Test",
-        permissions: ["qms.qc.view", "kit.view", "kit.bom.approve", "kit.order.release", "kit.order.manage"],
+        permissions: ["qms.qc.view", "kit.view", "kit.bom.approve", "kit.ebr.check", "kit.order.manage", "kit.order.release"],
       })
     );
     const qaUser1 = await createUser("QA Lead 1");
@@ -187,29 +187,31 @@ describe("root administrator", () => {
     await withTransaction(async (tx) => {
       expect(await hasFactoryPermission(tx, qaUser1, "kit.view", kitDept)).toBe(true);
       expect(await hasFactoryPermission(tx, qaUser1, "kit.bom.approve", kitDept)).toBe(true);
-      expect(await hasFactoryPermission(tx, qaUser1, "kit.order.release", kitDept)).toBe(true);
+      expect(await hasFactoryPermission(tx, qaUser1, "kit.ebr.check", kitDept)).toBe(true);
       expect(await hasFactoryPermission(tx, qaUser1, "kit.order.manage", kitDept)).toBe(false);
+      // Giải phóng lô & nhập kho Kit thuộc Trưởng / Phó phòng Sản xuất Kit, không còn là quyền QA liên phòng
+      expect(await hasFactoryPermission(tx, qaUser1, "kit.order.release", kitDept)).toBe(false);
       const held1 = await heldPermissions(tx, qaUser1);
       expect(held1).toContain("kit.view");
-      expect(held1).toContain("kit.order.release");
+      expect(held1).toContain("kit.ebr.check");
       expect(held1).not.toContain("kit.order.manage");
     });
 
-    // 2. Uncheck inherited permission `kit.order.release` for qaUser1 ONLY -> qaUser1 loses it, qaUser2 still keeps it
+    // 2. Uncheck inherited permission `kit.ebr.check` for qaUser1 ONLY -> qaUser1 loses it, qaUser2 still keeps it
     await withTransaction((tx) =>
       setUserCustomPermission(tx, a, directory, qaUser1.userId, {
-        permission_code: "kit.order.release",
+        permission_code: "kit.ebr.check",
         enabled: false,
-        reason: "Tắt lẻ quyền giải phóng lô trên tài khoản QA 1",
+        reason: "Tắt lẻ quyền kiểm tra bước EBR trên tài khoản QA 1",
       })
     );
     await withTransaction(async (tx) => {
-      expect(await hasFactoryPermission(tx, qaUser1, "kit.order.release", kitDept)).toBe(false);
-      expect(await hasFactoryPermission(tx, qaUser2, "kit.order.release", kitDept)).toBe(true);
+      expect(await hasFactoryPermission(tx, qaUser1, "kit.ebr.check", kitDept)).toBe(false);
+      expect(await hasFactoryPermission(tx, qaUser2, "kit.ebr.check", kitDept)).toBe(true);
       const held1 = await heldPermissions(tx, qaUser1);
-      expect(held1).not.toContain("kit.order.release");
+      expect(held1).not.toContain("kit.ebr.check");
       const users = await listUsersWithGrants(tx, a, directory, `u${qaUser1.userId}`);
-      expect(users.find((u) => u.id === qaUser1.userId)?.excluded_permissions).toContain("kit.order.release");
+      expect(users.find((u) => u.id === qaUser1.userId)?.excluded_permissions).toContain("kit.ebr.check");
     });
 
     // 3. Check `kit.order.manage` individually for qaUser1 -> now actually grants cross-dept access on P-KIT!
@@ -246,7 +248,7 @@ describe("root administrator", () => {
     );
     await withTransaction(async (tx) => {
       expect(await hasFactoryPermission(tx, qaUser1, "kit.view", kitDept)).toBe(true);
-      expect(await hasFactoryPermission(tx, qaUser1, "kit.order.release", kitDept)).toBe(true);
+      expect(await hasFactoryPermission(tx, qaUser1, "kit.ebr.check", kitDept)).toBe(true);
       expect(await hasFactoryPermission(tx, qaUser1, "kit.order.manage", kitDept)).toBe(false);
     });
 

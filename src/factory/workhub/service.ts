@@ -752,7 +752,7 @@ export async function getFactoryWorkhubData(tx: Tx, currentUserId?: number): Pro
           : st === "PENDING_QC"
           ? "Chờ QC kiểm nghiệm"
           : st === "PENDING_RELEASE"
-          ? "Chờ QA giải phóng lô"
+          ? "Chờ giải phóng lô & nhập kho"
           : st === "ON_HOLD"
           ? "Đang tạm giữ (HOLD)"
           : "Hoàn thành lô Kit",

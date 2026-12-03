@@ -1185,27 +1185,11 @@ export const productionOrderMachine = defineMachine<ProductionOrderStatus, Produ
       guards: [
         {
           code: "QC_PASSED_REQUIRED",
-          message: "Lô sản xuất phải được xác nhận Đạt QC (qc_passed = true) trước khi QA giải phóng lô.",
+          message: "Lô sản xuất phải được xác nhận Đạt QC (qc_passed = true) trước khi giải phóng lô & nhập kho thành phẩm.",
           check: ({ row }) => Boolean(row.qc_passed),
         },
-        {
-          code: "SELF_RELEASE",
-          message: "Người phê duyệt giải phóng lô Kit (QA) phải độc lập với người thực hiện các công đoạn sản xuất và người phân tích / duyệt phiếu QC.",
-          check: async ({ tx, actor, row }) => {
-            const p = await tx.query(
-              "SELECT 1 FROM kit.production_step WHERE order_id = $1 AND performed_by = $2 LIMIT 1",
-              [row.id, actor.userId]
-            );
-            if ((p.rowCount ?? 0) > 0) return false;
-            if (row.qc_test_id) {
-              const qt = (
-                await tx.query("SELECT analyst_id, reviewer_id FROM qms.qc_test WHERE id = $1", [row.qc_test_id])
-              ).rows[0];
-              if (qt && (qt.analyst_id === actor.userId || qt.reviewer_id === actor.userId)) return false;
-            }
-            return true;
-          },
-        },
+        // Không còn bước QA xuất xưởng riêng: Trưởng / Phó phòng Sản xuất Kit (quyền kit.order.release) ký giải phóng
+        // lô & nhập kho thành phẩm sau khi lô đã Đạt QC. Phiếu QC vẫn do QC phân tích / duyệt độc lập.
         {
           code: "OPEN_NCR",
           message: "Không thể giải phóng lô Kit khi đang có phiếu Không phù hợp (NCR) chưa đóng (status <> 'CLOSED') trên lô thành phẩm.",
@@ -1554,7 +1538,7 @@ export const productionStepMachine = defineMachine<ProductionStepStatus, Product
           // used to be reported as "materials not issued" although they were.
           code: "ORDER_NOT_RUNNING",
           message:
-            "Nguyên vật liệu đã xuất kho, nhưng lệnh sản xuất không còn ở trạng thái Đang sản xuất (đã gửi QC thành phẩm / chờ QA giải phóng, hoặc đang Tạm giữ) nên chưa bắt đầu được công đoạn này. Người có quyền quản lý lệnh sản xuất bấm \"Tạm giữ lô\" (nếu chưa giữ) rồi \"Mở giữ → Quay lại Sản xuất\", làm xong công đoạn còn lại; lệnh tự chuyển lại sang chờ QC để xác nhận Đạt và giải phóng.",
+            "Nguyên vật liệu đã xuất kho, nhưng lệnh sản xuất không còn ở trạng thái Đang sản xuất (đã gửi QC thành phẩm / chờ giải phóng & nhập kho, hoặc đang Tạm giữ) nên chưa bắt đầu được công đoạn này. Người có quyền quản lý lệnh sản xuất bấm \"Tạm giữ lô\" (nếu chưa giữ) rồi \"Mở giữ → Quay lại Sản xuất\", làm xong công đoạn còn lại; lệnh tự chuyển lại sang chờ QC để xác nhận Đạt và giải phóng.",
           check: async ({ tx, row }) => {
             const o = (await tx.query("SELECT status FROM kit.production_order WHERE id = $1", [row.order_id])).rows[0];
             return ["CONFIRMED", "IN_PROGRESS"].includes(o?.status);
