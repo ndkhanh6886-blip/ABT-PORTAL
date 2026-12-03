@@ -673,6 +673,8 @@ export const LegalModule: React.FC = () => {
   const [selectedDispatch, setSelectedDispatch] = useState<OfficialDispatchOrLoaItem | null>(null);
   const [isDispatchDetailModalOpen, setIsDispatchDetailModalOpen] = useState(false);
   const [dispatchDecisionNote, setDispatchDecisionNote] = useState("");
+  // Đang tải tệp đính kèm hồ sơ công văn: "form" = form tạo / sửa, "detail" = cửa sổ thẩm định
+  const [dispatchUploading, setDispatchUploading] = useState<"form" | "detail" | null>(null);
 
   // Danh sách nhân sự & đối tác (Khách hàng / Nhà cung cấp) để chọn nhanh thông tin pháp nhân
   const [allPersonnelList, setAllPersonnelList] = useState<any[]>([]);
@@ -2545,6 +2547,7 @@ export const LegalModule: React.FC = () => {
               attachments: newDispatchForm.attachments,
               status: d.status === "CAN_BO_SUNG" ? ("DANG_XU_LY" as const) : d.status,
               history: [
+                ...attachmentHistoryEntries(d.attachments, newDispatchForm.attachments, myName || "Người đề xuất", nowFullVN),
                 {
                   time: nowFullVN,
                   actor: myName || "Người đề xuất",
@@ -2582,6 +2585,7 @@ export const LegalModule: React.FC = () => {
       contentBody: newDispatchForm.contentBody,
       attachments: newDispatchForm.attachments,
       history: [
+        ...attachmentHistoryEntries([], newDispatchForm.attachments, myName || newDispatchForm.requester || "Người đề xuất", nowFullVN),
         {
           time: nowFullVN,
           actor: newDispatchForm.requester || myName || "Người đề xuất",
@@ -2609,6 +2613,174 @@ export const LegalModule: React.FC = () => {
     }
 
     showToast("success", `Đã gửi yêu cầu thẩm định ${created.docKind} [${created.code}]!`);
+  };
+
+  // ===== Tệp đính kèm yêu cầu thẩm định công văn / giấy tờ pháp lý (QT-PKD-05 / QT-NB-47) =====
+  // Dùng chung cơ chế tải tệp /api/upload (tự chia mảnh tệp lớn); hồ sơ chỉ lưu đường dẫn tệp, không nhúng base64.
+  const DISPATCH_ATTACH_ACCEPT = ".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.heic,.heif,.tif,.tiff,.bmp,.gif";
+  const DISPATCH_ATTACH_EXT = /\.(pdf|docx?|png|jpe?g|webp|hei[cf]|tiff?|bmp|gif)$/i;
+
+  const uploadDispatchFiles = async (files: FileList | null, where: "form" | "detail"): Promise<AttachedFile[]> => {
+    const list = Array.from(files || []);
+    if (list.length === 0) return [];
+    setDispatchUploading(where);
+    const out: AttachedFile[] = [];
+    try {
+      for (const file of list) {
+        if (!DISPATCH_ATTACH_EXT.test(file.name)) {
+          showToast("error", `Tệp "${file.name}" không đúng định dạng. Chỉ nhận PDF, Word (.doc, .docx) hoặc ảnh.`);
+          continue;
+        }
+        const up = await uploadSingleFileSmart(file).catch(() => null);
+        if (!up || !up.success || !up.url) {
+          showToast("error", up?.error || `Không thể tải lên tệp "${file.name}" lên máy chủ!`);
+          continue;
+        }
+        out.push({
+          id: `att-disp-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+          name: file.name,
+          size:
+            file.size > 1024 * 1024
+              ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
+              : `${Math.max(1, Math.round(file.size / 1024))} KB`,
+          type: up.type || file.type || "application/octet-stream",
+          dataUrl: up.url,
+          uploadedAt: new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
+          uploadedBy: myName || undefined,
+        });
+      }
+    } finally {
+      setDispatchUploading(null);
+    }
+    return out;
+  };
+
+  const handleDispatchFormFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const added = await uploadDispatchFiles(input.files, "form");
+    input.value = "";
+    if (added.length === 0) return;
+    setNewDispatchForm((prev) => ({ ...prev, attachments: [...(prev.attachments || []), ...added] }));
+    showToast("success", `Đã tải lên ${added.length} tệp đính kèm.`);
+  };
+
+  /** Dòng nhật ký hồ sơ khi danh sách tệp đính kèm thay đổi (thêm / gỡ). */
+  const attachmentHistoryEntries = (
+    before: AttachedFile[] | undefined,
+    after: AttachedFile[] | undefined,
+    actor: string,
+    time: string
+  ): NonNullable<OfficialDispatchOrLoaItem["history"]> => {
+    const beforeIds = new Set((before || []).map((f) => f.id));
+    const afterIds = new Set((after || []).map((f) => f.id));
+    const added = (after || []).filter((f) => !beforeIds.has(f.id));
+    const removed = (before || []).filter((f) => !afterIds.has(f.id));
+    const entries: NonNullable<OfficialDispatchOrLoaItem["history"]> = [];
+    if (added.length) entries.push({ time, actor, action: `Đính kèm ${added.length} tệp`, note: added.map((f) => f.name).join(", ") });
+    if (removed.length) entries.push({ time, actor, action: `Gỡ ${removed.length} tệp đính kèm`, note: removed.map((f) => f.name).join(", ") });
+    return entries;
+  };
+
+  // Thêm / gỡ tệp ngay trong cửa sổ thẩm định: người đề xuất (khi hồ sơ chưa ban hành) và Pháp chế
+  const canEditDispatchFiles = (item: OfficialDispatchOrLoaItem) => canModify(item, item.status !== "DA_BAN_HANH");
+
+  const saveDispatchAttachments = (item: OfficialDispatchOrLoaItem, nextAttachments: AttachedFile[]) => {
+    const nowFullVN = new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+    const entries = attachmentHistoryEntries(item.attachments, nextAttachments, myName || "Người dùng", nowFullVN);
+    if (entries.length === 0) return;
+    const updated: OfficialDispatchOrLoaItem = {
+      ...item,
+      attachments: nextAttachments,
+      history: [...entries, ...(item.history || [])],
+    };
+    saveDispatches(dispatches.map((d) => (d.id === item.id ? updated : d)));
+    setSelectedDispatch(updated);
+  };
+
+  const handleDetailDispatchFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const item = selectedDispatch;
+    if (!item || !canEditDispatchFiles(item)) {
+      input.value = "";
+      return;
+    }
+    const added = await uploadDispatchFiles(input.files, "detail");
+    input.value = "";
+    if (added.length === 0) return;
+    // Lấy bản mới nhất trong danh sách (có thể vừa được cập nhật trong lúc tải tệp)
+    const latest = dispatches.find((d) => d.id === item.id) || item;
+    saveDispatchAttachments(latest, [...(latest.attachments || []), ...added]);
+    showToast("success", `Đã đính kèm ${added.length} tệp vào hồ sơ ${item.code}.`);
+  };
+
+  const handleRemoveDispatchFile = (item: OfficialDispatchOrLoaItem, file: AttachedFile) => {
+    if (!canEditDispatchFiles(item)) return;
+    if (!window.confirm(`Gỡ tệp "${file.name}" khỏi hồ sơ ${item.code}?`)) return;
+    saveDispatchAttachments(item, (item.attachments || []).filter((f) => f.id !== file.id));
+    showToast("success", `Đã gỡ tệp "${file.name}".`);
+  };
+
+  const renderDispatchFileRow = (file: AttachedFile, onRemove?: () => void) => {
+    const url = file.dataUrl || "";
+    const ext = (file.name.split(".").pop() || "").toUpperCase().slice(0, 4) || "TỆP";
+    return (
+      <div
+        key={file.id}
+        className="flex items-center justify-between gap-2 p-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-9 h-7 rounded bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300 font-bold text-[10px] flex items-center justify-center shrink-0">
+            {ext}
+          </div>
+          <div className="min-w-0">
+            <div className="font-bold text-slate-800 dark:text-slate-200 truncate text-[11px]" title={file.name}>
+              {file.name}
+            </div>
+            <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+              {file.size}
+              {file.uploadedBy ? ` • ${file.uploadedBy}` : ""}
+              {file.uploadedAt ? ` • ${file.uploadedAt}` : ""}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          {url && (
+            <>
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-1.5 rounded-lg text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/50"
+                title={`Xem: ${file.name}`}
+                aria-label={`Xem ${file.name}`}
+              >
+                <Eye className="w-3.5 h-3.5" />
+              </a>
+              <a
+                href={url}
+                download={file.name}
+                className="p-1.5 rounded-lg text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
+                title={`Tải về: ${file.name}`}
+                aria-label={`Tải về ${file.name}`}
+              >
+                <Download className="w-3.5 h-3.5" />
+              </a>
+            </>
+          )}
+          {onRemove && (
+            <button
+              type="button"
+              onClick={onRemove}
+              className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer"
+              title={`Gỡ tệp ${file.name}`}
+              aria-label={`Gỡ tệp ${file.name}`}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+    );
   };
 
   const handleAdvanceDispatchStep = (
@@ -3394,6 +3566,11 @@ export const LegalModule: React.FC = () => {
                             <div className="text-[10px] text-slate-400 mt-0.5">
                               Người đề xuất: {d.requester} ({d.department}) • Hạn: {d.dueAt}
                             </div>
+                            {(d.attachments || []).length > 0 && (
+                              <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 text-[10px] font-bold">
+                                <Paperclip className="w-3 h-3" /> {(d.attachments || []).length} tệp đính kèm
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200">
                             {d.recipientCustomer}
@@ -5263,6 +5440,51 @@ export const LegalModule: React.FC = () => {
               />
             </div>
 
+            <div className="space-y-2">
+              <label className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <Paperclip className="w-3.5 h-3.5 text-teal-600" />
+                <span>Tệp Đính Kèm (Công văn / giấy tờ cần thẩm định)</span>
+              </label>
+              <label
+                className={`flex flex-col items-center justify-center p-4 border-2 border-dashed rounded-2xl transition-all ${
+                  dispatchUploading === "form"
+                    ? "border-teal-400 bg-teal-50/40 dark:bg-teal-950/20 cursor-wait"
+                    : "border-slate-300 dark:border-slate-700 hover:border-teal-500 bg-slate-50 dark:bg-slate-800/40 cursor-pointer"
+                }`}
+              >
+                <Upload className="w-6 h-6 text-slate-400 mb-1" />
+                <span className="font-bold text-slate-700 dark:text-slate-300">
+                  {dispatchUploading === "form" ? "Đang tải tệp lên máy chủ..." : "Nhấp để chọn tệp (chọn được nhiều tệp)"}
+                </span>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">PDF, Word (.doc, .docx), ảnh chụp / scan (.jpg, .png...)</span>
+                <input
+                  type="file"
+                  multiple
+                  accept={DISPATCH_ATTACH_ACCEPT}
+                  onChange={handleDispatchFormFiles}
+                  disabled={dispatchUploading === "form"}
+                  className="hidden"
+                />
+              </label>
+              {(newDispatchForm.attachments || []).length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">
+                    Tệp đính kèm ({newDispatchForm.attachments.length}):
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto">
+                    {newDispatchForm.attachments.map((file) =>
+                      renderDispatchFileRow(file, () =>
+                        setNewDispatchForm((prev) => ({
+                          ...prev,
+                          attachments: prev.attachments.filter((f) => f.id !== file.id),
+                        }))
+                      )
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
               <button
                 type="button"
@@ -5273,7 +5495,8 @@ export const LegalModule: React.FC = () => {
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+                disabled={dispatchUploading === "form"}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer disabled:opacity-60 disabled:cursor-wait"
               >
                 {editing?.kind === "dispatch" ? "Lưu thay đổi" : "Gửi Pháp Chế Thẩm Định"}
               </button>
@@ -5310,6 +5533,47 @@ export const LegalModule: React.FC = () => {
                   {selectedDispatch.contentBody || selectedDispatch.summary}
                 </div>
               </div>
+            </div>
+
+            <div className="p-3 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Paperclip className="w-3.5 h-3.5 text-teal-600" />
+                  Tệp đính kèm ({(selectedDispatch.attachments || []).length})
+                </div>
+                {canEditDispatchFiles(selectedDispatch) && (
+                  <label
+                    className={`px-2.5 py-1 rounded-lg border font-bold flex items-center gap-1 ${
+                      dispatchUploading === "detail"
+                        ? "border-teal-300 text-teal-600 cursor-wait"
+                        : "border-teal-300 dark:border-teal-800 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 cursor-pointer"
+                    }`}
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    {dispatchUploading === "detail" ? "Đang tải..." : "Thêm tệp"}
+                    <input
+                      type="file"
+                      multiple
+                      accept={DISPATCH_ATTACH_ACCEPT}
+                      onChange={handleDetailDispatchFiles}
+                      disabled={dispatchUploading === "detail"}
+                      className="hidden"
+                    />
+                  </label>
+                )}
+              </div>
+              {(selectedDispatch.attachments || []).length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {(selectedDispatch.attachments || []).map((file) =>
+                    renderDispatchFileRow(
+                      file,
+                      canEditDispatchFiles(selectedDispatch) ? () => handleRemoveDispatchFile(selectedDispatch, file) : undefined
+                    )
+                  )}
+                </div>
+              ) : (
+                <div className="text-slate-500 dark:text-slate-400">Chưa có tệp đính kèm.</div>
+              )}
             </div>
 
             <div className="grid grid-cols-4 gap-2">
@@ -5359,6 +5623,23 @@ export const LegalModule: React.FC = () => {
                 <Download className="w-3.5 h-3.5" /> Tải File Word (.DOC)
               </button>
             </div>
+
+            {(selectedDispatch.history || []).length > 0 && (
+              <details className="rounded-2xl border border-slate-200 dark:border-slate-700 p-3">
+                <summary className="font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
+                  Nhật ký xử lý hồ sơ ({(selectedDispatch.history || []).length})
+                </summary>
+                <ul className="mt-2 space-y-1.5 max-h-48 overflow-y-auto">
+                  {(selectedDispatch.history || []).map((h, i) => (
+                    <li key={`${h.time}-${i}`} className="text-[11px] text-slate-600 dark:text-slate-300">
+                      <span className="font-mono text-slate-500 dark:text-slate-400">{h.time}</span> •{" "}
+                      <strong>{h.actor}</strong>: {h.action}
+                      {h.note ? <span className="text-slate-500 dark:text-slate-400"> — {h.note}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
 
             <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <button
