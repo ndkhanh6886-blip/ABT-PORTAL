@@ -6951,7 +6951,18 @@ export const UnifiedWorkspace: React.FC = () => {
     const effectiveWeekendMode: "SKIP_SAT_SUN" | "SKIP_SUN" | "CALENDAR_24_7" =
       st?.weekend_mode || wfSteps[0]?.weekend_mode || slaWeekendMode;
     const startMs = parseWfTimestampMs(rawStart);
-    const deadlineMs = startMs ? addSlaHoursWithWeekendMode(startMs, slaHours, effectiveWeekendMode) : null;
+    let deadlineMs = startMs ? addSlaHoursWithWeekendMode(startMs, slaHours, effectiveWeekendMode) : null;
+    // Hạn của bước không được vượt quá Hạn chót phiếu (cuối ngày due_date, giờ VN).
+    // Chỉ áp cho bước chưa xong và bắt đầu trước hạn chót (phiếu đã quá hạn thì badge "Quá hạn chót" của phiếu đã báo).
+    let cappedByTicketDue = false;
+    if (!isDone && deadlineMs && startMs && wf?.due_date) {
+      const dueIso = String(wf.due_date).slice(0, 10);
+      const dueEndMs = Date.parse(`${dueIso}T23:59:59+07:00`);
+      if (!isNaN(dueEndMs) && dueEndMs > startMs && dueEndMs < deadlineMs) {
+        deadlineMs = dueEndMs;
+        cappedByTicketDue = true;
+      }
+    }
     const deadlineLabel = deadlineMs ? formatDeadlineShortVN(deadlineMs) : "";
 
     if (isDone) {
@@ -7032,7 +7043,9 @@ export const UnifiedWorkspace: React.FC = () => {
       deadlineLabel,
       remainingHours,
       status: "ON_TRACK" as const,
-      badgeText: `⏱ Còn ${formatDurationHours(remainingHours)} / ${slaHours}h`,
+      badgeText: cappedByTicketDue
+        ? `⏱ Còn ${formatDurationHours(remainingHours)} (theo hạn chót phiếu)`
+        : `⏱ Còn ${formatDurationHours(remainingHours)} / ${slaHours}h`,
       badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700"
     };
   };
