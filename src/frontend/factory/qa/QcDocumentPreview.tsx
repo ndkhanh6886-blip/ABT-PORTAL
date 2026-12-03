@@ -267,6 +267,14 @@ export function QcDocumentPreview({
                 <td className="border border-slate-300 bg-slate-50 px-2 py-1.5 font-semibold w-[22%]">Số lô / Batch (Lot) No.:</td>
                 <td className="border border-slate-300 px-2 py-1.5 font-bold text-blue-800 w-[28%]">{m.lotCode}</td>
               </tr>
+              {m.serialNo && (
+                <tr>
+                  <td className="border border-slate-300 bg-slate-50 px-2 py-1.5 font-semibold">Số seri / Serial No.:</td>
+                  <td className="border border-slate-300 px-2 py-1.5 font-bold">{m.serialNo}</td>
+                  <td className="border border-slate-300 bg-slate-50 px-2 py-1.5 font-semibold">Phiên bản / Revision:</td>
+                  <td className="border border-slate-300 px-2 py-1.5">{m.revisionText || "—"}</td>
+                </tr>
+              )}
               <tr>
                 <td className="border border-slate-300 bg-slate-50 px-2 py-1.5 font-semibold">Mã sản phẩm / Catalog No.:</td>
                 <td className="border border-slate-300 px-2 py-1.5">{m.catalogNo}</td>

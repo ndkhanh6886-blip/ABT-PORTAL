@@ -108,10 +108,14 @@ export async function coaForTest(tx: Tx, actor: AuthzActor, testId: string) {
         : t.entity_type === "DEVICE_UNIT"
           ? (
               await tx.query(
+                // Máy: số lô là số lô của lệnh lắp ráp (VD EZ16-260411-02), số seri in riêng; ngày sản xuất = ngày duyệt
+                // lệnh lắp ráp (như Phiếu sản xuất & xuất kho NVL), không phải ngày sửa hồ sơ máy
                 `SELECT du.id,
-                        du.serial_no AS code,
+                        COALESCE(NULLIF(btrim(dord.lot_no), ''), du.serial_no) AS code,
                         du.serial_no AS mfr_lot_no,
-                        COALESCE(du.updated_at::date, du.created_at::date) AS mfg_date,
+                        du.serial_no AS serial_no,
+                        CONCAT_WS(' · ', 'Rev ' || drev.revision, 'FW ' || du.firmware_version) AS revision_text,
+                        (COALESCE(dord.approved_at, dord.created_at, du.created_at) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS mfg_date,
                         NULL::date AS expiry_date,
                         dm.code AS item_code,
                         dm.name AS item_name,
@@ -122,7 +126,7 @@ export async function coaForTest(tx: Tx, actor: AuthzActor, testId: string) {
                         dord.code AS order_code,
                         io.kd_po_code AS kd_po_code,
                         NULL::text AS tccs_code,
-                        CONCAT('Serial ', du.serial_no, COALESCE(' · Rev ' || drev.revision, ''), COALESCE(' · FW ' || du.firmware_version, '')) AS specification,
+                        '1 máy'::text AS specification,
                         'Nhiệt độ phòng (15–30 °C), khô ráo'::text AS bom_storage_condition,
                         NULL::int AS tests_per_kit,
                         NULL::int AS shelf_life_months

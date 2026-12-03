@@ -52,6 +52,22 @@ export function parseLotVariant(lotCode: unknown): { accessoryVariant: string | 
   return { accessoryVariant, supplyForm };
 }
 
+/**
+ * Mã vật tư "song sinh" mang đuôi mã phụ của dòng đặt, vd dòng HI-007.A + bộ vật tư B32 → HI-007.A-B32 / HI-007.A.B32.
+ * Đúng thiết kế thì lô B32 nằm trên mã chính (đuôi số lô .B32), nhưng một số lô đã được sản xuất trên mã riêng như vậy:
+ * khi xuất giao, dòng mã phụ được chọn cả lô của mã song sinh.
+ */
+export function variantTwinItemCodes(itemCode: unknown, accessorySet: unknown): string[] {
+  const base = norm(itemCode);
+  const variant = norm(accessorySet ? findAccessorySet(String(accessorySet))?.variant : "");
+  if (!base || !variant) return [];
+  return [`${base}-${variant}`, `${base}.${variant}`];
+}
+
+export function isVariantTwinItem(lineItemCode: unknown, accessorySet: unknown, candidateItemCode: unknown): boolean {
+  return variantTwinItemCodes(lineItemCode, accessorySet).includes(norm(candidateItemCode));
+}
+
 export interface LineVariant {
   accessory_set?: string | null;
   supply_form?: string | null;

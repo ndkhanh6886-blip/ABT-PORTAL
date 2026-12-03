@@ -133,6 +133,33 @@ describe("internal orders from Kinh doanh", () => {
     expect(JSON.stringify(audit.changes)).toMatch(/variant_mismatch_confirmed/);
   });
 
+  it("ships a mã phụ line from a lot kept on the twin item carrying the suffix (HI-007.A-B32 for HI-007.A.B32)", async () => {
+    const { site, item, head, code, kd } = await setup();
+    await handleKdEvent(poEvent(code, kd));
+    const order = await orderOf(code);
+    await accept(head, order.id);
+    const pool = getFactoryPool();
+    const line = (await pool.query("SELECT id FROM intake.internal_order_line WHERE order_id = $1", [order.id])).rows[0];
+    await pool.query("UPDATE intake.internal_order_line SET accessory_set = 'HI.A:B32' WHERE id = $1", [line.id]);
+    // Lô B32 được sản xuất trên mã riêng "<mã chính>-B32" (đơn vị kho riêng, 1 Hộp = 1 Bộ)
+    const twin = await makeItem(site, { code: `${item.code}-B32`, item_type: "FINISHED_KIT", kd_unit_factor: 1 });
+    const twinLot = await stockedLot(site, twin.id, 5, "2031-06-30");
+    await pool.query("UPDATE inv.lot SET code = code || '.B32' WHERE id = $1", [twinLot.id]);
+    const stranger = await makeItem(site, { item_type: "FINISHED_KIT" });
+    const strangerLot = await stockedLot(site, stranger.id, 5, "2031-06-30");
+    const ship = (lotId: string) =>
+      withTransaction((tx) =>
+        postShipment(tx, head, { order_id: order.id, warehouse_id: site.warehouse, lines: [{ order_line_id: line.id, lot_id: lotId, from_location_id: site.shelf, qty: 2 }] })
+      );
+
+    await expect(ship(strangerLot.id)).rejects.toThrow(/lô không thuộc mã hàng/);
+    await ship(twinLot.id);
+    const onHand = (await pool.query("SELECT COALESCE(SUM(qty_on_hand), 0)::float AS q FROM inv.stock_balance WHERE lot_id = $1", [twinLot.id])).rows[0].q;
+    expect(onHand).toBe(3);
+    const delivered = (await pool.query("SELECT qty_delivered::float AS d FROM intake.internal_order_line WHERE id = $1", [line.id])).rows[0].d;
+    expect(delivered).toBe(2);
+  });
+
   it("never ships an unreleased lot or from another department's warehouse", async () => {
     const { site, item, head, code, kd } = await setup();
     await handleKdEvent(poEvent(code, kd));
