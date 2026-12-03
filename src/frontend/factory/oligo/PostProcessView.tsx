@@ -916,7 +916,13 @@ export function PostProcessView({
       .filter(Boolean);
     let seqIdx = 0;
     for (const line of lines) {
-      const parts = line.split(/[\t,;]+|\s{2,}/).map((p) => p.trim()).filter(Boolean);
+      // Tách theo Tab / ; / mọi khoảng trắng (kể cả 1 dấu cách: "O261100002 17.34").
+      // Dấu phẩy chỉ dùng làm ngăn cách khi dòng không có ngăn cách khác ("O261100002,17.34"),
+      // để "17,34" (phẩy thập phân) vẫn hiểu là số.
+      let parts = line.split(/[\t;\s]+/).map((p) => p.trim()).filter(Boolean);
+      if (parts.length === 1 && !/^[\d.,]+$/.test(parts[0])) {
+        parts = parts[0].split(",").map((p) => p.trim()).filter(Boolean);
+      }
       if (parts.length >= 2) {
         const matchedId = picked.includes(parts[0]) ? parts[0] : codeToId.get(parts[0].toUpperCase());
         const num = Number(parts[parts.length - 1].replace(",", "."));
