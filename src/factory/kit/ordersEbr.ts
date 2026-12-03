@@ -1434,6 +1434,15 @@ async function checkAndAdvanceOrderToPendingQc(tx: Tx, actor: AuthzActor, orderI
   }
 }
 
+/** Giá trị pH dạng số cho cột kit.production_order.actual_ph (numeric); null khi không phải số pH hợp lệ ("-", "N/A"...). */
+export function toPhNumber(v: unknown): number | null {
+  if (v === undefined || v === null) return null;
+  const s = String(v).trim().replace(",", ".");
+  if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
+  const n = Number(s);
+  return Number.isFinite(n) && n >= 0 && n <= 14 ? Math.round(n * 100) / 100 : null;
+}
+
 async function evaluateStepParamsAndDeviation(
   tx: Tx,
   actor: AuthzActor,
@@ -1694,11 +1703,10 @@ export const productionStepMachine = defineMachine<ProductionStepStatus, Product
           updated.param_values?.actual_ph ??
           updated.param_values?.pH ??
           updated.param_values?.PH;
-        if (phVal !== undefined && phVal !== null && String(phVal).trim() !== "") {
-          await tx.query("UPDATE kit.production_order SET actual_ph = $2 WHERE id = $1", [
-            updated.order_id,
-            String(phVal).trim(),
-          ]);
+        // Chỉ ghi pH lên lệnh khi là số (vd "7,4"): "-" / "N/A" vẫn lưu ở thông số công đoạn, không làm lỗi ký hoàn tất
+        const phNum = toPhNumber(phVal);
+        if (phNum !== null) {
+          await tx.query("UPDATE kit.production_order SET actual_ph = $2 WHERE id = $1", [updated.order_id, phNum]);
         }
         await checkAndAdvanceOrderToPendingQc(tx, actor, updated.order_id);
       },
@@ -1772,11 +1780,10 @@ export const productionStepMachine = defineMachine<ProductionStepStatus, Product
           updated.param_values?.actual_ph ??
           updated.param_values?.pH ??
           updated.param_values?.PH;
-        if (phVal !== undefined && phVal !== null && String(phVal).trim() !== "") {
-          await tx.query("UPDATE kit.production_order SET actual_ph = $2 WHERE id = $1", [
-            updated.order_id,
-            String(phVal).trim(),
-          ]);
+        // Chỉ ghi pH lên lệnh khi là số (vd "7,4"): "-" / "N/A" vẫn lưu ở thông số công đoạn, không làm lỗi ký hoàn tất
+        const phNum = toPhNumber(phVal);
+        if (phNum !== null) {
+          await tx.query("UPDATE kit.production_order SET actual_ph = $2 WHERE id = $1", [updated.order_id, phNum]);
         }
       },
     },
@@ -2332,7 +2339,7 @@ export async function createProductionOrder(tx: Tx, actor: AuthzActor, input: un
     demo_specification: effectiveDemoSpec,
     qc_retention_qty: retQty,
     no_retention: d.no_retention,
-    actual_ph: d.actual_ph ?? null,
+    actual_ph: toPhNumber(d.actual_ph),
     internal_order_line_id: d.internal_order_line_id ?? null,
     notes: d.notes ?? null,
   });

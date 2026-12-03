@@ -173,8 +173,9 @@ export const GET = factoryRoute(async (tx, { actor }) => {
       return { rows: [] };
     }
   };
-  const rdProjects = await safeRows("SELECT id, code, name FROM rd.project WHERE status NOT IN ('CLOSED', 'CANCELLED') ORDER BY created_at DESC LIMIT 30");
-  const rdExps = await safeRows("SELECT id, code, title FROM rd.experiment ORDER BY created_at DESC LIMIT 20");
+  // Mọi dự án R&D chưa dừng (không giới hạn 30 dự án mới nhất: dự án cũ vẫn cần cấp NVL); danh sách có ô tìm kiếm
+  const rdProjects = await safeRows("SELECT id, code, name FROM rd.project WHERE status NOT IN ('KILLED', 'CLOSED', 'CANCELLED') ORDER BY code DESC");
+  const rdExps = await safeRows("SELECT id, code, title FROM rd.experiment ORDER BY created_at DESC LIMIT 200");
   const kitPos = await safeRows(
     `SELECT po.id, po.code, i.name AS item_name
        FROM kit.production_order po
