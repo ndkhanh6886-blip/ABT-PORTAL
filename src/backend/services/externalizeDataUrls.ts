@@ -16,6 +16,7 @@ export const EMBEDDED_FILE_KEYS = new Set([
   "legal_licenses",
   "legal_documents",
   "legal_tenders",
+  "legal_dispatches",
 ]);
 
 const UPLOAD_DIR = path.join(process.cwd(), "uploads");

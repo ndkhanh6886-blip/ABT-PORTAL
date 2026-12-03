@@ -8,6 +8,7 @@ import { hasPermission } from "@/backend/services/permissions";
 import { stripCostFields } from "@/backend/services/costVisibility";
 import { CATALOG_KEY, readCatalog, catalogVersion, applyCatalogPatch, replaceCatalog } from "@/backend/services/catalogStore";
 import { EMBEDDED_FILE_KEYS, externalizeDataUrls } from "@/backend/services/externalizeDataUrls";
+import { describeAttachmentChanges, type AttachmentAuditEntry } from "@/backend/services/legalAttachmentAudit";
 import {
   PROTECTED_PROPOSAL_KEY,
   limitProposalDeletes,
@@ -112,6 +113,13 @@ function allowedBy(me: AuthorizedUser, perms: string[] | null, key?: string) {
   if (isAdminUser(me)) return true;
   if (key === "workspace_hr_leave_quotas" && isHrDepartmentUser(me)) return true;
   return perms.some(k => hasPermission(me, k));
+}
+
+/** Nhật ký kiểm toán thêm / gỡ tệp đính kèm hồ sơ Pháp chế (không làm hỏng lần lưu nếu ghi nhật ký lỗi). */
+async function logAttachmentAudit(entries: AttachmentAuditEntry[], me: AuthorizedUser) {
+  for (const e of entries) {
+    await logAudit(e.action, "LEGAL", e.details, me.username, me.full_name).catch(() => {});
+  }
 }
 
 /** Danh sách được phép xóa nhiều trong một lần (VD: "Xóa tất cả thông báo"). */
@@ -602,8 +610,10 @@ export async function POST(request: NextRequest) {
            RETURNING version`,
           [key, JSON.stringify(next)]
         );
-        return { version: up.rows[0]?.version || 1, next, recoded };
+        const attachmentAudit = describeAttachmentChanges(key, current, next);
+        return { version: up.rows[0]?.version || 1, next, recoded, attachmentAudit };
       });
+      await logAttachmentAudit(result.attachmentAudit, me);
       if (key === "sales_commercial_products") {
         await syncCatalogSuppliersAndProducts();
       } else if (key === "sales_contracts") {
@@ -743,6 +753,8 @@ export async function POST(request: NextRequest) {
     } else if (key === "sales_contracts") {
       await syncSalesContractsTable(data);
     }
+
+    await logAttachmentAudit(describeAttachmentChanges(key, stored, data), me);
 
     const newVersion = updateRes.rows[0]?.version || 1;
     return NextResponse.json({ success: true, version: newVersion, ...(proposalRecoded.length ? { recoded: proposalRecoded.map(([from, to, id]) => ({ from, to, id })) } : {}) });
