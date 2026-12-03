@@ -10,7 +10,7 @@ import { parseInput } from "../core/records";
 import { runTransition } from "../core/stateMachine";
 import { createStockDocument, stockDocumentMachine } from "../inv/documents";
 import { orderMachine, visibleUnits } from "./orders";
-import { matchLotVariant } from "@/frontend/utils/lotVariant";
+import { isVariantTwinItem, matchLotVariant } from "@/frontend/utils/lotVariant";
 
 const shipmentSchema = z.object({
   order_id: z.string().uuid(),
@@ -100,8 +100,21 @@ export async function postShipment(tx: Tx, actor: AuthzActor, input: unknown) {
     if (Number(ol.delivered) + l.qty > Number(ol.ordered) + 1e-9) {
       throw invalid(`Dòng ${i + 1} (${ol.kd_item_code}): giao vượt số lượng đặt (đặt ${Number(ol.ordered)}, đã giao ${Number(ol.delivered)}).`, undefined, "OVER_DELIVERY");
     }
-    const lot = l.lot_id ? (await tx.query("SELECT code, expiry_date, mfg_date, item_id FROM inv.lot WHERE id = $1", [l.lot_id])).rows[0] : null;
-    if (l.lot_id && (!lot || lot.item_id !== ol.item_id)) throw invalid(`Dòng ${i + 1}: lô không thuộc mã hàng ${ol.item_code}.`);
+    const lot = l.lot_id
+      ? (
+          await tx.query(
+            `SELECT l.code, l.expiry_date, l.mfg_date, l.item_id, i.code AS item_code, i.base_uom, i.kd_unit_factor::text AS factor
+               FROM inv.lot l JOIN master.item i ON i.id = l.item_id WHERE l.id = $1`,
+            [l.lot_id]
+          )
+        ).rows[0]
+      : null;
+    // Lô của mã song sinh mang đuôi mã phụ (vd HI-007.A-B32 cho dòng HI-007.A.B32) được giao cho dòng đó
+    const twinLot = Boolean(lot && lot.item_id !== ol.item_id && isVariantTwinItem(ol.item_code, ol.accessory_set, lot.item_code));
+    if (l.lot_id && (!lot || (lot.item_id !== ol.item_id && !twinLot))) throw invalid(`Dòng ${i + 1}: lô không thuộc mã hàng ${ol.item_code}.`);
+    const stockItem = twinLot
+      ? { item_id: lot.item_id as string, base_uom: lot.base_uom as string, factor: Number(lot.factor) || 1 }
+      : { item_id: ol.item_id as string, base_uom: ol.base_uom as string, factor: Number(ol.factor) || 1 };
     if (l.lot_id && lot) {
       const src = (await tx.query(LOT_VARIANT_SOURCE_SQL, [l.lot_id])).rows[0];
       const m = matchLotVariant(ol, { lot_code: lot.code, accessory_set: src?.accessory_set, supply_form: src?.supply_form });
@@ -119,9 +132,9 @@ export async function postShipment(tx: Tx, actor: AuthzActor, input: unknown) {
     await tx.query("UPDATE intake.internal_order_line SET qty_delivered = qty_delivered + $2 WHERE id = $1", [ol.id, l.qty]);
     await tx.query(
       "INSERT INTO intake.shipment_line (shipment_id, order_line_id, item_id, lot_id, from_location_id, qty) VALUES ($1, $2, $3, $4, $5, $6)",
-      [shipment.id, ol.id, ol.item_id, l.lot_id ?? null, l.from_location_id, l.qty]
+      [shipment.id, ol.id, stockItem.item_id, l.lot_id ?? null, l.from_location_id, l.qty]
     );
-    stockLines.push({ item_id: ol.item_id, lot_id: l.lot_id ?? null, from_location_id: l.from_location_id, qty: Math.round(l.qty * Number(ol.factor) * 1e6) / 1e6, uom: ol.base_uom });
+    stockLines.push({ item_id: stockItem.item_id, lot_id: l.lot_id ?? null, from_location_id: l.from_location_id, qty: Math.round(l.qty * stockItem.factor * 1e6) / 1e6, uom: stockItem.base_uom });
     eventLines.push({
       line_index: ol.kd_line_index,
       product_code: ol.kd_item_code,

@@ -5,7 +5,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, fmtDate, fmtQty } from "../api";
 import { Button, ErrorNote, Field, inputClass, Table } from "../ui";
 import { findAccessorySet } from "@/frontend/utils/extractionAccessories";
-import { lineVariantLabel, matchLotVariant, type LotVariantMatch } from "@/frontend/utils/lotVariant";
+import { isVariantTwinItem, lineVariantLabel, matchLotVariant, type LotVariantMatch } from "@/frontend/utils/lotVariant";
 
 export interface OrderLine {
   id: string;
@@ -25,6 +25,7 @@ export interface OrderLine {
 interface StockRow {
   id: string;
   item_id: string;
+  item_code?: string | null;
   location_id: string;
   lot_id: string | null;
   lot_code: string | null;
@@ -55,7 +56,8 @@ function LineStock({ warehouseId, line, pick, onPick }: { warehouseId: string; l
   const variant = lineVariantLabel(line);
   const accVariant = line.accessory_set ? findAccessorySet(line.accessory_set)?.variant ?? null : null;
   const rows: (StockRow & { match: LotVariantMatch })[] = (stock.data?.rows ?? [])
-    .filter((r) => r.item_id === line.item_id && !r.is_quarantine)
+    // cả lô của mã song sinh mang đuôi mã phụ (vd HI-007.A-B32 cho dòng HI-007.A.B32)
+    .filter((r) => (r.item_id === line.item_id || isVariantTwinItem(line.item_code, line.accessory_set, r.item_code)) && !r.is_quarantine)
     .map((r) => ({ ...r, match: matchLotVariant(line, { lot_code: r.lot_code, accessory_set: r.lot_accessory_set, supply_form: r.lot_supply_form }) }));
   const matching = rows.filter((r) => r.match.status !== "MISMATCH");
   const others = rows.filter((r) => r.match.status === "MISMATCH");

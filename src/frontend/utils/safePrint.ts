@@ -7,7 +7,7 @@
  * toolbar written by us, and the document itself is rendered in an iframe sandboxed WITHOUT
  * `allow-scripts` (scripts inside it, including injected ones, never run).
  *
- * Toolbar: print, portrait / landscape page, close (also Esc).
+ * Toolbar: print, download as a PDF file, portrait / landscape page, close (also Esc).
  */
 export function writeSafePrintDocument(
   win: Window,
@@ -36,7 +36,8 @@ export function writeSafePrintDocument(
   }
 </style></head><body><div class="bar">
   <button id="tbr-orient-btn" class="secondary" type="button" title="Đổi khổ giấy dọc / ngang"></button>
-  <button id="tbr-print-btn" type="button">🖨 In / Lưu PDF</button>
+  <button id="tbr-pdf-btn" class="secondary" type="button" title="Tải bản PDF về máy">⬇️ Tải PDF</button>
+  <button id="tbr-print-btn" type="button">🖨 In</button>
   <button id="tbr-close-btn" class="secondary" type="button" title="Đóng (Esc)">✕ Đóng</button>
 </div></body></html>`);
   doc.close();
@@ -100,6 +101,54 @@ export function writeSafePrintDocument(
   };
   const btn = doc.getElementById("tbr-print-btn");
   if (btn) btn.addEventListener("click", printFrame);
+
+  // Tải PDF: chụp tài liệu đang hiển thị (html2canvas) rồi ghép thành file A4 nhiều trang (jsPDF), không qua hộp thoại in
+  const pdfBtn = doc.getElementById("tbr-pdf-btn") as HTMLButtonElement | null;
+  const pdfFileName = () => {
+    const raw = (opts.title || frame.contentDocument?.title || doc.title || "Tai-lieu").trim();
+    return `${raw.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").slice(0, 120) || "Tai-lieu"}.pdf`;
+  };
+  const savePdf = async () => {
+    const fd = frame.contentDocument;
+    if (!fd?.body || !pdfBtn) return;
+    const label = pdfBtn.textContent;
+    pdfBtn.disabled = true;
+    pdfBtn.textContent = "⏳ Đang tạo PDF…";
+    try {
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+      const target = fd.body;
+      const canvas = await html2canvas(target, {
+        scale: 2,
+        useCORS: true,
+        allowTaint: false,
+        backgroundColor: "#ffffff",
+        width: target.scrollWidth,
+        height: target.scrollHeight,
+        windowWidth: target.scrollWidth,
+        windowHeight: target.scrollHeight,
+        logging: false,
+      });
+      const pdf = new jsPDF({ orientation, unit: "mm", format: "a4", compress: true });
+      const pageW = orientation === "portrait" ? 210 : 297;
+      const pageH = orientation === "portrait" ? 297 : 210;
+      const imgH = (canvas.height * pageW) / canvas.width;
+      const img = canvas.toDataURL("image/jpeg", 0.92);
+      let y = 0;
+      pdf.addImage(img, "JPEG", 0, y, pageW, imgH, undefined, "FAST");
+      for (let left = imgH - pageH; left > 1.5; left -= pageH) {
+        y -= pageH;
+        pdf.addPage();
+        pdf.addImage(img, "JPEG", 0, y, pageW, imgH, undefined, "FAST");
+      }
+      pdf.save(pdfFileName());
+    } catch (e) {
+      win.alert(`Không tạo được file PDF: ${e instanceof Error ? e.message : String(e)}. Hãy dùng nút In và chọn "Lưu dưới dạng PDF".`);
+    } finally {
+      pdfBtn.disabled = false;
+      pdfBtn.textContent = label;
+    }
+  };
+  if (pdfBtn) pdfBtn.addEventListener("click", () => void savePdf());
   const closeBtn = doc.getElementById("tbr-close-btn");
   if (closeBtn) closeBtn.addEventListener("click", () => win.close());
   const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") win.close(); };

@@ -133,6 +133,9 @@ export interface QcTestReportViewModel {
   issueDate: string;
   productName: string;
   lotCode: string;
+  /** Thiết bị: số seri máy và phiên bản phần cứng / firmware (null với Kit, Oligo, NVL). */
+  serialNo: string | null;
+  revisionText: string | null;
   catalogNo: string;
   orderNo: string;
   mfgDate: string;
@@ -162,7 +165,9 @@ export function prepareQcTestReportModel(
   const cfg = normalizeQcFormsConfig(null, configOverrides ?? data?.qc_forms_config);
 
   const lotCode = String(lot?.code || t.lot_code || t.code || "—");
-  const reportCode = `${cfg.qc_report.doc_prefix}${lotCode}`;
+  const serialNo = lot?.serial_no ? String(lot.serial_no) : null;
+  // Nhiều máy chung một lô: mã phiếu KQ theo số seri để mỗi máy một phiếu riêng
+  const reportCode = `${cfg.qc_report.doc_prefix}${serialNo ?? lotCode}`;
   const qcTestCode = String(t.code || "—");
   const formCode = cfg.qc_report.form_code || "BM-QC-TR-01";
   const issueDate = d(data?.signature?.signed_at || linkedCoa?.issued_at || t.updated_at || t.created_at) || "—";
@@ -249,6 +254,8 @@ export function prepareQcTestReportModel(
     issueDate,
     productName: String(lot?.item_name || t.item_name || t.subject?.label || t.spec_name || "—"),
     lotCode,
+    serialNo,
+    revisionText: lot?.revision_text ? String(lot.revision_text) : null,
     catalogNo: String(lot?.item_code || t.item_code || "—"),
     orderNo: String(lot?.kd_po_code || lot?.order_code || t.order_code || "—"),
     mfgDate: d(mfgRaw) || "—",
@@ -761,7 +768,17 @@ export function buildQcTestReportSheetHtml(m: QcTestReportViewModel): string {
         <td class="val"><b>${esc(m.productName)}</b></td>
         <td class="lbl">Số lô / Batch (Lot) No.:</td>
         <td class="val"><b style="color:#1e40af;">${esc(m.lotCode)}</b></td>
-      </tr>
+      </tr>${
+        m.serialNo
+          ? `
+      <tr>
+        <td class="lbl">Số seri / Serial No.:</td>
+        <td class="val"><b>${esc(m.serialNo)}</b></td>
+        <td class="lbl">Phiên bản / Revision:</td>
+        <td class="val">${esc(m.revisionText || "—")}</td>
+      </tr>`
+          : ""
+      }
       <tr>
         <td class="lbl">Mã sản phẩm / Catalog No.:</td>
         <td class="val">${esc(m.catalogNo)}</td>
