@@ -197,6 +197,25 @@ export function OrdersEbrView({
   const [lotSwapNotice, setLotSwapNotice] = useState<string | null>(null);
   const [ordersPage, setOrdersPage] = useState(1);
   const ORDERS_PAGE_SIZE = 15;
+  // Tìm nhanh lệnh theo mã lệnh / mã & tên sản phẩm / số lô / mã BOM (không phân biệt hoa thường, có dấu hay không)
+  const [orderSearch, setOrderSearch] = useState("");
+  const foldText = (v: unknown) =>
+    String(v ?? "")
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .toLowerCase();
+  const filteredOrders = useMemo(() => {
+    const terms = foldText(orderSearch).split(/\s+/).filter(Boolean);
+    if (terms.length === 0) return orders;
+    return orders.filter((o) => {
+      const hay = foldText(
+        [o.code, o.product_code, o.product_name, o.lot_code, o.bom_variant_code].filter(Boolean).join(" ")
+      );
+      return terms.every((t) => hay.includes(t));
+    });
+  }, [orders, orderSearch]);
   const [reconciliationNote, setReconciliationNote] = useState("");
   const [qcForm, setQcForm] = useState({
     good_qty: "",
@@ -1845,12 +1864,33 @@ export function OrdersEbrView({
               </form>
             )}
 
+            {orders.length > 0 && (
+              <div className="mb-3 flex items-center gap-2">
+                <input
+                  type="search"
+                  className={`${inputClass} text-xs`}
+                  placeholder="🔍 Tìm mã lệnh, mã / tên sản phẩm, số lô… (VD: SQV-106, MO2612-0070, PRRSV)"
+                  value={orderSearch}
+                  onChange={(e) => {
+                    setOrderSearch(e.target.value);
+                    setOrdersPage(1);
+                  }}
+                />
+                {orderSearch.trim() && (
+                  <span className="text-[11px] text-slate-500 whitespace-nowrap">
+                    {filteredOrders.length}/{orders.length} lệnh
+                  </span>
+                )}
+              </div>
+            )}
             {orders.length === 0 ? (
               <Empty>Chưa có lệnh sản xuất Kit nào. Bấm &ldquo;+ Phát hành Lệnh sản xuất Kit&rdquo; ở góc phải để tạo mới.</Empty>
+            ) : filteredOrders.length === 0 ? (
+              <Empty>Không có lệnh sản xuất nào khớp &ldquo;{orderSearch.trim()}&rdquo;.</Empty>
             ) : (() => {
-              const totalOrderPages = Math.max(1, Math.ceil(orders.length / ORDERS_PAGE_SIZE));
+              const totalOrderPages = Math.max(1, Math.ceil(filteredOrders.length / ORDERS_PAGE_SIZE));
               const safeOrdersPage = Math.min(ordersPage, totalOrderPages);
-              const pagedOrders = orders.slice(
+              const pagedOrders = filteredOrders.slice(
                 (safeOrdersPage - 1) * ORDERS_PAGE_SIZE,
                 safeOrdersPage * ORDERS_PAGE_SIZE
               );
@@ -1924,7 +1964,7 @@ export function OrdersEbrView({
                   );
                 })}
               </Table>
-              <Pager page={safeOrdersPage} pageSize={ORDERS_PAGE_SIZE} total={orders.length} onPage={setOrdersPage} />
+              <Pager page={safeOrdersPage} pageSize={ORDERS_PAGE_SIZE} total={filteredOrders.length} onPage={setOrdersPage} />
               </>
               );
             })()}
