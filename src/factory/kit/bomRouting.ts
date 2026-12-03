@@ -1874,6 +1874,26 @@ export async function deleteRouting(tx: Tx, actor: AuthzActor, routingId: string
       : "";
   const reason = rawReason || `Admin xóa quy trình công đoạn ${rtg.code} (${rtg.name})`;
 
+  // Quy trình đã được lệnh sản xuất dùng thì không được xóa: xóa sẽ gỡ quy trình khỏi lệnh (lệnh nháp không xác nhận
+  // được nữa, hồ sơ lô đã làm mất dấu quy trình đã áp dụng). Dùng "Ngừng hiệu lực" thay cho xóa.
+  const usedBy = (
+    await tx.query(
+      `SELECT code, status FROM kit.production_order WHERE routing_id = $1
+        ORDER BY (status IN ('COMPLETED', 'CANCELLED')), created_at DESC`,
+      [routingId]
+    )
+  ).rows as { code: string; status: string }[];
+  if (usedBy.length) {
+    const active = usedBy.filter((o) => o.status !== "COMPLETED" && o.status !== "CANCELLED");
+    const shown = usedBy.slice(0, 10).map((o) => `${o.code} (${o.status})`).join(", ");
+    throw conflict(
+      `Không thể xóa quy trình ${rtg.code}: đang được ${usedBy.length} lệnh sản xuất sử dụng` +
+        (active.length ? `, trong đó ${active.length} lệnh chưa hoàn tất` : "") +
+        `: ${shown}${usedBy.length > 10 ? ", …" : ""}. Hãy dùng "Ngừng hiệu lực" để không cho lệnh mới dùng quy trình này.`,
+      "ROUTING_IN_USE"
+    );
+  }
+
   const unlinkedBoms = await tx.query(
     "UPDATE kit.bom SET routing_id = NULL, updated_at = now() WHERE routing_id = $1 RETURNING id, code",
     [routingId]
@@ -1882,7 +1902,6 @@ export async function deleteRouting(tx: Tx, actor: AuthzActor, routingId: string
     "UPDATE kit.production_step SET routing_step_id = NULL WHERE routing_step_id IN (SELECT id FROM kit.routing_step WHERE routing_id = $1)",
     [routingId]
   );
-  await tx.query("UPDATE kit.production_order SET routing_id = NULL WHERE routing_id = $1", [routingId]);
   await tx.query("DELETE FROM kit.routing_step WHERE routing_id = $1", [routingId]);
   await tx.query("DELETE FROM kit.routing WHERE id = $1", [routingId]);
 

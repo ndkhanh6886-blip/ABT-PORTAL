@@ -832,9 +832,18 @@ export const productionOrderMachine = defineMachine<ProductionOrderStatus, Produ
       permission: "kit.order.manage",
       guards: [
         {
+          // Lệnh mất quy trình (ví dụ quy trình cũ bị xóa trước khi có chặn xóa): báo đúng nguyên nhân thay cho câu chung
+          code: "ROUTING_MISSING",
+          message:
+            "Lệnh chưa gắn quy trình công đoạn (Routing): quy trình đã chép vào lệnh lúc tạo không còn. Với lệnh nháp, xóa lệnh và tạo lại để lấy quy trình hiện hành của BOM, hoặc nhờ quản trị viên gắn lại quy trình.",
+          check: ({ row }) => Boolean(row.routing_id),
+        },
+        {
           code: "SPEC_NOT_EFFECTIVE",
           message: "Định mức BOM và quy trình công đoạn (Routing) phải đang ở trạng thái Có hiệu lực (EFFECTIVE).",
           check: async ({ tx, row }) => {
+            // Lệnh thiếu quy trình đã được điều kiện ROUTING_MISSING báo riêng
+            if (!row.routing_id) return true;
             const b = (await tx.query("SELECT status FROM kit.bom WHERE id = $1", [row.bom_id])).rows[0];
             const r = (await tx.query("SELECT status FROM kit.routing WHERE id = $1", [row.routing_id])).rows[0];
             return b?.status === "EFFECTIVE" && r?.status === "EFFECTIVE";
