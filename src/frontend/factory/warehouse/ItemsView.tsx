@@ -124,6 +124,95 @@ function KdMapping({ item }: { item: ItemRow }) {
 }
 
 /** One-click toggle for per-item warehouse stocking & whole-integer rounding defaults. */
+/** Tên vật tư sửa tại chỗ (người có quyền quản lý danh mục). Máy chủ kiểm tra phiên bản và ghi nhật ký kiểm toán. */
+function ItemNameCell({ item, canManage }: { item: ItemRow; canManage: boolean }) {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(item.name);
+  const [reason, setReason] = useState("");
+  const mut = useMutation({
+    mutationFn: () =>
+      api(`/api/factory/master/items/${item.id}`, {
+        method: "PATCH",
+        json: {
+          version: item.version,
+          name: value.trim(),
+          reason: reason.trim() || `Đổi tên ${item.code}: "${item.name}" → "${value.trim()}"`,
+        },
+      }),
+    onSuccess: () => {
+      setEditing(false);
+      qc.invalidateQueries({ queryKey: ["factory", "items"] });
+      qc.invalidateQueries({ queryKey: ["factory", "stock"] });
+    },
+  });
+
+  if (!editing) {
+    return (
+      <span>
+        {item.name}
+        {canManage && (
+          <button
+            type="button"
+            onClick={() => {
+              setValue(item.name);
+              setReason("");
+              mut.reset();
+              setEditing(true);
+            }}
+            title={`Sửa tên ${item.code}`}
+            className="ml-1 text-[11px] opacity-60 hover:opacity-100 cursor-pointer"
+          >
+            ✏️
+          </button>
+        )}
+      </span>
+    );
+  }
+
+  const trimmed = value.trim();
+  return (
+    <div className="space-y-1 min-w-[220px]">
+      <input
+        className={`${inputClass} text-xs`}
+        value={value}
+        autoFocus
+        maxLength={255}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setEditing(false);
+          if (e.key === "Enter" && trimmed && trimmed !== item.name && !mut.isPending) mut.mutate();
+        }}
+      />
+      <input
+        className={`${inputClass} text-xs`}
+        value={reason}
+        placeholder="Lý do đổi tên (không bắt buộc)"
+        onChange={(e) => setReason(e.target.value)}
+      />
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          disabled={!trimmed || trimmed === item.name || mut.isPending}
+          onClick={() => mut.mutate()}
+          className="px-2 py-0.5 rounded bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
+        >
+          {mut.isPending ? "Đang lưu..." : "Lưu tên"}
+        </button>
+        <button
+          type="button"
+          disabled={mut.isPending}
+          onClick={() => setEditing(false)}
+          className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 text-[11px] cursor-pointer"
+        >
+          Hủy
+        </button>
+      </div>
+      <ErrorNote error={mut.error} />
+    </div>
+  );
+}
+
 function StockModeControls({ item, canManage }: { item: ItemRow; canManage: boolean }) {
   const qc = useQueryClient();
   const isStocked = item.is_stocked !== false;
@@ -974,7 +1063,9 @@ export function ItemsView({ canManage }: { canManage: boolean }) {
                   <React.Fragment key={r.id}>
                     <tr className={isRowEditingUom || isRowConv ? "bg-sky-50/80 dark:bg-sky-950/30 font-semibold" : ""}>
                       <td className="py-2 pr-3 font-mono font-semibold whitespace-nowrap">{r.code}</td>
-                      <td className="py-2 pr-3">{r.name}</td>
+                      <td className="py-2 pr-3">
+                        <ItemNameCell key={`${r.id}-${r.version}`} item={r} canManage={canManage} />
+                      </td>
                       <td className="py-2 pr-3 whitespace-nowrap">
                         <StockCategoryBadge
                           itemType={r.item_type}
