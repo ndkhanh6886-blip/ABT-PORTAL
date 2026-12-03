@@ -177,6 +177,7 @@ function canActOnWorkflow(me: AuthorizedUser, wf: any, step?: any) {
 const PR_DECISION_STATUSES = new Set(["APPROVED", "REJECTED", "CONVERTED", "PARTIAL_CONVERTED", "COMPLETED"]);
 import { generateDocumentCode, generateTaskCode, isUniqueViolation } from "@/backend/services/codeGenerator";
 import { NOT_PR_ROW_SQL } from "@/backend/services/prRows";
+import { mergeProposalsIntoArchive } from "@/backend/services/proposalStoreGuard";
 
 const DEFAULT_DB_WORKFLOW_TEMPLATES = [
   {
@@ -1930,12 +1931,22 @@ export async function POST(req: NextRequest) {
           const tplMeta = AUTO_TPL_MAP[rawTplCode] || AUTO_TPL_MAP.TTR;
 
           // 2. Load existing workspace_proposals from app_storage
+          // app_storage lưu JSON ở cột `data` (không có cột `value`).
           const propStoreRes = await c.query(
-            "SELECT value FROM app_storage WHERE key = 'workspace_proposals' FOR UPDATE"
+            "SELECT data FROM app_storage WHERE key = 'workspace_proposals' FOR UPDATE"
           );
-          const currentProposals: any[] = Array.isArray(propStoreRes.rows[0]?.value)
-            ? propStoreRes.rows[0].value
+          const currentProposals: any[] = Array.isArray(propStoreRes.rows[0]?.data)
+            ? propStoreRes.rows[0].data
             : [];
+          const propAuxRes = await c.query(
+            "SELECT key, data FROM app_storage WHERE key IN ('workspace_proposals_archive', 'deleted_workspace_proposals')"
+          );
+          let proposalArchive: any = [];
+          let deletedProposals: any = [];
+          for (const r of propAuxRes.rows) {
+            if (r.key === "workspace_proposals_archive") proposalArchive = r.data;
+            if (r.key === "deleted_workspace_proposals") deletedProposals = r.data;
+          }
 
           const existingAutoProp = currentProposals.find(
             (p: any) =>
@@ -1951,7 +1962,9 @@ export async function POST(req: NextRequest) {
             const escapedPrefix = tplMeta.codePrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
             const codeRegex = new RegExp(`^${escapedPrefix}-\\d{4}-(\\d+)$`, "i");
             let maxSeq = 0;
-            for (const p of currentProposals) {
+            // Lấy số thứ tự lớn nhất trên cả danh sách hiện hành lẫn kho lưu trữ, tránh cấp trùng mã đã từng dùng.
+            const archiveList: any[] = Array.isArray(proposalArchive) ? proposalArchive : [];
+            for (const p of [...currentProposals, ...archiveList]) {
               const m = String(p?.proposalCode || "").match(codeRegex);
               if (m) {
                 const n = parseInt(m[1], 10);
@@ -2084,20 +2097,18 @@ export async function POST(req: NextRequest) {
 
             const nextProposals = [newProposal, ...currentProposals];
             await c.query(
-              `INSERT INTO app_storage (key, value, updated_at)
-               VALUES ('workspace_proposals', $1::jsonb, CURRENT_TIMESTAMP)
-               ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = CURRENT_TIMESTAMP`,
+              `INSERT INTO app_storage (key, data, version, updated_at)
+               VALUES ('workspace_proposals', $1::jsonb, 1, now())
+               ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, version = COALESCE(app_storage.version, 1) + 1, updated_at = now()`,
               [JSON.stringify(nextProposals)]
             );
+            // Kho lưu trữ dự phòng là một khóa trong app_storage (giống /api/storage), không phải bảng riêng.
+            const nextArchive = mergeProposalsIntoArchive(proposalArchive, nextProposals, deletedProposals);
             await c.query(
-              `INSERT INTO workspace_proposals_archive (id, proposal_code, payload, deleted, updated_at)
-               VALUES ($1, $2, $3::jsonb, FALSE, CURRENT_TIMESTAMP)
-               ON CONFLICT (id) DO UPDATE
-               SET proposal_code = EXCLUDED.proposal_code,
-                   payload = EXCLUDED.payload,
-                   deleted = FALSE,
-                   updated_at = CURRENT_TIMESTAMP`,
-              [newProposal.id, newProposal.proposalCode, JSON.stringify(newProposal)]
+              `INSERT INTO app_storage (key, data, version, updated_at)
+               VALUES ('workspace_proposals_archive', $1::jsonb, 1, now())
+               ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, version = COALESCE(app_storage.version, 1) + 1, updated_at = now()`,
+              [JSON.stringify(nextArchive)]
             );
             generatedAutoProposal = newProposal;
           }
