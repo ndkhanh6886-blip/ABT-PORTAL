@@ -520,7 +520,8 @@ export function OrdersEbrView({
         ? `Kit Demo (${o.demo_specification || "25 test"})`
         : o.order_mode === "ALIQUOTED" || o.is_aliquoted
           ? "Chia sẵn (.D.IC — 48 test)"
-          : `Quy cách chuẩn (${o.tests_per_kit || 50} test)`;
+          : // quy cách đóng gói khai trong BOM (VD "20 mL/chai"); chỉ khi BOM để trống mới suy ra theo số test/kit
+            `Quy cách chuẩn (${String(o.bom_specification || "").trim() || `${o.tests_per_kit || 50} test`})`;
 
     const rowsHtml = (exploded.length > 0 ? exploded : cons).map((item: any, idx: number) => {
       const matchedCons = cons.filter(
@@ -779,7 +780,7 @@ export function OrdersEbrView({
         ? `DEMO (${o.demo_specification || "25 test"})`
         : o.order_mode === "ALIQUOTED" || o.is_aliquoted
           ? "48 Tests (.D.IC Chia sẵn)"
-          : `${o.tests_per_kit || 50} Tests`;
+          : String(o.bom_specification || "").trim() || `${o.tests_per_kit || 50} Tests`;
     const udiStr = `${o.udi_di ?? "(01)08936192830117"}(10)${o.lot_code}`;
     const code128Svg = buildScannableCode128Svg(udiStr);
     const qr2dSvg = buildScannableQrSvg(`UDI:${udiStr}|REF:${o.product_code}|LOT:${o.lot_code}|EXP:${o.expiry_date ?? ""}`);
@@ -2830,7 +2831,7 @@ export function OrdersEbrView({
                                     ? `DEMO (${detail.order.demo_specification})`
                                     : detail.order.order_mode === "ALIQUOTED" || detail.order.is_aliquoted
                                       ? "48 Tests (.D.IC)"
-                                      : `${detail.order.tests_per_kit || 50} Tests`}
+                                      : String(detail.order.bom_specification || "").trim() || `${detail.order.tests_per_kit || 50} Tests`}
                                 </span>
                               </div>
                               <div className="flex items-center gap-1.5">
