@@ -172,6 +172,57 @@ function summarizeStepValues(step: FrozenStep | undefined, values: Record<string
   return lines;
 }
 
+/**
+ * Cách nhập kết quả đo OD:
+ * - "OD": nhập thẳng Tổng OD của cả ống (như phần mềm cũ). Lưu dưới dạng A260 = Tổng OD, pha loãng 1, cuvet 1 cm,
+ *   thể tích 1000 µL, nên máy chủ tính ra đúng Tổng OD = A260 × 1 × 1 mL / 1 cm.
+ * - "A260": nhập độ hấp thụ đo được; Tổng OD = A260 × hệ số pha loãng × thể tích (mL) / cuvet.
+ */
+type OdInputMode = "OD" | "A260";
+const DIRECT_OD = { dilution_factor: 1, path_cm: 1, stock_volume_ul: 1000 } as const;
+const OD_MODE_STORAGE_KEY = "abt.oligo.odInputMode";
+function isDirectOdRecord(r: { dilution_factor?: unknown; path_cm?: unknown; stock_volume_ul?: unknown }) {
+  return Number(r.dilution_factor) === DIRECT_OD.dilution_factor && Number(r.path_cm ?? 1) === DIRECT_OD.path_cm && Number(r.stock_volume_ul) === DIRECT_OD.stock_volume_ul;
+}
+function loadOdInputMode(): OdInputMode {
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem(OD_MODE_STORAGE_KEY) === "A260" ? "A260" : "OD";
+  } catch {
+    return "OD";
+  }
+}
+function saveOdInputMode(m: OdInputMode) {
+  try {
+    window.localStorage.setItem(OD_MODE_STORAGE_KEY, m);
+  } catch {
+    /* ignore */
+  }
+}
+
+function OdModeToggle({ value, onChange, disabled }: { value: OdInputMode; onChange: (m: OdInputMode) => void; disabled?: boolean }) {
+  const btn = (m: OdInputMode, label: string) => (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => onChange(m)}
+      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer disabled:cursor-not-allowed ${
+        value === m
+          ? "bg-sky-600 text-white border-sky-700"
+          : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-50"
+      }`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+      <span className="font-semibold">Cách nhập:</span>
+      {btn("OD", "Tổng OD (như phần mềm cũ)")}
+      {btn("A260", "A260 đo được × pha loãng × thể tích")}
+    </div>
+  );
+}
+
 /** Focused modal for executing ONLY the current step (or viewing/editing step history when requested). */
 function StepExecutionModal({
   row,
@@ -182,7 +233,7 @@ function StepExecutionModal({
   onClose,
 }: {
   row: Row;
-  mode: "CURRENT_STEP" | "HISTORY";
+  mode: "CURRENT_STEP" | "HISTORY" | "EDIT_OD";
   workflows: SopWorkflowOption[];
   canManage: boolean;
   canLabel: boolean;
@@ -204,7 +255,7 @@ function StepExecutionModal({
   const currentStep = steps && loggedCount < totalSteps ? steps[loggedCount] : null;
 
   const [pickedWfId, setPickedWfId] = useState<string>(row.workflow_id || "");
-  const [viewMode, setViewMode] = useState<"CURRENT_STEP" | "HISTORY">(mode);
+  const [viewMode, setViewMode] = useState<"CURRENT_STEP" | "HISTORY">(mode === "HISTORY" ? "HISTORY" : "CURRENT_STEP");
 
   // OD quantification state (used ONLY when currentStep.kind === "QUANTIFICATION" or when editing OD)
   const [a260, setA260] = useState<string>("");
@@ -214,9 +265,14 @@ function StepExecutionModal({
   const [targetConcUm, setTargetConcUm] = useState<string>("100");
   const [tubeCount, setTubeCount] = useState<string>("1");
   const [notes, setNotes] = useState<string>("");
+  // "OD": nhập thẳng Tổng OD (như phần mềm cũ); "A260": nhập độ hấp thụ đo được rồi nhân pha loãng × thể tích
+  const [odMode, setOdMode] = useState<OdInputMode>(() => loadOdInputMode());
+  const [editingOd, setEditingOd] = useState(mode === "EDIT_OD");
 
   useEffect(() => {
     if (!rec) return;
+    const recIsDirectOd = rec.a260 != null && isDirectOdRecord(rec);
+    if (rec.a260 != null) setOdMode(recIsDirectOd ? "OD" : "A260");
     setA260(rec.a260 != null ? String(Number(rec.a260)) : "");
     setDilutionFactor(rec.dilution_factor != null ? String(Number(rec.dilution_factor)) : "10");
     setPathCm(rec.path_cm != null ? String(Number(rec.path_cm)) : "1");
@@ -240,14 +296,14 @@ function StepExecutionModal({
     const tc = Math.max(Number(tubeCount) || 1, 1);
     const nmolPerOd = Number(s?.nmol_per_od ?? row.nmol_per_od ?? 0);
     const ugPerOd = Number(s?.ug_per_od ?? row.ug_per_od ?? 0);
-    if (!(a > 0) || !(vol > 0) || !(l > 0)) return null;
-    const odTotal = Math.round(((a * df * (vol / 1000)) / l) * 1000) / 1000;
+    if (odMode === "OD" ? !(a > 0) : !(a > 0) || !(vol > 0) || !(l > 0)) return null;
+    const odTotal = odMode === "OD" ? Math.round(a * 1000) / 1000 : Math.round(((a * df * (vol / 1000)) / l) * 1000) / 1000;
     const nmol = Math.round(odTotal * nmolPerOd * 100) / 100;
     const ug = Math.round(odTotal * ugPerOd * 100) / 100;
     const odPerTube = Math.round((odTotal / tc) * 1000) / 1000;
     const vol100um = Math.round(nmol * 10 * 10) / 10;
     return { odTotal, nmol, ug, odPerTube, vol100um };
-  }, [a260, dilutionFactor, pathCm, stockVolUl, tubeCount, s?.nmol_per_od, s?.ug_per_od, row.nmol_per_od, row.ug_per_od]);
+  }, [odMode, a260, dilutionFactor, pathCm, stockVolUl, tubeCount, s?.nmol_per_od, s?.ug_per_od, row.nmol_per_od, row.ug_per_od]);
 
   const assignWfMut = useMutation({
     mutationFn: async (wfId: string) =>
@@ -268,17 +324,19 @@ function StepExecutionModal({
     mutationFn: async (submitToQcAfter: boolean) => {
       if (!rec) throw new Error("Chưa mở hồ sơ hậu tổng hợp.");
       const aVal = Number(a260.replace(",", "."));
-      const volVal = Number(stockVolUl.replace(",", "."));
+      const direct = odMode === "OD";
+      const volVal = direct ? DIRECT_OD.stock_volume_ul : Number(stockVolUl.replace(",", "."));
       if (!(aVal > 0) || !(volVal > 0)) {
-        throw new Error("Vui lòng nhập A260 đo được (> 0) và Thể tích dung dịch gốc (µL > 0).");
+        throw new Error(direct ? "Vui lòng nhập Tổng OD (> 0)." : "Vui lòng nhập A260 đo được (> 0) và Thể tích dung dịch gốc (µL > 0).");
       }
+      saveOdInputMode(odMode);
       await api(`/api/factory/oligo/post/${row.id}`, {
         method: "PATCH",
         json: {
           version: rec.version,
           a260: aVal,
-          dilution_factor: Number(dilutionFactor.replace(",", ".")) || 10,
-          path_cm: Number(pathCm.replace(",", ".")) || 1,
+          dilution_factor: direct ? DIRECT_OD.dilution_factor : Number(dilutionFactor.replace(",", ".")) || 10,
+          path_cm: direct ? DIRECT_OD.path_cm : Number(pathCm.replace(",", ".")) || 1,
           stock_volume_ul: volVal,
           target_conc_um: rec.format === "LIQUID" ? Number(targetConcUm.replace(",", ".")) || 100 : null,
           tube_count: Math.max(Number(tubeCount) || 1, 1),
@@ -290,7 +348,7 @@ function StepExecutionModal({
         const autoValues: Record<string, string | number | null> = {};
         for (const f of currentStep.fields) {
           if (f.key.includes("od260") || f.key.includes("a260")) autoValues[f.key] = aVal;
-          else if (f.key.includes("dilution")) autoValues[f.key] = Number(dilutionFactor.replace(",", ".")) || 10;
+          else if (f.key.includes("dilution")) autoValues[f.key] = direct ? DIRECT_OD.dilution_factor : Number(dilutionFactor.replace(",", ".")) || 10;
           else if (f.key.includes("vol")) autoValues[f.key] = volVal;
           else if (f.type === "NUMBER" && f.required) autoValues[f.key] = aVal;
         }
@@ -309,6 +367,7 @@ function StepExecutionModal({
       }
     },
     onSuccess: () => {
+      setEditingOd(false);
       refresh();
       onClose();
     },
@@ -323,6 +382,148 @@ function StepExecutionModal({
   });
 
   const editable = canManage && (s?.status === "POST_PROCESSING" || s?.status === "SYNTHESIZED") && (!rec || rec.status === "OPEN");
+
+  const odFields = (
+    <>
+      <OdModeToggle
+        value={odMode}
+        disabled={!editable}
+        onChange={(m) => {
+          setOdMode(m);
+          // hồ sơ cũ lưu theo Tổng OD (pha loãng 1, 1000 µL): khi chuyển sang A260 thì trả về giá trị mặc định
+          if (m === "A260" && Number(dilutionFactor) === DIRECT_OD.dilution_factor && Number(stockVolUl) === DIRECT_OD.stock_volume_ul) {
+            setDilutionFactor("10");
+            setStockVolUl("200");
+            setPathCm("1");
+          }
+        }}
+      />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label={odMode === "OD" ? "Tổng OD của trình tự *" : "A260 đo được *"}>
+          <input
+            className={inputClass}
+            inputMode="decimal"
+            autoFocus
+            placeholder={odMode === "OD" ? "VD: 17.34" : "VD: 0.485"}
+            disabled={!editable}
+            value={a260}
+            onChange={(e) => setA260(e.target.value)}
+          />
+        </Field>
+        {odMode === "A260" && (
+          <>
+            <Field label="Hệ số pha loãng">
+              <input
+                className={inputClass}
+                inputMode="decimal"
+                disabled={!editable}
+                value={dilutionFactor}
+                onChange={(e) => setDilutionFactor(e.target.value)}
+              />
+            </Field>
+            <Field label="Thể tích dung dịch gốc (µL) *">
+              <input
+                className={inputClass}
+                inputMode="decimal"
+                disabled={!editable}
+                value={stockVolUl}
+                onChange={(e) => setStockVolUl(e.target.value)}
+              />
+            </Field>
+            <Field label="Chiều dài cuvet (cm)">
+              <input
+                className={inputClass}
+                inputMode="decimal"
+                disabled={!editable}
+                value={pathCm}
+                onChange={(e) => setPathCm(e.target.value)}
+              />
+            </Field>
+          </>
+        )}
+        <Field
+          label={
+            row.requested_qty && row.requested_qty > 1
+              ? `Số ống chia (Đơn đặt: ${row.requested_qty} ống)`
+              : "Số ống chia"
+          }
+        >
+          <input
+            className={inputClass}
+            inputMode="numeric"
+            disabled={!editable}
+            value={tubeCount}
+            onChange={(e) => setTubeCount(e.target.value)}
+          />
+        </Field>
+        {rec?.format === "LIQUID" && (
+          <Field label="Nồng độ hoàn nguyên (µM)">
+            <input
+              className={inputClass}
+              inputMode="decimal"
+              disabled={!editable}
+              value={targetConcUm}
+              onChange={(e) => setTargetConcUm(e.target.value)}
+            />
+          </Field>
+        )}
+      </div>
+
+      {liveOdPreview && (() => {
+        const isProbe = isOligoProbeSequence(s ?? row);
+        const roleLabel = isProbe ? "Probe (> 15%)" : "Primer (> 30%)";
+        const minNmol = getMinGuaranteedNmolForScale(s?.scale_code ?? row.scale_code, isProbe);
+        const meetsMin = liveOdPreview.nmol > minNmol;
+        return (
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 rounded-xl bg-white dark:bg-slate-900 p-2.5 border border-sky-200 dark:border-sky-900 text-xs">
+              <div>
+                <span className="text-slate-500 block text-[11px]">Tổng OD</span>
+                <b className="text-sm text-slate-900 dark:text-slate-100">{fmtQty(liveOdPreview.odTotal)}</b>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[11px]">Hiệu suất (nmol)</span>
+                <b className={`text-sm ${meetsMin ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                  {fmtQty(liveOdPreview.nmol)}
+                </b>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[11px]">Khối lượng (µg)</span>
+                <b className="text-sm">{fmtQty(liveOdPreview.ug)}</b>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[11px]">OD / ống</span>
+                <b className="text-sm">{fmtQty(liveOdPreview.odPerTube)}</b>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[11px]">Pha 100 µM</span>
+                <b className="text-sm text-sky-700 dark:text-sky-400">{fmtQty(liveOdPreview.vol100um)} µL</b>
+              </div>
+            </div>
+            <div className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border ${
+              meetsMin
+                ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+                : "bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+            }`}>
+              {meetsMin
+                ? `✓ Đạt ngưỡng cam kết ${roleLabel} thang ${s?.scale_code ?? row.scale_code} (> ${fmtQty(minNmol)} nmol)`
+                : `⚠️ Hiệu suất thu hồi (${fmtQty(liveOdPreview.nmol)} nmol) chưa đạt ngưỡng cam kết ${roleLabel} thang ${s?.scale_code ?? row.scale_code} (> ${fmtQty(minNmol)} nmol)`}
+            </div>
+          </div>
+        );
+      })()}
+
+      <Field label="Ghi chú bước Đo OD (nếu có)">
+        <input
+          className={inputClass}
+          disabled={!editable}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Ghi chú thêm nếu cần..."
+        />
+      </Field>
+    </>
+  );
 
   return (
     <div
@@ -394,6 +595,22 @@ function StepExecutionModal({
           </div>
         )}
 
+        {/* Sửa / nhập kết quả Đo OD bất kỳ lúc nào hồ sơ còn mở (kể cả khi đã xong hết các bước SOP) */}
+        {editable && editingOd && (
+          <div className="space-y-3 rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/50 dark:bg-sky-950/30 p-3.5">
+            <div className="text-xs font-bold text-sky-900 dark:text-sky-200">✏️ Sửa kết quả Đo OD</div>
+            {odFields}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Button disabled={saveOdAndStepMut.isPending || !liveOdPreview} onClick={() => saveOdAndStepMut.mutate(false)}>
+                💾 Lưu kết quả Đo OD
+              </Button>
+              <Button variant="ghost" onClick={() => setEditingOd(false)}>
+                Hủy
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* CASE 1: No SOP workflow assigned yet -> Prompt to pick SOP from list */}
         {(!steps || totalSteps === 0) && editable && (
           <div className="space-y-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-3.5">
@@ -424,7 +641,7 @@ function StepExecutionModal({
         )}
 
         {/* CASE 2: Viewing / Editing Step History */}
-        {viewMode === "HISTORY" && steps && totalSteps > 0 && (
+        {!editingOd && viewMode === "HISTORY" && steps && totalSteps > 0 && (
           <div className="space-y-3">
             <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
               📋 Nhật ký thực hiện quy trình: {rec?.workflow_name ?? row.workflow_name} ({loggedCount}/{totalSteps} bước)
@@ -436,6 +653,13 @@ function StepExecutionModal({
               canCorrect={editable}
               onCorrected={refresh}
             />
+            {editable && (
+              <div>
+                <Button variant="ghost" onClick={() => setEditingOd(true)}>
+                  ✏️ {Number(rec?.od_total ?? row.od_total ?? 0) > 0 ? "Sửa kết quả Đo OD" : "Nhập kết quả Đo OD"}
+                </Button>
+              </div>
+            )}
             {s?.relation === "POOL_MASTER" && rec && Number(rec.od_total) > 0 && (
               <PoolAliquotForm masterId={row.id} canEdit={canManage} onDone={refresh} />
             )}
@@ -463,7 +687,7 @@ function StepExecutionModal({
         )}
 
         {/* CASE 3: Focused Execution of Current Step */}
-        {viewMode === "CURRENT_STEP" && steps && totalSteps > 0 && (
+        {!editingOd && viewMode === "CURRENT_STEP" && steps && totalSteps > 0 && (
           <>
             {currentStep ? (
               <div className="space-y-3">
@@ -482,126 +706,7 @@ function StepExecutionModal({
                     <div className="text-xs font-bold text-sky-900 dark:text-sky-200">
                       📏 Nhập số liệu Đo OD260 cho bước "{currentStep.name}"
                     </div>
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <Field label="A260 đo được *">
-                        <input
-                          className={inputClass}
-                          inputMode="decimal"
-                          autoFocus
-                          placeholder="VD: 0.485"
-                          disabled={!editable}
-                          value={a260}
-                          onChange={(e) => setA260(e.target.value)}
-                        />
-                      </Field>
-                      <Field label="Hệ số pha loãng">
-                        <input
-                          className={inputClass}
-                          inputMode="decimal"
-                          disabled={!editable}
-                          value={dilutionFactor}
-                          onChange={(e) => setDilutionFactor(e.target.value)}
-                        />
-                      </Field>
-                      <Field label="Thể tích dung dịch gốc (µL) *">
-                        <input
-                          className={inputClass}
-                          inputMode="decimal"
-                          disabled={!editable}
-                          value={stockVolUl}
-                          onChange={(e) => setStockVolUl(e.target.value)}
-                        />
-                      </Field>
-                      <Field label="Chiều dài cuvet (cm)">
-                        <input
-                          className={inputClass}
-                          inputMode="decimal"
-                          disabled={!editable}
-                          value={pathCm}
-                          onChange={(e) => setPathCm(e.target.value)}
-                        />
-                      </Field>
-                      <Field
-                        label={
-                          row.requested_qty && row.requested_qty > 1
-                            ? `Số ống chia (Đơn đặt: ${row.requested_qty} ống)`
-                            : "Số ống chia"
-                        }
-                      >
-                        <input
-                          className={inputClass}
-                          inputMode="numeric"
-                          disabled={!editable}
-                          value={tubeCount}
-                          onChange={(e) => setTubeCount(e.target.value)}
-                        />
-                      </Field>
-                      {rec?.format === "LIQUID" && (
-                        <Field label="Nồng độ hoàn nguyên (µM)">
-                          <input
-                            className={inputClass}
-                            inputMode="decimal"
-                            disabled={!editable}
-                            value={targetConcUm}
-                            onChange={(e) => setTargetConcUm(e.target.value)}
-                          />
-                        </Field>
-                      )}
-                    </div>
-
-                    {liveOdPreview && (() => {
-                      const isProbe = isOligoProbeSequence(s ?? row);
-                      const roleLabel = isProbe ? "Probe (> 15%)" : "Primer (> 30%)";
-                      const minNmol = getMinGuaranteedNmolForScale(s?.scale_code ?? row.scale_code, isProbe);
-                      const meetsMin = liveOdPreview.nmol > minNmol;
-                      return (
-                        <div className="space-y-1.5">
-                          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 rounded-xl bg-white dark:bg-slate-900 p-2.5 border border-sky-200 dark:border-sky-900 text-xs">
-                            <div>
-                              <span className="text-slate-500 block text-[11px]">Tổng OD</span>
-                              <b className="text-sm text-slate-900 dark:text-slate-100">{fmtQty(liveOdPreview.odTotal)}</b>
-                            </div>
-                            <div>
-                              <span className="text-slate-500 block text-[11px]">Hiệu suất (nmol)</span>
-                              <b className={`text-sm ${meetsMin ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
-                                {fmtQty(liveOdPreview.nmol)}
-                              </b>
-                            </div>
-                            <div>
-                              <span className="text-slate-500 block text-[11px]">Khối lượng (µg)</span>
-                              <b className="text-sm">{fmtQty(liveOdPreview.ug)}</b>
-                            </div>
-                            <div>
-                              <span className="text-slate-500 block text-[11px]">OD / ống</span>
-                              <b className="text-sm">{fmtQty(liveOdPreview.odPerTube)}</b>
-                            </div>
-                            <div>
-                              <span className="text-slate-500 block text-[11px]">Pha 100 µM</span>
-                              <b className="text-sm text-sky-700 dark:text-sky-400">{fmtQty(liveOdPreview.vol100um)} µL</b>
-                            </div>
-                          </div>
-                          <div className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border ${
-                            meetsMin
-                              ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
-                              : "bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800"
-                          }`}>
-                            {meetsMin
-                              ? `✓ Đạt ngưỡng cam kết ${roleLabel} thang ${s?.scale_code ?? row.scale_code} (> ${fmtQty(minNmol)} nmol)`
-                              : `⚠️ Hiệu suất thu hồi (${fmtQty(liveOdPreview.nmol)} nmol) chưa đạt ngưỡng cam kết ${roleLabel} thang ${s?.scale_code ?? row.scale_code} (> ${fmtQty(minNmol)} nmol)`}
-                          </div>
-                        </div>
-                      );
-                    })()}
-
-                    <Field label="Ghi chú bước Đo OD (nếu có)">
-                      <input
-                        className={inputClass}
-                        disabled={!editable}
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
-                        placeholder="Ghi chú thêm nếu cần..."
-                      />
-                    </Field>
+                    {odFields}
 
                     {editable && (
                       <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -656,6 +761,11 @@ function StepExecutionModal({
                   </p>
                 )}
                 <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {editable && !editingOd && (
+                    <Button variant="ghost" onClick={() => setEditingOd(true)}>
+                      ✏️ {Number(rec?.od_total ?? row.od_total ?? 0) > 0 ? "Sửa kết quả Đo OD" : "Nhập kết quả Đo OD"}
+                    </Button>
+                  )}
                   {canManage && (s?.status === "POST_PROCESSING" || s?.status === "QC") && Number(rec?.od_total ?? row.od_total ?? 0) > 0 && (
                     <Button
                       disabled={submitQcMut.isPending}
@@ -840,7 +950,7 @@ export function PostProcessView({
 }) {
   const qc = useQueryClient();
   const [subView, setSubView] = useState<"PROCESSING" | "COMPLETED" | "SOP" | "HPLC_COLUMNS">("PROCESSING");
-  const [stepModalRow, setStepModalRow] = useState<{ row: Row; mode: "CURRENT_STEP" | "HISTORY" } | null>(null);
+  const [stepModalRow, setStepModalRow] = useState<{ row: Row; mode: "CURRENT_STEP" | "HISTORY" | "EDIT_OD" } | null>(null);
   const [rerunRow, setRerunRow] = useState<Row | null>(null);
   const [showBatchOdModal, setShowBatchOdModal] = useState(false);
   const [showBatchStepModal, setShowBatchStepModal] = useState(false);
@@ -853,6 +963,7 @@ export function PostProcessView({
   const [batchDilution, setBatchDilution] = useState("10");
   const [batchVolUl, setBatchVolUl] = useState("200");
   const [batchTubeCount, setBatchTubeCount] = useState("1");
+  const [batchOdMode, setBatchOdMode] = useState<OdInputMode>(() => loadOdInputMode());
   const [batchWorkflowId, setBatchWorkflowId] = useState("");
 
   const effectiveStatus = subView === "COMPLETED" ? "COMPLETED" : status;
@@ -892,6 +1003,14 @@ export function PostProcessView({
     }
     return map;
   }, [sopQ.data?.methods]);
+
+  // Tổng OD nhập thẳng: gửi pha loãng 1, cuvet 1 cm, 1000 µL để máy chủ tính Tổng OD = giá trị đã nhập
+  const batchMeasureFactors = () => {
+    saveOdInputMode(batchOdMode);
+    return batchOdMode === "OD"
+      ? { ...DIRECT_OD }
+      : { dilution_factor: Number(batchDilution || 10), path_cm: 1, stock_volume_ul: Number(batchVolUl || 200) };
+  };
 
   const batchAct = useMutation({
     mutationFn: (payload: Record<string, unknown>) => api("/api/factory/oligo/post", { method: "POST", json: payload }),
@@ -1446,6 +1565,15 @@ export function PostProcessView({
                             return (
                               <div className={`text-[11px] font-semibold ${meetsMin ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
                                 • Đo OD: {fmtQty(r.od_total)} OD · {fmtQty(r.nmol)} nmol ({meetsMin ? `> ${fmtQty(minNmol)} nmol` : `≤ ${fmtQty(minNmol)} nmol`})
+                                {isEditableRow && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setStepModalRow({ row: r, mode: "EDIT_OD" })}
+                                    className="ml-1.5 inline-flex items-center rounded bg-slate-200 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 cursor-pointer"
+                                  >
+                                    ✏️ Sửa OD
+                                  </button>
+                                )}
                               </div>
                             );
                           })()}
@@ -1637,30 +1765,35 @@ export function PostProcessView({
 
             <ErrorNote error={batchAct.error} />
 
+            <OdModeToggle value={batchOdMode} onChange={setBatchOdMode} />
             <div className="grid gap-3 sm:grid-cols-4 items-end">
-              <Field label="A260 đo được (chung nếu không dán bảng)">
+              <Field label={batchOdMode === "OD" ? "Tổng OD (chung nếu không dán bảng)" : "A260 đo được (chung nếu không dán bảng)"}>
                 <input
                   className={inputClass}
                   inputMode="decimal"
-                  placeholder="Nhập A260..."
+                  placeholder={batchOdMode === "OD" ? "Nhập Tổng OD..." : "Nhập A260..."}
                   value={batchA260}
                   onChange={(e) => setBatchA260(e.target.value)}
                 />
               </Field>
-              <Field label="Hệ số pha loãng">
-                <input
-                  className={inputClass}
-                  value={batchDilution}
-                  onChange={(e) => setBatchDilution(e.target.value)}
-                />
-              </Field>
-              <Field label="Thể tích gốc (µL)">
-                <input
-                  className={inputClass}
-                  value={batchVolUl}
-                  onChange={(e) => setBatchVolUl(e.target.value)}
-                />
-              </Field>
+              {batchOdMode === "A260" && (
+                <>
+                  <Field label="Hệ số pha loãng">
+                    <input
+                      className={inputClass}
+                      value={batchDilution}
+                      onChange={(e) => setBatchDilution(e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Thể tích gốc (µL)">
+                    <input
+                      className={inputClass}
+                      value={batchVolUl}
+                      onChange={(e) => setBatchVolUl(e.target.value)}
+                    />
+                  </Field>
+                </>
+              )}
               <Field label="Số ống / chuỗi">
                 <input
                   className={inputClass}
@@ -1673,7 +1806,7 @@ export function PostProcessView({
             <div className="space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-sky-900 dark:text-sky-200">
                 <span>
-                  📋 Hoặc dán bảng kết quả máy đọc khay / NanoDrop (96 giếng): mỗi dòng <code>Mã_Trình_Tự[Tab]A260</code> hoặc cột số A260 theo thứ tự đã chọn
+                  📋 Hoặc dán bảng kết quả (96 giếng): mỗi dòng <code>Mã_Trình_Tự {batchOdMode === "OD" ? "Tổng_OD" : "A260"}</code> hoặc một cột số {batchOdMode === "OD" ? "Tổng OD" : "A260"} theo thứ tự đã chọn
                 </span>
                 <span className="font-mono">
                   Đã khớp: <b>{Object.keys(parsedPerSeqA260).length}</b> / {picked.length} trình tự
@@ -1701,8 +1834,7 @@ export function PostProcessView({
                     sequence_ids: picked,
                     ...(fallback > 0 ? { a260: fallback } : {}),
                     ...(Object.keys(parsedPerSeqA260).length > 0 ? { per_sequence_a260: parsedPerSeqA260 } : {}),
-                    dilution_factor: Number(batchDilution || 10),
-                    stock_volume_ul: Number(batchVolUl || 200),
+                    ...batchMeasureFactors(),
                     tube_count: Number(batchTubeCount || 1),
                     auto_submit_qc: false,
                   });
@@ -1722,8 +1854,7 @@ export function PostProcessView({
                     sequence_ids: picked,
                     ...(fallback > 0 ? { a260: fallback } : {}),
                     ...(Object.keys(parsedPerSeqA260).length > 0 ? { per_sequence_a260: parsedPerSeqA260 } : {}),
-                    dilution_factor: Number(batchDilution || 10),
-                    stock_volume_ul: Number(batchVolUl || 200),
+                    ...batchMeasureFactors(),
                     tube_count: Number(batchTubeCount || 1),
                     auto_submit_qc: true,
                   });
