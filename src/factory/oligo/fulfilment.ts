@@ -164,6 +164,28 @@ export async function printLabels(tx: Tx, actor: AuthzActor, input: unknown) {
 // ---- delivery ----
 
 /** Completed sequences of an order not yet delivered (pool members once their pool master passed QC). */
+const lettersOnly = (v: unknown) => String(v ?? "").replace(/[^A-Za-z]/g, "").toUpperCase();
+
+/**
+ * Chọn trình tự Oligo ứng với một dòng PO Kinh doanh: ưu tiên chuỗi base nằm trong mô tả dòng, rồi tên trình tự
+ * dạng `[TÊN]`; nếu chỉ có một trình tự thì dùng luôn. Cùng quy tắc với `OLIGO_LINE_SEQUENCE_SQL` (PGH).
+ */
+export function matchSequenceForLine<T extends { code: string; name: string; normalized_sequence: string }>(
+  lineTexts: unknown[],
+  seqs: T[]
+): T | null {
+  const text = lineTexts.map((v) => String(v ?? "")).join(" ");
+  const letters = lettersOnly(text);
+  const bySeq = seqs
+    .filter((s) => lettersOnly(s.normalized_sequence).length >= 8 && letters.includes(lettersOnly(s.normalized_sequence)))
+    .sort((a, b) => a.code.localeCompare(b.code))[0];
+  if (bySeq) return bySeq;
+  const upper = text.toUpperCase();
+  const byName = seqs.filter((s) => upper.includes(`[${String(s.name).toUpperCase()}]`)).sort((a, b) => a.code.localeCompare(b.code))[0];
+  if (byName) return byName;
+  return seqs.length === 1 ? seqs[0] : null;
+}
+
 async function deliverable(tx: Tx, orderId: string) {
   return (
     await tx.query(
@@ -405,6 +427,9 @@ export async function createDelivery(tx: Tx, actor: AuthzActor, input: unknown) 
     ).rows[0];
     shipmentId = shipment.id;
     const eventLines = [];
+    const seqRows = (
+      await tx.query("SELECT id, code, name, normalized_sequence FROM oligo.oligo_sequence WHERE id = ANY($1::uuid[])", [ids])
+    ).rows as { id: string; code: string; name: string; normalized_sequence: string }[];
     for (const [i, l] of data.lines.entries()) {
       const ol = (await tx.query("SELECT * FROM intake.internal_order_line WHERE id = $1 AND order_id = $2 FOR UPDATE", [l.order_line_id, io.id])).rows[0];
       if (!ol) throw invalid(`Dòng ${i + 1}: không thuộc đơn nội bộ ${io.code}.`);
@@ -412,6 +437,8 @@ export async function createDelivery(tx: Tx, actor: AuthzActor, input: unknown) 
         throw invalid(`Dòng ${i + 1} (${ol.kd_item_code}): giao vượt số lượng đặt (đặt ${Number(ol.qty)}, đã giao ${Number(ol.qty_delivered)}).`, undefined, "OVER_DELIVERY");
       }
       await tx.query("UPDATE intake.internal_order_line SET qty_delivered = qty_delivered + $2 WHERE id = $1", [ol.id, l.qty]);
+      // Số Lô trên PGH Oligo = mã trình tự của dòng (khớp theo chuỗi base / tên trình tự trên dòng PO)
+      const lineSeq = matchSequenceForLine([ol.kd_item_name, ol.specification, ol.line_notes], seqRows);
       const traceLot = (
         await tx.query(
           `SELECT id, code, mfg_date, expiry_date
@@ -420,7 +447,7 @@ export async function createDelivery(tx: Tx, actor: AuthzActor, input: unknown) 
                OR ($2::uuid IS NOT NULL AND item_id = $2 AND status = 'RELEASED')
             ORDER BY CASE WHEN origin_entity_type = 'OLIGO_SEQUENCE' THEN 0 ELSE 1 END, created_at DESC
             LIMIT 1`,
-          [ids, ol.item_id ?? null]
+          [lineSeq ? [lineSeq.id] : ids, ol.item_id ?? null]
         )
       ).rows[0];
       await tx.query(
@@ -429,7 +456,7 @@ export async function createDelivery(tx: Tx, actor: AuthzActor, input: unknown) 
       );
       eventLines.push({
         line_index: ol.kd_line_index, product_code: ol.kd_item_code, product_name: ol.kd_item_name, unit: ol.kd_unit, quantity: l.qty,
-        unit_price: Number(ol.transfer_price), lot_number: traceLot?.code ?? o.code, expiry_date: traceLot?.expiry_date ?? null, manufacture_date: traceLot?.mfg_date ?? vnToday(),
+        unit_price: Number(ol.transfer_price), lot_number: traceLot?.code ?? lineSeq?.code ?? o.code, expiry_date: traceLot?.expiry_date ?? null, manufacture_date: traceLot?.mfg_date ?? vnToday(),
       });
     }
     await syncOrderStatus(tx, actor, io.id);

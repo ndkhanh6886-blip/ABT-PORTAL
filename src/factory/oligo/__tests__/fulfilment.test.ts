@@ -5,6 +5,7 @@ import { SYSTEM_ACTOR, type AuthzActor } from "../../core/authz";
 import { preAuthenticate, runTransition, type TransitionRequest } from "../../core/stateMachine";
 import { raiseDeviation } from "../../qms/incidents";
 import { ncrMachine } from "../../qms/ncr";
+import { listShipments } from "../../intake/shipments";
 import { createDelivery, deliveryOptions, printLabels } from "../fulfilment";
 import { addSequences, createOligoOrder } from "../orders";
 import "../../modules";
@@ -145,10 +146,58 @@ describe("labels and delivery", () => {
     const sh = (await db().query("SELECT kind, warehouse_id, stock_document_id FROM intake.shipment WHERE id = $1", [d.shipment_id])).rows[0];
     expect(sh).toEqual({ kind: "OLIGO", warehouse_id: null, stock_document_id: null });
     const ev = (await db().query("SELECT payload FROM core.outbox_event WHERE event_type = 'FactoryShipmentPosted' AND payload->>'shipment_id' = $1", [d.shipment_id])).rows[0].payload;
-    expect(ev.lines[0]).toMatchObject({ product_code: "OLIGO-DNA", quantity: 1, lot_number: o.code });
+    expect(ev.lines[0]).toMatchObject({ product_code: "OLIGO-DNA", quantity: 1, lot_number: seqs[0].code });
     expect(ev.oligo_sequences.map((s: any) => s.code)).toEqual([seqs[0].code]);
     await ship(1, [seqs[1].id]);
     expect(await orderStatus(o.id)).toBe("DELIVERED");
     expect((await db().query("SELECT status FROM intake.internal_order WHERE id = $1", [io.id])).rows[0].status).toBe("DELIVERED");
+  });
+
+  it("PGH Oligo: Số Lô của từng dòng là mã trình tự khớp với dòng PO (theo chuỗi base / tên), NSX lấy từ hậu xử lý", async () => {
+    const io = (
+      await db().query(
+        `INSERT INTO intake.internal_order (code, kd_po_id, kd_po_code, org_unit_id, ship_mode, status) VALUES ($1, 1, $1, $2, 'TO_KD', 'ACCEPTED') RETURNING id`,
+        [`DN-L${Math.random().toString(36).slice(2, 8)}`, dept]
+      )
+    ).rows[0];
+    const l1 = (
+      await db().query(
+        `INSERT INTO intake.internal_order_line (order_id, line_no, kd_line_index, kd_item_code, kd_item_name, kd_unit, qty, transfer_price)
+         VALUES ($1, 1, 0, 'PRI-03.50', $2, 'Base', 1, 4950) RETURNING id`,
+        [io.id, "Long Primer 35-60 base ([S_16] 5'-GGCCTTAAGGCCTTAA-3' | 50nmol | Cartridge)"]
+      )
+    ).rows[0];
+    const l2 = (
+      await db().query(
+        `INSERT INTO intake.internal_order_line (order_id, line_no, kd_line_index, kd_item_code, kd_item_name, kd_unit, qty, transfer_price)
+         VALUES ($1, 2, 1, 'PRI-02.50', $2, 'Base', 1, 4500) RETURNING id`,
+        [io.id, "Standard Primer 15-34 base ([F_16_Tailed] | 50nmol | Desalt)"]
+      )
+    ).rows[0];
+    // Trình tự 1 tên F_16_Tailed (khớp dòng 2 theo tên); trình tự 2 khớp dòng 1 theo chuỗi base
+    const { o, seqs } = await order(io.id, "F_16_Tailed; ACGTACGTACGTAAAT\nS_16; GGCCTTAAGGCCTTAA");
+    for (const s of seqs) await processed(s.id, "COMPLETED");
+    await db().query("UPDATE oligo.post_process SET mfg_date = '2026-12-01' WHERE sequence_id = ANY($1::uuid[])", [seqs.map((s) => s.id)]);
+    await withTransaction((tx) => printLabels(tx, op, { sequence_ids: seqs.map((s) => s.id) }));
+    const d = await withTransaction((tx) =>
+      createDelivery(tx, op, {
+        order_id: o.id,
+        sequence_ids: seqs.map((s) => s.id),
+        lines: [
+          { order_line_id: l1.id, qty: 1 },
+          { order_line_id: l2.id, qty: 1 },
+        ],
+      })
+    );
+    const byName = Object.fromEntries(seqs.map((s) => [s.name, s.code]));
+    const ev = (await db().query("SELECT payload FROM core.outbox_event WHERE event_type = 'FactoryShipmentPosted' AND payload->>'shipment_id' = $1", [d.shipment_id])).rows[0].payload;
+    expect(ev.lines.map((l: any) => l.lot_number)).toEqual([byName["S_16"], byName["F_16_Tailed"]]);
+
+    await grant(op, ["intake.order.view"], dept);
+    const list = await withTransaction((tx) => listShipments(tx, op, { orderId: io.id }));
+    expect(list.map((s: any) => s.id)).toContain(d.shipment_id);
+    const lines = list.find((s: any) => s.id === d.shipment_id).lines;
+    expect(lines.map((l: any) => l.lot_code)).toEqual([byName["S_16"], byName["F_16_Tailed"]]);
+    expect(lines.map((l: any) => l.mfg_date)).toEqual(["2026-12-01", "2026-12-01"]);
   });
 });
