@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fmtDate, fmtQty } from "../api";
 import { Button, Card, Empty, ErrorNote, inputClass, Pager, StatusBadge, Table, usePagination } from "../ui";
 import { findAccessorySet } from "@/frontend/utils/extractionAccessories";
+import { ForecastQuarterStatsView } from "./ForecastQuarterStatsView";
+import { quarterOfDate } from "@/factory/intake/forecastQuarter";
 
 interface IntakeOrderSummary {
   id: string;
@@ -20,6 +22,8 @@ interface IntakeOrderSummary {
   module_key: string;
   line_count: number;
   items_summary?: string | null;
+  forecast_year?: number | null;
+  forecast_quarter?: number | null;
 }
 
 interface IntakeOrderDetail {
@@ -154,9 +158,22 @@ export function DepartmentForecastView({
     [deptOrders]
   );
 
-  const actualQtyBySku = useMemo(() => aggregateActualQtyFromSummaries(actualOrders), [actualOrders]);
-
   const activeForecast = forecasts.find((f) => f.id === selectedId) ?? forecasts[0] ?? null;
+
+  // Chỉ đối chiếu với PO thực tế nhận trong cùng quý của phiếu Forecast (giờ VN); phiếu chưa gán quý thì cộng mọi PO như trước
+  const fcYear = activeForecast?.forecast_year ?? null;
+  const fcQuarter = activeForecast?.forecast_quarter ?? null;
+  const quarterActualOrders = useMemo(() => {
+    if (!fcYear || !fcQuarter) return actualOrders;
+    return actualOrders.filter((r) => {
+      const t = Date.parse(r.created_at);
+      if (!Number.isFinite(t)) return false;
+      const q = quarterOfDate(new Date(t + 7 * 3600 * 1000).toISOString());
+      return q?.year === fcYear && q?.quarter === fcQuarter;
+    });
+  }, [actualOrders, fcYear, fcQuarter]);
+
+  const actualQtyBySku = useMemo(() => aggregateActualQtyFromSummaries(quarterActualOrders), [quarterActualOrders]);
 
   const detailQuery = useQuery({
     queryKey: ["factory", "dept-forecast-detail", activeForecast?.id],
@@ -234,6 +251,8 @@ export function DepartmentForecastView({
 
       <ErrorNote error={ordersQuery.error} />
 
+      <ForecastQuarterStatsView defaultModule={moduleKey} />
+
       {forecasts.length === 0 ? (
         <Card title={`📊 Danh sách Forecast Quý — ${deptLabel} (0)`}>
           <Empty>
@@ -266,6 +285,9 @@ export function DepartmentForecastView({
                       {f.kd_po_code} <span className="font-normal text-slate-400">({f.code})</span>
                     </div>
                     <div className="text-[11px] text-slate-500 mt-0.5">
+                      {f.forecast_year && f.forecast_quarter ? (
+                        <b className="text-amber-800 dark:text-amber-300">📅 Q{f.forecast_quarter}/{f.forecast_year} · </b>
+                      ) : null}
                       {f.line_count} mã SP · Hạn dự trù: <b>{fmtDate(f.requested_date)}</b>
                     </div>
                   </button>
@@ -278,7 +300,9 @@ export function DepartmentForecastView({
             <>
               {/* Bảng 1: Đối chiếu Forecast vs. Đặt hàng / Sản xuất thực tế qua Đơn hàng (PO) */}
               <Card
-                title={`1. Đối chiếu Forecast (${activeForecast.kd_po_code}) vs. Sản lượng Đặt hàng Thực tế qua PO (${lines.length} mã SP · ${actualOrders.length} đơn PO thực tế)`}
+                title={`1. Đối chiếu Forecast (${activeForecast.kd_po_code}) vs. Sản lượng Đặt hàng Thực tế qua PO ${
+                  fcYear && fcQuarter ? `trong Q${fcQuarter}/${fcYear}` : "(phiếu chưa gán quý — cộng mọi PO)"
+                } (${lines.length} mã SP · ${quarterActualOrders.length} đơn PO thực tế)`}
                 actions={
                   lines.length > 0 && (
                     <Button onClick={explodeAll} disabled={mrpQuery.isFetching}>

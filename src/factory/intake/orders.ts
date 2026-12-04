@@ -171,7 +171,7 @@ export async function listOrders(tx: Tx, actor: AuthzActor, status?: string) {
   return (
     await tx.query(
       `SELECT o.id, o.code, o.kd_po_code, o.kd_so_code, o.ship_mode, o.requested_date, o.committed_date, o.initial_committed_date,
-              o.due_date_change_count, o.notes, o.status, o.created_at,
+              o.due_date_change_count, o.notes, o.status, o.created_at, o.forecast_year, o.forecast_quarter,
               u.id AS org_unit_id, u.code AS org_unit_code, u.name AS org_unit_name, u.module_key,
               (SELECT count(*)::int FROM intake.internal_order_line l WHERE l.order_id = o.id) AS line_count,
               (SELECT string_agg(
