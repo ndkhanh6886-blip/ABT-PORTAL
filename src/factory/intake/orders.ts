@@ -7,6 +7,7 @@ import { notifyUsers, usersWithPermission } from "../core/notifications";
 import { nextNumber } from "../core/numbering";
 import { enqueueEvent } from "../core/outbox";
 import { parseInput } from "../core/records";
+import { OLIGO_LINE_SEQUENCE_SQL } from "./oligoLineSequence";
 import { defineMachine, type GuardContext } from "../core/stateMachine";
 import { z } from "zod/v3";
 import { ensureInternalOrderLineKitSpecColumns } from "./kdEvents";
@@ -412,8 +413,8 @@ export async function getOrder(tx: Tx, actor: AuthzActor, id: string) {
                   'ordered_qty', ol.qty::float,
                   'transfer_price', ol.transfer_price::float,
                   'lot_id', sl.lot_id,
-                  'lot_code', l.code,
-                  'mfg_date', l.mfg_date::text,
+                  'lot_code', COALESCE(l.code, oseq.code),
+                  'mfg_date', COALESCE(l.mfg_date, oseq.mfg_date)::text,
                   'expiry_date', l.expiry_date::text,
                   'location_code', loc.code
                 ) ORDER BY ol.line_no, sl.id)
@@ -422,6 +423,7 @@ export async function getOrder(tx: Tx, actor: AuthzActor, id: string) {
                   LEFT JOIN master.item i ON i.id = sl.item_id
                   LEFT JOIN inv.lot l ON l.id = sl.lot_id
                   LEFT JOIN master.location loc ON loc.id = sl.from_location_id
+                  LEFT JOIN LATERAL (${OLIGO_LINE_SEQUENCE_SQL}) oseq ON sl.lot_id IS NULL
                  WHERE sl.shipment_id = s.id
               ), '[]'::jsonb) AS lines
          FROM intake.shipment s

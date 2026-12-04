@@ -9,6 +9,7 @@ import { enqueueEvent } from "../core/outbox";
 import { parseInput } from "../core/records";
 import { runTransition } from "../core/stateMachine";
 import { createStockDocument, stockDocumentMachine } from "../inv/documents";
+import { OLIGO_LINE_SEQUENCE_SQL } from "./oligoLineSequence";
 import { orderMachine, visibleUnits } from "./orders";
 import { isVariantTwinItem, matchLotVariant } from "@/frontend/utils/lotVariant";
 
@@ -237,8 +238,8 @@ export async function listShipments(
                   'ordered_qty', ol.qty::float,
                   'transfer_price', ol.transfer_price::float,
                   'lot_id', sl.lot_id,
-                  'lot_code', l.code,
-                  'mfg_date', l.mfg_date::text,
+                  'lot_code', COALESCE(l.code, oseq.code),
+                  'mfg_date', COALESCE(l.mfg_date, oseq.mfg_date)::text,
                   'expiry_date', l.expiry_date::text,
                   'location_code', loc.code
                 ) ORDER BY ol.line_no, sl.id)
@@ -247,6 +248,8 @@ export async function listShipments(
                   LEFT JOIN master.item i ON i.id = sl.item_id
                   LEFT JOIN inv.lot l ON l.id = sl.lot_id
                   LEFT JOIN master.location loc ON loc.id = sl.from_location_id
+                  -- Phiếu giao Oligo: không có lô kho -> Số Lô = mã trình tự của dòng (khớp theo trình tự / tên trên dòng PO)
+                  LEFT JOIN LATERAL (${OLIGO_LINE_SEQUENCE_SQL}) oseq ON sl.lot_id IS NULL
                  WHERE sl.shipment_id = s.id
               ), '[]'::jsonb) AS lines
          FROM intake.shipment s
