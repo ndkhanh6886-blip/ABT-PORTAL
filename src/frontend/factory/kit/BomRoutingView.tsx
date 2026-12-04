@@ -295,6 +295,7 @@ export function BomRoutingView({
     shelf_life_months: "12",
     shelf_life_days: "365",
     qc_retention_qty: "1",
+    base_qty: "1",
     ph_min: "",
     ph_max: "",
     clone_from_bom_id: "",
@@ -320,6 +321,7 @@ export function BomRoutingView({
     shelf_life_months: "12",
     shelf_life_days: "365",
     qc_retention_qty: "1",
+    base_qty: "1",
     ph_min: "",
     ph_max: "",
     notes: "",
@@ -1126,6 +1128,7 @@ export function BomRoutingView({
           shelf_life_months: String(d.bom.shelf_life_months ?? Math.max(1, Math.round(Number(d.bom.shelf_life_days || 365) / 30))),
           shelf_life_days: String(d.bom.shelf_life_days ?? 365),
           qc_retention_qty: String(Number(d.bom.qc_retention_qty ?? (isSemi ? 0 : 1))),
+          base_qty: String(Number(d.bom.base_qty) || 1),
           ph_min: d.bom.ph_min != null ? String(d.bom.ph_min) : "",
           ph_max: d.bom.ph_max != null ? String(d.bom.ph_max) : "",
           notes: d.bom.notes ?? "",
@@ -1392,6 +1395,13 @@ export function BomRoutingView({
           shelf_life_months: shelfMonths,
           shelf_life_days: shelfDays,
           qc_retention_qty: Number(bomForm.qc_retention_qty || 0),
+          // Lô chuẩn chỉ khai cho BOM bán thành phẩm; Clone mà để trống thì giữ lô chuẩn của BOM nguồn
+          base_qty:
+            bomForm.bom_type === "semi_finished" && bomForm.base_qty.trim() !== ""
+              ? Number(bomForm.base_qty.replace(",", "."))
+              : bomForm.clone_from_bom_id
+                ? undefined
+                : 1,
           ph_min: bomForm.ph_min !== "" ? Number(bomForm.ph_min) : null,
           ph_max: bomForm.ph_max !== "" ? Number(bomForm.ph_max) : null,
           clone_from_bom_id: bomForm.clone_from_bom_id || null,
@@ -1421,6 +1431,10 @@ export function BomRoutingView({
           shelf_life_months: Number(editHeaderForm.shelf_life_months || 12),
           shelf_life_days: Number(editHeaderForm.shelf_life_days || 365),
           qc_retention_qty: Number(editHeaderForm.qc_retention_qty || 0),
+          base_qty:
+            editHeaderForm.bom_type === "semi_finished" && editHeaderForm.base_qty.trim() !== ""
+              ? Number(editHeaderForm.base_qty.replace(",", "."))
+              : undefined,
           ph_min: editHeaderForm.ph_min !== "" ? Number(editHeaderForm.ph_min) : null,
           ph_max: editHeaderForm.ph_max !== "" ? Number(editHeaderForm.ph_max) : null,
         },
@@ -1626,7 +1640,7 @@ export function BomRoutingView({
         </div>
       </body>
       </html>
-    `);
+    `);
   };
 
   const handleAddBomLine = async (e: React.FormEvent) => {
@@ -2731,7 +2745,8 @@ export function BomRoutingView({
                           setBomForm({
                             ...bomForm,
                             bom_type: nextType,
-                            specification: nextType === "semi_finished" ? "Lô chuẩn 100 mL" : "Hộp 50 test",
+                            specification: nextType === "semi_finished" ? "Lô chuẩn 1000 mL" : "Hộp 50 test",
+                            base_qty: nextType === "semi_finished" ? "1000" : "1",
                             qc_retention_qty: nextType === "semi_finished" ? "0" : "1",
                           });
                         }}
@@ -2961,6 +2976,19 @@ export function BomRoutingView({
                           onChange={(e) => setBomForm({ ...bomForm, specification: e.target.value })}
                         />
                       </Field>
+                      {bomForm.bom_type === "semi_finished" && (
+                        <Field label="Lô chuẩn — định mức các dòng NVL được khai cho lượng thành phẩm này (VD 1000 mL)">
+                          <input
+                            type="number"
+                            min={0.0001}
+                            step="any"
+                            className={`${inputClass} font-mono font-semibold`}
+                            placeholder={bomForm.clone_from_bom_id ? "Để trống = giữ lô chuẩn của BOM nguồn" : "VD: 1000"}
+                            value={bomForm.base_qty}
+                            onChange={(e) => setBomForm({ ...bomForm, base_qty: e.target.value })}
+                          />
+                        </Field>
+                      )}
                       <Field label="Điều kiện bảo quản chuẩn">
                         <input
                           className={inputClass}
@@ -3886,6 +3914,20 @@ export function BomRoutingView({
                           onChange={(e) => setEditHeaderForm({ ...editHeaderForm, specification: e.target.value })}
                         />
                       </Field>
+                      {editHeaderForm.bom_type === "semi_finished" && (
+                        <Field
+                          label={`Lô chuẩn (${bomDetail?.bom?.base_uom || "ĐVT thành phẩm"}) — định mức các dòng NVL được khai cho lượng này`}
+                        >
+                          <input
+                            type="number"
+                            min={0.0001}
+                            step="any"
+                            className={`${inputClass} font-mono font-semibold`}
+                            value={editHeaderForm.base_qty}
+                            onChange={(e) => setEditHeaderForm({ ...editHeaderForm, base_qty: e.target.value })}
+                          />
+                        </Field>
+                      )}
                       <Field label="👤 Người phụ trách SX mặc định">
                         <select
                           className={inputClass}
@@ -4015,6 +4057,9 @@ export function BomRoutingView({
                 const treeNodes: any[] = rollup?.tree_nodes ?? [];
                 const rawSummary: any[] = rollup?.raw_material_summary ?? [];
                 const mult = Math.max(0.0001, Number(rollupCalcQty) || 1);
+                // Định mức BOM khai cho "Lô chuẩn" (base_qty) → quy đổi khi tính tổng cho `mult` đơn vị thành phẩm
+                const rollupBaseQty = Number(rollup?.base_qty) || 1;
+                const multPerBase = mult / rollupBaseQty;
                 const isAliq = rollupCalcMode === "ALIQUOTED";
                 const baseUomLabel = bomDetail.bom.base_uom || "Kit";
 
@@ -4040,7 +4085,7 @@ export function BomRoutingView({
                       "Vai trò",
                       "Phân loại",
                       "Nguồn tham gia (Trực tiếp / Quy đổi từ BTP)",
-                      `Định mức Chuẩn / 1 ${baseUomLabel}`,
+                      `Định mức Chuẩn / ${fmtQty(rollupBaseQty)} ${baseUomLabel}`,
                       `Tổng lượng Chuẩn (Net) / ${mult} ${baseUomLabel}`,
                       "% Hao hụt BQ",
                       `Tổng lượng Cần xuất (Gross) / ${mult} ${baseUomLabel}`,
@@ -4066,9 +4111,9 @@ export function BomRoutingView({
                       r.item_type,
                       srcText,
                       String(Math.round(unitNet * 1e6) / 1e6),
-                      String(Math.round(unitNet * mult * 1e6) / 1e6),
+                      String(Math.round(unitNet * multPerBase * 1e6) / 1e6),
                       `${r.effective_scrap_pct ?? 0}%`,
-                      String(Math.round(unitGross * mult * 1e6) / 1e6),
+                      String(Math.round(unitGross * multPerBase * 1e6) / 1e6),
                       r.uom,
                     ]);
                   });
@@ -4098,9 +4143,9 @@ export function BomRoutingView({
                       n.component_code,
                       n.component_name,
                       n.formula_explanation,
-                      String(Math.round(unitNet * mult * 1e6) / 1e6),
+                      String(Math.round(unitNet * multPerBase * 1e6) / 1e6),
                       `${n.scrap_pct ?? 0}%`,
-                      String(Math.round(unitGross * mult * 1e6) / 1e6),
+                      String(Math.round(unitGross * multPerBase * 1e6) / 1e6),
                       n.uom,
                     ]);
                   });
@@ -4237,13 +4282,13 @@ export function BomRoutingView({
                                     {n.formula_explanation}
                                   </td>
                                   <td className="px-2.5 py-2 text-xs font-mono font-bold text-right whitespace-nowrap">
-                                    {fmtQty(Math.round(unitNet * mult * 1e6) / 1e6)} {n.uom}
+                                    {fmtQty(Math.round(unitNet * multPerBase * 1e6) / 1e6)} {n.uom}
                                   </td>
                                   <td className="px-2.5 py-2 text-xs font-mono text-right whitespace-nowrap text-slate-400">
                                     {Number(n.scrap_pct) > 0 ? `+${fmtQty(n.scrap_pct)}%` : "0%"}
                                   </td>
                                   <td className="px-2.5 py-2 text-xs font-mono font-extrabold text-right whitespace-nowrap text-emerald-300">
-                                    {fmtQty(Math.round(unitGross * mult * 1e6) / 1e6)} {n.uom}
+                                    {fmtQty(Math.round(unitGross * multPerBase * 1e6) / 1e6)} {n.uom}
                                   </td>
                                 </tr>
                               );
@@ -4272,7 +4317,7 @@ export function BomRoutingView({
                               "Tên Nguyên liệu / Vật tư Gốc",
                               "Vai trò",
                               "Nguồn tham gia (Trực tiếp / Qua BTP)",
-                              `Định mức Chuẩn / 1 ${baseUomLabel}`,
+                              `Định mức Chuẩn / ${fmtQty(rollupBaseQty)} ${baseUomLabel}`,
                               `Tổng Lượng Chuẩn (Net / ${mult} ${baseUomLabel})`,
                               "% Hao hụt",
                               `Tổng Cần Xuất (Gross / ${mult} ${baseUomLabel})`,
@@ -4320,13 +4365,13 @@ export function BomRoutingView({
                                     {fmtQty(unitNet)} {r.uom}
                                   </td>
                                   <td className="px-2.5 py-2 text-xs font-mono font-bold text-right whitespace-nowrap text-sky-200">
-                                    {fmtQty(Math.round(unitNet * mult * 1e6) / 1e6)} {r.uom}
+                                    {fmtQty(Math.round(unitNet * multPerBase * 1e6) / 1e6)} {r.uom}
                                   </td>
                                   <td className="px-2.5 py-2 text-xs font-mono text-right whitespace-nowrap text-slate-400">
                                     {Number(r.effective_scrap_pct) > 0 ? `+${fmtQty(r.effective_scrap_pct)}%` : "0%"}
                                   </td>
                                   <td className="px-2.5 py-2 text-xs font-mono font-extrabold text-right whitespace-nowrap text-emerald-300">
-                                    {fmtQty(Math.round(unitGross * mult * 1e6) / 1e6)} {r.uom}
+                                    {fmtQty(Math.round(unitGross * multPerBase * 1e6) / 1e6)} {r.uom}
                                   </td>
                                 </tr>
                               );
