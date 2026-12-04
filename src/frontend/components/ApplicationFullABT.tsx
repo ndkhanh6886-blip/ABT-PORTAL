@@ -61,6 +61,7 @@ import { useAuth } from "@/frontend/contexts/AuthContext";
 import * as XLSX from "xlsx";
 import { getMesApiBase } from "@/frontend/utils/mesApi";
 import { ApplicationEvaluationAnalytics } from "./ApplicationEvaluationAnalytics";
+import { ApplicationExperiments } from "./ApplicationExperiments";
 import { CustomerEquipmentService } from "./CustomerEquipmentService";
 import { AttachmentPicker, type Attachment } from "./AttachmentPicker";
 import { TechCareLog } from "./TechCareLog";
@@ -147,14 +148,18 @@ export function ApplicationFullABT() {
     const { user, can } = useAuth();
     
     // Tab states: Customer Service (FSE), Lab Resources, Customer Issues, Weekly Planner, Tasks
-    const [activeTab, setActiveTab] = useState<"service" | "techcare" | "resources" | "issues" | "planner" | "tasks" | "daily" | "workload">("service");
+    const [activeTab, setActiveTab] = useState<"service" | "techcare" | "resources" | "issues" | "planner" | "tasks" | "experiments" | "daily" | "workload">("service");
+    // Thí nghiệm & Đánh giá: mở thẳng một hồ sơ / mở khung tạo mới điền sẵn (từ CAPA bước 5 hoặc thông báo)
+    const [experimentOpenId, setExperimentOpenId] = useState<number | null>(null);
+    const [experimentCreatePreset, setExperimentCreatePreset] = useState<Record<string, any> | null>(null);
     const [resourceSubTab, setResourceSubTab] = useState<"equipment" | "materials" | "samples">("equipment");
 
     useEffect(() => {
         const handleNav = (e: any) => {
             if (e.detail && e.detail.tab === "application") {
-                if (e.detail.subTab && ["service", "techcare", "resources", "issues", "planner", "tasks", "daily", "workload"].includes(e.detail.subTab)) {
+                if (e.detail.subTab && ["service", "techcare", "resources", "issues", "planner", "tasks", "experiments", "daily", "workload"].includes(e.detail.subTab)) {
                     setActiveTab(e.detail.subTab);
+                    if (e.detail.subTab === "experiments" && Number(e.detail.itemId) > 0) setExperimentOpenId(Number(e.detail.itemId));
                 }
             }
         };
@@ -316,6 +321,18 @@ export function ApplicationFullABT() {
             setActiveViewedStep(null);
         }
     }, [selectedIssueId]);
+
+    // Thí nghiệm kiểm chứng (hồ sơ Thí nghiệm & Đánh giá) gắn với phiếu sự cố đang xem
+    const [issueExperiments, setIssueExperiments] = useState<any[]>([]);
+    useEffect(() => {
+        if (!selectedIssueId || activeTab !== "issues") { setIssueExperiments([]); return; }
+        let alive = true;
+        fetch(`/api/application/experiments?issue_id=${encodeURIComponent(selectedIssueId)}`)
+            .then(r => (r.ok ? r.json() : null))
+            .then(d => { if (alive) setIssueExperiments(Array.isArray(d?.experiments) ? d.experiments : []); })
+            .catch(() => {});
+        return () => { alive = false; };
+    }, [selectedIssueId, activeTab]);
     
     // Mounted & Permission State
     const [hasAccess, setHasAccess] = useState(false);
@@ -1782,48 +1799,16 @@ export function ApplicationFullABT() {
     const handleCreateExperimentTask = (issueId: string) => {
         const issue = customerIssues.find(iss => iss.id === issueId);
         if (!issue) return;
-
-        const taskId = Date.now(); // numeric ID for consistency with tasks board
-        const newTask = {
-            id: taskId,
-            title: `[Kiểm chứng sự cố ${issue.id}] - ${issue.productName} Lô ${issue.lotNumber}`,
-            desc: `Tiến hành thí nghiệm thực chứng tìm nguyên nhân lỗi chất lượng sản phẩm khách hàng báo cáo:\n"${issue.description}"`,
-            assignee: user?.full_name || user?.name || "",
-            category: "Xác định nguyên nhân sự cố chất lượng sản phẩm",
-            priority: "Cao",
-            status: "Chưa bắt đầu",
-            dueDate: toVNDateString(new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)),
-            productCode: issue.productCode || "",
-            productLot: issue.lotNumber || "",
-            deviceInfo: "",
-            objective: `Xác định xem nguyên nhân sự cố của lô ${issue.lotNumber} là cục bộ hay hệ thống`,
-            materials: "",
-            samplePrep: "",
-            methodology: "",
-            results: "",
-            conclusion: "",
-            attachmentUrl: "",
-            checklist: [],
-            logs: []
-        };
-
-        const updatedTasks = [...tasks, newTask];
-        setTasks(updatedTasks);
-        localStorage.setItem("lab_app_tasks", JSON.stringify(updatedTasks));
-
-        // Update issue with linked task ID
-        const updatedIssues = customerIssues.map(iss => {
-            if (iss.id === issueId) {
-                return {
-                    ...iss,
-                    experimentTaskId: String(taskId)
-                };
-            }
-            return iss;
+        // Mở khung lập hồ sơ thí nghiệm (loại Kiểm chứng sự cố) đã điền sẵn, gắn với phiếu sự cố
+        setExperimentCreatePreset({
+            title: `Kiểm chứng sự cố ${issue.id} – ${issue.productName || ""}${issue.lotNumber ? ` lô ${issue.lotNumber}` : ""}`.trim(),
+            exp_type: "COMPLAINT",
+            product_name: [issue.productName, issue.lotNumber ? `lô ${issue.lotNumber}` : ""].filter(Boolean).join(" – "),
+            customer_name: issue.customerName || "",
+            objective: `Xác định nguyên nhân sự cố khách hàng báo: "${issue.description || ""}"; nguyên nhân cục bộ hay hệ thống (lô ${issue.lotNumber || "—"}).`,
+            issue_id: issue.id,
         });
-        saveIssues(updatedIssues);
-
-        showToast(`Đã tạo thành công công việc kiểm chứng trên Kanban Board!`, "success");
+        setActiveTab("experiments");
     };
 
     const handleAddPredictedCause = () => {
@@ -2921,12 +2906,12 @@ export function ApplicationFullABT() {
                             <Database className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                             <span>Quản lý nguồn lực Lab</span>
                         </button>
-                        {/* Thí nghiệm đánh giá sản phẩm / demo: Kanban công việc với luồng Protocol -> duyệt -> Báo cáo -> duyệt */}
+                        {/* Thí nghiệm & Đánh giá: hồ sơ đề cương, mẫu, kit / thiết bị, lần chạy, kết quả, báo cáo, duyệt 2 bước */}
                         <button
-                            onClick={() => setActiveTab("tasks")}
+                            onClick={() => setActiveTab("experiments")}
                             className={cn(
                                 "px-3.5 py-1.5 font-bold text-xs relative transition-all flex items-center gap-2 whitespace-nowrap rounded-lg cursor-pointer",
-                                activeTab === "tasks" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
+                                activeTab === "experiments" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
                             )}
                         >
                             <FlaskConical className="w-3.5 h-3.5 text-orange-400 shrink-0" />
@@ -3117,6 +3102,21 @@ export function ApplicationFullABT() {
                     )}
 
                     {/* Tab 2: Task Board */}
+                    {activeTab === "experiments" && (
+                        <motion.div key="experiments-tab" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} transition={{ duration: 0.2 }}>
+                            <ApplicationExperiments
+                                openId={experimentOpenId}
+                                onOpenHandled={() => setExperimentOpenId(null)}
+                                createPreset={experimentCreatePreset}
+                                onCreatePresetHandled={() => setExperimentCreatePreset(null)}
+                                onCreated={(exp) => {
+                                    if (!exp.issue_id) return;
+                                    saveIssues(customerIssues.map(iss => (iss.id === exp.issue_id ? { ...iss, experimentId: exp.id, experimentCode: exp.code } : iss)));
+                                }}
+                            />
+                        </motion.div>
+                    )}
+
                     {activeTab === "tasks" && (
                         <motion.div
                             key="tasks-tab"
@@ -5308,21 +5308,42 @@ export function ApplicationFullABT() {
 
                                                                 return (
                                                                     <div className="space-y-4">
-                                                                        {!hasTask ? (
+                                                                        {issueExperiments.length > 0 && (
+                                                                            <div className="p-4 rounded-2xl bg-slate-950/40 border border-white/5 space-y-2">
+                                                                                <h4 className="text-xs font-bold uppercase tracking-wider text-primary">Hồ sơ thí nghiệm kiểm chứng</h4>
+                                                                                {issueExperiments.map((x: any) => (
+                                                                                    <div key={x.id} className="p-3 rounded-xl bg-slate-900/60 border border-white/5 flex flex-wrap items-center justify-between gap-2">
+                                                                                        <div className="min-w-0">
+                                                                                            <p className="text-xs font-bold text-slate-200"><span className="font-mono text-indigo-300 mr-1.5">{x.code}</span>{x.title}</p>
+                                                                                            <p className="text-[10px] text-slate-400 mt-0.5">Chủ trì: {x.owner_name || "—"} · {x.valid_run_count}/{x.run_count} lần chạy hợp lệ{x.verdict ? ` · Kết quả: ${x.verdict === "PASS" ? "Đạt" : x.verdict === "FAIL" ? "Không đạt" : "Đạt có điều kiện"}` : ""}</p>
+                                                                                        </div>
+                                                                                        <button
+                                                                                            onClick={() => { setExperimentOpenId(Number(x.id)); setActiveTab("experiments"); }}
+                                                                                            className="text-primary hover:underline font-bold text-[11px] flex items-center gap-0.5"
+                                                                                        >
+                                                                                            Mở hồ sơ <ArrowUpRight className="w-3.5 h-3.5" />
+                                                                                        </button>
+                                                                                    </div>
+                                                                                ))}
+                                                                            </div>
+                                                                        )}
+                                                                        {!hasTask && issueExperiments.length === 0 && (
                                                                             <div className="p-6 rounded-2xl bg-slate-950/40 border border-white/5 text-center space-y-4">
                                                                                 <FlaskConical className="w-10 h-10 mx-auto text-slate-500" />
                                                                                 <div>
-                                                                                    <h4 className="text-xs font-bold text-white">Chưa khởi tạo công việc kiểm chứng</h4>
-                                                                                    <p className="text-[10px] text-slate-400 mt-1">Hệ thống sẽ liên kết trực tiếp và tự động tạo công việc có phân loại kỹ thuật trên Kanban board.</p>
+                                                                                    <h4 className="text-xs font-bold text-white">Chưa có thí nghiệm kiểm chứng</h4>
+                                                                                    <p className="text-[10px] text-slate-400 mt-1">Lập hồ sơ ở tab Thí nghiệm &amp; Đánh giá (loại Kiểm chứng sự cố, gắn với phiếu này): đề cương, mẫu, các lần chạy, kết quả và báo cáo.</p>
                                                                                 </div>
                                                                                 <button
                                                                                     onClick={() => handleCreateExperimentTask(activeIssue.id)}
                                                                                     className="px-4 py-2 bg-primary hover:bg-primary/95 text-white font-bold rounded-xl text-xs transition active:scale-95 shadow flex items-center gap-1.5 mx-auto"
                                                                                 >
-                                                                                    <Plus className="w-3.5 h-3.5" /> Tạo thí nghiệm kiểm chứng trên Kanban
+                                                                                    <Plus className="w-3.5 h-3.5" /> Lập thí nghiệm kiểm chứng
                                                                                 </button>
                                                                             </div>
-                                                                        ) : (
+                                                                        )}
+                                                                        {/* Phiếu cũ đã gắn công việc trên Kanban cũ */}
+                                                                        {hasTask && (
                                                                             <div className="p-4 rounded-2xl bg-slate-950/40/45 border border-white/5 space-y-4">
                                                                                 <h4 className="text-xs font-bold text-white uppercase tracking-wider text-primary flex items-center justify-between">
                                                                                     <span>Công việc kiểm chứng liên kết</span>

@@ -4,6 +4,7 @@ import { hashPassword, generateTemporaryPassword } from "@/backend/services/pass
 import { quoteTotalsFromItems } from "@/backend/services/quoteTotals";
 import { EMBEDDED_FILE_KEYS, externalizeDataUrls } from "@/backend/services/externalizeDataUrls";
 import { employeeCodeVariants, normalizePersonText, personNameKey } from "@/backend/services/utils";
+import { APP_EXPERIMENT_DDL } from "@/backend/services/appExperiments";
 import path from "path";
 import { Pool, PoolClient, types } from "pg";
 
@@ -777,6 +778,8 @@ async function runIntegrityMigrations() {
         CREATE INDEX IF NOT EXISTS idx_tech_care_followup ON tech_care_logs (next_followup_date) WHERE followup_done = FALSE;
       `)
     );
+    // Thí nghiệm & Đánh giá Phòng Application: hồ sơ, mẫu, kit / thiết bị, lần chạy, lịch sử duyệt
+    await step("app_experiments", () => client.query(APP_EXPERIMENT_DDL));
     // Danh mục hàng thương mại: mỗi mặt hàng một dòng (thay khối JSON app_storage.sales_commercial_products).
     // Chuyển dữ liệu một lần; khối cũ giữ nguyên làm bản dự phòng.
     await step("catalog_items", async () => {
