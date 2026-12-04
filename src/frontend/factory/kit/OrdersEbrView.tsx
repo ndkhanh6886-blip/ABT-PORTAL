@@ -172,6 +172,8 @@ export function OrdersEbrView({
     lot_code: "",
     mfg_date: "",
   });
+  const [batchQtyDraft, setBatchQtyDraft] = useState("");
+  const [savingBatchQty, setSavingBatchQty] = useState(false);
 
   const [splitForm, setSplitForm] = useState({
     child_lot_code: "",
@@ -260,6 +262,7 @@ export function OrdersEbrView({
         mfg_date: d.order.mfg_date ? String(d.order.mfg_date).slice(0, 10) : vnToday(),
       });
       setQcForm((p) => ({ ...p, good_qty: String(d.order.good_qty ?? d.order.planned_qty) }));
+      setBatchQtyDraft(String(Number(d.order.planned_qty ?? 0) || ""));
     } catch (e) {
       setError(e);
     }
@@ -918,6 +921,30 @@ export function OrdersEbrView({
       onRefreshOptions();
     } catch (err) {
       setError(err);
+    }
+  };
+
+  const handleUpdateBatchQty = async () => {
+    if (!selectedOrderId || !detail?.order) return;
+    const qty = Number(batchQtyDraft.trim().replace(",", "."));
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setError(new Error("Cỡ lô (SL kế hoạch) phải là số lớn hơn 0."));
+      return;
+    }
+    if (Math.abs(qty - Number(detail.order.planned_qty)) < 1e-9) return;
+    setError(null);
+    setSavingBatchQty(true);
+    try {
+      await api(`/api/factory/kit/orders/${selectedOrderId}`, {
+        method: "POST",
+        json: { operation: "update_plan", planned_qty: qty },
+      });
+      await loadDetail(selectedOrderId);
+      await loadOrders();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setSavingBatchQty(false);
     }
   };
 
@@ -2217,6 +2244,45 @@ export function OrdersEbrView({
                     )}
                   </div>
                 </div>
+
+                {detail.order.status === "DRAFT" && (
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end mb-3 p-3 bg-indigo-50/80 dark:bg-slate-800/90 rounded-xl border border-indigo-200 dark:border-slate-700">
+                    <div className="md:col-span-5">
+                      <Field label={`Cỡ lô — SL kế hoạch (${detail.order.uom || ""}) · chỉ sửa được khi lệnh còn Bản nháp`}>
+                        <input
+                          type="number"
+                          min={0.01}
+                          step="any"
+                          className={`${inputClass} font-mono font-semibold`}
+                          value={batchQtyDraft}
+                          onChange={(e) => setBatchQtyDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void handleUpdateBatchQty();
+                            }
+                          }}
+                        />
+                      </Field>
+                    </div>
+                    <div className="md:col-span-7 flex flex-wrap items-center gap-1.5">
+                      <Button
+                        onClick={() => void handleUpdateBatchQty()}
+                        disabled={
+                          savingBatchQty ||
+                          batchQtyDraft.trim() === "" ||
+                          Math.abs(Number(batchQtyDraft.replace(",", ".")) - Number(detail.order.planned_qty)) < 1e-9
+                        }
+                        title="Lưu cỡ lô mới; bảng nổ BOM và phiếu sản xuất sẽ tính lại theo cỡ lô này"
+                      >
+                        {savingBatchQty ? "Đang lưu…" : "💾 Lưu cỡ lô"}
+                      </Button>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Sửa trước khi bấm &ldquo;Xác nhận lệnh &amp; Giữ chỗ nguyên liệu&rdquo;. Bảng nổ BOM tự tính lại.
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 {!detail.order.label_printed_at && !["COMPLETED", "CANCELLED"].includes(detail.order.status) && (
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end mb-3 p-3 bg-sky-50/80 dark:bg-slate-800/90 rounded-xl border border-sky-200 dark:border-slate-700">
