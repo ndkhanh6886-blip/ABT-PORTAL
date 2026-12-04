@@ -48,7 +48,7 @@ async function setup() {
   const seq = (await db().query("SELECT id FROM oligo.oligo_sequence WHERE order_id = $1", [order.id])).rows[0];
   const plan = () =>
     withTransaction((tx) => planBatch(tx, op, { org_unit_id: site.dept, synthesizer_id: synth.id, positions: [{ sequence_id: seq.id, column_lot_id: cpgLot.id }] }));
-  return { site, op, reagent, lotA, lotB, lotC, otherLot, synth, plan };
+  return { site, op, reagent, lotA, lotB, lotC, other, otherLot, synth, plan };
 }
 
 describe("synthesizer ports and bottles", () => {
@@ -114,5 +114,38 @@ describe("synthesizer ports and bottles", () => {
     expect(await reserved(t.lotA.id)).toBe(0);
     expect(await onHand(t.lotA.id)).toBe(200);
     expect(await onHand(t.lotB.id)).toBeCloseTo(170, 6);
+  });
+
+  it("a bottle with less than the batch needs: the rest is held on another lot, and the bottle is changed mid-run", async () => {
+    const t = await setup();
+    const small = await stockedLot(t.site, t.reagent.id, 20, "2034-01-01", { uom: "mL" });
+    await withTransaction((tx) => configurePorts(tx, t.op, t.synth.id, { ports: [{ port_no: 2, role: "ACN" }] }));
+    await withTransaction((tx) => setBottle(tx, t.op, t.synth.id, 2, { lot_id: small.id }));
+
+    const b = await t.plan(); // ACN needs 30 mL, the bottle has 20
+    expect(await reserved(small.id)).toBeCloseTo(20, 6);
+    expect(await reserved(t.lotC.id)).toBeCloseTo(10 * 4.0 + 10 * 0.15 + 10, 6); // the 10 mL short go FEFO
+
+    await act(t.op, b.id, "start");
+    expect(await onHand(small.id)).toBeCloseTo(0, 6);
+    expect(await onHand(t.lotC.id)).toBeCloseTo(1000 - 51.5, 6);
+
+    // the bottle runs dry at cycle 6: cycles 6–10 (15 mL) now come from bottle B
+    const r = await withTransaction((tx) => swapBottle(tx, t.op, b.id, { port_no: 2, lot_id: t.lotB.id, cycle: 6 }));
+    expect(r.qty_moved_base).toBeCloseTo(15, 6);
+    expect(await onHand(small.id)).toBeCloseTo(15, 6);
+    expect(await onHand(t.lotB.id)).toBeCloseTo(185, 6);
+  });
+
+  it("rejects planning with INSUFFICIENT_STOCK when both the port bottle and backup lots cannot cover the batch", async () => {
+    const t = await setup();
+    const tiny = await stockedLot(t.site, t.other.id, 5, "2034-01-01", { uom: "mL" });
+    await db().query("UPDATE oligo.reagent_rule SET item_id = $1 WHERE role = 'ACN'", [t.other.id]);
+    // Drain otherLot (50 mL) down to 0 by marking it QUARANTINE so only `tiny` (5 mL) is available for ACN (needs 30 mL)
+    await db().query("UPDATE inv.lot SET status = 'QUARANTINE' WHERE id = $1", [t.otherLot.id]);
+    await withTransaction((tx) => configurePorts(tx, t.op, t.synth.id, { ports: [{ port_no: 3, role: "ACN", label: "Chai ACN thiếu" }] }));
+    await withTransaction((tx) => setBottle(tx, t.op, t.synth.id, 3, { lot_id: tiny.id }));
+
+    await expect(t.plan()).rejects.toMatchObject({ code: "INSUFFICIENT_STOCK" });
   });
 });

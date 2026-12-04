@@ -500,7 +500,10 @@ export async function batchCandidates(tx: Tx, actor: AuthzActor, orgUnitId: stri
 let normProfileSchemaEnsured = false;
 
 export async function ensureOligoNormProfileSchema(tx: Tx) {
-  if (normProfileSchemaEnsured) return;
+  if (normProfileSchemaEnsured) {
+    const exists = (await tx.query("SELECT to_regclass('oligo.scale_consumption_factor') IS NOT NULL AS ok")).rows[0]?.ok;
+    if (exists) return;
+  }
   await tx.query(`
     CREATE TABLE IF NOT EXISTS oligo.synthesizer_reagent_rule (
       synthesizer_id uuid NOT NULL REFERENCES oligo.synthesizer(asset_id) ON DELETE CASCADE,

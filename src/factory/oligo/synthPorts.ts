@@ -352,6 +352,55 @@ export async function listPorts(tx: Tx, actor: AuthzActor, synthId: string) {
  * Plan: lines whose role has a port on the machine are reserved from the bottle on that port (it must be
  * installed); the rest are returned for the usual FEFO reservation. Records which bottle the batch holds.
  */
+const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
+
+/** What a batch still holds (active reservations) on one lot, in base unit. */
+async function activeHold(tx: Tx, batchId: string, lotId: string): Promise<number> {
+  return Number(
+    (
+      await tx.query(
+        `SELECT coalesce(sum(qty_base - qty_consumed), 0)::float AS q FROM inv.reservation
+          WHERE status = 'ACTIVE' AND demand_entity_type = $1 AND demand_entity_id = $2 AND lot_id = $3`,
+        [DEMAND, batchId, lotId]
+      )
+    ).rows[0]?.q ?? 0
+  );
+}
+
+/**
+ * Holds `qty` of a port's reagent for a batch: the bottle on the port first, as much as it still has; when the bottle
+ * runs short the rest is held FEFO on other released lots of the same reagent — the bottle that will replace it when
+ * the reagent runs out mid-run (bottle change during the run moves the remaining cycles onto it).
+ */
+async function reservePortQty(
+  tx: Tx,
+  actor: AuthzActor,
+  p: { batchId: string; itemId: string; lotId: string; qty: number; warehouses: string[]; portNo: number; label: string | null }
+) {
+  const cands = await findCandidates(tx, p.itemId, p.warehouses, { lock: true });
+  const onBottle = round6(cands.filter((c) => c.lot_id === p.lotId).reduce((s, c) => s + Math.max(0, Number(c.available)), 0));
+  const fromBottle = round6(Math.min(p.qty, onBottle));
+  const short = round6(p.qty - fromBottle);
+  const others = short > 1e-9 ? allocate(cands.filter((c) => c.lot_id && c.lot_id !== p.lotId), short) : null;
+  if (others && others.shortfall > 1e-9) {
+    const lot = (await tx.query("SELECT code FROM inv.lot WHERE id = $1", [p.lotId])).rows[0];
+    const item = await getItem(tx, p.itemId);
+    throw invalid(
+      `Chai lô ${lot?.code ?? "?"} trên cổng ${p.portNo}${p.label ? ` (${p.label})` : ""} chỉ còn ${fromBottle} ${item.base_uom}, mẻ cần ${p.qty} ${item.base_uom}. ` +
+        `Kho không còn lô ${item.code} nào khác (đã duyệt QC, còn hạn) đủ ${short} ${item.base_uom} để thay chai giữa mẻ — pha / nhập thêm hóa chất trước khi lập mẻ.`,
+      undefined,
+      "INSUFFICIENT_STOCK"
+    );
+  }
+  const base = { warehouse_ids: p.warehouses, demand_entity_type: DEMAND, demand_entity_id: p.batchId };
+  if (fromBottle > 0) await reserveLot(tx, actor, { ...base, lot_id: p.lotId, qty_base: fromBottle });
+  if (others) {
+    const perLot = new Map<string, number>();
+    for (const pick of others.picks) perLot.set(pick.candidate.lot_id!, round6((perLot.get(pick.candidate.lot_id!) ?? 0) + pick.qty));
+    for (const [lotId, q] of perLot) await reserveLot(tx, actor, { ...base, lot_id: lotId, qty_base: q });
+  }
+}
+
 export async function reservePortLines(tx: Tx, actor: AuthzActor, batch: { id: string; synthesizer_id: string; org_unit_id: string }, lines: ConsumptionLine[]) {
   const ports: Port[] = (await tx.query("SELECT * FROM oligo.synth_port WHERE synthesizer_id = $1 ORDER BY port_no FOR UPDATE", [batch.synthesizer_id])).rows;
   const warehouses = await warehousesOf(tx, batch.org_unit_id);
@@ -404,7 +453,7 @@ export async function reservePortLines(tx: Tx, actor: AuthzActor, batch: { id: s
     assertPortOpenStability(port);
     const itemId = (await tx.query("SELECT item_id FROM inv.lot WHERE id = $1", [lotId])).rows[0].item_id;
     const qty = Math.round((await toBaseQty(tx, await getItem(tx, itemId), l.qty, l.uom)) * 1e6) / 1e6;
-    if (qty > 0) await reserveLot(tx, actor, { lot_id: lotId, qty_base: qty, warehouse_ids: warehouses, demand_entity_type: DEMAND, demand_entity_id: batch.id });
+    if (qty > 0) await reservePortQty(tx, actor, { batchId: batch.id, itemId, lotId, qty, warehouses, portNo: port.port_no, label: l.label });
     await tx.query("INSERT INTO oligo.batch_port_use (batch_id, port_no, role, item_id, lot_id, qty_base) VALUES ($1, $2, $3, $4, $5, $6)", [
       batch.id, port.port_no, l.role, itemId, lotId, qty,
     ]);
@@ -435,11 +484,17 @@ export async function followInstalledBottles(tx: Tx, actor: AuthzActor, batch: {
     });
     if (u.current_lot_id === u.lot_id) continue;
     if (!u.current_lot_id) throw invalid(`Cổng ${u.port_no} (${u.role}) đang không có chai.`, undefined, "PORT_EMPTY");
-    await releaseDemandLotReservations(tx, actor, DEMAND, batch.id, u.lot_id, `Đổi chai trên cổng ${u.port_no} trước khi chạy mẻ ${batch.code}`);
     // other roles of the batch on the old lot (rare) keep their hold
     const others = uses.filter((o) => o.lot_id === u.lot_id && o.role !== u.role && o.current_lot_id === o.lot_id);
+    const othersQty = others.reduce((s, o) => s + Number(o.qty_base), 0);
+    const heldOnOld = await activeHold(tx, batch.id, u.lot_id);
+    await releaseDemandLotReservations(tx, actor, DEMAND, batch.id, u.lot_id, `Đổi chai trên cổng ${u.port_no} trước khi chạy mẻ ${batch.code}`);
     for (const o of others) await reserveLot(tx, actor, { lot_id: o.lot_id, qty_base: Number(o.qty_base), warehouse_ids: warehouses, demand_entity_type: DEMAND, demand_entity_id: batch.id });
-    if (Number(u.qty_base) > 0) await reserveLot(tx, actor, { lot_id: u.current_lot_id, qty_base: Number(u.qty_base), warehouse_ids: warehouses, demand_entity_type: DEMAND, demand_entity_id: batch.id });
+    // Chỉ chuyển sang chai mới phần mẻ đang giữ trên chai cũ; phần đã giữ sẵn ở lô khác (chai cũ thiếu khi lập mẻ) giữ nguyên.
+    const moveQty = Math.round(Math.max(0, Math.min(Number(u.qty_base), heldOnOld - othersQty)) * 1e6) / 1e6;
+    if (moveQty > 0) {
+      await reservePortQty(tx, actor, { batchId: batch.id, itemId: u.item_id, lotId: u.current_lot_id, qty: moveQty, warehouses, portNo: u.port_no, label: u.role });
+    }
     await tx.query("UPDATE oligo.batch_port_use SET lot_id = $3 WHERE batch_id = $1 AND role = $2", [batch.id, u.role, u.current_lot_id]);
   }
 }
@@ -491,21 +546,56 @@ export async function swapBottle(tx: Tx, actor: AuthzActor, batchId: string, inp
   const item = await getItem(tx, use.item_id);
   const qty = line ? Math.round((await toBaseQty(tx, item, line.qty, line.uom)) * 1e6) / 1e6 : 0;
 
-  if (qty > 0) {
-    const src = (
+  // Phần còn lại của mẻ (qty) lấy từ chai mới. Lượng đã xuất cho mẻ theo từng lô (xuất trừ phần đã trả lại):
+  // khi lập mẻ chai cũ thiếu thì phần thiếu đã được giữ / xuất sẵn ở lô khác — có thể chính là lô chai mới.
+  const issuedByLot = new Map<string, number>(
+    (
       await tx.query(
-        `SELECT l.from_location_id, d.warehouse_id FROM inv.stock_document_line l JOIN inv.stock_document d ON d.id = l.document_id
-          WHERE d.source_entity_type = 'SYNTHESIS_BATCH' AND d.source_entity_id = $1 AND d.doc_type = 'ISSUE' AND l.lot_id = $2 ORDER BY d.created_at DESC LIMIT 1`,
-        [batchId, use.lot_id]
+        `SELECT l.lot_id,
+                sum(CASE WHEN d.doc_type = 'ISSUE' THEN l.qty ELSE -l.qty END)::float AS q
+           FROM inv.stock_document_line l JOIN inv.stock_document d ON d.id = l.document_id
+          WHERE d.source_entity_type = 'SYNTHESIS_BATCH' AND d.source_entity_id = $1 AND l.item_id = $2
+            AND (d.doc_type = 'ISSUE' OR (d.doc_type = 'ADJUSTMENT' AND d.reason_code = 'SYNTHESIS_RETURN'))
+          GROUP BY l.lot_id`,
+        [batchId, use.item_id]
       )
-    ).rows[0];
-    if (!src) throw invalid("Không tìm thấy phiếu xuất chai cũ của mẻ.");
-    await postDoc(tx, actor, {
-      doc_type: "ADJUSTMENT", reason_code: "SYNTHESIS_RETURN", warehouse_id: src.warehouse_id, source_entity_type: "SYNTHESIS_BATCH", source_entity_id: batchId,
-      lines: [{ item_id: use.item_id, lot_id: use.lot_id, to_location_id: src.from_location_id, qty, uom: item.base_uom }],
-    });
-    const plan = allocate((await findCandidates(tx, use.item_id, await warehousesOf(tx, batch.org_unit_id), { lock: true })).filter((c) => c.lot_id === data.lot_id), qty);
-    if (plan.shortfall > 1e-9) throw invalid(`Lô ${lot.code} không đủ tồn cho phần còn lại của mẻ (${qty} ${item.base_uom}).`, undefined, "INSUFFICIENT_STOCK");
+    ).rows.map((r) => [String(r.lot_id), round6(Number(r.q))])
+  );
+  // Chỉ coi lượng đã xuất từ lô chai mới là "của cổng này" khi hóa chất không dùng chung cho vai trò khác trong mẻ.
+  const itemEst = Number(
+    (await tx.query("SELECT coalesce(sum(est_qty_base), 0)::float AS q FROM oligo.synthesis_reagent_use WHERE batch_id = $1 AND item_id = $2", [batchId, use.item_id])).rows[0].q
+  );
+  const sharedItem = itemEst > Number(use.qty_base) + 1e-6;
+  const onNewLot = sharedItem ? 0 : Math.max(0, issuedByLot.get(data.lot_id) ?? 0);
+  let moveQty = round6(Math.max(0, qty - onNewLot));
+  if (moveQty > 0) {
+    // trả lại chai cũ trước, rồi các lô dự phòng khác (không phải lô chai mới), tối đa bằng lượng đã xuất từ mỗi lô
+    const order = [use.lot_id, ...[...issuedByLot.keys()].filter((k) => k !== use.lot_id && k !== data.lot_id)];
+    let left = moveQty;
+    for (const lotId of order) {
+      if (left <= 1e-9) break;
+      const back = round6(Math.min(left, Math.max(0, issuedByLot.get(lotId) ?? 0)));
+      if (back <= 0) continue;
+      const src = (
+        await tx.query(
+          `SELECT l.from_location_id, d.warehouse_id FROM inv.stock_document_line l JOIN inv.stock_document d ON d.id = l.document_id
+            WHERE d.source_entity_type = 'SYNTHESIS_BATCH' AND d.source_entity_id = $1 AND d.doc_type = 'ISSUE' AND l.lot_id = $2 ORDER BY d.created_at DESC LIMIT 1`,
+          [batchId, lotId]
+        )
+      ).rows[0];
+      if (!src) continue;
+      await postDoc(tx, actor, {
+        doc_type: "ADJUSTMENT", reason_code: "SYNTHESIS_RETURN", warehouse_id: src.warehouse_id, source_entity_type: "SYNTHESIS_BATCH", source_entity_id: batchId,
+        lines: [{ item_id: use.item_id, lot_id: lotId, to_location_id: src.from_location_id, qty: back, uom: item.base_uom }],
+      });
+      left = round6(left - back);
+    }
+    moveQty = round6(moveQty - left);
+    if (moveQty <= 0 && left > 1e-9) throw invalid("Không tìm thấy phiếu xuất chai cũ của mẻ.");
+  }
+  if (moveQty > 0) {
+    const plan = allocate((await findCandidates(tx, use.item_id, await warehousesOf(tx, batch.org_unit_id), { lock: true })).filter((c) => c.lot_id === data.lot_id), moveQty);
+    if (plan.shortfall > 1e-9) throw invalid(`Lô ${lot.code} không đủ tồn cho phần còn lại của mẻ (${moveQty} ${item.base_uom}).`, undefined, "INSUFFICIENT_STOCK");
     for (const p of plan.picks) {
       const wh = (await tx.query("SELECT warehouse_id FROM master.location WHERE id = $1", [p.candidate.location_id])).rows[0].warehouse_id;
       await postDoc(tx, actor, {
@@ -518,7 +608,7 @@ export async function swapBottle(tx: Tx, actor: AuthzActor, batchId: string, inp
   await tx.query("UPDATE oligo.synth_port SET current_lot_id = $3, installed_at = now(), installed_by = $4, version = version + 1 WHERE synthesizer_id = $1 AND port_no = $2", [
     batch.synthesizer_id, data.port_no, data.lot_id, actor.userId,
   ]);
-  await event(tx, actor, batch.synthesizer_id, data.port_no, port.role, "SWAP", { lot_id: data.lot_id, old_lot_id: use.lot_id, batch_id: batchId, swap_cycle: data.cycle, qty });
-  await writeAudit(tx, actor, { entityType: "synthesis_batch", entityId: batchId, action: "swap_bottle", changes: { [`port ${data.port_no}`]: [use.lot_id, data.lot_id], from_cycle: [null, data.cycle], qty_moved: [null, qty] } });
-  return { qty_moved_base: qty };
+  await event(tx, actor, batch.synthesizer_id, data.port_no, port.role, "SWAP", { lot_id: data.lot_id, old_lot_id: use.lot_id, batch_id: batchId, swap_cycle: data.cycle, qty: moveQty });
+  await writeAudit(tx, actor, { entityType: "synthesis_batch", entityId: batchId, action: "swap_bottle", changes: { [`port ${data.port_no}`]: [use.lot_id, data.lot_id], from_cycle: [null, data.cycle], qty_moved: [null, moveQty] } });
+  return { qty_moved_base: moveQty };
 }
