@@ -25,6 +25,7 @@ import {
 } from "../../frontend/factory/qcSignatures";
 import "./permissions";
 import { kitBatchYieldPct } from "../kit/yield";
+import { internalQcPrepLotSql } from "../prep/internalQc";
 
 const QC_FORMS_SETTING_KEY = "qms.qc_forms_config";
 
@@ -237,6 +238,7 @@ export async function getQaOpsDashboard(tx: Tx, actor: AuthzActor) {
          FROM inv.lot l
          JOIN master.item i ON i.id = l.item_id
         WHERE l.status IN ('QUARANTINE', 'PENDING_QC')
+          AND NOT ${internalQcPrepLotSql("l")}
           AND NOT EXISTS (
             SELECT 1 FROM kit.production_order po
              WHERE po.lot_id = l.id
@@ -409,6 +411,7 @@ export async function getQaOpsDashboard(tx: Tx, actor: AuthzActor) {
          FROM inv.lot l
          JOIN master.item i ON i.id = l.item_id
         WHERE l.status IN ('QUARANTINE', 'PENDING_QC', 'RELEASED')
+          AND NOT ${internalQcPrepLotSql("l")}
           AND NOT EXISTS (
             SELECT 1 FROM kit.production_order po
              WHERE po.lot_id = l.id
@@ -692,6 +695,13 @@ export async function receiveAndCreateQcTest(tx: Tx, actor: AuthzActor, input: u
   if (!lot) throw notFound("lô hàng");
 
   await assertLotNotDraftKitOrder(tx, lot, "tiếp nhận và lập phiếu QC");
+  // Hóa chất tự pha của phòng Oligo: phòng Oligo tự QC nội bộ, không lập phiếu IPQC tại phòng QC.
+  const internalPrep = (await tx.query(`SELECT ${internalQcPrepLotSql("l")} AS internal FROM inv.lot l WHERE l.id = $1`, [lot.id])).rows[0];
+  if (internalPrep?.internal) {
+    throw invalid(
+      `Lô ${lot.code} là hóa chất tự pha của phòng Oligo — phòng Oligo tự QC nội bộ (bấm "Xác nhận QC" ở Nhật ký pha chế), không lập phiếu QC tại phòng QC.`
+    );
+  }
 
   const assigneeId = d.qa_assignee_id ?? lot.qa_assignee_id ?? null;
   const assigneeName = d.qa_assignee_name?.trim() || lot.qa_assignee_name || null;

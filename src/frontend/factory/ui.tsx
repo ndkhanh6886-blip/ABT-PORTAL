@@ -206,6 +206,25 @@ export function StatusBadge({ status, label, tone }: { status: string; label?: s
   );
 }
 
+/**
+ * Props cho lớp nền (backdrop) của modal: chỉ đóng khi người dùng nhấn VÀ nhả chuột ngay trên nền.
+ * Nếu chỉ dùng `onClick`, thao tác bấm-kéo chọn chữ trong một ô nhập rồi nhả chuột ra ngoài khung
+ * cũng sinh `click` trên nền (phần tử cha chung gần nhất) → modal tự đóng, mất số đang sửa.
+ */
+export function useBackdropClose(onClose: () => void) {
+  const pressedOnBackdrop = React.useRef(false);
+  return {
+    onMouseDown: (e: React.MouseEvent<HTMLElement>) => {
+      pressedOnBackdrop.current = e.target === e.currentTarget;
+    },
+    onClick: (e: React.MouseEvent<HTMLElement>) => {
+      const startedHere = pressedOnBackdrop.current;
+      pressedOnBackdrop.current = false;
+      if (startedHere && e.target === e.currentTarget) onClose();
+    },
+  };
+}
+
 export function DetailModal({
   onClose,
   maxWidth = "max-w-6xl",
@@ -222,13 +241,12 @@ export function DetailModal({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+  const backdrop = useBackdropClose(onClose);
 
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-[2px] flex items-start justify-center overflow-y-auto p-3 sm:p-6"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      {...backdrop}
     >
       <div className={`w-full ${maxWidth} my-2 sm:my-4`}>{children}</div>
     </div>

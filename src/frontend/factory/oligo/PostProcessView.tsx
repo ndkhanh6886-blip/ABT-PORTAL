@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fmtDate, fmtQty } from "../api";
-import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table } from "../ui";
+import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, Table, useBackdropClose } from "../ui";
 import { QC_STATUS_LABEL } from "../qa/QcTestsView";
 import { printWithReprint } from "./labels";
 import { PoolAliquotForm } from "./PoolAliquotForm";
@@ -268,6 +268,7 @@ function StepExecutionModal({
   // "OD": nhập thẳng Tổng OD (như phần mềm cũ); "A260": nhập độ hấp thụ đo được rồi nhân pha loãng × thể tích
   const [odMode, setOdMode] = useState<OdInputMode>(() => loadOdInputMode());
   const [editingOd, setEditingOd] = useState(mode === "EDIT_OD");
+  const backdrop = useBackdropClose(onClose);
 
   useEffect(() => {
     if (!rec) return;
@@ -528,7 +529,7 @@ function StepExecutionModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
-      onClick={onClose}
+      {...backdrop}
     >
       <div
         className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xl space-y-3"
@@ -808,6 +809,7 @@ function RerunModal({
     (row.workflow_logged_steps ?? 0) > 0 ? "REWIND_STEP" : "RESET_POST"
   );
   const [reason, setReason] = useState("");
+  const backdrop = useBackdropClose(onClose);
   const mut = useMutation({
     mutationFn: () =>
       api("/api/factory/oligo/post", {
@@ -828,7 +830,7 @@ function RerunModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
-      onClick={onClose}
+      {...backdrop}
     >
       <div
         className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xl space-y-3"
@@ -965,6 +967,8 @@ export function PostProcessView({
   const [batchTubeCount, setBatchTubeCount] = useState("1");
   const [batchOdMode, setBatchOdMode] = useState<OdInputMode>(() => loadOdInputMode());
   const [batchWorkflowId, setBatchWorkflowId] = useState("");
+  const batchStepBackdrop = useBackdropClose(() => setShowBatchStepModal(false));
+  const batchOdBackdrop = useBackdropClose(() => setShowBatchOdModal(false));
 
   const effectiveStatus = subView === "COMPLETED" ? "COMPLETED" : status;
   const list = useQuery({
@@ -972,16 +976,22 @@ export function PostProcessView({
     queryFn: () => api<Row[]>(`/api/factory/oligo/post${effectiveStatus ? `?status=${effectiveStatus}` : ""}`),
   });
 
+  // Mở trình tự được trỏ tới (từ thông báo) đúng MỘT lần cho mỗi mã focus — không mở lại / đổi chế độ
+  // modal mỗi khi danh sách tải lại (sau khi lưu, khi quay lại tab…), tránh đè lên form đang sửa.
+  const openedFocusRef = useRef("");
   useEffect(() => {
     if (!focusId && !focusCode) return;
     const targetId = String(focusId || "").trim();
     const targetCode = String(focusCode || focusId || "").trim().toUpperCase();
+    const focusKey = `${targetId}|${targetCode}`;
+    if (openedFocusRef.current === focusKey) return;
     const rows = list.data ?? [];
     if (rows.length > 0) {
       const matched = rows.find(
         (r) => String(r.id) === targetId || String(r.code || "").toUpperCase() === targetCode
       );
       if (matched) {
+        openedFocusRef.current = focusKey;
         setStepModalRow({ row: matched, mode: "HISTORY" });
       }
     }
@@ -1719,7 +1729,7 @@ export function PostProcessView({
       {showBatchStepModal && sharedBatchStep && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
-          onClick={() => setShowBatchStepModal(false)}
+          {...batchStepBackdrop}
         >
           <div
             className="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xl space-y-3"
@@ -1752,7 +1762,7 @@ export function PostProcessView({
       {showBatchOdModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
-          onClick={() => setShowBatchOdModal(false)}
+          {...batchOdBackdrop}
         >
           <div
             className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xl space-y-3"
