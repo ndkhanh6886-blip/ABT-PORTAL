@@ -481,6 +481,7 @@ export const CustomerEquipmentService: React.FC = () => {
   const [isNewPMModalOpen, setIsNewPMModalOpen] = useState(false);
   const [isNewBreakfixModalOpen, setIsNewBreakfixModalOpen] = useState(false);
   const [isNewDeviceModalOpen, setIsNewDeviceModalOpen] = useState(false);
+  const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null);
   const [selectedService, setSelectedService] = useState<CustomerDeviceService | null>(null);
   const [isFSRViewerModalOpen, setIsFSRViewerModalOpen] = useState(false);
   const [previewAttachment, setPreviewAttachment] = useState<{ name: string; url: string; type?: string } | null>(null);
@@ -561,8 +562,8 @@ export const CustomerEquipmentService: React.FC = () => {
     setIsNewBreakfixModalOpen(true);
   };
 
-  // New Installed Device Form
-  const [newDeviceForm, setNewDeviceForm] = useState({
+  // New / Edit Installed Device Form
+  const buildDefaultNewDeviceForm = () => ({
     deviceName: "Hệ thống Real-time PCR Tự Động ABT-9600",
     model: "ABT-PCR-9600",
     category: "PCR_REALTIME" as EquipmentCategory,
@@ -572,8 +573,51 @@ export const CustomerEquipmentService: React.FC = () => {
     installationDate: new Date().toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
     warrantyExpiry: "31/12/2028",
     maintenanceIntervalMonths: 6,
+    nextMaintenanceDate: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
+    status: "HOAT_DONG_TOT" as CustomerInstalledDevice["status"],
     assignedEngineer: ""
   });
+  const [newDeviceForm, setNewDeviceForm] = useState(buildDefaultNewDeviceForm);
+
+  const openCreateDeviceModal = () => {
+    setEditingDeviceId(null);
+    setNewDeviceForm(buildDefaultNewDeviceForm());
+    setIsNewDeviceModalOpen(true);
+  };
+
+  const openEditDeviceModal = (dev: CustomerInstalledDevice) => {
+    setEditingDeviceId(dev.id);
+    setNewDeviceForm({
+      deviceName: dev.deviceName || "",
+      model: dev.model || "",
+      category: getCategoryForDevice(dev.category, dev.deviceName, categoryConfigs),
+      serialNumber: dev.serialNumber || "",
+      hospitalName: dev.hospitalName || "",
+      department: dev.department || "",
+      installationDate: dev.installationDate || "",
+      warrantyExpiry: dev.warrantyExpiry || "",
+      maintenanceIntervalMonths: Number(dev.maintenanceIntervalMonths) || 6,
+      nextMaintenanceDate: dev.nextMaintenanceDate || "",
+      status: dev.status || "HOAT_DONG_TOT",
+      assignedEngineer: dev.assignedEngineer || ""
+    });
+    setIsNewDeviceModalOpen(true);
+  };
+
+  const handleDeleteInstalledDevice = (dev: CustomerInstalledDevice) => {
+    const linkedTickets = services.filter(
+      (s) =>
+        (dev.serialNumber && s.serialNumber === dev.serialNumber) ||
+        (dev.deviceName && s.deviceName === dev.deviceName && s.hospitalName === dev.hospitalName)
+    ).length;
+    const msg = linkedTickets > 0
+      ? `Thiết bị "${dev.deviceName}" (${dev.deviceCode} · S/N: ${dev.serialNumber}) đang có ${linkedTickets} phiếu bảo trì/sự cố liên quan.\nBạn có chắc chắn muốn xóa thiết bị này khỏi Danh bạ không?`
+      : `Bạn có chắc chắn muốn xóa thiết bị "${dev.deviceName}" (${dev.deviceCode} · S/N: ${dev.serialNumber}) khỏi Danh bạ không?`;
+    if (!window.confirm(msg)) return;
+    const updated = installedDevices.filter((d) => d.id !== dev.id);
+    saveInstalledDevices(updated);
+    showToast(`Đã xóa thiết bị ${dev.deviceCode} khỏi Danh bạ máy lắp đặt.`, "success");
+  };
 
   // Sync with PostgreSQL Backend Storage
   useEffect(() => {
@@ -621,13 +665,18 @@ export const CustomerEquipmentService: React.FC = () => {
   const saveInstalledDevices = async (updated: CustomerInstalledDevice[]) => {
     setInstalledDevices(updated);
     try {
-      await fetch("/api/storage?key=app_installed_devices", {
+      const res = await fetch("/api/storage?key=app_installed_devices", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key: "app_installed_devices", data: updated })
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showToast(err?.error || `Không lưu được danh bạ thiết bị (HTTP ${res.status}).`, "error");
+      }
     } catch (e) {
       console.error(e);
+      showToast("Lỗi kết nối khi lưu danh bạ thiết bị.", "error");
     }
   };
 
@@ -766,22 +815,51 @@ export const CustomerEquipmentService: React.FC = () => {
 
   const handleCreateInstalledDevice = (e: React.FormEvent) => {
     e.preventDefault();
+    if (editingDeviceId) {
+      const updated = installedDevices.map((d) =>
+        d.id === editingDeviceId
+          ? {
+              ...d,
+              category: newDeviceForm.category,
+              deviceName: newDeviceForm.deviceName.trim(),
+              model: newDeviceForm.model.trim(),
+              serialNumber: newDeviceForm.serialNumber.trim(),
+              hospitalName: newDeviceForm.hospitalName.trim(),
+              department: newDeviceForm.department.trim(),
+              installationDate: newDeviceForm.installationDate.trim(),
+              warrantyExpiry: newDeviceForm.warrantyExpiry.trim(),
+              maintenanceIntervalMonths: Number(newDeviceForm.maintenanceIntervalMonths) || 6,
+              nextMaintenanceDate: newDeviceForm.nextMaintenanceDate.trim() || d.nextMaintenanceDate,
+              status: newDeviceForm.status,
+              assignedEngineer: newDeviceForm.assignedEngineer.trim(),
+            }
+          : d
+      );
+      saveInstalledDevices(updated);
+      setIsNewDeviceModalOpen(false);
+      setEditingDeviceId(null);
+      showToast(`Đã cập nhật thông tin thiết bị ${newDeviceForm.deviceName}!`, "success");
+      return;
+    }
+
     const newDevice: CustomerInstalledDevice = {
       id: `DEV-${Date.now().toString().slice(-5)}`,
       deviceCode: `ABT-EQ-${Date.now().toString().slice(-4)}`,
       category: newDeviceForm.category,
-      deviceName: newDeviceForm.deviceName,
-      model: newDeviceForm.model,
-      serialNumber: newDeviceForm.serialNumber,
-      hospitalName: newDeviceForm.hospitalName,
-      department: newDeviceForm.department,
-      installationDate: newDeviceForm.installationDate,
-      warrantyExpiry: newDeviceForm.warrantyExpiry,
-      maintenanceIntervalMonths: Number(newDeviceForm.maintenanceIntervalMonths),
-      lastMaintenanceDate: newDeviceForm.installationDate,
-      nextMaintenanceDate: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
-      status: "HOAT_DONG_TOT",
-      assignedEngineer: newDeviceForm.assignedEngineer
+      deviceName: newDeviceForm.deviceName.trim(),
+      model: newDeviceForm.model.trim(),
+      serialNumber: newDeviceForm.serialNumber.trim(),
+      hospitalName: newDeviceForm.hospitalName.trim(),
+      department: newDeviceForm.department.trim(),
+      installationDate: newDeviceForm.installationDate.trim(),
+      warrantyExpiry: newDeviceForm.warrantyExpiry.trim(),
+      maintenanceIntervalMonths: Number(newDeviceForm.maintenanceIntervalMonths) || 6,
+      lastMaintenanceDate: newDeviceForm.installationDate.trim(),
+      nextMaintenanceDate:
+        newDeviceForm.nextMaintenanceDate.trim() ||
+        new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
+      status: newDeviceForm.status || "HOAT_DONG_TOT",
+      assignedEngineer: newDeviceForm.assignedEngineer.trim()
     };
 
     const updated = [newDevice, ...installedDevices];
@@ -1151,7 +1229,7 @@ export const CustomerEquipmentService: React.FC = () => {
 
           {activeSubTab === "installed_base" && (
             <button
-              onClick={() => setIsNewDeviceModalOpen(true)}
+              onClick={openCreateDeviceModal}
               className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl shadow-md shadow-blue-600/20 transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
@@ -1503,12 +1581,31 @@ export const CustomerEquipmentService: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-3 px-4 text-center whitespace-nowrap">
-                          <button
-                            onClick={() => openNewPMModal(dev.id)}
-                            className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 rounded-lg text-[11px] font-bold cursor-pointer border border-amber-200 dark:border-amber-800 shadow-2xs transition-all active:scale-95"
-                          >
-                            Lên Lịch Bảo Trì
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openNewPMModal(dev.id)}
+                              className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 rounded-lg text-[11px] font-bold cursor-pointer border border-amber-200 dark:border-amber-800 shadow-2xs transition-all active:scale-95"
+                            >
+                              Lên Lịch Bảo Trì
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEditDeviceModal(dev)}
+                              title="Chỉnh sửa thông tin thiết bị"
+                              className="px-2 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 rounded-lg text-[11px] font-bold cursor-pointer border border-sky-200 dark:border-sky-800 transition-all active:scale-95"
+                            >
+                              ✏️ Sửa
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteInstalledDevice(dev)}
+                              title="Xóa thiết bị tạo nhầm khỏi danh bạ"
+                              className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 rounded-lg text-[11px] font-bold cursor-pointer border border-rose-200 dark:border-rose-800 transition-all active:scale-95"
+                            >
+                              🗑️ Xóa
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1993,12 +2090,19 @@ export const CustomerEquipmentService: React.FC = () => {
         </Modal>
       )}
 
-      {/* MODAL 3: BÀN GIAO THIẾT BỊ MỚI VÀO VIỆN (INSTALLED DEVICE MODAL) */}
+      {/* MODAL 3: BÀN GIAO / CHỈNH SỬA THIẾT BỊ TẠI VIỆN (INSTALLED DEVICE MODAL) */}
       {isNewDeviceModalOpen && (
         <Modal
           isOpen={isNewDeviceModalOpen}
-          onClose={() => setIsNewDeviceModalOpen(false)}
-          title="Bàn Giao &amp; Ghi Nhận Thiết Bị Mới Vào Bệnh Viện (New Installed Base)"
+          onClose={() => {
+            setIsNewDeviceModalOpen(false);
+            setEditingDeviceId(null);
+          }}
+          title={
+            editingDeviceId
+              ? "Chỉnh Sửa Thông Tin Thiết Bị Đã Lắp Đặt Tại Viện"
+              : "Bàn Giao & Ghi Nhận Thiết Bị Mới Vào Bệnh Viện (New Installed Base)"
+          }
           size="2xl"
         >
           <form onSubmit={handleCreateInstalledDevice} className="space-y-4">
@@ -2117,19 +2221,59 @@ export const CustomerEquipmentService: React.FC = () => {
               </div>
             </div>
 
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Bảo Trì Tiếp Theo</label>
+                <input
+                  type="text"
+                  value={newDeviceForm.nextMaintenanceDate}
+                  onChange={e => setNewDeviceForm({ ...newDeviceForm, nextMaintenanceDate: e.target.value })}
+                  placeholder="DD/MM/YYYY"
+                  className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Tình Trạng Thiết Bị</label>
+                <select
+                  value={newDeviceForm.status}
+                  onChange={e => setNewDeviceForm({ ...newDeviceForm, status: e.target.value as CustomerInstalledDevice["status"] })}
+                  className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
+                >
+                  <option value="HOAT_DONG_TOT">Hoạt động tốt</option>
+                  <option value="CAN_BAO_TRI">Đến hạn bảo trì</option>
+                  <option value="DANG_SU_CO">Đang có sự cố</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Kỹ Sư Phụ Trách (FSE)</label>
+                <input
+                  type="text"
+                  value={newDeviceForm.assignedEngineer}
+                  onChange={e => setNewDeviceForm({ ...newDeviceForm, assignedEngineer: e.target.value })}
+                  placeholder="Tên kỹ sư phụ trách..."
+                  className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white"
+                />
+              </div>
+            </div>
+
             <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setIsNewDeviceModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-600 rounded-xl text-xs font-bold"
+                onClick={() => {
+                  setIsNewDeviceModalOpen(false);
+                  setEditingDeviceId(null);
+                }}
+                className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-600 rounded-xl text-xs font-bold cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/30"
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/30 cursor-pointer"
               >
-                Lưu Vào Danh Bạ Máy
+                {editingDeviceId ? "Lưu Cập Nhật Thiết Bị" : "Lưu Vào Danh Bạ Máy"}
               </button>
             </div>
           </form>
