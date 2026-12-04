@@ -5,7 +5,8 @@ import { generateDocumentCode, generateTaskCode, getShortRepCode, getShortCustCo
 import { addStock, sortByProductCode, reserveStock, releaseReservation, releaseReservationsFor } from "@/backend/services/inventoryLedger";
 import { stableStringify } from "@/backend/services/storagePatch";
 import { quoteTotalsFromItems } from "@/backend/services/quoteTotals";
-import { getAuthorizedUser, unauthorizedResponse, forbiddenResponse, isAdminUser, isAccountantUser, setAuditActor } from "@/backend/services/authz";
+import { getAuthorizedUser, getCatalogAccess, unauthorizedResponse, forbiddenResponse, isAdminUser, isAccountantUser, setAuditActor } from "@/backend/services/authz";
+import { canWriteCatalog, checkCatalogItemWrite, dropBlankLockedPrices } from "@/shared/catalogPriceAccess";
 import { hasPermission } from "@/backend/services/permissions";
 import { stripCostFields } from "@/backend/services/costVisibility";
 import { canApproveSalesOrders } from "@/backend/services/approvalGuard";
@@ -1440,8 +1441,13 @@ export async function POST(req: NextRequest) {
     setAuditActor(authUser);
     // Ghi dữ liệu Kinh doanh: người dùng phân hệ Kinh doanh / Kho / Cung ứng / Ứng dụng; thao tác nhạy cảm cần quyền riêng
     const salesAdmin = isAdminUser(authUser);
+    // Sửa Danh mục sản phẩm (giá / thông tin): theo quyền catalog.* — cấp được cho nhân sự mọi phòng ban
+    const catalogActionName = new URL(req.url).searchParams.get("action") || "";
+    const isCatalogAction = catalogActionName === "update_product_price" || catalogActionName === "product_price" || catalogActionName === "product";
+    const catalogWriter = isCatalogAction && canWriteCatalog(getCatalogAccess(authUser));
     if (
       !salesAdmin &&
+      !catalogWriter &&
       !hasPermission(authUser, "sales.view") &&
       !hasPermission(authUser, "warehouse.view") &&
       !hasPermission(authUser, "procurement.view") &&
@@ -1485,7 +1491,7 @@ export async function POST(req: NextRequest) {
       reject_rma: ["sales.approve_discount"],
     };
     const salesNeeded = SALES_ACTION_PERMISSIONS[new URL(req.url).searchParams.get("action") || ""];
-    if (salesNeeded && !salesAdmin && !salesNeeded.some(k => hasPermission(authUser, k))) {
+    if (salesNeeded && !salesAdmin && !catalogWriter && !salesNeeded.some(k => hasPermission(authUser, k))) {
       return forbiddenResponse("Bạn không có quyền thực hiện thao tác này (cần quyền duyệt giá / xóa chứng từ).");
     }
     const { searchParams } = new URL(req.url);
@@ -3329,22 +3335,32 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Thiếu mã sản phẩm" }, { status: 400 });
       }
 
+      // Phân quyền từng nấc giá của Danh mục sản phẩm: chỉ đổi được các nấc được cấp quyền sửa
+      const catalogAccess = getCatalogAccess(authUser);
+      const canEditTier = (t: "cost" | "retail" | "dealer1" | "dealer2") => catalogAccess.editTiers.includes(t);
+      const num = (v: any) => (v !== undefined && v !== null && v !== "" ? Number(v) : undefined);
+      const stdNum = num(standard_price);
+      const update = dropBlankLockedPrices({
+        price: stdNum,
+        costPrice: num(cost_price),
+        priceDealer1: num(priceDealer1) ?? (stdNum !== undefined && canEditTier("dealer1") ? Math.round(stdNum * 0.85) : undefined),
+        priceDealer2: num(priceDealer2) ?? (stdNum !== undefined && canEditTier("dealer2") ? Math.round(stdNum * 0.8) : undefined),
+      }, catalogAccess);
+      const curCatalog = (await query("SELECT data FROM catalog_items WHERE code = $1", [String(code).trim()])).rows[0]?.data || {};
+      const priceCheck = checkCatalogItemWrite({ ...curCatalog, ...update, code }, { ...curCatalog, code }, catalogAccess);
+      if (!priceCheck.ok) return forbiddenResponse(priceCheck.reason);
+
       await query(
         `UPDATE products 
          SET standard_price = COALESCE($1, standard_price), 
              cost_price = COALESCE($2, cost_price) 
          WHERE code = $3`,
-        [standard_price !== undefined ? Number(standard_price) : null, cost_price !== undefined ? Number(cost_price) : null, code]
+        [canEditTier("retail") ? update.price ?? null : null, canEditTier("cost") ? update.costPrice ?? null : null, code]
       );
 
       // Đồng bộ giá sang danh mục hàng thương mại (bảng catalog_items, mỗi mặt hàng một dòng)
       try {
-        await mergeCatalogFields(null, code, {
-          price: standard_price !== undefined ? Number(standard_price) : undefined,
-          costPrice: cost_price !== undefined ? Number(cost_price) : undefined,
-          priceDealer1: priceDealer1 !== undefined ? Number(priceDealer1) : (standard_price !== undefined ? Math.round(Number(standard_price) * 0.85) : undefined),
-          priceDealer2: priceDealer2 !== undefined ? Number(priceDealer2) : (standard_price !== undefined ? Math.round(Number(standard_price) * 0.8) : undefined),
-        });
+        await mergeCatalogFields(null, code, update, catalogAccess);
       } catch (err) {
         console.error("Failed to sync catalog price update:", err);
       }
@@ -3366,17 +3382,41 @@ export async function POST(req: NextRequest) {
           .replace(/[^A-Z0-9._/+-]+/g, "-")
           .replace(/-+/g, "-")
           .replace(/^-|-$/g, "") || "SKU-MOI";
+      // Phân quyền Danh mục sản phẩm: sửa thông tin cần catalog.edit_info, sửa giá cần quyền sửa nấc giá đó.
+      // Giá của nấc không được sửa gửi lên để trống / 0 (giao diện không thấy) -> giữ giá đang lưu.
+      const catalogAccess = getCatalogAccess(authUser);
+      const catalogFields = dropBlankLockedPrices({
+        code: cleanCode,
+        name: String(name || "").trim() || cleanCode,
+        unit: unit || "Cái",
+        specification: specification || "",
+        price: standard_price !== undefined && standard_price !== null ? Number(standard_price) : undefined,
+        costPrice: cost_price !== undefined && cost_price !== null ? Number(cost_price) : undefined,
+        brand: manufacturer || "",
+        origin: origin || "",
+      }, catalogAccess);
+      const curCatalogRow = cleanCode
+        ? (await query("SELECT data FROM catalog_items WHERE code = $1", [cleanCode])).rows[0]?.data || null
+        : null;
+      const productCheck = checkCatalogItemWrite(
+        curCatalogRow ? { ...curCatalogRow, ...catalogFields } : catalogFields,
+        curCatalogRow,
+        catalogAccess
+      );
+      if (!productCheck.ok) return forbiddenResponse(productCheck.reason);
+      const stdForDb = catalogAccess.editTiers.includes("retail") ? (catalogFields.price ?? null) : null;
+      const costForDb = catalogAccess.editTiers.includes("cost") ? (catalogFields.costPrice ?? null) : null;
       if (id) {
         await query(
-          `UPDATE products SET name=$1, category=$2, unit=$3, specification=$4, standard_price=$5, cost_price=$6, manufacturer=$7, origin=$8, min_stock_level=$9 WHERE id=$10`,
-          [name, category, unit, specification, standard_price, cost_price, manufacturer, origin, min_stock_level, id]
+          `UPDATE products SET name=$1, category=$2, unit=$3, specification=$4, standard_price=COALESCE($5, standard_price), cost_price=COALESCE($6, cost_price), manufacturer=$7, origin=$8, min_stock_level=$9 WHERE id=$10`,
+          [name, category, unit, specification, stdForDb, costForDb, manufacturer, origin, min_stock_level, id]
         );
       } else {
         const existing = await query("SELECT id FROM products WHERE LOWER(TRIM(code)) = LOWER(TRIM($1))", [cleanCode]);
         if (existing.rows.length > 0) {
           await query(
-            `UPDATE products SET name=$1, category=$2, unit=$3, specification=$4, standard_price=$5, cost_price=$6, manufacturer=$7, origin=$8, min_stock_level=$9 WHERE id=$10`,
-            [name, category, unit, specification, standard_price, cost_price, manufacturer, origin, min_stock_level, existing.rows[0].id]
+            `UPDATE products SET name=$1, category=$2, unit=$3, specification=$4, standard_price=COALESCE($5, standard_price), cost_price=COALESCE($6, cost_price), manufacturer=$7, origin=$8, min_stock_level=$9 WHERE id=$10`,
+            [name, category, unit, specification, stdForDb, costForDb, manufacturer, origin, min_stock_level, existing.rows[0].id]
           );
         } else {
           if (!isValidSkuFormat(cleanCode)) {
@@ -3390,22 +3430,15 @@ export async function POST(req: NextRequest) {
           await query(
             `INSERT INTO products (code, name, category, unit, specification, standard_price, cost_price, manufacturer, origin, min_stock_level)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-            [cleanCode, name, category, unit, specification, standard_price, cost_price, manufacturer, origin, min_stock_level]
+            [cleanCode, name, category, unit, specification, stdForDb ?? 0, costForDb ?? 0, manufacturer, origin, min_stock_level]
           );
         }
       }
       try {
         await mergeCatalogFields(null, cleanCode, {
-          code: cleanCode,
-          name: String(name || "").trim() || cleanCode,
+          ...catalogFields,
           category: category || "Hóa chất & Sinh phẩm",
-          unit: unit || "Cái",
-          specification: specification || "",
-          price: standard_price !== undefined ? Number(standard_price) : 0,
-          costPrice: cost_price !== undefined ? Number(cost_price) : 0,
-          brand: manufacturer || "",
-          origin: origin || "",
-        });
+        }, catalogAccess);
       } catch (catalogErr) {
         console.warn("Failed to sync product to catalog_items:", catalogErr);
       }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { query, setAuditActorContext } from "@/backend/db/db";
 import { getSessionFromRequest, SessionUser } from "@/backend/services/session";
 import { hasPermission } from "@/backend/services/permissions";
+import { resolveCatalogAccess, type CatalogAccess } from "@/shared/catalogPriceAccess";
 
 export type AuthorizedUser = SessionUser & { permissions: Record<string, boolean> };
 
@@ -86,6 +87,12 @@ export function forbiddenResponse(message = "Bạn không có quyền thực hi�
 
 export function isAdminUser(user: AuthorizedUser | null): boolean {
   return Boolean(user && hasPermission(user, "settings.view"));
+}
+
+/** Quyền Danh mục sản phẩm (xem / sửa thông tin, xem / sửa từng nấc giá) của người dùng. */
+export function getCatalogAccess(user: AuthorizedUser | null): CatalogAccess {
+  if (!user) return { view: false, readData: false, editInfo: false, viewTiers: [], editTiers: [] };
+  return resolveCatalogAccess((k) => hasPermission(user, k), isAdminUser(user));
 }
 
 /**

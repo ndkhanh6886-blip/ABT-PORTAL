@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/backend/services/apiErrors";
 import { query, logAudit, withTransaction, httpErrorStatus, HttpError } from "@/backend/db/db";
-import { getAuthorizedUser, isAdminUser, unauthorizedResponse, forbiddenResponse, setAuditActor } from "@/backend/services/authz";
+import { getAuthorizedUser, getCatalogAccess, isAdminUser, unauthorizedResponse, forbiddenResponse, setAuditActor } from "@/backend/services/authz";
+import { canWriteCatalog, filterCatalogForRead } from "@/shared/catalogPriceAccess";
 import { applyStoragePatch, StoragePatch, itemIdentity, mergeConcurrentItemArrays } from "@/backend/services/storagePatch";
 import { enforceApprovalGuards } from "@/backend/services/approvalGuard";
 import { hasPermission } from "@/backend/services/permissions";
 import { stripCostFields } from "@/backend/services/costVisibility";
-import { CATALOG_KEY, readCatalog, catalogVersion, applyCatalogPatch, replaceCatalog } from "@/backend/services/catalogStore";
+import { CATALOG_KEY, readCatalog, catalogVersion, applyCatalogPatch, replaceCatalog, type CatalogRejectedChange } from "@/backend/services/catalogStore";
 import { EMBEDDED_FILE_KEYS, externalizeDataUrls } from "@/backend/services/externalizeDataUrls";
 import { describeAttachmentChanges, type AttachmentAuditEntry } from "@/backend/services/legalAttachmentAudit";
 import {
@@ -134,7 +135,22 @@ function readableData(me: AuthorizedUser, key: string, data: any) {
   if (key === PROTECTED_PROPOSAL_KEY) {
     return filterReadableProposalsForUser(data, me);
   }
+  if (key === CATALOG_KEY) {
+    // Danh mục sản phẩm: chỉ trả về các nấc giá người dùng được xem
+    const access = getCatalogAccess(me);
+    const filtered = filterCatalogForRead(data, access);
+    return access.viewTiers.includes("cost") ? filtered : stripCostFields(filtered);
+  }
   return COST_BEARING_KEYS.has(key) && !canSeeCost(me) ? stripCostFields(data) : data;
+}
+/** Đọc / ghi khối dữ liệu: Danh mục sản phẩm theo quyền catalog.*, các khối khác theo keyPolicy. */
+function canReadKey(me: AuthorizedUser, key: string): boolean {
+  if (key === CATALOG_KEY) return getCatalogAccess(me).readData;
+  return allowedBy(me, keyPolicy(key).read);
+}
+function canWriteKey(me: AuthorizedUser, key: string): boolean {
+  if (key === CATALOG_KEY) return canWriteCatalog(getCatalogAccess(me));
+  return allowedBy(me, keyPolicy(key).write, key);
 }
 /** A user who cannot see costs saves items without them: keep the stored cost fields. */
 function keepStoredCosts(current: any, upserts: any[]): any[] {
@@ -368,7 +384,7 @@ export async function GET(request: NextRequest) {
         result[row.key] = readableData(me, row.key, rowData);
         versions[row.key] = row.version || 1;
       }
-      if ((!keys || keys.includes(CATALOG_KEY)) && allowedBy(me, keyPolicy(CATALOG_KEY).read)) {
+      if ((!keys || keys.includes(CATALOG_KEY)) && canReadKey(me, CATALOG_KEY)) {
         result[CATALOG_KEY] = readableData(me, CATALOG_KEY, await readCatalog());
         versions[CATALOG_KEY] = await catalogVersion();
       }
@@ -379,7 +395,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Key is required" }, { status: 400 });
     }
 
-    if (!allowedBy(me, keyPolicy(key).read)) return forbiddenResponse();
+    if (!canReadKey(me, key)) return forbiddenResponse();
     if (key === CATALOG_KEY) {
       return NextResponse.json({ data: readableData(me, key, await readCatalog()), version: await catalogVersion() });
     }
@@ -431,7 +447,7 @@ export async function POST(request: NextRequest) {
     const me = await getAuthorizedUser(request);
     setAuditActor(me);
     if (!me) return unauthorizedResponse();
-    if (!allowedBy(me, keyPolicy(key).write, key)) {
+    if (!canWriteKey(me, key)) {
       console.warn(`[storage] Từ chối ghi khối "${key}" của ${me.username}: không có quyền.`);
       return forbiddenResponse(`Bạn không có quyền sửa dữ liệu này (${key}).`);
     }
@@ -441,19 +457,31 @@ export async function POST(request: NextRequest) {
     // Danh mục sản phẩm: ghi từng dòng vào catalog_items (không ghi lại cả khối)
     if (key === CATALOG_KEY) {
       const conflicts: string[] = [];
+      // Quyền theo từng nấc giá: thay đổi ở nấc / thông tin không được sửa không được áp dụng (báo lại qua
+      // `rejected`), nấc bị ẩn giữ giá trị đang lưu; phần được phép vẫn lưu.
+      const access = getCatalogAccess(me);
+      const rejected: CatalogRejectedChange[] = [];
       const version = await withTransaction(async (c) => {
         if (isEnvelope && body.patch && typeof body.patch === "object") {
-          await applyCatalogPatch(c, body.patch as StoragePatch, hideCost, { conflicts, source: "catalog" });
+          await applyCatalogPatch(c, body.patch as StoragePatch, access, { conflicts, source: "catalog", rejected });
         } else {
           const data = isEnvelope ? body.data : body;
           if (!Array.isArray(data)) throw new HttpError(400, "Danh mục sản phẩm phải là danh sách");
-          // người không xem được giá vốn: chỉ thêm / sửa, không xóa hàng loạt
-          await replaceCatalog(c, data, !hideCost, hideCost);
+          // ghi đè cả danh sách chỉ được xóa mã khi được sửa thông tin và xem đủ giá vốn (như trước); nếu không chỉ thêm / sửa
+          await replaceCatalog(c, data, access.editInfo && access.viewTiers.includes("cost"), access, rejected);
         }
         return catalogVersion(c);
       });
       await syncCatalogSuppliersAndProducts();
-      return NextResponse.json({ success: true, version, ...(conflicts.length ? { conflicts } : {}) });
+      if (rejected.length) {
+        console.warn(`[storage] Danh mục: bỏ ${rejected.length} thay đổi trái quyền của ${me.username}:`, rejected.map((r) => `${r.code}[${r.fields.join(",")}]`).join(" "));
+      }
+      return NextResponse.json({
+        success: true,
+        version,
+        ...(conflicts.length ? { conflicts } : {}),
+        ...(rejected.length ? { rejected, rejectedMessage: rejected[0].reason } : {}),
+      });
     }
 
     if (isEnvelope && body.patch && typeof body.patch === "object") {

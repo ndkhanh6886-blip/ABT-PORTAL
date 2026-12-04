@@ -192,7 +192,9 @@ export default function Home() {
     };
 
     const requiredPerm = tabPermissionMap[activeTab];
-    if (requiredPerm && !can(requiredPerm)) {
+    // Tab Kinh doanh còn mở cho người được cấp riêng quyền Danh mục sản phẩm (chỉ thấy mục Danh mục)
+    const catalogOnlyAllowed = activeTab === "sales" && can("catalog.view");
+    if (requiredPerm && !can(requiredPerm) && !catalogOnlyAllowed) {
       setActiveTab("workspace");
     }
   }, [activeTab, user, can]);
@@ -231,7 +233,7 @@ export default function Home() {
               <UnifiedWorkspace />
             </div>
           )}
-          {can("sales.view") && (activeTab === "sales" || visitedTabs.sales) && (
+          {(can("sales.view") || can("catalog.view")) && (activeTab === "sales" || visitedTabs.sales) && (
             <div className={activeTab === "sales" ? "block" : "hidden"}>
               <SalesFullABT />
             </div>
