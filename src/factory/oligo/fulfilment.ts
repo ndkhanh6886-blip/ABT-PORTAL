@@ -104,12 +104,12 @@ export async function printLabels(tx: Tx, actor: AuthzActor, input: unknown) {
   );
   const rows = (
     await tx.query(
-      `SELECT s.id, s.code, s.name, s.org_unit_id, s.status, s.normalized_sequence, s.base_count, s.mw::float AS mw, s.tm::float AS tm, s.scale_code, s.purification, s.format,
+      `SELECT s.id, s.code, s.name, s.org_unit_id, s.status, s.normalized_sequence, s.base_count, s.mw::float AS mw, s.tm::float AS tm, s.gc_percent::float AS gc_percent, s.scale_code, s.purification, s.format,
               s.modifications, o.code AS order_code, o.customer_label, sc.label AS scale_label,
               -- a pooled member (customer tube) takes its aliquot of the pool master's measurement
               coalesce(pp.od_total, pa.od)::float AS od_total, coalesce(pp.nmol, pa.nmol)::float AS nmol, coalesce(pp.ug, pa.ug)::float AS ug,
               coalesce(pp.tube_count, pa.tube_count) AS tube_count, coalesce(pp.target_conc_um, mpp.target_conc_um)::float AS conc_um,
-              coalesce(pp.resuspend_volume_ul, pa.volume_ul)::float AS volume_ul, CASE WHEN s.status = 'POOLED' THEN m.status ELSE s.status END AS eff_status,
+              coalesce(pp.resuspend_volume_ul, pa.volume_ul)::float AS volume_ul, coalesce(pp.mfg_date, mpp.mfg_date)::text AS mfg_date, CASE WHEN s.status = 'POOLED' THEN m.status ELSE s.status END AS eff_status,
               EXISTS (SELECT 1 FROM oligo.label_print lp WHERE lp.sequence_id = s.id) AS printed
          FROM oligo.oligo_sequence s JOIN oligo.scale sc ON sc.code = s.scale_code
          LEFT JOIN oligo.oligo_order o ON o.id = s.order_id
@@ -134,7 +134,7 @@ export async function printLabels(tx: Tx, actor: AuthzActor, input: unknown) {
           mw: r.mw, tm: r.tm, scale: r.scale_label, purification: r.purification, format: r.format, modifications: r.modifications, tube: `${i}/${tubes}`,
           od: r.od_total == null ? null : pyRound(r.od_total / tubes, 2), nmol: r.nmol == null ? null : pyRound(r.nmol / tubes, 1),
           volume_ul: r.format === "LIQUID" && r.volume_ul ? pyRound(r.volume_ul / tubes, 1) : null, conc_um: r.format === "LIQUID" ? r.conc_um : null,
-          released: r.eff_status === "COMPLETED", date: vnToday(), preview: true,
+          released: r.eff_status === "COMPLETED", date: r.mfg_date || vnToday(), gc: r.gc_percent, preview: true,
           printable: LABEL_STATUSES.includes(r.eff_status) && r.od_total != null, printed: r.printed,
         });
       }
@@ -154,7 +154,7 @@ export async function printLabels(tx: Tx, actor: AuthzActor, input: unknown) {
         mw: r.mw, tm: r.tm, scale: r.scale_label, purification: r.purification, format: r.format, modifications: r.modifications,
         tube: `${i}/${r.tube_count}`, od: pyRound(r.od_total / r.tube_count, 2), nmol: pyRound(r.nmol / r.tube_count, 1),
         volume_ul: r.format === "LIQUID" && r.volume_ul ? pyRound(r.volume_ul / r.tube_count, 1) : null, conc_um: r.format === "LIQUID" ? r.conc_um : null,
-        released: r.eff_status === "COMPLETED", date: vnToday(),
+        released: r.eff_status === "COMPLETED", date: r.mfg_date || vnToday(), gc: r.gc_percent,
       });
     }
   }
