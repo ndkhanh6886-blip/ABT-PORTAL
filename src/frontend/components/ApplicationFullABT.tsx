@@ -2921,6 +2921,17 @@ export function ApplicationFullABT() {
                             <Database className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                             <span>Quản lý nguồn lực Lab</span>
                         </button>
+                        {/* Thí nghiệm đánh giá sản phẩm / demo: Kanban công việc với luồng Protocol -> duyệt -> Báo cáo -> duyệt */}
+                        <button
+                            onClick={() => setActiveTab("tasks")}
+                            className={cn(
+                                "px-3.5 py-1.5 font-bold text-xs relative transition-all flex items-center gap-2 whitespace-nowrap rounded-lg cursor-pointer",
+                                activeTab === "tasks" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
+                            )}
+                        >
+                            <FlaskConical className="w-3.5 h-3.5 text-orange-400 shrink-0" />
+                            <span>Thí nghiệm &amp; Đánh giá</span>
+                        </button>
                         <button
                             onClick={() => setActiveTab("issues")}
                             className={cn(
