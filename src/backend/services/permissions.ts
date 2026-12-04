@@ -1,4 +1,11 @@
 // Hệ thống quản lý và kiểm tra phân quyền chi tiết (Granular & Department Permission Engine)
+import {
+  CATALOG_PRICE_TIERS,
+  catalogPermissionDefault,
+  catalogPriceEditKey,
+  catalogPriceViewKey,
+  deriveCatalogDefaults,
+} from "@/shared/catalogPriceAccess";
 
 export interface PermissionItem {
   key: string;
@@ -68,6 +75,14 @@ export const DEPARTMENT_MODULES: DepartmentModule[] = [
       "sales.approve_zero_price": false,
       "sales.approve_orders": false,
       "sales.export_excel": false,
+      "catalog.view": true,
+      "catalog.edit_info": true,
+      "catalog.price.view.retail": true,
+      "catalog.price.view.dealer1": true,
+      "catalog.price.view.dealer2": true,
+      "catalog.price.edit.retail": true,
+      "catalog.price.edit.dealer1": true,
+      "catalog.price.edit.dealer2": true,
       "warehouse.view": true,
       "warehouse.reserve": true,
       "application.view": true,
@@ -194,6 +209,24 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: "sales.approve_discount", label: "Phê Duyệt Chiết Khấu Đặc Biệt", desc: "Duyệt báo giá có chiết khấu vượt thẩm quyền" },
       { key: "sales.approve_orders", label: "Duyệt Yêu Cầu Đặt Hàng / Kế Hoạch", desc: "Duyệt hoặc từ chối yêu cầu đặt hàng (SO), kế hoạch chuyên đề và kế hoạch tuần" },
       { key: "sales.export_excel", label: "Xuất Dữ Liệu Excel / PDF", desc: "Tải file danh sách khách hàng và đơn hàng (Bảo mật data)" },
+    ]
+  },
+  {
+    module: "catalog",
+    title: "2b. Danh Mục Sản Phẩm Kinh Doanh — Thông Tin & Từng Nấc Giá (cấp được cho mọi phòng ban)",
+    permissions: [
+      { key: "catalog.view", label: "Xem Danh Mục Sản Phẩm", desc: "Xem danh sách mặt hàng, mã, tên, quy cách (giá hiển thị theo từng nấc bên dưới)" },
+      { key: "catalog.edit_info", label: "Thêm / Sửa / Xóa Thông Tin Sản Phẩm", desc: "Thêm mặt hàng, sửa mô tả, quy cách, mã, phân loại... Không kèm quyền xem hay sửa giá" },
+      ...CATALOG_PRICE_TIERS.map((t) => ({
+        key: catalogPriceViewKey(t.tier),
+        label: `Xem ${t.label}`,
+        desc: `Máy chủ chỉ trả về ${t.label} cho người có quyền này`,
+      })),
+      ...CATALOG_PRICE_TIERS.map((t) => ({
+        key: catalogPriceEditKey(t.tier),
+        label: `Sửa ${t.label}`,
+        desc: `Được sửa ${t.label} trong danh mục (tự kèm quyền xem nấc giá này)`,
+      })),
     ]
   },
   {
@@ -1337,6 +1370,9 @@ export function getDefaultDepartmentPermissions(departmentName: string, position
     });
   });
 
+  // Quyền Danh mục sản phẩm: suy ra từ quyền cũ của mẫu (đọc / ghi danh mục, xem giá vốn)
+  Object.assign(result, deriveCatalogDefaults(preset));
+
   return result;
 }
 
@@ -1389,6 +1425,11 @@ export function hasPermission(user: any, permissionKey: string): boolean {
     if (userPerms[permissionKey] !== undefined) {
       return Boolean(userPerms[permissionKey]);
     }
+  }
+
+  // Danh mục sản phẩm: chưa tick riêng thì suy ra từ quyền cũ (đọc / ghi danh mục, xem giá vốn)
+  if (permissionKey.startsWith("catalog.")) {
+    return Boolean(catalogPermissionDefault(permissionKey, (k) => hasPermission(user, k)));
   }
 
   // 4. BẢO ĐẢM TRUY CẬP PHÒNG BAN (Department Access Guarantee):

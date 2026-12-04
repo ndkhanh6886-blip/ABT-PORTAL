@@ -1,5 +1,15 @@
 import type { PoolClient } from "pg";
-import { query, currentAuditActor } from "@/backend/db/db";
+import { query, currentAuditActor, HttpError } from "@/backend/db/db";
+import {
+  CATALOG_PRICE_TIERS,
+  FULL_CATALOG_ACCESS,
+  checkCatalogItemWrite,
+  sanitizeCatalogItemWrite,
+  type CatalogAccess,
+} from "@/shared/catalogPriceAccess";
+
+/** Thay đổi bị từ chối vì thiếu quyền (mã hàng, các trường, thông báo). */
+export type CatalogRejectedChange = { code: string; fields: string[]; reason: string };
 import type { StoragePatch } from "@/backend/services/storagePatch";
 import {
   normalizeVnCategoryText,
@@ -30,7 +40,11 @@ export {
 export const CATALOG_KEY = "sales_commercial_products";
 
 type Queryable = Pick<PoolClient, "query">;
-const COST_FIELDS = ["cost_price", "costPrice", "unit_cost", "unitCost", "purchase_price", "purchasePrice"];
+
+/** Trường giá thuộc các nấc người dùng không được sửa: luôn giữ giá trị đang lưu. */
+function protectedPriceFields(access: CatalogAccess): string[] {
+  return CATALOG_PRICE_TIERS.filter((t) => !access.editTiers.includes(t.tier)).flatMap((t) => t.fields);
+}
 
 const cleanCode = (v: any) => String(v ?? "").trim();
 
@@ -239,15 +253,27 @@ async function codesForIdentity(c: Queryable, ident: string): Promise<string[]> 
 
 /**
  * Ghi một bản vá danh mục: thêm / sửa từng mặt hàng, xóa các mặt hàng bị bỏ.
- * `keepCosts`: người không được xem giá vốn gửi lên mặt hàng không có giá vốn -> giữ giá vốn đang lưu.
+ * `access`: quyền danh mục của người gửi. Trường giá bị ẩn (không gửi lên) giữ giá trị đang lưu.
+ * Thay đổi nấc giá / thông tin không được sửa:
+ *  - có `opts.rejected`: không áp dụng các trường đó (giữ bản đang lưu), ghi lại vào `opts.rejected`, phần còn lại vẫn lưu;
+ *  - không có: từ chối cả lần lưu (403, không ghi gì).
  */
 export async function applyCatalogPatch(
   c: Queryable,
   patch: StoragePatch,
-  keepCosts: boolean,
-  opts?: { conflicts?: string[]; source?: string }
+  access: CatalogAccess = FULL_CATALOG_ACCESS,
+  opts?: { conflicts?: string[]; source?: string; rejected?: CatalogRejectedChange[] }
 ): Promise<string[]> {
   if (patch.kind !== "array") throw new Error("Danh mục sản phẩm phải là danh sách");
+  const reject = (code: string, fields: string[], reason: string) => {
+    if (!opts?.rejected) throw new HttpError(403, reason);
+    opts.rejected.push({ code, fields, reason });
+  };
+  if ((patch.deletes || []).length > 0 && !access.editInfo) {
+    reject("", ["delete"], "Bạn không có quyền xóa mặt hàng khỏi Danh mục sản phẩm.");
+    patch = { ...patch, deletes: [] };
+  }
+  const protectedFields = protectedPriceFields(access);
   const byCode = new Map<string, any>();
   const incomingRev = new Map<string, number>();
   for (const item of patch.upserts || []) {
@@ -278,6 +304,13 @@ export async function applyCatalogPatch(
   for (const [code, item] of Array.from(byCode.entries())) {
     const ex = existingByCode.get(code);
     if (!ex) {
+      const r = sanitizeCatalogItemWrite(item, null, access);
+      if (r.rejected.length) reject(code, r.rejected, r.reason);
+      if (!r.item) {
+        byCode.delete(code);
+        continue;
+      }
+      byCode.set(code, { ...r.item, code, category: resolveActualProductCategory({ ...r.item, code }) });
       historyEntries.push({ code, changes: { _created: { from: null, to: item.name || code } } });
       continue;
     }
@@ -290,9 +323,11 @@ export async function applyCatalogPatch(
       console.warn(`[catalog] Bỏ qua bản cũ của ${me || "?"} cho mã ${code} (đã được ${ex.by} sửa sau).`);
       continue;
     }
-    const merged = keepCosts
-      ? { ...item, ...Object.fromEntries(COST_FIELDS.filter((k) => ex.data[k] !== undefined).map((k) => [k, ex.data[k]])) }
-      : item;
+    // Chặn sửa nấc giá / thông tin không được phép; giữ nguyên các trường bị ẩn với người gửi
+    const r = sanitizeCatalogItemWrite(item, ex.data, access);
+    if (r.rejected.length) reject(code, r.rejected, r.reason);
+    const merged = { ...r.item!, code, category: resolveActualProductCategory({ ...r.item!, code }) };
+    byCode.set(code, merged);
     const changes = diffCatalogFields(ex.data, merged);
     if (Object.keys(changes).length === 0) {
       byCode.delete(code); // không có gì thay đổi: không ghi, không đổi phiên bản
@@ -313,7 +348,7 @@ export async function applyCatalogPatch(
                      ELSE EXCLUDED.data END,
          updated_at = now(),
          updated_by = EXCLUDED.updated_by`,
-      [JSON.stringify(upserts), -Date.now(), keepCosts, COST_FIELDS, me]
+      [JSON.stringify(upserts), -Date.now(), protectedFields.length > 0, protectedFields, me]
     );
     for (const h of historyEntries) {
       if (byCode.has(h.code)) await recordCatalogHistory(c, h.code, h.changes, opts?.source || "catalog");
@@ -357,10 +392,16 @@ export async function applyCatalogPatch(
 }
 
 /**
- * Ghi đè cả danh sách (trình duyệt cũ / trường hợp không lập được bản vá). Không bao giờ xóa hàng loạt khi
- * người gửi không được xem giá vốn: chỉ thêm / sửa. Người được xem giá vốn: xóa các mã không còn trong danh sách.
+ * Ghi đè cả danh sách (trình duyệt cũ / trường hợp không lập được bản vá). `canDelete` = được xóa các mã
+ * không còn trong danh sách; nếu không thì chỉ thêm / sửa.
  */
-export async function replaceCatalog(c: Queryable, items: any[], canDelete: boolean, keepCosts: boolean): Promise<void> {
+export async function replaceCatalog(
+  c: Queryable,
+  items: any[],
+  canDelete: boolean,
+  access: CatalogAccess = FULL_CATALOG_ACCESS,
+  rejected?: CatalogRejectedChange[]
+): Promise<void> {
   const byCode = new Map<string, any>();
   for (const it of items) { const code = cleanCode(it?.code); if (code) byCode.set(code, { ...it, code }); }
   const upserts = Array.from(byCode.values());
@@ -369,7 +410,7 @@ export async function replaceCatalog(c: Queryable, items: any[], canDelete: bool
     const existing = (await c.query("SELECT code FROM catalog_items")).rows.map((r: any) => r.code);
     deletes = existing.filter((code: string) => !byCode.has(code)).map((code: string) => `code:${code}`);
   }
-  await applyCatalogPatch(c, { kind: "array", upserts, deletes, order: [] } as any, keepCosts);
+  await applyCatalogPatch(c, { kind: "array", upserts, deletes, order: [] } as any, access, { rejected });
 }
 
 /**
@@ -468,11 +509,27 @@ export async function appendCatalogEntry(c: Queryable, entry: Record<string, any
 }
 
 /** Cập nhật vài trường của một mặt hàng (vd. giá sửa từ trang Kho / Kinh doanh). */
-export async function mergeCatalogFields(c: Queryable | null, code: string, fields: Record<string, any>): Promise<boolean> {
+export async function mergeCatalogFields(
+  c: Queryable | null,
+  code: string,
+  fields: Record<string, any>,
+  access: CatalogAccess = FULL_CATALOG_ACCESS
+): Promise<boolean> {
   const clean: Record<string, any> = {};
   for (const [k, v] of Object.entries(fields)) if (v !== undefined) clean[k] = v;
   const q = c ? c.query.bind(c) : query;
   const cur = await q("SELECT data FROM catalog_items WHERE code = $1", [cleanCode(code)]);
+  const curData = cur.rows[0]?.data;
+  if (curData) {
+    // Chỉ cho đổi các nấc giá / thông tin người gọi được sửa
+    const check = checkCatalogItemWrite({ ...curData, ...clean }, curData, access);
+    if (!check.ok) throw new HttpError(403, check.reason);
+    // Trường người gọi không được sửa (vd. phân loại khi không có quyền sửa thông tin): giữ giá trị đang lưu
+    for (const k of Object.keys(clean)) {
+      if (check.item[k] === undefined) delete clean[k];
+      else clean[k] = check.item[k];
+    }
+  }
   const r = await q(
     "UPDATE catalog_items SET data = data || $2::jsonb, updated_at = now(), updated_by = $3 WHERE code = $1",
     [cleanCode(code), JSON.stringify(clean), actorUsername()]

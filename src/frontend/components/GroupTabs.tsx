@@ -96,7 +96,7 @@ export function BusinessTabs({ active, onChange }: { active: MainTab; onChange: 
       active={active}
       onChange={onChange}
       items={[
-        { tab: "sales", label: "Kinh Doanh", icon: Briefcase, show: can("sales.view") },
+        { tab: "sales", label: "Kinh Doanh", icon: Briefcase, show: can("sales.view") || can("catalog.view") },
         { tab: "warehouse", label: "Quản Lý Kho", icon: Package, show: can("warehouse.view") },
         { tab: "application", label: "Application", icon: FlaskConical, show: can("application.view") },
         { tab: "procurement", label: "Cung Ứng", icon: ShoppingCart, show: can("procurement.view") },

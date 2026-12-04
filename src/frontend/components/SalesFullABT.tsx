@@ -136,6 +136,7 @@ import { Pager, buildPaged, useDebouncedValue } from "@/frontend/components/Page
 import { DateInputVN } from "@/frontend/components/DateInputVN";
 import { CURRENT_YEAR_VN, isPlanInWeek } from "@/frontend/utils/currentYear";
 import { reportWriteResult } from "@/frontend/utils/storageSync";
+import { CATALOG_PRICE_TIERS, resolveCatalogAccess, type CatalogPriceTier } from "@/shared/catalogPriceAccess";
 // Ô chọn sản phẩm: chỉ vẽ 60 kết quả đầu (danh mục hàng nghìn mã vẽ hết sẽ làm khung chọn đứng hình).
 const PICKER_LIMIT = 60;
 function pickerRows<T>(list: T[], render: (p: T, i: number) => React.ReactNode): React.ReactNode[] {
@@ -800,6 +801,15 @@ const isServerIssuedOrderCode = (code: string) => /^SO\d{2}-[A-Z0-9]{2,5}-\d{4,5
 export function SalesFullABT() {
     const { showToast, notifyActivity } = useNotification();
     const { user, can } = useAuth();
+    // Phân quyền Danh mục sản phẩm theo từng nấc giá. Máy chủ đã lọc giá không được xem và chặn sửa trái quyền;
+    // ở đây chỉ ẩn cột / khóa ô cho khớp.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const catalogAccess = useMemo(() => resolveCatalogAccess((k) => can(k), can("settings.view")), [user]);
+    const canViewPriceTier = (t: CatalogPriceTier) => catalogAccess.viewTiers.includes(t);
+    const canEditPriceTier = (t: CatalogPriceTier) => catalogAccess.editTiers.includes(t);
+    const catalogPriceColCount = (["cost", "retail", "dealer1", "dealer2"] as CatalogPriceTier[]).filter(canViewPriceTier).length;
+    // Nhân sự ngoài phòng Kinh doanh được cấp riêng quyền Danh mục sản phẩm: chỉ thấy mục Danh mục sản phẩm
+    const catalogOnlyUser = !can("sales.view") && catalogAccess.view;
     const getApiBase = () => getMesApiBase();
 
     const apiBase = getApiBase();
@@ -1250,6 +1260,11 @@ export function SalesFullABT() {
             } catch {}
         }
     };
+
+    // Người chỉ có quyền Danh mục sản phẩm: luôn ở mục Danh mục sản phẩm
+    useEffect(() => {
+        if (catalogOnlyUser && activeTab !== "products") setActiveTabState("products");
+    }, [catalogOnlyUser, activeTab]);
 
     // Listen for cross-module notification navigation & browser back/forward
     useEffect(() => {
@@ -4206,6 +4221,13 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ key: "sales_commercial_products", data: commercialProducts })
                 }).then(async res => {
+                    if (res.ok) {
+                        // Máy chủ bỏ các thay đổi trái quyền (nấc giá / thông tin không được sửa)
+                        const okBody = await res.clone().json().catch(() => ({} as any));
+                        if (okBody?.rejectedMessage) {
+                            showToast(`${okBody.rejectedMessage} Thay đổi này KHÔNG được lưu — tải lại trang để thấy dữ liệu đúng.`, "warning");
+                        }
+                    }
                     if (!res.ok) {
                         const d = await res.json().catch(() => ({}));
                         if (d?.stale_epoch) return;
@@ -11338,6 +11360,31 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             configurations: commConfigurations.length > 0 ? commConfigurations : undefined
         });
 
+        // Phân quyền Danh mục: nấc giá không được sửa giữ giá trị cũ (mặt hàng mới: để trống);
+        // không có quyền sửa thông tin thì chỉ lấy các nấc giá được sửa, thông tin giữ nguyên.
+        const prodAny = newProd as any;
+        for (const t of CATALOG_PRICE_TIERS) {
+            if (canEditPriceTier(t.tier)) continue;
+            for (const f of t.fields) {
+                const oldV = editingCommercialProduct ? (editingCommercialProduct as any)[f] : undefined;
+                if (oldV === undefined) delete prodAny[f];
+                else prodAny[f] = oldV;
+            }
+        }
+        if (!catalogAccess.editInfo) {
+            if (!editingCommercialProduct) {
+                showToast("Bạn không có quyền thêm mặt hàng mới vào Danh mục sản phẩm.", "warning");
+                return;
+            }
+            const pricePatch: Record<string, any> = {};
+            for (const t of CATALOG_PRICE_TIERS) {
+                if (!canEditPriceTier(t.tier)) continue;
+                for (const f of t.fields) if (prodAny[f] !== undefined) pricePatch[f] = prodAny[f];
+            }
+            Object.keys(prodAny).forEach((k) => delete prodAny[k]);
+            Object.assign(prodAny, editingCommercialProduct, pricePatch);
+        }
+
         const sheetForLog = resolveCatalogSheet(newProd);
         if (editingCommercialProduct) {
             const oldPrice = Number(editingCommercialProduct.price) || 0;
@@ -11450,10 +11497,10 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     const updated = { ...p, [field]: value };
                     // If setting price and dealer prices are empty, auto-calculate dealer prices
                     if (field === "price" && Number(value) > 0) {
-                        if (!p.priceDealer1 || Number(p.priceDealer1) === 0) {
+                        if (canEditPriceTier("dealer1") && (!p.priceDealer1 || Number(p.priceDealer1) === 0)) {
                             updated.priceDealer1 = Math.round(Number(value) * 0.85);
                         }
-                        if (!p.priceDealer2 || Number(p.priceDealer2) === 0) {
+                        if (canEditPriceTier("dealer2") && (!p.priceDealer2 || Number(p.priceDealer2) === 0)) {
                             updated.priceDealer2 = Math.round(Number(value) * 0.8);
                         }
                     }
@@ -11469,6 +11516,12 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ key: "sales_commercial_products", data: next })
                 }).then(async res => {
+                    if (res.ok) {
+                        const okBody = await res.clone().json().catch(() => ({} as any));
+                        if (okBody?.rejectedMessage) {
+                            showToast(`${okBody.rejectedMessage} Thay đổi này KHÔNG được lưu.`, "warning");
+                        }
+                    }
                     if (!res.ok) {
                         const d = await res.json().catch(() => ({}));
                         showToast(`Chưa lưu được thay đổi lên máy chủ: ${d.error || `lỗi ${res.status}`}`, "error");
@@ -11483,8 +11536,8 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             const prod = commercialProducts.find(p => p.code === code);
             const stdPrice = field === "price" ? value : prod?.price;
             const cost = field === "costPrice" ? value : prod?.costPrice;
-            const d1 = field === "priceDealer1" ? value : (field === "price" && (!prod?.priceDealer1 || Number(prod.priceDealer1) === 0) ? Math.round(Number(value) * 0.85) : prod?.priceDealer1);
-            const d2 = field === "priceDealer2" ? value : (field === "price" && (!prod?.priceDealer2 || Number(prod.priceDealer2) === 0) ? Math.round(Number(value) * 0.8) : prod?.priceDealer2);
+            const d1 = field === "priceDealer1" ? value : (field === "price" && canEditPriceTier("dealer1") && (!prod?.priceDealer1 || Number(prod.priceDealer1) === 0) ? Math.round(Number(value) * 0.85) : prod?.priceDealer1);
+            const d2 = field === "priceDealer2" ? value : (field === "price" && canEditPriceTier("dealer2") && (!prod?.priceDealer2 || Number(prod.priceDealer2) === 0) ? Math.round(Number(value) * 0.8) : prod?.priceDealer2);
 
             if (prod && Number(prod[field] || 0) !== Number(value || 0)) {
                 const sheetName = resolveCatalogSheet(prod);
@@ -11518,7 +11571,8 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             }).then(async r => {
                 if (!r.ok) {
                     console.error("Failed to update product price on backend:", r.status);
-                    showToast(`Lỗi lưu giá sản phẩm [${code}] lên máy chủ (${r.status})`, "error");
+                    const errBody = await r.json().catch(() => ({} as any));
+                    showToast(errBody?.error ? `Không lưu được giá [${code}]: ${errBody.error}` : `Lỗi lưu giá sản phẩm [${code}] lên máy chủ (${r.status})`, "error");
                     return;
                 }
                 const res = await r.json();
@@ -20688,7 +20742,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             { id: "invoices", label: "Quản lý Hóa đơn", icon: Receipt, showPendingInvoices: true },
                             ...(canViewCustomerDebt ? [{ id: "debts", label: "Công nợ KH", icon: Wallet }] : []),
                             { id: "lookup", label: "Tra cứu dòng hàng", icon: Search }
-                        ] as any[]).map((sub) => {
+                        ] as any[]).filter((sub) => !catalogOnlyUser || sub.id === "products").map((sub) => {
                             const SubIcon = sub.icon;
                             return (
                                 <a
@@ -27631,6 +27685,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                         {/* Action buttons */}
                         <div className="flex items-center gap-1.5 shrink-0">
+                            {catalogAccess.editInfo && (
                             <label className="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors border border-slate-700 cursor-pointer shadow-sm whitespace-nowrap">
                                 <Upload className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
                                 Nhập Excel
@@ -27641,6 +27696,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     className="hidden"
                                 />
                             </label>
+                            )}
                             <button
                                 onClick={() => {
                                     window.dispatchEvent(new CustomEvent('tbr-navigate', { detail: { tab: 'warehouse', subTab: 'reservations' } }));
@@ -27651,6 +27707,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 <Package className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                                 <span>Giữ chỗ theo lô</span>
                             </button>
+                            {catalogAccess.editInfo && (
                             <button
                                 onClick={openAddCommercialModal}
                                 className="bg-orange-600 hover:bg-orange-500 text-white px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
@@ -27658,6 +27715,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 <Plus className="w-3.5 h-3.5 shrink-0" />
                                 Thêm sản phẩm
                             </button>
+                            )}
                         </div>
                     </div>
 
@@ -27989,16 +28047,16 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             <tr className="border-b border-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[11px] bg-slate-900/40">
                                                 <th className="py-2.5 px-3 w-[44%] min-w-[360px]">Ứng Dụng, Thông Số Kỹ Thuật &amp; Ghi Chú</th>
                                                 <th className="py-2.5 px-3 w-[24%] min-w-[215px]">Hồ Sơ Pháp Lý (ĐKLH / CFS)</th>
-                                                <th className="py-2.5 px-2 w-[8%] min-w-[112px] text-right">Giá Vốn (VNĐ)</th>
-                                                <th className="py-2.5 px-2 w-[8%] min-w-[122px] text-right">Giá End User *</th>
-                                                <th className="py-2.5 px-2 w-[8%] min-w-[112px] text-right">Giá Dealer 1</th>
-                                                <th className="py-2.5 px-2 w-[8%] min-w-[112px] text-right">Giá Dealer 2</th>
+                                                {canViewPriceTier("cost") && <th className="py-2.5 px-2 w-[8%] min-w-[112px] text-right">Giá Vốn (VNĐ)</th>}
+                                                {canViewPriceTier("retail") && <th className="py-2.5 px-2 w-[8%] min-w-[122px] text-right">Giá End User *</th>}
+                                                {canViewPriceTier("dealer1") && <th className="py-2.5 px-2 w-[8%] min-w-[112px] text-right">Giá Dealer 1</th>}
+                                                {canViewPriceTier("dealer2") && <th className="py-2.5 px-2 w-[8%] min-w-[112px] text-right">Giá Dealer 2</th>}
                                             </tr>
                                         </thead>
                                         <tbody className="text-slate-300">
                                             {paginatedCommercialProducts.length === 0 ? (
                                                 <tr>
-                                                    <td colSpan={6} className="py-10 text-center text-slate-500 italic">
+                                                    <td colSpan={2 + catalogPriceColCount} className="py-10 text-center text-slate-500 italic">
                                                         Không tìm thấy mặt hàng nào phù hợp với bộ lọc tìm kiếm.
                                                     </td>
                                                 </tr>
@@ -28069,7 +28127,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     isUnpriced ? "bg-amber-950/30" : "bg-slate-900/75"
                                                                 )}
                                                             >
-                                                                <td colSpan={6} className="pt-2.5 pb-1.5 px-3">
+                                                                <td colSpan={2 + catalogPriceColCount} className="pt-2.5 pb-1.5 px-3">
                                                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                                                         {/* Left: STT + SKU + Full Product Name + Quy cách / ĐVT / Hãng SX / HSD / Bảo quản thẳng hàng */}
                                                                         <div className="flex items-center gap-2 flex-wrap min-w-0 flex-1">
@@ -28176,6 +28234,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                     <Edit className="w-3 h-3" />
                                                                                     <span>Sửa</span>
                                                                                 </button>
+                                                                                {catalogAccess.editInfo && (
                                                                                 <button
                                                                                     type="button"
                                                                                     onClick={() => handleDeleteCommercialProduct(p.code)}
@@ -28184,6 +28243,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                 >
                                                                                     <Trash2 className="w-3.5 h-3.5" />
                                                                                 </button>
+                                                                                )}
                                                                             </div>
                                                                         </div>
                                                                     </div>
@@ -28248,10 +28308,13 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                 </td>
 
                                                                 {/* CỘT 4: GIÁ VỐN (VNĐ) */}
+                                                                {canViewPriceTier("cost") && (
                                                                 <td className="py-2.5 px-2 align-middle">
                                                                     <FormattedNumberInput
                                                                         value={p.costPrice}
-                                                                        onChangeValue={(val) => handleUpdateCommercialProductInline(p.code, 'costPrice', val)}
+                                                                        readOnly={!canEditPriceTier("cost")}
+                                                                        title={canEditPriceTier("cost") ? undefined : "Bạn chỉ được xem, không được sửa Giá vốn"}
+                                                                        onChangeValue={(val) => canEditPriceTier("cost") && handleUpdateCommercialProductInline(p.code, 'costPrice', val)}
                                                                         className="bg-slate-900 border border-slate-750 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono font-medium w-full text-right focus:border-indigo-400 focus:outline-none"
                                                                         placeholder="Theo lô nhập..."
                                                                     />
@@ -28261,13 +28324,17 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                         </span>
                                                                     )}
                                                                 </td>
+                                                                )}
 
                                                                 {/* CỘT 5: GIÁ END USER (VNĐ) & MARGIN */}
+                                                                {canViewPriceTier("retail") && (
                                                                 <td className="py-2.5 px-2 align-middle">
                                                                     <div className="relative">
                                                                         <FormattedNumberInput
                                                                             value={p.price}
-                                                                            onChangeValue={(val) => handleUpdateCommercialProductInline(p.code, 'price', val)}
+                                                                            readOnly={!canEditPriceTier("retail")}
+                                                                            title={canEditPriceTier("retail") ? undefined : "Bạn chỉ được xem, không được sửa Giá End User"}
+                                                                            onChangeValue={(val) => canEditPriceTier("retail") && handleUpdateCommercialProductInline(p.code, 'price', val)}
                                                                             className={cn(
                                                                                 "rounded-lg px-2 py-1.5 text-xs font-mono font-bold w-full text-right focus:outline-none transition-all",
                                                                                 isUnpriced
@@ -28292,26 +28359,35 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                         )}
                                                                     </div>
                                                                 </td>
+                                                                )}
 
                                                                 {/* CỘT 6: GIÁ DEALER 1 */}
+                                                                {canViewPriceTier("dealer1") && (
                                                                 <td className="py-2.5 px-2 align-middle">
                                                                     <FormattedNumberInput
                                                                         value={p.priceDealer1}
-                                                                        onChangeValue={(val) => handleUpdateCommercialProductInline(p.code, 'priceDealer1', val)}
+                                                                        readOnly={!canEditPriceTier("dealer1")}
+                                                                        title={canEditPriceTier("dealer1") ? undefined : "Bạn chỉ được xem, không được sửa Giá Dealer 1"}
+                                                                        onChangeValue={(val) => canEditPriceTier("dealer1") && handleUpdateCommercialProductInline(p.code, 'priceDealer1', val)}
                                                                         className="bg-slate-900 border border-slate-750 rounded-lg px-2 py-1.5 text-xs text-amber-300 font-mono font-bold w-full text-right focus:border-amber-400 focus:outline-none"
                                                                         placeholder="Dealer 1..."
                                                                     />
                                                                 </td>
+                                                                )}
 
                                                                 {/* CỘT 7: GIÁ DEALER 2 */}
+                                                                {canViewPriceTier("dealer2") && (
                                                                 <td className="py-2.5 px-2 align-middle">
                                                                     <FormattedNumberInput
                                                                         value={p.priceDealer2}
-                                                                        onChangeValue={(val) => handleUpdateCommercialProductInline(p.code, 'priceDealer2', val)}
+                                                                        readOnly={!canEditPriceTier("dealer2")}
+                                                                        title={canEditPriceTier("dealer2") ? undefined : "Bạn chỉ được xem, không được sửa Giá Dealer 2"}
+                                                                        onChangeValue={(val) => canEditPriceTier("dealer2") && handleUpdateCommercialProductInline(p.code, 'priceDealer2', val)}
                                                                         className="bg-slate-900 border border-slate-750 rounded-lg px-2 py-1.5 text-xs text-cyan-300 font-mono font-bold w-full text-right focus:border-cyan-400 focus:outline-none"
                                                                         placeholder="Dealer 2..."
                                                                     />
                                                                 </td>
+                                                                )}
                                                             </tr>
                                                         </React.Fragment>
                                                     );
@@ -29933,38 +30009,42 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             </div>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                            <div>
+                            <div className={canViewPriceTier("cost") ? "" : "hidden"}>
                                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Giá Vốn / Giá Nhập</label>
                                 <FormattedNumberInput
                                     value={commCostPrice}
-                                    onChangeValue={(val) => setCommCostPrice(val)}
+                                    readOnly={!canEditPriceTier("cost")}
+                                    onChangeValue={(val) => { if (canEditPriceTier("cost")) setCommCostPrice(val); }}
                                     className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-300 font-mono outline-none"
                                     placeholder="Giá vốn VNĐ..."
                                 />
                             </div>
-                            <div>
+                            <div className={canViewPriceTier("retail") ? "" : "hidden"}>
                                 <label className="block text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1">Giá End User *</label>
                                 <FormattedNumberInput
                                     value={commPrice}
-                                    onChangeValue={(val) => setCommPrice(val)}
+                                    readOnly={!canEditPriceTier("retail")}
+                                    onChangeValue={(val) => { if (canEditPriceTier("retail")) setCommPrice(val); }}
                                     className="w-full bg-slate-900 border border-emerald-800/60 rounded-lg px-3 py-2 text-xs text-emerald-400 font-mono font-bold outline-none"
                                     placeholder="Giá niêm yết..."
                                 />
                             </div>
-                            <div>
+                            <div className={canViewPriceTier("dealer1") ? "" : "hidden"}>
                                 <label className="block text-[11px] font-bold uppercase tracking-wider text-amber-400 mb-1">Giá Dealer 1</label>
                                 <FormattedNumberInput
                                     value={commPriceDealer1}
-                                    onChangeValue={(val) => setCommPriceDealer1(val)}
+                                    readOnly={!canEditPriceTier("dealer1")}
+                                    onChangeValue={(val) => { if (canEditPriceTier("dealer1")) setCommPriceDealer1(val); }}
                                     className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-amber-400 font-mono outline-none"
                                     placeholder="Chiết khấu đại lý 1..."
                                 />
                             </div>
-                            <div>
+                            <div className={canViewPriceTier("dealer2") ? "" : "hidden"}>
                                 <label className="block text-[11px] font-bold uppercase tracking-wider text-indigo-400 mb-1">Giá Dealer 2</label>
                                 <FormattedNumberInput
                                     value={commPriceDealer2}
-                                    onChangeValue={(val) => setCommPriceDealer2(val)}
+                                    readOnly={!canEditPriceTier("dealer2")}
+                                    onChangeValue={(val) => { if (canEditPriceTier("dealer2")) setCommPriceDealer2(val); }}
                                     className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-indigo-400 font-mono outline-none"
                                     placeholder="Chiết khấu đại lý 2..."
                                 />

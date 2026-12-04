@@ -66,6 +66,7 @@ import { employeeCodeVariants, formatDate, normalizePersonText, personNameKey } 
 import { formatVNDateTime } from "@/backend/services/dates";
 import { classifyEditDeletePermission, FactoryAccessSection, FactoryFeatureGroups } from "@/frontend/factory/settings/FactoryAccessSection";
 import { FactorySettingsModule } from "@/frontend/factory/settings/FactorySettingsModule";
+import { deriveCatalogDefaults } from "@/shared/catalogPriceAccess";
 import { PERMISSION_GROUPS, ROLE_PRESETS, DEPARTMENT_MODULES, DepartmentModule, resolveRolePreset, getDefaultDepartmentPermissions, getEffectivePermissions, hasPermission, inferSystemRoleFromPosition, COMPANY_DEPARTMENTS } from "@/backend/services/permissions";
 import { useNotification, NotificationMatrixEvent } from "@/frontend/contexts/NotificationContext";
 import { PaymentMethodsSettings } from "@/frontend/components/PaymentMethodsSettings";
@@ -681,10 +682,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
   };
 
   const handleTogglePermission = (key: string) => {
-    setCurrentEditingPermissions(prev => ({
-      ...prev,
-      [key]: !prev[key]
-    }));
+    setCurrentEditingPermissions(prev => {
+      const next = { ...prev, [key]: !prev[key] };
+      // Danh mục sản phẩm: bật "Sửa giá" một nấc thì bật kèm "Xem" nấc đó; tắt "Xem" thì tắt kèm "Sửa"
+      const m = /^catalog\.price\.(view|edit)\.(\w+)$/.exec(key);
+      if (m && m[1] === "edit" && next[key]) next[`catalog.price.view.${m[2]}`] = true;
+      if (m && m[1] === "view" && !next[key]) next[`catalog.price.edit.${m[2]}`] = false;
+      return next;
+    });
   };
 
   const getDepartmentIcon = (code: string) => {
@@ -742,6 +747,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
         eff[m.key] = Boolean(preset["*"] || preset[m.key]);
       }
     });
+    // Quyền Danh mục sản phẩm (xem / sửa từng nấc giá) suy ra từ quyền của mẫu
+    Object.assign(eff, deriveCatalogDefaults(preset));
     setCurrentEditingPermissions(eff);
   };
 

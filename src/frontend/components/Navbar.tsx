@@ -68,7 +68,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, current
   // Khối Kinh Doanh groups the Kinh doanh modules and Phòng IT; the Navbar shows one entry for them
   const canFactoryIt = hasAny(factoryMe.data, ["it"]);
   const businessTabs = ([
-    ...(["sales", "warehouse", "application", "procurement"] as const).filter((t) => can(`${t}.view`)),
+    ...(["sales", "warehouse", "application", "procurement"] as const).filter((t) => can(`${t}.view`) || (t === "sales" && can("catalog.view"))),
     ...(canFactoryIt ? (["factory-it"] as const) : []),
   ] as MainTab[]);
   const canBusiness = businessTabs.length > 0;

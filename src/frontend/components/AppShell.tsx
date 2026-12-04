@@ -202,7 +202,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         shortLabel: "Kinh Doanh",
         group: "business",
         icon: Briefcase,
-        show: can("sales.view"),
+        show: can("sales.view") || can("catalog.view"),
         keywords: "don hang bao gia khach hang cong no so sales",
       },
       {
