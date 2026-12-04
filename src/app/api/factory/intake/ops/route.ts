@@ -10,8 +10,16 @@ import {
   getInternalOrderCatalogOptions,
   getInternalOrderForecastMrp,
 } from "@/factory/intake/orderDispatchOps";
+import { getForecastQuarterStats, setForecastQuarter } from "@/factory/intake/forecastQuarterOps";
 
 export const GET = factoryRoute((tx, { actor, url }) => {
+  if (url.searchParams.get("forecast_stats")) {
+    return getForecastQuarterStats(tx, actor, {
+      year: url.searchParams.get("year"),
+      quarter: url.searchParams.get("quarter"),
+      module_key: url.searchParams.get("module_key") || null,
+    });
+  }
   const orderId = url.searchParams.get("mrp_order_id");
   if (orderId) {
     return getInternalOrderForecastMrp(tx, actor, orderId);
@@ -27,6 +35,8 @@ export const POST = factoryRoute(async (tx, { actor, body: rawBody }) => {
       return createInternalOrderManual(tx, actor, body);
     case "create_quarterly_forecast":
       return createQuarterlyForecastAndSplitToDepartments(tx, actor, body);
+    case "set_forecast_quarter":
+      return setForecastQuarter(tx, actor, body);
     case "create_pr_from_order_mrp":
       return createPrFromOrderMrp(tx, actor, body);
     case "dispatch_to_production":

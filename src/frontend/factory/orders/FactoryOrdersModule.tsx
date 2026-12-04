@@ -19,6 +19,13 @@ import {
 import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, SubTabBar, Table } from "../ui";
 import { ShipmentForm, type OrderLine } from "./ShipmentForm";
 import {
+  ForecastLineQuarterCompare,
+  ForecastQuarterBadge,
+  ForecastQuarterStatsView,
+  forecastYearOptions,
+  nextQuarter,
+} from "./ForecastQuarterStatsView";
+import {
   printShipmentDeliveryNote,
   ShipmentDetailModal,
   SHIPMENT_STATUS_LABELS,
@@ -98,6 +105,8 @@ interface OrderDetail {
   org_unit_code?: string;
   org_unit_name: string;
   module_key?: string;
+  forecast_year?: number | null;
+  forecast_quarter?: number | null;
   ship_mode: string;
   ship_to: { name?: string; address?: string; receiver?: string; phone?: string } | null;
   requested_date: string | null;
@@ -1571,6 +1580,15 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                   <div className="text-[11px] text-amber-800/90 dark:text-amber-300/90">
                     Forecast không dùng để phát lệnh sản xuất hay xuất giao hàng. Bấm <b>&ldquo;📊 Nổ BOM dự trù NVL&rdquo;</b> trên từng mã bên dưới để lọc riêng mã đó, hoặc xem bảng tổng hợp toàn bộ Forecast ngay bên dưới.
                   </div>
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px] text-amber-900 dark:text-amber-200">
+                    <span className="font-bold">Forecast thuộc quý:</span>
+                    <ForecastQuarterBadge orderId={o.id} year={o.forecast_year} quarter={o.forecast_quarter} />
+                    {!(o.forecast_year && o.forecast_quarter) && (
+                      <span className="font-semibold text-rose-600 dark:text-rose-400">
+                        Phiếu chưa gán quý — bấm để gán, cột “So sánh theo quý” bên dưới mới có số liệu.
+                      </span>
+                    )}
+                  </div>
                 </div>
                 {mrpProductFilter && (
                   <Button variant="secondary" onClick={() => setMrpProductFilter(null)}>
@@ -1670,7 +1688,9 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                 : o.module_key === "DEVICE"
                   ? "PO Sản Xuất Thiết Bị (MRP / PR / Gia công / WO) Đã Đồng Bộ"
                   : "Lệnh Sản Xuất / Đơn Tổng Hợp Oligo Đã Gắn",
-              isForecastOrder(o) ? "Chế độ Forecast" : "Chuyển tiếp Sản xuất (1-Click)",
+              isForecastOrder(o)
+                ? `So sánh theo quý${o.forecast_year && o.forecast_quarter ? ` Q${o.forecast_quarter}/${o.forecast_year}` : ""} (Đặt PO / SX / Giao)`
+                : "Chuyển tiếp Sản xuất (1-Click)",
             ]}
           >
             {o.lines.map((l) => {
@@ -1778,10 +1798,15 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                     <div className="flex flex-wrap items-center gap-1.5">
                       {(() => {
                         if (isForecast) {
+                          // Forecast không phát lệnh SX: thay vào đó so sánh Forecast quý vs. đã đặt PO / đã SX / đã giao trong quý
                           return (
-                            <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-[11px]">
-                              Không phát lệnh SX (chỉ dự trù)
-                            </span>
+                            <ForecastLineQuarterCompare
+                              year={o.forecast_year}
+                              quarter={o.forecast_quarter}
+                              moduleKey={o.module_key}
+                              itemCode={String(l.kd_item_code || l.item_code || "")}
+                              unit={l.kd_unit}
+                            />
                           );
                         }
                         if (remainingQty <= 0) {
@@ -2526,7 +2551,9 @@ function QuarterlyForecastCreatorPanel({
       }>("/api/factory/intake/ops"),
   });
 
-  const [forecastPeriod, setForecastPeriod] = useState("");
+  // Forecast bắt buộc thuộc một quý (năm + quý), mặc định quý kế tiếp
+  const [forecastYear, setForecastYear] = useState<number | "">(() => nextQuarter().year);
+  const [forecastQuarter, setForecastQuarter] = useState<number | "">(() => nextQuarter().quarter);
   const [forecastCode, setForecastCode] = useState("");
   const [requestedDate, setRequestedDate] = useState(() =>
     new Date(Date.now() + 30 * 86400 * 1000).toISOString().slice(0, 10)
@@ -2857,7 +2884,8 @@ function QuarterlyForecastCreatorPanel({
         idempotent: true,
         json: {
           op: "create_quarterly_forecast",
-          forecast_period: forecastPeriod.trim() || "Forecast Quý",
+          forecast_year: forecastYear,
+          forecast_quarter: forecastQuarter,
           forecast_code: forecastCode.trim() || undefined,
           requested_date: requestedDate,
           notes:
@@ -2889,13 +2917,35 @@ function QuarterlyForecastCreatorPanel({
       <div className="flex flex-col gap-3.5">
         {/* Thông tin chung của kỳ Forecast */}
         <div className="grid gap-3 sm:grid-cols-4">
-          <Field label="Kỳ Forecast *">
-            <input
-              className={inputClass}
-              value={forecastPeriod}
-              onChange={(e) => setForecastPeriod(e.target.value)}
-              placeholder="Nhập kỳ Forecast (VD: Quý I.2027)"
-            />
+          <Field label="Forecast thuộc Quý *" hint="Bắt buộc: dùng để thống kê Forecast vs. Sản xuất vs. Đã giao theo quý">
+            <div className="flex gap-1.5">
+              <select
+                className={inputClass}
+                value={forecastQuarter}
+                onChange={(e) => setForecastQuarter(e.target.value ? Number(e.target.value) : "")}
+                aria-label="Quý Forecast"
+              >
+                <option value="">— Quý —</option>
+                {[1, 2, 3, 4].map((q) => (
+                  <option key={q} value={q}>
+                    Quý {q}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={inputClass}
+                value={forecastYear}
+                onChange={(e) => setForecastYear(e.target.value ? Number(e.target.value) : "")}
+                aria-label="Năm Forecast"
+              >
+                <option value="">— Năm —</option>
+                {forecastYearOptions().map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </div>
           </Field>
           <Field label="Mã Bảng Forecast Quý">
             <input
@@ -3294,17 +3344,20 @@ function QuarterlyForecastCreatorPanel({
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {(!forecastYear || !forecastQuarter) && (
+            <span className="text-xs font-bold text-rose-600 dark:text-rose-400">Chọn Quý và Năm của Forecast trước khi phát hành.</span>
+          )}
           <Button variant="ghost" onClick={onCancel}>
             Hủy
           </Button>
           <Button
-            disabled={validItems.length === 0 || submitMut.isPending}
+            disabled={validItems.length === 0 || !forecastYear || !forecastQuarter || submitMut.isPending}
             onClick={() => submitMut.mutate()}
           >
             {submitMut.isPending
               ? "Đang phân luồng Forecast…"
-              : `🚀 Phát Hành Forecast Quý & Chuyển Sang Các Phòng Sản Xuất (${validItems.length} mã)`}
+              : `🚀 Phát Hành Forecast Q${forecastQuarter || "?"}/${forecastYear || "?"} & Chuyển Sang Các Phòng Sản Xuất (${validItems.length} mã)`}
           </Button>
         </div>
       </div>
@@ -3404,6 +3457,8 @@ export function FactoryOrdersModule() {
           due_date_change_count?: number;
           notes?: string | null;
           status: string;
+          forecast_year?: number | null;
+          forecast_quarter?: number | null;
           org_unit_code?: string;
           org_unit_name: string;
           module_key?: string;
@@ -3814,6 +3869,8 @@ export function FactoryOrdersModule() {
         </div>
       )}
 
+      {mainView === "FORECAST" && !creatingForecast && <ForecastQuarterStatsView defaultModule={moduleFilter} />}
+
       {mainView === "FORECAST" && creatingForecast && (
         <QuarterlyForecastCreatorPanel
           onCancel={() => setCreatingForecast(false)}
@@ -4194,6 +4251,11 @@ export function FactoryOrdersModule() {
                 >
                   <td className={`pt-3 pb-2 pl-3 pr-3 font-mono font-bold text-sky-700 dark:text-sky-400 whitespace-nowrap ${orderAccentBorder}`}>
                     {r.code}
+                    {isForecast && (
+                      <div className="mt-1 font-sans">
+                        <ForecastQuarterBadge orderId={r.id} year={r.forecast_year} quarter={r.forecast_quarter} />
+                      </div>
+                    )}
                   </td>
                   <td className="py-2 pr-3 font-mono font-semibold whitespace-nowrap">{r.kd_po_code}</td>
                   <td className="py-2 pr-3">

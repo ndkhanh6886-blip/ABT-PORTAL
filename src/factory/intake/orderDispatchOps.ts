@@ -9,6 +9,7 @@ import { nextNumber } from "../core/numbering";
 import { parseInput } from "../core/records";
 import { runTransition } from "../core/stateMachine";
 import { orderMachine } from "./orders";
+import { formatQuarterLabel, formatQuarterPeriodVi } from "./forecastQuarter";
 import { ensureInternalOrderLineKitSpecColumns } from "./kdEvents";
 import { createProductionOrder } from "../kit/ordersEbr";
 import { addSequences, createOligoOrder } from "../oligo/orders";
@@ -1162,7 +1163,18 @@ export async function syncKdOrderOrPoToInternalOrder(tx: Tx, input: SyncKdOrderT
 }
 
 const createForecastSchema = z.object({
-  forecast_period: z.string().trim().min(2).default("Quý IV.2026"),
+  // Bắt buộc ấn định Forecast thuộc quý nào: lưu vào intake.internal_order.forecast_year / forecast_quarter
+  forecast_year: z.coerce
+    .number({ invalid_type_error: "Chọn năm của Forecast" })
+    .int()
+    .min(2000, "Năm Forecast không hợp lệ")
+    .max(2100, "Năm Forecast không hợp lệ"),
+  forecast_quarter: z.coerce
+    .number({ invalid_type_error: "Chọn quý của Forecast" })
+    .int()
+    .min(1, "Quý Forecast phải từ 1 đến 4")
+    .max(4, "Quý Forecast phải từ 1 đến 4"),
+  forecast_period: z.string().trim().optional().nullable(),
   forecast_code: z.string().trim().optional().nullable(),
   requested_date: z.string().optional().nullable(),
   notes: z.string().trim().optional().nullable(),
@@ -1192,14 +1204,16 @@ export async function createQuarterlyForecastAndSplitToDepartments(tx: Tx, actor
   await authorizeAnywhere(tx, actor, "intake.order.view");
   const d = parseInput(createForecastSchema, input);
 
-  const periodClean = d.forecast_period.trim();
+  const quarterPeriod = formatQuarterPeriodVi(d.forecast_year, d.forecast_quarter);
+  const extraPeriod = (d.forecast_period || "").trim();
+  // Nhãn kỳ luôn bắt đầu bằng quý đã chọn ("Quý I.2027"), giữ thêm nhãn tự do nếu KD có ghi khác.
+  const periodClean =
+    extraPeriod && !extraPeriod.toUpperCase().includes(quarterPeriod.toUpperCase()) && extraPeriod.toUpperCase() !== "FORECAST QUÝ"
+      ? `${quarterPeriod} (${extraPeriod})`
+      : quarterPeriod;
   const baseCode =
     (d.forecast_code || "").trim().toUpperCase() ||
-    `FC-${periodClean
-      .toUpperCase()
-      .replace(/QUÝ\s*/i, "Q")
-      .replace(/[^A-Z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")}-${String(Date.now()).slice(-4)}`;
+    `FC-Q${d.forecast_quarter}-${d.forecast_year}-${String(Date.now()).slice(-4)}`;
 
   const reqDate =
     d.requested_date && /^\d{4}-\d{2}-\d{2}$/.test(d.requested_date)
@@ -1224,6 +1238,18 @@ export async function createQuarterlyForecastAndSplitToDepartments(tx: Tx, actor
     })),
   });
 
+  const createdIds = created.map((c: any) => c.id).filter(Boolean);
+  if (createdIds.length > 0) {
+    await tx.query(
+      `UPDATE intake.internal_order SET forecast_year = $2, forecast_quarter = $3 WHERE id = ANY($1::uuid[])`,
+      [createdIds, d.forecast_year, d.forecast_quarter]
+    );
+    for (const c of created as any[]) {
+      c.forecast_year = d.forecast_year;
+      c.forecast_quarter = d.forecast_quarter;
+    }
+  }
+
   await writeAudit(tx, actor, {
     entityType: "quarterly_forecast",
     entityId: created[0]?.id ?? baseCode,
@@ -1231,6 +1257,7 @@ export async function createQuarterlyForecastAndSplitToDepartments(tx: Tx, actor
     changes: {
       forecast_code: [null, baseCode],
       period: [null, periodClean],
+      forecast_quarter: [null, formatQuarterLabel(d.forecast_year, d.forecast_quarter)],
       departments_routed: [null, created.map((c: any) => `${c.org_unit_name} (${c.routed_items?.length ?? 0} mã)`).join("; ")],
     },
   });
@@ -1238,6 +1265,8 @@ export async function createQuarterlyForecastAndSplitToDepartments(tx: Tx, actor
   return {
     forecast_code: baseCode,
     forecast_period: periodClean,
+    forecast_year: d.forecast_year,
+    forecast_quarter: d.forecast_quarter,
     created_orders: created,
   };
 }
