@@ -2293,6 +2293,20 @@ export function OrdersEbrView({
                         onChange={(e) => setQcForm({ ...qcForm, qc_summary: e.target.value })}
                       />
                     </Field>
+                    {(() => {
+                      // cùng công thức với máy chủ (src/factory/kit/yield.ts): SL đạt ÷ SL kế hoạch, không cộng mẫu QC / mẫu lưu
+                      const planned = Number(detail.order.planned_qty);
+                      const good = Number(qcForm.good_qty || detail.order.planned_qty);
+                      if (!(planned > 0) || !Number.isFinite(good)) return null;
+                      const y = Math.round((good / planned) * 10000) / 100;
+                      const out = y < 90 || y > 102;
+                      return (
+                        <div className={`md:col-span-5 text-xs font-semibold ${out ? "text-rose-700 dark:text-rose-300" : "text-emerald-700 dark:text-emerald-300"}`}>
+                          Hiệu suất dự kiến = SL đạt ÷ SL kế hoạch = {fmtQty(good)} ÷ {fmtQty(planned)} = <b>{fmtQty(y)}%</b>
+                          {out ? " ⚠️ ngoài giới hạn chuẩn (mặc định 90% – 102%): xác nhận sẽ mở phiếu Sai lệch." : " (mẫu QC / mẫu lưu không tính vào hiệu suất)"}
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
 
