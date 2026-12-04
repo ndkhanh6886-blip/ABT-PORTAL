@@ -43,6 +43,7 @@ type PlanOrder = {
   priority: string;
   planned_qty: number;
   uom: string;
+  created_by?: number | null;
   planned_start_date: string | null;
   planned_end_date: string | null;
   team_lead_name: string | null;
@@ -76,6 +77,7 @@ type PlanResponse = {
   can_edit_order?: boolean;
   can_delete_order?: boolean;
   can_assign_qa: boolean;
+  current_user_id?: number;
 };
 
 const todayStr = () => vnToday();
@@ -166,7 +168,7 @@ export function ProductionPlanView({
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"ALL" | "LATE" | "NO_QA" | "ACTIVE">("ACTIVE");
   const [editingId, setEditingId] = useState<string>("");
-  const [form, setForm] = useState({ planned_start_date: "", planned_end_date: "", team_lead_name: "", plan_note: "", qa_assignee_name: "" });
+  const [form, setForm] = useState({ planned_qty: "", planned_start_date: "", planned_end_date: "", team_lead_name: "", plan_note: "", qa_assignee_name: "" });
   const [qaDraft, setQaDraft] = useState<Record<string, string>>({});
   const [showUnplanned, setShowUnplanned] = useState(false);
   const [showStageSummary, setShowStageSummary] = useState(true);
@@ -278,6 +280,7 @@ export function ProductionPlanView({
   const startEdit = (o: PlanOrder) => {
     setEditingId(o.id);
     setForm({
+      planned_qty: String(o.planned_qty ?? ""),
       planned_start_date: o.planned_start_date?.slice(0, 10) ?? today,
       planned_end_date: o.planned_end_date?.slice(0, 10) ?? today,
       team_lead_name: o.team_lead_name ?? teamLeadOptions[0] ?? "",
@@ -292,6 +295,8 @@ export function ProductionPlanView({
     try {
       await api(`/api/factory/kit/orders/${orderId}`, { method: "POST", json: { operation: "update_plan", ...payload } });
       setEditingId("");
+      qc.invalidateQueries({ queryKey: ["factory", "kit-order", orderId] });
+      qc.invalidateQueries({ queryKey: ["factory", "kit-orders"] });
       await load();
     } catch (e) {
       setError(e);
@@ -722,11 +727,17 @@ export function ProductionPlanView({
                     </td>
                     <td className="px-3 py-2 text-xs align-top whitespace-nowrap">
                       <div className="inline-flex items-center gap-1 whitespace-nowrap">
-                        {canEditOrder && o.status !== "COMPLETED" && (
+                        {(canEditOrder || (mode === "LEAD" && Number(o.created_by) > 0 && Number(o.created_by) === Number(data?.current_user_id))) &&
+                          o.status !== "COMPLETED" &&
+                          o.status !== "CANCELLED" && (
                           <Button
                             variant={isEditing ? "secondary" : "ghost"}
                             className="!px-2 !py-0.5 !text-[11px]"
-                            title="Điều chỉnh ngày bắt đầu/kết thúc kế hoạch, trưởng nhóm phụ trách và ghi chú kế hoạch"
+                            title={
+                              o.status === "DRAFT"
+                                ? "Điều chỉnh cỡ lô (SL kế hoạch), ngày bắt đầu/kết thúc, trưởng nhóm phụ trách và ghi chú kế hoạch"
+                                : "Điều chỉnh ngày bắt đầu/kết thúc kế hoạch, trưởng nhóm phụ trách và ghi chú kế hoạch"
+                            }
                             onClick={() => (isEditing ? setEditingId("") : startEdit(o))}
                           >
                             {isEditing ? "Đóng" : "✏️ Sửa"}
@@ -766,9 +777,32 @@ export function ProductionPlanView({
                           className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end p-2.5 rounded-lg border border-sky-200 dark:border-sky-900 bg-sky-50/60 dark:bg-sky-950/30"
                           onSubmit={(e) => {
                             e.preventDefault();
-                            savePlan(o.id, form);
+                            const payload: Record<string, unknown> = {
+                              planned_start_date: form.planned_start_date,
+                              planned_end_date: form.planned_end_date,
+                              team_lead_name: form.team_lead_name,
+                              plan_note: form.plan_note,
+                            };
+                            if (o.status === "DRAFT" && form.planned_qty.trim() !== "") {
+                              payload.planned_qty = Number(form.planned_qty.replace(",", "."));
+                            }
+                            savePlan(o.id, payload);
                           }}
                         >
+                          {o.status === "DRAFT" && (
+                            <label className="md:col-span-2 text-[11px] font-semibold space-y-0.5">
+                              <span>Cỡ lô ({o.uom})</span>
+                              <input
+                                type="number"
+                                min={0.01}
+                                step="any"
+                                className={inputClass}
+                                value={form.planned_qty}
+                                onChange={(e) => setForm({ ...form, planned_qty: e.target.value })}
+                                required
+                              />
+                            </label>
+                          )}
                           <label className="md:col-span-2 text-[11px] font-semibold space-y-0.5">
                             <span>Ngày bắt đầu kế hoạch</span>
                             <input type="date" className={inputClass} value={form.planned_start_date} onChange={(e) => setForm({ ...form, planned_start_date: e.target.value })} required />
@@ -777,7 +811,7 @@ export function ProductionPlanView({
                             <span>Ngày kết thúc kế hoạch</span>
                             <input type="date" className={inputClass} value={form.planned_end_date} onChange={(e) => setForm({ ...form, planned_end_date: e.target.value })} required />
                           </label>
-                          <label className="md:col-span-3 text-[11px] font-semibold space-y-0.5">
+                          <label className={`${o.status === "DRAFT" ? "md:col-span-2" : "md:col-span-3"} text-[11px] font-semibold space-y-0.5`}>
                             <span>Trưởng nhóm phụ trách</span>
                             <input list={`lead-${o.id}`} className={inputClass} value={form.team_lead_name} onChange={(e) => setForm({ ...form, team_lead_name: e.target.value })} />
                             <datalist id={`lead-${o.id}`}>
@@ -786,13 +820,13 @@ export function ProductionPlanView({
                               ))}
                             </datalist>
                           </label>
-                          <label className="md:col-span-3 text-[11px] font-semibold space-y-0.5">
+                          <label className={`${o.status === "DRAFT" ? "md:col-span-2" : "md:col-span-3"} text-[11px] font-semibold space-y-0.5`}>
                             <span>Ghi chú kế hoạch</span>
                             <input className={inputClass} placeholder="VD: Ưu tiên chạy trước PO khách bệnh viện..." value={form.plan_note} onChange={(e) => setForm({ ...form, plan_note: e.target.value })} />
                           </label>
                           <div className="md:col-span-2 flex gap-1.5">
                             <Button type="submit" disabled={saving} title="Lưu kế hoạch sản xuất của lệnh này">
-                              💾 Lưu kế hoạch
+                              💾 Lưu lệnh
                             </Button>
                           </div>
                         </form>

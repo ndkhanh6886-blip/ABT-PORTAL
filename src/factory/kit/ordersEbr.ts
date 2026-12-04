@@ -3397,7 +3397,9 @@ export async function updateOrderDates(
     | ProductionOrderRow
     | undefined;
   if (!order) throw notFound("lệnh sản xuất Kit");
+  const isCreator = Number((order as any).created_by) > 0 && Number((order as any).created_by) === Number(actor.userId);
   if (
+    !isCreator &&
     !(await hasFactoryPermission(tx, actor, "kit.order.edit", order.org_unit_id)) &&
     !(await hasFactoryPermission(tx, actor, "kit.order.manage", order.org_unit_id))
   ) {
@@ -3511,7 +3513,9 @@ export async function updateMaterialActuals(tx: Tx, actor: AuthzActor, orderId: 
     | ProductionOrderRow
     | undefined;
   if (!order) throw notFound("lệnh sản xuất Kit");
+  const isCreator = Number((order as any).created_by) > 0 && Number((order as any).created_by) === Number(actor.userId);
   if (
+    !isCreator &&
     !(await hasFactoryPermission(tx, actor, "kit.order.edit", order.org_unit_id)) &&
     !(await hasFactoryPermission(tx, actor, "kit.order.manage", order.org_unit_id))
   ) {
@@ -4384,12 +4388,13 @@ export async function listProductionPlan(tx: Tx, actor: AuthzActor) {
       can_edit_order: false,
       can_delete_order: false,
       can_assign_qa: false,
+      current_user_id: actor.userId,
     };
   }
 
   const orders = (
     await tx.query(
-      `SELECT o.id, o.code, o.status, o.priority, o.order_mode, o.org_unit_id,
+      `SELECT o.id, o.code, o.status, o.priority, o.order_mode, o.org_unit_id, o.created_by,
               o.planned_qty::float AS planned_qty, o.good_qty::float AS good_qty, o.uom,
               o.mfg_date::text AS mfg_date, o.planned_start_date::text AS planned_start_date,
               o.planned_end_date::text AS planned_end_date, o.team_lead_name, o.qa_assignee_name,
@@ -4455,11 +4460,13 @@ export async function listProductionPlan(tx: Tx, actor: AuthzActor) {
     can_edit_order,
     can_delete_order,
     can_assign_qa,
+    current_user_id: actor.userId,
   };
 }
 
 /**
- * Trưởng/Phó phòng Sản xuất (hoặc nhân sự được cấp quyền `kit.order.edit`) cập nhật kế hoạch (ngày bắt đầu/kết thúc, người phụ trách, ghi chú).
+ * Trưởng/Phó phòng Sản xuất (hoặc nhân sự được cấp quyền `kit.order.edit`, hoặc chính người tạo lệnh)
+ * cập nhật kế hoạch (ngày bắt đầu/kết thúc, người phụ trách, ghi chú) và điều chỉnh cỡ lô (`planned_qty`) khi lệnh còn ở trạng thái DRAFT.
  * Phòng QA/QC phân bổ nhân viên QA giám sát — cần `qms.qc.review` (hoặc `kit.order.edit` / `kit.order.manage`).
  * QA phụ trách được gán xuống mọi bước QC xen kẽ (IPQC) của lệnh.
  */
@@ -4473,15 +4480,33 @@ export async function updateOrderPlan(
   const order = (await tx.query("SELECT * FROM kit.production_order WHERE id = $1 FOR UPDATE", [orderId])).rows[0];
   if (!order) throw notFound("lệnh sản xuất Kit");
 
-  const planKeys = ["planned_start_date", "planned_end_date", "team_lead_name", "plan_note"];
+  const planKeys = ["planned_start_date", "planned_end_date", "team_lead_name", "plan_note", "planned_qty"];
   const wantsPlan = planKeys.some((k) => k in input);
   const wantsQa = "qa_assignee_name" in input;
   if (!wantsPlan && !wantsQa) throw invalid("Không có thông tin kế hoạch nào để cập nhật.");
 
-  if (wantsPlan) await authorize(tx, actor, "kit.order.edit", order.org_unit_id);
+  const isCreator = Number(order.created_by) > 0 && Number(order.created_by) === Number(actor.userId);
+  if (wantsPlan && !isCreator) {
+    await authorize(tx, actor, "kit.order.edit", order.org_unit_id);
+  }
   if (wantsQa && !(await hasFactoryPermission(tx, actor, "qms.qc.review", order.org_unit_id))) {
-    if (!(await hasFactoryPermission(tx, actor, "kit.order.edit", order.org_unit_id))) {
+    if (!isCreator && !(await hasFactoryPermission(tx, actor, "kit.order.edit", order.org_unit_id))) {
       await authorize(tx, actor, "kit.order.manage", order.org_unit_id);
+    }
+  }
+
+  let nextPlannedQty = Number(order.planned_qty);
+  const wantsQtyChange = "planned_qty" in input && input.planned_qty !== undefined && input.planned_qty !== null && String(input.planned_qty).trim() !== "";
+  if (wantsQtyChange) {
+    const parsedQty = Number(String(input.planned_qty).replace(",", "."));
+    if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
+      throw invalid("Cỡ lô (số lượng kế hoạch) phải lớn hơn 0.");
+    }
+    if (Math.abs(parsedQty - nextPlannedQty) > 1e-6) {
+      if (order.status !== "DRAFT") {
+        throw invalid("Chỉ được điều chỉnh cỡ lô khi lệnh sản xuất đang ở trạng thái Bản nháp (chưa xác nhận / chưa xuất kho NVL).");
+      }
+      nextPlannedQty = parsedQty;
     }
   }
 
@@ -4505,9 +4530,10 @@ export async function updateOrderPlan(
           SET planned_start_date = $2::date, planned_end_date = $3::date, team_lead_name = $4,
               plan_note = $5, qa_assignee_name = $6,
               qa_assigned_at = CASE WHEN $7::boolean THEN now() ELSE qa_assigned_at END,
+              planned_qty = $8,
               updated_at = now()
         WHERE id = $1 RETURNING *`,
-      [orderId, start, end, teamLead, note, qa, qaChanged]
+      [orderId, start, end, teamLead, note, qa, qaChanged, nextPlannedQty]
     )
   ).rows[0];
 
@@ -4536,6 +4562,7 @@ export async function updateOrderPlan(
     entityId: orderId,
     action: wantsPlan ? "update_plan" : "assign_qa",
     changes: {
+      planned_qty: [Number(order.planned_qty), nextPlannedQty],
       planned_start_date: [dateOf(order.planned_start_date), start],
       planned_end_date: [dateOf(order.planned_end_date), end],
       team_lead_name: [order.team_lead_name ?? null, teamLead],
