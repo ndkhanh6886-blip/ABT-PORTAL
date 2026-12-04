@@ -90,6 +90,7 @@ import { useAuth } from "@/frontend/contexts/AuthContext";
 import { cn } from "@/backend/services/utils";
 import { todayVN, toVNDateString, nowVNDateTime, formatVNDate, formatVNDateTime } from "@/backend/services/dates";
 import { AttachmentPicker, AttachmentList, uploadSingleFileSmart } from "@/frontend/components/AttachmentPicker";
+import MeetingRoomView from "@/frontend/components/MeetingRoomView";
 import { DateInputVN, formatDayVN, toISODate } from "@/frontend/components/DateInputVN";
 import {
   ProposalsApprovalView,
@@ -15603,6 +15604,18 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         <span className="text-slate-900 dark:text-white whitespace-pre-line">{val}</span>
                       </div>
                     ) : null;
+                    // Lịch họp: mở màn hình Phòng họp toàn màn hình (thông tin, xác nhận tham dự, trao đổi, tài liệu, biên bản)
+                    if (isMeeting && !ev.isHubWeeklyPlan && !ev.sourceProposalCode && ev.id !== undefined && ev.id !== null) {
+                      return (
+                        <MeetingRoomView
+                          key={String(ev.id)}
+                          event={ev}
+                          onClose={() => setViewingScheduleEvent(null)}
+                          onRemind={handleRemindMeetingNow}
+                          reminding={sendingMeetingRemindId === ev.id}
+                        />
+                      );
+                    }
                     return (
                       <div className="fixed inset-0 z-[80] bg-slate-950/60 flex items-center justify-center p-4" onClick={() => setViewingScheduleEvent(null)}>
                         <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
