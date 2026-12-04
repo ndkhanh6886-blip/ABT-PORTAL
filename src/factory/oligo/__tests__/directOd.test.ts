@@ -16,4 +16,9 @@ describe("nhập thẳng Tổng OD", () => {
     const q = quantify(seq, { ...base, a260: 17.34, dilution_factor: 10, stock_volume_ul: 200 });
     expect(q.od_total).toBe(34.68);
   });
+
+  it("hệ số nhỏ hơn 1 (quy đổi theo thể tích đưa về) vẫn tính được", () => {
+    const q = quantify(seq, { ...base, a260: 34.905, dilution_factor: 0.89, stock_volume_ul: 341 });
+    expect(q.od_total).toBe(10.593);
+  });
 });

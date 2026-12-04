@@ -1009,7 +1009,11 @@ export function PostProcessView({
     saveOdInputMode(batchOdMode);
     return batchOdMode === "OD"
       ? { ...DIRECT_OD }
-      : { dilution_factor: Number(batchDilution || 10), path_cm: 1, stock_volume_ul: Number(batchVolUl || 200) };
+      : {
+          dilution_factor: Number(String(batchDilution).replace(",", ".")) || 10,
+          path_cm: 1,
+          stock_volume_ul: Number(String(batchVolUl).replace(",", ".")) || 200,
+        };
   };
 
   const batchAct = useMutation({
