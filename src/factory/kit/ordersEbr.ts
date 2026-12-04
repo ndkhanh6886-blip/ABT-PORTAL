@@ -41,6 +41,7 @@ import {
   type RoutingStepParamDef,
 } from "./bomRouting";
 import "./permissions";
+import { kitBatchYieldPct } from "./yield";
 
 export type ProductionOrderStatus =
   | "DRAFT"
@@ -1088,12 +1089,11 @@ export const productionOrderMachine = defineMachine<ProductionOrderStatus, Produ
         },
       ],
       patch: ({ row, payload }) => {
-        const planned = Number(row.planned_qty) || 1;
         const goodQty = Number(payload.good_qty ?? row.good_qty ?? row.planned_qty);
         const scrapQty = Number(payload.scrap_qty ?? row.scrap_qty ?? 0);
         const sampleQty = Number(payload.sample_qty ?? row.sample_qty ?? 0);
         const retainQty = Number(payload.retain_qty ?? row.retain_qty ?? 0);
-        const yieldPct = Math.round(((goodQty + sampleQty + retainQty) / planned) * 10000) / 100;
+        const yieldPct = kitBatchYieldPct(goodQty, row.planned_qty);
         return {
           good_qty: goodQty,
           scrap_qty: scrapQty,

@@ -24,6 +24,7 @@ import {
   type QcFormsConfig,
 } from "../../frontend/factory/qcSignatures";
 import "./permissions";
+import { kitBatchYieldPct } from "../kit/yield";
 
 const QC_FORMS_SETTING_KEY = "qms.qc_forms_config";
 
@@ -1514,10 +1515,7 @@ export async function issueCoaFromQcTest(
   }
 
   if (order) {
-    const planned = Number(order.planned_qty) || 1;
-    const sampleQty = Number(order.sample_qty ?? 0);
-    const retainQty = Number(order.retain_qty ?? 0);
-    const yieldPct = Math.round(((goodQty + sampleQty + retainQty) / planned) * 10000) / 100;
+    const yieldPct = kitBatchYieldPct(goodQty, order.planned_qty);
     await tx.query(
       `UPDATE kit.production_order
           SET qc_test_id = $2,
