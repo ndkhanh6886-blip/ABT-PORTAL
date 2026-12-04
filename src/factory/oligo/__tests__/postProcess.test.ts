@@ -7,7 +7,7 @@ import { approveSpec, createSpecDraft, specMachine } from "../../qms/specs";
 import { getQcTest, qcTestMachine, qcTestOrgUnit, saveResults } from "../../qms/qcTests";
 import { processOutbox } from "../../core/worker";
 import { addSequences, createOligoOrder } from "../orders";
-import { getPostProcess, quantify, savePostProcess, sendToQc, startPostProcess } from "../postProcess";
+import { confirmOligoPostQc, getPostProcess, quantify, savePostProcess, sendToQc, startPostProcess } from "../postProcess";
 import { coaForTest } from "../../qms/coa";
 import { orderCoa } from "../coa";
 import "../../modules";
@@ -114,6 +114,15 @@ describe("post-synthesis and Oligo QC", () => {
     expect(Number(rec.od_per_tube)).toBe(12.5);
     await db().query("UPDATE qms.qc_spec SET status = 'OBSOLETE' WHERE applies_to = 'OLIGO' AND status = 'EFFECTIVE'");
     await expect(withTransaction((tx) => sendToQc(tx, op, s.id))).rejects.toMatchObject({ code: "NO_SPEC" });
+  });
+
+  it("phòng Oligo tự xác nhận Đạt QC được khi chưa có tiêu chuẩn Oligo hiệu lực (không cần QA)", async () => {
+    // test trước đã đưa tiêu chuẩn Oligo về OBSOLETE: không có tiêu chuẩn hiệu lực và không tự tạo lại
+    const { s } = await synthesized();
+    await withTransaction((tx) => startPostProcess(tx, op, s.id));
+    await measureAll(s.id);
+    await withTransaction((tx) => confirmOligoPostQc(tx, op, s.id, { result: "PASS" }));
+    expect(await seqStatus(s.id)).toBe("COMPLETED");
   });
 
   it("derives ΔMW and OD on the server, skips HPLC-only parameters, and a passing review completes the sequence and order", async () => {

@@ -244,8 +244,12 @@ async function oligoSpec(tx: Tx) {
   return row;
 }
 
-/** POST_PROCESSING → QC: every step done and measured, then a final QC test against the effective Oligo spec goes to QA/QC. */
-export async function sendToQc(tx: Tx, actor: AuthzActor, seqId: string) {
+/**
+ * POST_PROCESSING → QC: every step done and measured, then a final QC test against the effective Oligo spec goes to QA/QC.
+ * `inHouse`: phòng Oligo tự xác nhận Đạt QC (confirmOligoPostQc). Khi chưa có tiêu chuẩn Oligo hiệu lực thì vẫn cho qua,
+ * chỉ không tạo phiếu kiểm nghiệm (trả về null) — không bắt QA phê duyệt tiêu chuẩn trước.
+ */
+async function submitForQc(tx: Tx, actor: AuthzActor, seqId: string, opts: { inHouse?: boolean } = {}) {
   const s = await lockSequence(tx, seqId);
   const rec = await liveRecord(tx, seqId, true);
   if (!rec || rec.status !== "OPEN") throw invalid("Trình tự chưa có hồ sơ hậu tổng hợp đang mở.");
@@ -261,11 +265,19 @@ export async function sendToQc(tx: Tx, actor: AuthzActor, seqId: string) {
   ].filter(Boolean);
   if (missing.length) throw invalid(`Chưa hoàn tất: ${missing.join(", ")}.`, undefined, "POST_INCOMPLETE");
   const spec = await oligoSpec(tx);
-  if (!spec) throw invalid("Chưa có tiêu chuẩn QC Oligo hiệu lực. QA cần phê duyệt tiêu chuẩn (áp dụng: Oligo) trước.", undefined, "NO_SPEC");
+  if (!spec && !opts.inHouse) throw invalid("Chưa có tiêu chuẩn QC Oligo hiệu lực. QA cần phê duyệt tiêu chuẩn (áp dụng: Oligo) trước.", undefined, "NO_SPEC");
   await move(tx, actor, s, "send_qc");
   await tx.query("UPDATE oligo.post_process SET status = 'SUBMITTED', submitted_at = now(), submitted_by = $2, version = version + 1, updated_at = now() WHERE id = $1", [rec.id, actor.userId]);
   await writeAudit(tx, actor, { entityType: "oligo_post_process", entityId: rec.id, action: "submit", changes: { status: ["OPEN", "SUBMITTED"] } });
+  if (!spec) return null;
   return createQcTest(tx, actor, { entity_type: "OLIGO_SEQUENCE", entity_id: seqId, spec_id: spec.id, test_kind: "FQC" });
+}
+
+/** Gửi trình tự sang QA/QC kiểm nghiệm: bắt buộc có tiêu chuẩn Oligo hiệu lực (NO_SPEC nếu chưa có). */
+export async function sendToQc(tx: Tx, actor: AuthzActor, seqId: string) {
+  const test = await submitForQc(tx, actor, seqId);
+  if (!test) throw invalid("Chưa có tiêu chuẩn QC Oligo hiệu lực. QA cần phê duyệt tiêu chuẩn (áp dụng: Oligo) trước.", undefined, "NO_SPEC");
+  return test;
 }
 
 /**
@@ -291,7 +303,7 @@ export async function confirmOligoPostQc(
   ).rows[0];
 
   if (s.status === "POST_PROCESSING") {
-    test = await sendToQc(tx, actor, seqId);
+    test = await submitForQc(tx, actor, seqId, { inHouse: true });
     s = await lockSequence(tx, seqId);
   } else if (s.status === "QC" && !test) {
     const spec = await oligoSpec(tx);
