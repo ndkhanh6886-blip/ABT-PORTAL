@@ -339,7 +339,7 @@ const createBomSchema = z.object({
   product_item_id: z.string().uuid("chọn sản phẩm Kit / Bán thành phẩm"),
   routing_id: z.string().uuid().optional().nullable().or(z.literal("")),
   name: z.string().trim().min(3, "nhập tên định mức BOM").max(250),
-  base_qty: z.coerce.number().positive().default(1),
+  base_qty: z.coerce.number().positive().optional(),
   base_uom: z.string().trim().min(1).optional(),
   tests_per_kit: z.coerce.number().int().positive("số phản ứng/kit phải > 0").default(50),
   shelf_life_days: z.coerce.number().int().positive("hạn dùng (ngày) phải > 0").default(365),
@@ -390,7 +390,12 @@ export async function createBom(tx: Tx, actor: AuthzActor, input: unknown) {
   await authorize(tx, actor, "kit.bom.manage", d.org_unit_id);
   const product = await getItem(tx, d.product_item_id);
   const baseUom = d.base_uom ?? product.base_uom;
-  await toBaseQty(tx, product, d.base_qty, baseUom);
+  // Lô chuẩn: lượng thành phẩm mà định mức BOM được khai cho (VD 1000 mL). Clone giữ lô chuẩn của BOM nguồn.
+  const cloneBaseQty = !d.base_qty && d.clone_from_bom_id
+    ? Number((await tx.query("SELECT base_qty FROM kit.bom WHERE id = $1", [d.clone_from_bom_id])).rows[0]?.base_qty) || null
+    : null;
+  const baseQty = d.base_qty ?? cloneBaseQty ?? 1;
+  await toBaseQty(tx, product, baseQty, baseUom);
 
   const inferredBomType: "finished_good" | "semi_finished" =
     d.bom_type ??
@@ -420,7 +425,7 @@ export async function createBom(tx: Tx, actor: AuthzActor, input: unknown) {
     product_item_id: d.product_item_id,
     bom_version: nextVer,
     name: d.name,
-    base_qty: d.base_qty,
+    base_qty: baseQty,
     base_uom: baseUom,
     tests_per_kit: d.tests_per_kit,
     shelf_life_days: shelfDays,
@@ -532,7 +537,7 @@ export async function createBom(tx: Tx, actor: AuthzActor, input: unknown) {
       d.responsible_person_id?.trim() || null,
       d.responsible_person_name?.trim() || null,
       d.qc_assignee_name?.trim() || null,
-      d.specification?.trim() || (inferredBomType === "finished_good" ? `Hộp ${d.tests_per_kit} test` : `Lô chuẩn ${d.base_qty} ${baseUom}`),
+      d.specification?.trim() || (inferredBomType === "finished_good" ? `Hộp ${d.tests_per_kit} test` : `Lô chuẩn ${baseQty} ${baseUom}`),
       d.storage_condition?.trim() || (inferredCategory === "PCR Kit" ? "-20°C ± 2°C" : "15°C...25°C"),
       shelfMonths,
       d.qc_retention_qty ?? (inferredBomType === "finished_good" ? 1 : 0),
@@ -622,7 +627,14 @@ export async function updateBomHeader(tx: Tx, actor: AuthzActor, bomId: string, 
   const sameTestsPerKit =
     input.tests_per_kit === undefined ||
     Number(input.tests_per_kit || 50) === Number(bom.tests_per_kit || 50);
-  await assertBomEditable(tx, { id: String(bom.id), status: String(bom.status) }, { allowActiveWithOrders: sameTestsPerKit });
+  const wantsBaseQty = input.base_qty !== undefined && input.base_qty !== null && String(input.base_qty).trim() !== "";
+  const nextBaseQty = wantsBaseQty ? Number(String(input.base_qty).replace(",", ".")) : Number(bom.base_qty) || 1;
+  if (wantsBaseQty && (!Number.isFinite(nextBaseQty) || nextBaseQty <= 0)) {
+    throw invalid("Lô chuẩn của BOM phải là số lớn hơn 0.");
+  }
+  const sameBaseQty = Math.abs(nextBaseQty - (Number(bom.base_qty) || 1)) < 1e-9;
+  // Đổi lô chuẩn làm thay đổi toàn bộ lượng NVL nổ ra → chỉ cho phép khi BOM chưa áp dụng cho lệnh SX đã xác nhận.
+  await assertBomEditable(tx, { id: String(bom.id), status: String(bom.status) }, { allowActiveWithOrders: sameTestsPerKit && sameBaseQty });
 
   const name = input.name !== undefined ? String(input.name).trim() : String(bom.name);
   const testsPerKit = input.tests_per_kit !== undefined ? Math.max(1, Number(input.tests_per_kit) || 50) : Number(bom.tests_per_kit || 50);
@@ -666,6 +678,7 @@ export async function updateBomHeader(tx: Tx, actor: AuthzActor, bomId: string, 
               variant_code = $22,
               supply_form = $23,
               routing_id = $24,
+              base_qty = $26,
               updated_at = now(),
               updated_by = $25
         WHERE id = $1
@@ -700,6 +713,7 @@ export async function updateBomHeader(tx: Tx, actor: AuthzActor, bomId: string, 
             : null
           : bom.routing_id ?? null,
         actor.userId,
+        nextBaseQty,
       ]
     )
   ).rows[0];
@@ -709,6 +723,7 @@ export async function updateBomHeader(tx: Tx, actor: AuthzActor, bomId: string, 
     entityId: bomId,
     action: "update_bom_header",
     changes: {
+      base_qty: [Number(bom.base_qty) || 1, nextBaseQty],
       bom_type: [bom.bom_type, updated.bom_type],
       tccs_code: [bom.tccs_code, updated.tccs_code],
       responsible_person_name: [bom.responsible_person_name, updated.responsible_person_name],
