@@ -15,6 +15,7 @@ import { addSequences, createOligoOrder } from "../oligo/orders";
 import { convertPoToWorkOrder } from "../device/workflow";
 import { createRequest } from "../purchase/requests";
 import { DEFAULT_ABT_KIT_BOM_COMPONENTS } from "@/shared/defaultKitBomComponents";
+import { kitBomLineRequirement, type ForecastProductWithoutBom } from "./forecastMrpCalc";
 import {
   findAccessorySet,
   isExtractionAccessoryProduct,
@@ -1284,7 +1285,8 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
 
   const orderLines = (
     await tx.query(
-      `SELECT l.*, i.code AS item_code, i.name AS item_name, i.base_uom, i.item_type
+      `SELECT l.*, i.code AS item_code, i.name AS item_name, i.base_uom, i.item_type,
+              COALESCE(i.kd_unit_factor, 1)::float AS kd_unit_factor
          FROM intake.internal_order_line l
          LEFT JOIN master.item i ON i.id = l.item_id
         WHERE l.order_id = $1
@@ -1292,6 +1294,9 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
       [orderId]
     )
   ).rows;
+
+  // Mã thành phẩm chưa có định mức: liệt kê riêng để Phòng bổ sung BOM, không làm hỏng cả bảng MRP
+  const productsWithoutBom: ForecastProductWithoutBom[] = [];
 
   const aggMap = new Map<
     string,
@@ -1436,12 +1441,13 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
         const bomIds = latestBoms.map((b) => b.id);
         const bomMetaById = new Map<string, { product_item_id: string; base_qty: number }>();
         for (const b of latestBoms) {
-          bomMetaById.set(b.id, { product_item_id: b.product_item_id, base_qty: Math.max(1, Number(b.base_qty || 1)) });
+          const baseQty = Number(b.base_qty);
+          bomMetaById.set(b.id, { product_item_id: b.product_item_id, base_qty: Number.isFinite(baseQty) && baseQty > 0 ? baseQty : 1 });
         }
         const allBomLines = (
           await tx.query(
             `SELECT bl.bom_id, bl.component_item_id, bl.qty_per_base::float AS qty_per_base, bl.uom,
-                    bl.scrap_factor::float AS scrap_factor, bl.stage_type,
+                    COALESCE(bl.scrap_pct, 0)::float AS scrap_pct,
                     COALESCE(bl.is_bundled, false) AS is_bundled,
                     COALESCE(bl.is_stocked, true) AS is_stocked,
                     ci.code AS comp_code, ci.name AS comp_name, ci.base_uom AS comp_uom, ci.item_type AS comp_type
@@ -1502,18 +1508,6 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
       }
     }
 
-    // Fetch fallback raw items ONCE outside the loop
-    const fallbackRawItems = (
-      await tx.query(
-        `SELECT id, code, name, base_uom, item_type
-           FROM master.item
-          WHERE status = 'ACTIVE'
-            AND item_type IN ('RAW_CHEMICAL', 'PACKAGING')
-          ORDER BY CASE item_type WHEN 'RAW_CHEMICAL' THEN 0 ELSE 1 END, code ASC
-          LIMIT 4`
-      )
-    ).rows;
-
     for (const ln of orderLines) {
       const lineQty = Math.max(1, Number(ln.qty) - Number(ln.qty_delivered || 0));
       const sku = String(ln.item_code || ln.kd_item_code || "").trim().toUpperCase();
@@ -1548,10 +1542,14 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
         for (const b of dbBomLines) {
           // Bỏ qua vật tư dùng kèm theo NVL khác (VD: nước kèm theo Master Mix) hoặc không lưu kho -> không tính dự trù mua NVL
           if (b.is_bundled || b.is_stocked === false) continue;
-          const reqQty =
-            (lineQty / Number(b.base_qty || 1)) *
-            Number(b.qty_per_base || 1) *
-            (1 + Number(b.scrap_factor || 0));
+          const reqQty = kitBomLineRequirement({
+            forecastQty: lineQty,
+            kdUnitFactor: ln.kd_unit_factor,
+            bomBaseQty: b.base_qty,
+            qtyPerBase: b.qty_per_base,
+            scrapPct: b.scrap_pct,
+          });
+          if (reqQty <= 0) continue;
           addRequirement({
             component_item_id: b.component_item_id,
             component_code: b.comp_code,
@@ -1585,50 +1583,16 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
         continue;
       }
 
-      // 3. Định mức chuẩn cho nhóm Hóa chất / Dung dịch (`DD-*`), Tế bào học (`LBC-*`) hoặc Kit mới chưa cấu hình chi tiết dòng BOM:
-      // Tự động ánh xạ sang Hóa chất cơ sở + Chai/Hộp bao bì chuẩn trong `master.item` để phục vụ dự trù NVL Quý
-      if (sku.startsWith("DD-") || sku.startsWith("LBC-")) {
-        // Mỗi chai/bộ dung dịch (`DD-*` / `LBC-*`) cần Hóa chất gốc pha đệm + Chai HDPE/PP + Tem nhãn & Hộp ngoài
-        const rawChem = fallbackRawItems.find((x) => x.item_type === "RAW_CHEMICAL");
-        const pkgItem = fallbackRawItems.find((x) => x.item_type === "PACKAGING");
-        if (rawChem) {
-          addRequirement({
-            component_item_id: rawChem.id,
-            component_code: rawChem.code,
-            component_name: `${rawChem.name} (Hóa chất gốc pha chế ${sku})`,
-            uom: rawChem.base_uom || "mL",
-            source_type: "REAGENT",
-            product_label: prodLabel,
-            required_qty: lineQty * (sku.startsWith("LBC-") ? 250 : 100),
-            est_unit_price: 185000,
-          });
-        }
-        if (pkgItem) {
-          addRequirement({
-            component_item_id: pkgItem.id,
-            component_code: pkgItem.code,
-            component_name: `${pkgItem.name} (Bao bì đóng gói ${sku})`,
-            uom: pkgItem.base_uom || "Cái",
-            source_type: "PACKAGING",
-            product_label: prodLabel,
-            required_qty: lineQty * (sku.startsWith("LBC-") ? 4 : 1),
-            est_unit_price: 12000,
-          });
-        }
-      } else {
-        for (const fb of fallbackRawItems.slice(0, 2)) {
-          addRequirement({
-            component_item_id: fb.id,
-            component_code: fb.code,
-            component_name: fb.name,
-            uom: fb.base_uom || "ĐV",
-            source_type: fb.item_type === "PACKAGING" ? "PACKAGING" : "REAGENT",
-            product_label: prodLabel,
-            required_qty: lineQty * (fb.item_type === "PACKAGING" ? 1 : 5),
-            est_unit_price: fb.item_type === "PACKAGING" ? 18000 : 210000,
-          });
-        }
-      }
+      // 3. Chưa có định mức (không có BOM trong DB, không có BOM mẫu): liệt kê để bổ sung BOM,
+      // không tự gán hóa chất / bao bì bất kỳ (số liệu giả sẽ làm sai PR dự trù)
+      productsWithoutBom.push({
+        line_no: Number(ln.line_no),
+        product_code: accSet ? `${sku}.${accSet.variant}` : sku,
+        product_name: ln.kd_item_name ?? ln.item_name ?? null,
+        qty: lineQty,
+        unit: ln.kd_unit ?? ln.base_uom ?? null,
+        reason: ln.item_id ? "NO_BOM" : "NO_ITEM",
+      });
     }
   }
 
@@ -1780,6 +1744,8 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
     department_warehouse_code: deptWh?.code ?? "KHO-TONG",
     components,
     shortage_count: components.filter((c) => c.net_shortage_qty > 0).length,
+    product_line_count: orderLines.length,
+    products_without_bom: productsWithoutBom,
     linked_prs: linkedPrs,
   };
 }
