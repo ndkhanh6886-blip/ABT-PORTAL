@@ -1,0 +1,107 @@
+import { afterAll, describe, expect, it } from "vitest";
+import { createUser, grant } from "../../__tests__/helpers";
+import { closeFactoryPool, getFactoryPool, withTransaction } from "../../core/db";
+import { makeItem, makeSite, stockedLot } from "../../inv/__tests__/fixtures";
+import { addBomLine, createBom, updateBomHeader } from "../../kit/bomRouting";
+import { kitBomLineRequirement } from "../forecastMrpCalc";
+import { getInternalOrderForecastMrp } from "../orderDispatchOps";
+import "../../modules";
+
+afterAll(closeFactoryPool);
+
+describe("kitBomLineRequirement — nổ định mức 1 dòng BOM", () => {
+  it("quy đổi đơn vị KD, chia lô chuẩn và cộng hao hụt %", () => {
+    // 10 Chai × 500 mL/Chai = 5000 mL; định mức 42 g / lô 1000 mL; hao hụt 5%
+    expect(kitBomLineRequirement({ forecastQty: 10, kdUnitFactor: 500, bomBaseQty: 1000, qtyPerBase: 42, scrapPct: 5 })).toBeCloseTo(220.5, 6);
+    // không khai lô chuẩn / hệ số → coi là 1
+    expect(kitBomLineRequirement({ forecastQty: 3, kdUnitFactor: null, bomBaseQty: null, qtyPerBase: 2, scrapPct: null })).toBe(6);
+    // giá trị chuỗi từ pg (numeric) vẫn tính đúng
+    expect(kitBomLineRequirement({ forecastQty: 4, kdUnitFactor: "1", bomBaseQty: "0.5", qtyPerBase: "1.5", scrapPct: "0" })).toBe(12);
+  });
+
+  it("định mức thiếu / ≤ 0 hoặc SL không hợp lệ → 0 (không tự gán 1)", () => {
+    expect(kitBomLineRequirement({ forecastQty: 10, qtyPerBase: null })).toBe(0);
+    expect(kitBomLineRequirement({ forecastQty: 10, qtyPerBase: 0 })).toBe(0);
+    expect(kitBomLineRequirement({ forecastQty: 0, qtyPerBase: 5 })).toBe(0);
+    expect(kitBomLineRequirement({ forecastQty: Number.NaN, qtyPerBase: 5 })).toBe(0);
+  });
+});
+
+describe("getInternalOrderForecastMrp — Forecast KIT", () => {
+  it("nổ BOM toàn bộ phiếu: gộp NVL dùng chung, đối chiếu tồn, mã chưa có BOM liệt kê riêng (không lỗi 500)", async () => {
+    const site = await makeSite();
+    const pool = getFactoryPool();
+    await pool.query("UPDATE core.org_unit SET module_key = NULL WHERE module_key = 'KIT'");
+    await pool.query("UPDATE core.org_unit SET module_key = 'KIT' WHERE id = $1", [site.dept]);
+    const user = await createUser("Trưởng SX Kit forecast");
+    await grant(user, ["intake.order.view", "kit.view", "kit.bom.manage"], site.dept);
+    const sfx = Date.now().toString(36).slice(-5).toUpperCase();
+
+    const pbs = await makeItem(site, { code: `DD-T1-${sfx}`, name: "PBS Buffer 10X", item_type: "SEMI_FINISHED", base_uom: "mL", kd_unit: "Chai", kd_unit_factor: 500 });
+    const tbe = await makeItem(site, { code: `DD-T2-${sfx}`, name: "TBE Buffer 10X", item_type: "SEMI_FINISHED", base_uom: "mL", kd_unit: "Chai", kd_unit_factor: 500 });
+    const noBom = await makeItem(site, { code: `DD-T3-${sfx}`, name: "CTAB Solution", item_type: "SEMI_FINISHED", base_uom: "mL" });
+    const salt = await makeItem(site, { code: `RN-T-${sfx}`, name: "NaCl", item_type: "RAW_MATERIAL", base_uom: "g" });
+    const water = await makeItem(site, { code: `LN-T-${sfx}`, name: "Nước Ultrapure", item_type: "RAW_MATERIAL", base_uom: "mL" });
+    await stockedLot(site, salt.id, 100, "2030-12-31", { uom: "g" });
+
+    await withTransaction(async (tx) => {
+      for (const [prod, saltQty] of [
+        [pbs, 80],
+        [tbe, 20],
+      ] as const) {
+        const b = await createBom(tx, user, {
+          org_unit_id: site.dept,
+          product_item_id: prod.id,
+          name: `BOM ${prod.code}`,
+          bom_type: "semi_finished",
+          bom_category: "Tách chiết / Khác",
+          qc_retention_qty: 0,
+        });
+        await updateBomHeader(tx, user, b.id, { bom_type: "semi_finished", base_qty: 1000 });
+        await addBomLine(tx, user, { bom_id: b.id, component_item_id: salt.id, qty_per_base: saltQty, uom: "g", box_no: 1, scrap_pct: 0 });
+        await addBomLine(tx, user, { bom_id: b.id, component_item_id: water.id, qty_per_base: 1000, uom: "mL", box_no: 1, scrap_pct: 10 });
+      }
+    });
+
+    const order = (
+      await pool.query(
+        `INSERT INTO intake.internal_order (code, kd_po_id, kd_po_code, org_unit_id, ship_mode, notes)
+         VALUES ($1, 0, $2, $3, 'TO_KD', '[FORECAST QUÝ] test') RETURNING id`,
+        [`DNB-FC-${sfx}`, `FC-TEST-${sfx}-KIT`, site.dept]
+      )
+    ).rows[0];
+    const lines = [
+      [pbs, 4],
+      [tbe, 2],
+      [noBom, 3],
+      [null, 1],
+    ] as const;
+    let i = 0;
+    for (const [it, qty] of lines) {
+      await pool.query(
+        `INSERT INTO intake.internal_order_line (order_id, line_no, kd_line_index, kd_item_code, kd_item_name, kd_unit, item_id, qty)
+         VALUES ($1, $2, $3, $4, $5, 'Chai', $6, $7)`,
+        [order.id, i + 1, i, it?.code ?? `DD-KHONG-KHOP-${sfx}`, it?.name ?? "Mã KD lạ", it?.id ?? null, qty]
+      );
+      i++;
+    }
+
+    const mrp = await withTransaction((tx) => getInternalOrderForecastMrp(tx, user, order.id));
+
+    // PBS: 4 Chai × 500 = 2000 mL → 2 lô; TBE: 2 Chai × 500 = 1000 mL → 1 lô
+    const saltLine = mrp.components.find((c) => c.component_item_id === salt.id)!;
+    expect(saltLine.gross_required_qty).toBeCloseTo(2 * 80 + 1 * 20, 4);
+    expect(saltLine.used_by_products).toHaveLength(2);
+    expect(saltLine.total_available_qty).toBeCloseTo(100, 4);
+    expect(saltLine.net_shortage_qty).toBeCloseTo(80, 4);
+    const waterLine = mrp.components.find((c) => c.component_item_id === water.id)!;
+    expect(waterLine.gross_required_qty).toBeCloseTo(3000 * 1.1, 4);
+    expect(mrp.components).toHaveLength(2);
+
+    expect(mrp.product_line_count).toBe(4);
+    expect(mrp.products_without_bom.map((p) => [p.product_code, p.reason])).toEqual([
+      [noBom.code.toUpperCase(), "NO_BOM"],
+      [`DD-KHONG-KHOP-${sfx}`, "NO_ITEM"],
+    ]);
+  });
+});

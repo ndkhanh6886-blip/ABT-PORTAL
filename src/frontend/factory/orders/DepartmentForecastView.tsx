@@ -54,6 +54,15 @@ interface ForecastMrpResponse {
   module_key: string;
   department_warehouse_code: string;
   shortage_count: number;
+  product_line_count?: number;
+  products_without_bom?: {
+    line_no: number;
+    product_code: string;
+    product_name: string | null;
+    qty: number;
+    unit: string | null;
+    reason: "NO_ITEM" | "NO_BOM";
+  }[];
   linked_prs: {
     id: string;
     code: string;
@@ -195,6 +204,16 @@ export function DepartmentForecastView({
     );
   }, [allMrpComponents, mrpProductFilter]);
   const mrpPg = usePagination(filteredMrpComponents, 15, [activeForecast?.id, mrpProductFilter]);
+  const productsWithoutBom = mrpQuery.data?.products_without_bom ?? [];
+  const noBomCodes = useMemo(() => new Set(productsWithoutBom.map((p) => p.product_code.toUpperCase())), [productsWithoutBom]);
+  const shortageCount = mrpQuery.data?.shortage_count ?? 0;
+
+  /** Nổ BOM toàn bộ: bỏ lọc từng mã, tính lại và cuộn tới Bảng 2 (tổng hợp NVL của tất cả mã SP trong Forecast). */
+  const explodeAll = () => {
+    setMrpProductFilter(null);
+    mrpQuery.refetch();
+    setTimeout(() => mrpRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -260,6 +279,13 @@ export function DepartmentForecastView({
               {/* Bảng 1: Đối chiếu Forecast vs. Đặt hàng / Sản xuất thực tế qua Đơn hàng (PO) */}
               <Card
                 title={`1. Đối chiếu Forecast (${activeForecast.kd_po_code}) vs. Sản lượng Đặt hàng Thực tế qua PO (${lines.length} mã SP · ${actualOrders.length} đơn PO thực tế)`}
+                actions={
+                  lines.length > 0 && (
+                    <Button onClick={explodeAll} disabled={mrpQuery.isFetching}>
+                      {mrpQuery.isFetching ? "Đang nổ BOM…" : `📊 Nổ BOM toàn bộ Forecast (${lines.length} mã SP)`}
+                    </Button>
+                  )
+                }
               >
                 <ErrorNote error={detailQuery.error} />
                 {detailQuery.isLoading ? (
@@ -276,7 +302,7 @@ export function DepartmentForecastView({
                         "Đặt thực tế qua PO",
                         "Còn lại so với Forecast",
                         "Tiến độ thực tế",
-                        "Nổ BOM dự trù NVL",
+                        "BOM từng mã",
                       ]}
                     >
                       {linesPg.paged.map((l) => {
@@ -289,6 +315,7 @@ export function DepartmentForecastView({
                         const over = actual.qty > fcQty ? Math.round((actual.qty - fcQty) * 1e4) / 1e4 : 0;
                         const pct = fcQty > 0 ? Math.min(100, Math.round((actual.qty / fcQty) * 100)) : 0;
                         const isFiltered = mrpProductFilter === filterKey;
+                        const noBom = noBomCodes.has(filterKey.toUpperCase());
 
                         return (
                           <tr key={l.id}>
@@ -343,6 +370,14 @@ export function DepartmentForecastView({
                               </div>
                             </td>
                             <td className="py-2 pr-3 whitespace-nowrap">
+                              {noBom ? (
+                                <span
+                                  className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300"
+                                  title="Mã này chưa có BOM trong Định mức Kit nên không tính được nhu cầu NVL"
+                                >
+                                  ⚠️ Chưa có định mức
+                                </span>
+                              ) : (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -355,8 +390,9 @@ export function DepartmentForecastView({
                                     : "bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100"
                                 }`}
                               >
-                                {isFiltered ? "✅ Đang lọc BOM mã này" : "📊 Nổ BOM dự trù"}
+                                {isFiltered ? "✅ Đang lọc BOM mã này" : "🔍 Xem BOM mã này"}
                               </button>
+                              )}
                             </td>
                           </tr>
                         );
@@ -414,6 +450,23 @@ export function DepartmentForecastView({
                       >
                         Mở Cung Ứng ({createdPrBanner.pr_code}) ↗
                       </button>
+                    </div>
+                  )}
+
+                  {mrpQuery.data && !mrpProductFilter && (
+                    <div className="mb-3 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-950 dark:text-amber-200">
+                      📊 <b>Tổng hợp toàn bộ Forecast:</b> {mrpQuery.data.product_line_count ?? lines.length} mã SP →{" "}
+                      <b>{allMrpComponents.length} mã NVL</b> (đã gộp theo mã, cộng nhu cầu, đối chiếu tồn Kho Phòng + Kho Tổng và PR/PO đang mở)
+                      {" · "}
+                      <b className={shortageCount > 0 ? "text-rose-700 dark:text-rose-300" : "text-emerald-700 dark:text-emerald-300"}>
+                        {shortageCount} mã thiếu cần mua
+                      </b>
+                      {productsWithoutBom.length > 0 && (
+                        <>
+                          {" · "}
+                          <b>{productsWithoutBom.length} mã SP chưa có định mức</b> (liệt kê cuối bảng)
+                        </>
+                      )}
                     </div>
                   )}
 
@@ -497,6 +550,28 @@ export function DepartmentForecastView({
                       </Table>
                       <Pager page={mrpPg.page} pageSize={mrpPg.pageSize} total={mrpPg.total} onPage={mrpPg.setPage} />
                     </>
+                  )}
+
+                  {!mrpProductFilter && productsWithoutBom.length > 0 && (
+                    <details className="mt-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 px-3 py-2 text-xs">
+                      <summary className="cursor-pointer font-bold text-slate-700 dark:text-slate-200">
+                        ⚠️ {productsWithoutBom.length} mã SP chưa có định mức BOM — chưa tính vào bảng NVL ở trên
+                      </summary>
+                      <p className="mt-2 text-slate-500">
+                        Bổ sung BOM tại phân hệ Định mức Kit (BOM &amp; Quy trình) rồi bấm lại <b>Nổ BOM toàn bộ Forecast</b>.
+                      </p>
+                      <ul className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+                        {productsWithoutBom.map((p) => (
+                          <li key={`${p.line_no}-${p.product_code}`} className="font-mono text-slate-700 dark:text-slate-300">
+                            <b>{p.product_code}</b>
+                            {p.product_name ? <span className="font-sans"> — {p.product_name}</span> : null} ({fmtQty(p.qty)} {p.unit || ""})
+                            {p.reason === "NO_ITEM" && (
+                              <span className="ml-1 font-sans text-rose-600 dark:text-rose-400">· chưa khớp mã SP nhà máy</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
                   )}
                 </Card>
               </div>
