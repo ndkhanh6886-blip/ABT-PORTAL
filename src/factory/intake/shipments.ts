@@ -157,6 +157,29 @@ export async function postShipment(tx: Tx, actor: AuthzActor, input: unknown) {
   );
   await runTransition(tx, stockDocumentMachine, actor, { id: doc.id, action: "post", expectedVersion: doc.version }, { trusted: true });
   await tx.query("UPDATE intake.shipment SET stock_document_id = $2 WHERE id = $1", [shipment.id, doc.id]);
+
+  // Nếu lô vừa xuất giao là Thiết bị đã QC đạt (origin_entity_type = 'DEVICE_UNIT' hoặc trùng serial_no), đồng bộ trạng thái DELIVERED trên DHR thiết bị
+  const shippedLotIds = stockLines.map((sl) => sl.lot_id).filter(Boolean) as string[];
+  if (shippedLotIds.length > 0) {
+    await tx.query(
+      `UPDATE device.device_unit du
+          SET status = 'DELIVERED',
+              delivered_at = COALESCE(du.delivered_at, now()),
+              customer_name = COALESCE(NULLIF(du.customer_name, ''), $2),
+              version = du.version + 1,
+              updated_at = now(),
+              updated_by = $3
+         FROM inv.lot lt
+        WHERE lt.id = ANY($1::uuid[])
+          AND du.status = 'QA_PASSED'
+          AND (
+            (lt.origin_entity_type = 'DEVICE_UNIT' AND lt.origin_entity_id = du.id)
+            OR upper(du.serial_no) = upper(lt.code)
+          )`,
+      [shippedLotIds, order.ship_to || null, actor.userId]
+    );
+  }
+
   await syncOrderStatus(tx, actor, order.id);
   await enqueueEvent(
     tx,

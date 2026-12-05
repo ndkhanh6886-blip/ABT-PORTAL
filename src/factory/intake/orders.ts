@@ -4,6 +4,7 @@ import { authorize, hasFactoryPermission, type AuthzActor } from "../core/authz"
 import { vnToday } from "../core/dates";
 import { forbidden, invalid, notFound } from "../core/errors";
 import { notifyUsers, usersWithPermission } from "../core/notifications";
+import { syncQaPassedDeviceUnitsToWarehouse } from "../device/assembly";
 import { nextNumber } from "../core/numbering";
 import { enqueueEvent } from "../core/outbox";
 import { parseInput } from "../core/records";
@@ -295,6 +296,13 @@ export async function getOrder(tx: Tx, actor: AuthzActor, id: string) {
           AND upper(trim(COALESCE(l.kd_item_code, ''))) = m.k`,
       [id]
     );
+    // Đồng bộ tự động các máy/tủ thiết bị đã QC đạt & QA giải phóng (QA_PASSED) vào tồn kho KHO-DEVICE để chọn giao hàng ngay
+    if (order.module_key === "DEVICE") {
+      const lineItemIds = (
+        await tx.query("SELECT DISTINCT item_id FROM intake.internal_order_line WHERE order_id = $1 AND item_id IS NOT NULL", [id])
+      ).rows.map((r) => r.item_id as string);
+      await syncQaPassedDeviceUnitsToWarehouse(tx, actor, lineItemIds.length ? { itemIds: lineItemIds } : undefined);
+    }
   }
 
   const lines = (

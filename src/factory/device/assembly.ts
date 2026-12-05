@@ -10,6 +10,7 @@ import { defineMachine, listAllowedActions, runTransition } from "../core/stateM
 import { assertUsable } from "../asset/service";
 import { allocate, findCandidates } from "../inv/allocation";
 import { createStockDocument, stockDocumentMachine } from "../inv/documents";
+import { createLot } from "../inv/lots";
 import { getItem, toBaseQty } from "../master/service";
 import { notifyUsers, usersWithPermissionAnywhere } from "../core/notifications";
 import { createQcTest, registerQcSubject } from "../qms/qcTests";
@@ -460,6 +461,7 @@ export const deviceUnitMachine = defineMachine<DeviceUnitStatus, DeviceUnitRow>(
       patch: ({ actor }) => ({ qa_released_by: actor.userId, qa_released_at: new Date() }),
       effects: async ({ tx, actor, updated }) => {
         await syncOrderStatusFromUnits(tx, updated.order_id, actor.userId);
+        await syncQaPassedDeviceUnitsToWarehouse(tx, actor, { unitId: updated.id });
         await notifyDeviceUnitFqcOutcome(tx, updated.id, updated.fqc_summary || "Đã giải phóng QA", "PASS", actor.userId);
       },
     },
@@ -491,6 +493,14 @@ export const deviceUnitMachine = defineMachine<DeviceUnitStatus, DeviceUnitRow>(
             [updated.fqc_test_id, reason ?? null, actor.userId]
           );
         }
+        await tx.query(
+          `UPDATE inv.lot
+              SET status = 'QUARANTINE', updated_at = now(), updated_by = $2
+            WHERE origin_entity_type = 'DEVICE_UNIT'
+              AND origin_entity_id = $1
+              AND status = 'RELEASED'`,
+          [updated.id, actor.userId]
+        );
         await syncOrderStatusFromUnits(tx, updated.order_id, actor.userId);
       },
     },
@@ -1718,6 +1728,191 @@ export async function getDeviceUnitDetail(tx: Tx, actor: AuthzActor, unitId: str
     bom_lines: bomLines,
     actions,
   };
+}
+
+export async function syncQaPassedDeviceUnitsToWarehouse(
+  tx: Tx,
+  actor: AuthzActor,
+  opts?: { unitId?: string; itemIds?: string[]; modelIds?: string[] }
+): Promise<number> {
+  await tx.query("SAVEPOINT sp_sync_qa_device_fg");
+  try {
+    const conds: string[] = ["du.status = 'QA_PASSED'"];
+    const params: any[] = [];
+    if (opts?.unitId) {
+      params.push(opts.unitId);
+      conds.push(`du.id = $${params.length}`);
+    }
+    if (opts?.modelIds?.length) {
+      params.push(opts.modelIds);
+      conds.push(`m.id = ANY($${params.length}::uuid[])`);
+    }
+    if (opts?.itemIds?.length) {
+      params.push(opts.itemIds);
+      conds.push(
+        `(m.item_id = ANY($${params.length}::uuid[]) OR EXISTS (SELECT 1 FROM master.item mi WHERE mi.id = ANY($${params.length}::uuid[]) AND (upper(mi.code) = upper(m.code) OR upper(coalesce(mi.kd_item_code, '')) = upper(m.code))))`
+      );
+    }
+
+    const units = (
+      await tx.query(
+        `SELECT du.id, du.serial_no, du.qa_released_at, o.warehouse_id AS order_warehouse_id,
+                m.id AS model_id, m.code AS model_code, m.name AS model_name, m.item_id AS model_item_id
+           FROM device.device_unit du
+           JOIN device.device_order o ON o.id = du.order_id
+           JOIN device.model_revision r ON r.id = du.model_revision_id
+           JOIN device.device_model m ON m.id = r.model_id
+          WHERE ${conds.join(" AND ")}
+            AND NOT EXISTS (
+              SELECT 1 FROM inv.stock_document sd
+               WHERE sd.source_entity_type = 'DEVICE_UNIT'
+                 AND sd.source_entity_id = du.id
+                 AND sd.doc_type = 'RECEIPT'
+                 AND sd.status = 'POSTED'
+            )
+          ORDER BY du.qa_released_at ASC NULLS LAST, du.serial_no ASC`,
+        params
+      )
+    ).rows as Array<{
+      id: string;
+      serial_no: string;
+      qa_released_at: string | null;
+      order_warehouse_id: string | null;
+      model_id: string;
+      model_code: string;
+      model_name: string;
+      model_item_id: string | null;
+    }>;
+
+    if (units.length === 0) {
+      await tx.query("RELEASE SAVEPOINT sp_sync_qa_device_fg");
+      return 0;
+    }
+
+    const defaultDeviceWh = (
+      await tx.query(
+        `SELECT id FROM master.warehouse
+          WHERE status = 'ACTIVE' AND (code = 'KHO-DEVICE' OR purpose = 'DEVICE')
+          ORDER BY (code = 'KHO-DEVICE') DESC
+          LIMIT 1`
+      )
+    ).rows[0] as { id: string } | undefined;
+
+    let synced = 0;
+    for (const u of units) {
+      let itemRow: { id: string; code: string; base_uom: string; tracking: string } | undefined;
+      if (u.model_item_id) {
+        itemRow = (
+          await tx.query("SELECT id, code, base_uom, tracking FROM master.item WHERE id = $1 AND status = 'ACTIVE'", [u.model_item_id])
+        ).rows[0];
+      }
+      if (!itemRow) {
+        itemRow = (
+          await tx.query(
+            `SELECT id, code, base_uom, tracking
+               FROM master.item
+              WHERE status = 'ACTIVE'
+                AND (upper(code) = upper($1) OR upper(coalesce(kd_item_code, '')) = upper($1))
+              ORDER BY (upper(code) = upper($1)) DESC
+              LIMIT 1`,
+            [u.model_code]
+          )
+        ).rows[0];
+        if (itemRow && !u.model_item_id) {
+          await tx.query("UPDATE device.device_model SET item_id = $2 WHERE id = $1 AND item_id IS NULL", [u.model_id, itemRow.id]);
+        }
+      }
+      if (!itemRow) continue;
+
+      const whId = defaultDeviceWh?.id || u.order_warehouse_id;
+      if (!whId) continue;
+      const loc = (
+        await tx.query(
+          `SELECT id FROM master.location
+            WHERE warehouse_id = $1 AND status = 'ACTIVE' AND NOT is_quarantine
+            ORDER BY is_default DESC, code ASC
+            LIMIT 1`,
+          [whId]
+        )
+      ).rows[0] as { id: string } | undefined;
+      if (!loc) continue;
+
+      let lotId: string | null = null;
+      if (itemRow.tracking !== "NONE") {
+        const existingLot = (
+          await tx.query(
+            "SELECT id, status FROM inv.lot WHERE item_id = $1 AND upper(code) = upper($2) LIMIT 1",
+            [itemRow.id, u.serial_no]
+          )
+        ).rows[0] as { id: string; status: string } | undefined;
+
+        if (existingLot) {
+          lotId = existingLot.id;
+          if (existingLot.status !== "RELEASED") {
+            await tx.query(
+              "UPDATE inv.lot SET status = 'RELEASED', origin_entity_type = COALESCE(origin_entity_type, 'DEVICE_UNIT'), origin_entity_id = COALESCE(origin_entity_id, $2), updated_at = now() WHERE id = $1",
+              [lotId, u.id]
+            );
+          }
+        } else {
+          const mfgDate = u.qa_released_at ? String(u.qa_released_at).slice(0, 10) : vnToday();
+          const created = await createLot(tx, actor, {
+            item_id: itemRow.id,
+            origin: "PRODUCTION",
+            code: u.serial_no,
+            mfg_date: mfgDate,
+            origin_entity_type: "DEVICE_UNIT",
+            origin_entity_id: u.id,
+          });
+          lotId = created.id;
+          await tx.query("UPDATE inv.lot SET status = 'RELEASED', updated_at = now() WHERE id = $1", [lotId]);
+        }
+
+        const hasBal = (
+          await tx.query(
+            `SELECT 1 FROM inv.stock_balance b
+               JOIN master.location l ON l.id = b.location_id
+              WHERE b.item_id = $1 AND b.lot_id = $2 AND l.warehouse_id = $3 AND b.qty_on_hand > 0
+              LIMIT 1`,
+            [itemRow.id, lotId, whId]
+          )
+        ).rowCount;
+        if (hasBal) continue;
+      }
+
+      const doc = await createStockDocument(
+        tx,
+        actor,
+        {
+          doc_type: "RECEIPT",
+          warehouse_id: whId,
+          reason_code: "PRODUCTION_OUTPUT",
+          source_entity_type: "DEVICE_UNIT",
+          source_entity_id: u.id,
+          notes: `Tự động nhập kho thành phẩm Thiết bị đã QC đạt & QA giải phóng (Model ${u.model_code} · S/N ${u.serial_no})`,
+          lines: [
+            {
+              item_id: itemRow.id,
+              lot_id: lotId,
+              to_location_id: loc.id,
+              qty: 1,
+              uom: itemRow.base_uom,
+            },
+          ],
+        },
+        { trusted: true }
+      );
+      await runTransition(tx, stockDocumentMachine, actor, { id: doc.id, action: "post", expectedVersion: doc.version }, { trusted: true });
+      synced++;
+    }
+
+    await tx.query("RELEASE SAVEPOINT sp_sync_qa_device_fg");
+    return synced;
+  } catch (err) {
+    await tx.query("ROLLBACK TO SAVEPOINT sp_sync_qa_device_fg").catch(() => {});
+    console.warn("syncQaPassedDeviceUnitsToWarehouse warning:", err);
+    return 0;
+  }
 }
 
 /** QC-QA people who may run a device FQC: the choices for "QC phụ trách" when devices go to FQC. */
