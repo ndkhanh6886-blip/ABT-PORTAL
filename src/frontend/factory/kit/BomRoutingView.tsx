@@ -44,7 +44,7 @@ import {
   type KitLabelDesignBundle,
   type LabelSampleData,
 } from "./KitLabelStudio";
-import { isNonQpcrKitCode } from "@/frontend/utils/packagingForm";
+import { isNonQpcrKitCode, isRpCapableKitCode } from "@/frontend/utils/packagingForm";
 
 function classifyBomLineForPackaging(l: any): {
   kind: "PRIMARY_CONTAINER" | "OUTER_BOX_OR_ACCESSORY" | "FILLABLE_SOLUTION";
@@ -3627,11 +3627,13 @@ export function BomRoutingView({
                                     setIssueOrderForm({ ...issueOrderForm, supply_form: nextSf, lot_code: nextLot });
                                   }}
                                 >
-                                  {Object.values(ABT_KIT_SUPPLY_FORMS).map((sf) => (
-                                    <option key={sf.key} value={sf.key}>
-                                      {sf.label}
-                                    </option>
-                                  ))}
+                                  {Object.values(ABT_KIT_SUPPLY_FORMS)
+                                    .filter((sf) => !sf.is_rp || isRpCapableKitCode(boms.find((b) => b.id === selectedBomId)?.product_code) || issueOrderForm.supply_form === sf.key)
+                                    .map((sf) => (
+                                      <option key={sf.key} value={sf.key}>
+                                        {sf.label}
+                                      </option>
+                                    ))}
                                 </select>
                               </Field>
                             </div>

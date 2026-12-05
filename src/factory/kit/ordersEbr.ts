@@ -307,7 +307,7 @@ export function parseDemoLotToken(token?: string | null): {
 
 export function parseLotCodeToSupplyFormAndTube(lotCode: string | null | undefined): {
   baseLot: string;
-  supplyForm: "NO_SPLIT_NO_IC" | "NO_SPLIT_WITH_IC" | "SPLIT_NO_IC" | "SPLIT_WITH_IC" | null;
+  supplyForm: "NO_SPLIT_NO_IC" | "NO_SPLIT_WITH_IC" | "SPLIT_NO_IC" | "SPLIT_WITH_IC" | "NO_SPLIT_RP" | "SPLIT_RP" | null;
   tubeCode: string | null;
   isDemo: boolean;
   demoToken: string | null;
@@ -332,8 +332,10 @@ export function parseLotCodeToSupplyFormAndTube(lotCode: string | null | undefin
   const isAccVar = !tubeCode && KNOWN_EXTRACTION_ACCESSORY_VARIANTS.has(last);
   const mid = (tubeCode || isAccVar ? rest.slice(0, -1) : rest).join(".");
 
-  let supplyForm: "NO_SPLIT_NO_IC" | "NO_SPLIT_WITH_IC" | "SPLIT_NO_IC" | "SPLIT_WITH_IC" | null = null;
-  if (mid === "C.IC" || mid === "IC.C") supplyForm = "SPLIT_WITH_IC";
+  let supplyForm: "NO_SPLIT_NO_IC" | "NO_SPLIT_WITH_IC" | "SPLIT_NO_IC" | "SPLIT_WITH_IC" | "NO_SPLIT_RP" | "SPLIT_RP" | null = null;
+  if (mid === "C.RP" || mid === "RP.C") supplyForm = "SPLIT_RP";
+  else if (mid === "RP") supplyForm = "NO_SPLIT_RP";
+  else if (mid === "C.IC" || mid === "IC.C") supplyForm = "SPLIT_WITH_IC";
   else if (mid === "C") supplyForm = "SPLIT_NO_IC";
   else if (mid === "IC") supplyForm = "NO_SPLIT_WITH_IC";
   else if (mid === "" && tubeCode) supplyForm = "NO_SPLIT_NO_IC";
@@ -384,11 +386,13 @@ export async function explodeKitBom(
     isPcrKit &&
     (supplyForm === "SPLIT_NO_IC" ||
       supplyForm === "SPLIT_WITH_IC" ||
+      supplyForm === "SPLIT_RP" ||
       Boolean(order.is_aliquoted) ||
       order.order_mode === "ALIQUOTED" ||
       prod.code.toUpperCase().includes(".D.IC") ||
       bomVariant === "C" ||
-      bomVariant === "C.IC");
+      bomVariant === "C.IC" ||
+      bomVariant === "C.RP");
 
   const hasPreMixedIc =
     isPcrKit &&
@@ -397,6 +401,13 @@ export async function explodeKitBom(
       bomVariant === "IC" ||
       bomVariant === "C.IC" ||
       prod.code.toUpperCase().includes(".IC"));
+
+  const isRpMode =
+    isPcrKit &&
+    (supplyForm === "NO_SPLIT_RP" ||
+      supplyForm === "SPLIT_RP" ||
+      bomVariant === "RP" ||
+      bomVariant === "C.RP");
 
   const isDemo = Boolean(order.is_demo) || order.order_mode === "DEMO" || parsedFromLot.isDemo;
   const effectiveDemoSpec = order.demo_specification || parsedFromLot.demoSpec || "25 test";
@@ -460,12 +471,14 @@ export async function explodeKitBom(
     const codeUpper = String(l.component_code || "").toUpperCase();
     const nameLower = String(l.component_name || "").toLowerCase();
 
-    // 1. Quy tắc IC: Dạng có sẵn IC trong PCR Mix (.IC / .C.IC) thì KHÔNG cung cấp kèm ống IC rời (A001, A002, A003)
+    // 1. Quy tắc IC:
+    // - Dạng có sẵn IC trong PCR Mix (.IC / .C.IC) thì KHÔNG cung cấp kèm ống IC rời (A001, A002, A003)
+    // - Dạng dùng IC nội sinh RP (.RP / .C.RP) dùng gene RP có sẵn trong nền mẫu nên KHÔNG cung cấp kèm ống amplicon IC
     const isStandaloneIcTube =
       l.component_role === "INTERNAL_CONTROL" ||
       /^A00[123]$/i.test(codeUpper) ||
       (!codeUpper.includes("MIX") && /\b(ống ic|amplicon ic|internal control|chứng nội rời)\b/i.test(nameLower));
-    if (hasPreMixedIc && isStandaloneIcTube && bomVariant === "BASE") {
+    if ((hasPreMixedIc || isRpMode) && isStandaloneIcTube && (bomVariant === "BASE" || isRpMode)) {
       continue;
     }
 
@@ -514,6 +527,51 @@ export async function explodeKitBom(
         compItemId = icMixItem.id;
         compCode = icMixItem.code;
         compName = icMixItem.name;
+      }
+    }
+
+    // 3c. Tự động hoán đổi mã Bán thành phẩm PCR Mix / Bộ mồi-mẫu dò IC sang RP khi chọn quy cách IC nội sinh (.RP / .C.RP)
+    if (isPcrKit && isRpMode) {
+      if (isPcrMixLine && !codeUpper.endsWith("RP")) {
+        const strippedIc = codeUpper.replace(/IC$/i, "");
+        const candidateCodes = [`${strippedIc}RP`, `${codeUpper}RP`, `${strippedIc}.RP`, `${strippedIc}-RP`];
+        const rpMixItem = (
+          await tx.query(
+            "SELECT * FROM master.item WHERE upper(code) = ANY($1::text[]) AND status = 'ACTIVE' ORDER BY CASE WHEN upper(code) = $2 THEN 0 ELSE 1 END LIMIT 1",
+            [candidateCodes, `${strippedIc}RP`]
+          )
+        ).rows[0];
+        if (rpMixItem) {
+          compItemId = rpMixItem.id;
+          compCode = rpMixItem.code;
+          compName = rpMixItem.name;
+        }
+      } else {
+        const isIcPrimerProbe =
+          (l.component_role === "PRIMER_PROBE" || /\b(mồi|mẫu\s*dò|primer|probe)\b/i.test(nameLower)) &&
+          /\bic\b/i.test(`${codeUpper} ${nameLower}`) &&
+          !/\brp\b/i.test(`${codeUpper} ${nameLower}`);
+        if (isIcPrimerProbe) {
+          const swappedCode = codeUpper.replace(/IC/gi, "RP");
+          const rpPrimerItem = (
+            await tx.query(
+              `SELECT * FROM master.item
+                WHERE status = 'ACTIVE'
+                  AND (
+                    upper(code) = $1
+                    OR (lower(name) LIKE '%rp%' AND (lower(name) LIKE '%mồi%' OR lower(name) LIKE '%probe%' OR lower(name) LIKE '%primer%' OR lower(name) LIKE '%mẫu dò%'))
+                  )
+                ORDER BY CASE WHEN upper(code) = $1 THEN 0 ELSE 1 END
+                LIMIT 1`,
+              [swappedCode]
+            )
+          ).rows[0];
+          if (rpPrimerItem) {
+            compItemId = rpPrimerItem.id;
+            compCode = rpPrimerItem.code;
+            compName = rpPrimerItem.name;
+          }
+        }
       }
     }
 
@@ -2010,7 +2068,7 @@ const createOrderSchema = z.object({
   mfg_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
   priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]).default("NORMAL"),
   order_mode: z.enum(["STANDARD", "ALIQUOTED", "DEMO"]).optional(),
-  supply_form: z.enum(["NO_SPLIT_NO_IC", "NO_SPLIT_WITH_IC", "SPLIT_NO_IC", "SPLIT_WITH_IC"]).optional().nullable(),
+  supply_form: z.enum(["NO_SPLIT_NO_IC", "NO_SPLIT_WITH_IC", "SPLIT_NO_IC", "SPLIT_WITH_IC", "NO_SPLIT_RP", "SPLIT_RP"]).optional().nullable(),
   tube_code: z.string().trim().max(20).optional().nullable(),
   accessory_set: z.string().trim().max(40).optional().nullable(),
   is_aliquoted: z.boolean().optional(),
@@ -2060,13 +2118,17 @@ async function generateAbtStructuredKitLotCode(
   const baseLot = `${prefix}${String(maxSeq + 1).padStart(3, "0")}`;
   const sf = String(supplyForm || "").toUpperCase();
   const infix =
-    sf === "SPLIT_WITH_IC"
-      ? "C.IC"
-      : sf === "SPLIT_NO_IC"
-        ? "C"
-        : sf === "NO_SPLIT_WITH_IC"
-          ? "IC"
-          : "";
+    sf === "SPLIT_RP"
+      ? "C.RP"
+      : sf === "NO_SPLIT_RP"
+        ? "RP"
+        : sf === "SPLIT_WITH_IC"
+          ? "C.IC"
+          : sf === "SPLIT_NO_IC"
+            ? "C"
+            : sf === "NO_SPLIT_WITH_IC"
+              ? "IC"
+              : "";
   const tube = String(tubeCode || "").trim().toUpperCase();
   const parts = [baseLot];
   if (infix) parts.push(infix);
@@ -2099,13 +2161,17 @@ export async function createProductionOrder(tx: Tx, actor: AuthzActor, input: un
       ? "SPLIT_WITH_IC"
       : "NO_SPLIT_NO_IC");
   const targetVariantCode =
-    requestedSupplyForm === "SPLIT_WITH_IC"
-      ? "C.IC"
-      : requestedSupplyForm === "SPLIT_NO_IC"
-        ? "C"
-        : requestedSupplyForm === "NO_SPLIT_WITH_IC"
-          ? "IC"
-          : "BASE";
+    requestedSupplyForm === "SPLIT_RP"
+      ? "C.RP"
+      : requestedSupplyForm === "NO_SPLIT_RP"
+        ? "RP"
+        : requestedSupplyForm === "SPLIT_WITH_IC"
+          ? "C.IC"
+          : requestedSupplyForm === "SPLIT_NO_IC"
+            ? "C"
+            : requestedSupplyForm === "NO_SPLIT_WITH_IC"
+              ? "IC"
+              : "BASE";
 
   let bomId = d.bom_id ?? null;
   if (!bomId) {
@@ -2256,13 +2322,17 @@ export async function createProductionOrder(tx: Tx, actor: AuthzActor, input: un
   if (isPcrKit && customLotCode && !customLotCode.includes(".") && resolvedTubeCode) {
     const sf = String(resolvedSupplyForm || "").toUpperCase();
     const infix =
-      sf === "SPLIT_WITH_IC"
-        ? "C.IC"
-        : sf === "SPLIT_NO_IC"
-          ? "C"
-          : sf === "NO_SPLIT_WITH_IC"
-            ? "IC"
-            : "";
+      sf === "SPLIT_RP"
+        ? "C.RP"
+        : sf === "NO_SPLIT_RP"
+          ? "RP"
+          : sf === "SPLIT_WITH_IC"
+            ? "C.IC"
+            : sf === "SPLIT_NO_IC"
+              ? "C"
+              : sf === "NO_SPLIT_WITH_IC"
+                ? "IC"
+                : "";
     customLotCode = [customLotCode.toUpperCase(), infix, resolvedTubeCode].filter(Boolean).join(".");
   }
 
@@ -4681,11 +4751,15 @@ export async function getProductionOrderDetail(tx: Tx, actor: AuthzActor, id: st
   const rawOrderSf = String(order.supply_form || "").trim().toUpperCase();
   const resolvedVariantKey: PcrIfuVariantKey = (PCR_IFU_VARIANT_KEYS as readonly string[]).includes(rawOrderSf)
     ? (rawOrderSf as PcrIfuVariantKey)
-    : parsedLotForIfu.supplyForm
-      ? parsedLotForIfu.supplyForm
-      : order.is_aliquoted || order.order_mode === "ALIQUOTED"
+    : parsedLotForIfu.supplyForm && (PCR_IFU_VARIANT_KEYS as readonly string[]).includes(parsedLotForIfu.supplyForm)
+      ? (parsedLotForIfu.supplyForm as PcrIfuVariantKey)
+      : rawOrderSf === "SPLIT_RP" || parsedLotForIfu.supplyForm === "SPLIT_RP"
         ? "SPLIT_WITH_IC"
-        : "NO_SPLIT_NO_IC";
+        : rawOrderSf === "NO_SPLIT_RP" || parsedLotForIfu.supplyForm === "NO_SPLIT_RP"
+          ? "NO_SPLIT_WITH_IC"
+          : order.is_aliquoted || order.order_mode === "ALIQUOTED"
+            ? "SPLIT_WITH_IC"
+            : "NO_SPLIT_NO_IC";
   const resolvedIfuSlot = mergedOrderIfuMap[resolvedVariantKey];
   order.ifu_files_json = mergedOrderIfuMap;
   order.resolved_ifu = {

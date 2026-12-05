@@ -21,7 +21,7 @@ import {
     type OligoPrimerFamily,
     type OligoExtraSkuInput,
 } from "@/frontend/utils/oligoCatalogPricing";
-import { packagingFormOfLot, normalizePackagingForm, normalizeIcForm, normalizeTubeType, withPackagingNote, isPcrKitProduct, PACKAGING_LABEL, IC_LABEL, PCR_TUBE_CODES, kitSpecOf, kitSpecLabel, lotKitSpec, lotMatchesKitSpec, kitSpecMismatches, missingKitSpec, hasKitSpec, type KitSpec } from "@/frontend/utils/packagingForm";
+import { packagingFormOfLot, normalizePackagingForm, normalizeIcForm, normalizeTubeType, withPackagingNote, isPcrKitProduct, isRpCapableKitCode, PACKAGING_LABEL, IC_LABEL, PCR_TUBE_CODES, kitSpecOf, kitSpecLabel, lotKitSpec, lotMatchesKitSpec, kitSpecMismatches, missingKitSpec, hasKitSpec, type KitSpec } from "@/frontend/utils/packagingForm";
 import { accessorySetsForProduct, findAccessorySet, isAccessorySetValidForProduct, isExtractionAccessoryProduct } from "@/frontend/utils/extractionAccessories";
 import { DEFAULT_ABT_KIT_BOM_COMPONENTS } from "@/shared/defaultKitBomComponents";
 import { CatalogVersionControlSection } from "@/frontend/components/CatalogVersionModals";
@@ -34296,6 +34296,9 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                 <option value="">-- IC? --</option>
                                                                 <option value="IC">{IC_LABEL.IC}</option>
                                                                 <option value="NO_IC">{IC_LABEL.NO_IC}</option>
+                                                                {(isRpCapableKitCode(item.productCode) || spec.icForm === "RP") && (
+                                                                    <option value="RP">{IC_LABEL.RP}</option>
+                                                                )}
                                                             </select>
                                                             <select value={spec.tubeType || ""} onChange={(e) => setSpec({ tubeType: normalizeTubeType(e.target.value) || undefined })} className={selCls(spec.tubeType)}>
                                                                 <option value="">{spec.packagingForm === "WITH_ACCESSORIES" ? "-- Tube PCR cấp kèm --" : spec.packagingForm === "PREALIQUOT" ? "-- Tube chia sẵn --" : "-- Loại tube --"}</option>

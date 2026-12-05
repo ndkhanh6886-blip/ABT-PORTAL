@@ -350,7 +350,7 @@ const createBomSchema = z.object({
   bom_type: z.enum(["finished_good", "semi_finished"]).optional(),
   bom_category: z.string().trim().max(80).optional().nullable(),
   variant_code: z.string().trim().max(40).optional().nullable(),
-  supply_form: z.enum(["NO_SPLIT_NO_IC", "NO_SPLIT_WITH_IC", "SPLIT_NO_IC", "SPLIT_WITH_IC"]).optional().nullable(),
+  supply_form: z.enum(["NO_SPLIT_NO_IC", "NO_SPLIT_WITH_IC", "SPLIT_NO_IC", "SPLIT_WITH_IC", "NO_SPLIT_RP", "SPLIT_RP"]).optional().nullable(),
   parent_item_code: z.string().trim().max(80).optional().nullable(),
   tccs_code: z.string().trim().max(120).optional().nullable(),
   tccs_file_name: z.string().trim().max(250).optional().nullable(),

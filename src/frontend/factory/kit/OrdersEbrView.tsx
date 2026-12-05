@@ -27,7 +27,7 @@ import {
   STEP_CATEGORY_LABELS,
 } from "./shared";
 import { accessorySetsForProduct, findAccessorySet, isExtractionAccessoryProduct } from "@/frontend/utils/extractionAccessories";
-import { kitSpecOf, kitSpecToFactorySupplyAndTube, kitSpecLabel, hasKitSpec, hasPackagingSpec, isNonQpcrKitCode } from "@/frontend/utils/packagingForm";
+import { kitSpecOf, kitSpecToFactorySupplyAndTube, kitSpecLabel, hasKitSpec, hasPackagingSpec, isNonQpcrKitCode, isRpCapableKitCode } from "@/frontend/utils/packagingForm";
 import { ProductionPlanView } from "./ProductionPlanView";
 
 import { todayVN } from "@/backend/services/dates";
@@ -1722,11 +1722,13 @@ export function OrdersEbrView({
                               });
                             }}
                           >
-                            {Object.values(ABT_KIT_SUPPLY_FORMS).map((sf) => (
-                              <option key={sf.key} value={sf.key}>
-                                {sf.label} ({sf.mix_tests_per_kit}T Mix + {sf.pcr_tubes_per_kit} tube PCR)
-                              </option>
-                            ))}
+                            {Object.values(ABT_KIT_SUPPLY_FORMS)
+                              .filter((sf) => !sf.is_rp || isRpCapableKitCode(selectedProd?.code) || orderForm.supply_form === sf.key)
+                              .map((sf) => (
+                                <option key={sf.key} value={sf.key}>
+                                  {sf.label} ({sf.mix_tests_per_kit}T Mix + {sf.pcr_tubes_per_kit} tube PCR)
+                                </option>
+                              ))}
                           </select>
                         </Field>
                         <Field label="2. Mã nhận diện Tube / Strip PCR cấp kèm (8 loại chuẩn)">

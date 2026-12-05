@@ -5,6 +5,7 @@ import { FastInput, FastTextarea } from "./BufferedField";
 import { writeSafePrintDocument } from "@/frontend/utils/safePrint";
 import {
   isPcrKitProduct,
+  isRpCapableKitCode,
   kitSpecOf,
   hasKitSpec,
   withPackagingNote,
@@ -6999,6 +7000,9 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
                                       <option value="">-- IC? --</option>
                                       <option value="IC">Sẵn IC (.IC)</option>
                                       <option value="NO_IC">Không sẵn IC</option>
+                                      {(isRpCapableKitCode(item.product_code || item.code) || ks.icForm === "RP") && (
+                                        <option value="RP">IC nội sinh RP (.RP)</option>
+                                      )}
                                     </select>
                                     <select
                                       value={ks.tubeType || ""}
@@ -9895,6 +9899,9 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
                                   <option value="">-- Sẵn IC / Không sẵn IC --</option>
                                   <option value="IC">Sẵn IC (.IC — pha sẵn trong Mix)</option>
                                   <option value="NO_IC">Không sẵn IC (cấp kèm ống IC rời)</option>
+                                  {(isRpCapableKitCode(it.product_code) || ks.icForm === "RP") && (
+                                    <option value="RP">IC nội sinh RP (.RP — không kèm amplicon IC)</option>
+                                  )}
                                 </select>
                                 <select
                                   value={ks.tubeType || ""}

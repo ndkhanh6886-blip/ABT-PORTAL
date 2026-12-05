@@ -1103,16 +1103,23 @@ export const ABT_TUBE_STRIP_CATALOG: AbtTubeStripSpec[] = [
   },
 ];
 
-export type AbtKitSupplyFormKey = "NO_SPLIT_NO_IC" | "NO_SPLIT_WITH_IC" | "SPLIT_NO_IC" | "SPLIT_WITH_IC";
+export type AbtKitSupplyFormKey =
+  | "NO_SPLIT_NO_IC"
+  | "NO_SPLIT_WITH_IC"
+  | "SPLIT_NO_IC"
+  | "SPLIT_WITH_IC"
+  | "NO_SPLIT_RP"
+  | "SPLIT_RP";
 
 export interface AbtKitSupplyFormSpec {
   key: AbtKitSupplyFormKey;
   variant_code: string;
-  lot_infix: string; // "" | "IC" | "C" | "C.IC"
+  lot_infix: string; // "" | "IC" | "C" | "C.IC" | "RP" | "C.RP"
   short_label: string;
   label: string;
   is_aliquoted: boolean;
   has_premixed_ic: boolean;
+  is_rp?: boolean;
   mix_tests_per_kit: number; // 75 tests (không chia sẵn) vs 64 tests (chia sẵn)
   pcr_tubes_per_kit: number; // 80 tube PCR (không chia sẵn) vs 64 tube PCR (chia sẵn)
   include_ic_tube: boolean; // Có kèm ống IC rời hay không
@@ -1185,6 +1192,40 @@ export const ABT_KIT_SUPPLY_FORMS: Record<string, AbtKitSupplyFormSpec> = {
     description:
       "PCR Mix (đã có sẵn IC) chia sẵn trực tiếp vào 64 tube PCR (đủ 64 test) + KHÔNG kèm ống IC rời & KHÔNG dùng tube 1.5 mL chứa Mix.",
     badge_class: "bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800",
+  },
+  NO_SPLIT_RP: {
+    key: "NO_SPLIT_RP",
+    variant_code: "RP",
+    lot_infix: "RP",
+    short_label: "Không chia sẵn · IC nội sinh RP (.RP)",
+    label: "5. Dạng Không chia sẵn, IC nội sinh RP (.RP) — Lot: B2611001.RP.[Mã tube]",
+    is_aliquoted: false,
+    has_premixed_ic: false,
+    is_rp: true,
+    mix_tests_per_kit: 75,
+    pcr_tubes_per_kit: 80,
+    include_ic_tube: false,
+    include_mix_1_5ml_tubes: true,
+    description:
+      "Dùng chứng nội sinh gene RP (thay bộ mồi/mẫu dò IC bằng RP trong PCR Mix) đủ 75 test + KHÔNG kèm ống amplicon IC rời + Kèm 80 tube PCR.",
+    badge_class: "bg-fuchsia-50 text-fuchsia-800 border-fuchsia-300 dark:bg-fuchsia-950/60 dark:text-fuchsia-200 dark:border-fuchsia-800",
+  },
+  SPLIT_RP: {
+    key: "SPLIT_RP",
+    variant_code: "C.RP",
+    lot_infix: "C.RP",
+    short_label: "Chia sẵn · IC nội sinh RP (.C.RP)",
+    label: "6. Dạng Chia sẵn, IC nội sinh RP (.C.RP) — Lot: B2611001.C.RP.[Mã tube]",
+    is_aliquoted: true,
+    has_premixed_ic: false,
+    is_rp: true,
+    mix_tests_per_kit: 64,
+    pcr_tubes_per_kit: 64,
+    include_ic_tube: false,
+    include_mix_1_5ml_tubes: false,
+    description:
+      "Dùng chứng nội sinh gene RP (thay bộ mồi/mẫu dò IC bằng RP) chia sẵn trực tiếp vào 64 tube PCR + KHÔNG kèm ống amplicon IC rời & KHÔNG dùng tube 1.5 mL.",
+    badge_class: "bg-purple-50 text-purple-800 border-purple-300 dark:bg-purple-950/60 dark:text-purple-200 dark:border-purple-800",
   },
 };
 
@@ -1340,7 +1381,9 @@ export function parseAbtKitLotCode(lotCode: string | null | undefined): {
   const infix = middleTokens.join(".");
 
   let supplyForm: AbtKitSupplyFormSpec | null = null;
-  if (infix === "C.IC" || infix === "IC.C") supplyForm = ABT_KIT_SUPPLY_FORMS.SPLIT_WITH_IC;
+  if (infix === "C.RP" || infix === "RP.C") supplyForm = ABT_KIT_SUPPLY_FORMS.SPLIT_RP;
+  else if (infix === "RP") supplyForm = ABT_KIT_SUPPLY_FORMS.NO_SPLIT_RP;
+  else if (infix === "C.IC" || infix === "IC.C") supplyForm = ABT_KIT_SUPPLY_FORMS.SPLIT_WITH_IC;
   else if (infix === "C") supplyForm = ABT_KIT_SUPPLY_FORMS.SPLIT_NO_IC;
   else if (infix === "IC") supplyForm = ABT_KIT_SUPPLY_FORMS.NO_SPLIT_WITH_IC;
   else if (infix === "" && matchedTube) supplyForm = ABT_KIT_SUPPLY_FORMS.NO_SPLIT_NO_IC;
@@ -1364,7 +1407,13 @@ export function parseAbtKitLotCode(lotCode: string | null | undefined): {
   const tubeText = matchedTube ? `Tube ${matchedTube.code} (${matchedTube.name} - ${matchedTube.note})` : "";
   const demoText = demoInfo.isDemo ? `🧪 Hàng Demo (${demoInfo.demoSpec || demoInfo.demoToken})` : "";
   const mixText = supplyForm
-    ? `${supplyForm.mix_tests_per_kit}T Mix + ${supplyForm.pcr_tubes_per_kit} tube PCR${supplyForm.include_ic_tube ? " + Có ống IC rời" : " (IC pha sẵn)"}`
+    ? `${supplyForm.mix_tests_per_kit}T Mix + ${supplyForm.pcr_tubes_per_kit} tube PCR${
+        supplyForm.is_rp
+          ? " · IC nội sinh RP (không kèm amplicon IC)"
+          : supplyForm.include_ic_tube
+            ? " + Có ống IC rời"
+            : " (IC pha sẵn)"
+      }`
     : "";
 
   return {
@@ -1445,13 +1494,15 @@ export function emptyIfuFilesMap(): Record<AbtKitSupplyFormKey, KitIfuFileSlot> 
     NO_SPLIT_WITH_IC: { file_name: "", file_url: "", file_size: "" },
     SPLIT_NO_IC: { file_name: "", file_url: "", file_size: "" },
     SPLIT_WITH_IC: { file_name: "", file_url: "", file_size: "" },
+    NO_SPLIT_RP: { file_name: "", file_url: "", file_size: "" },
+    SPLIT_RP: { file_name: "", file_url: "", file_size: "" },
   };
 }
 
 export function resolveBomIfuFilesMap(bom: any): Record<AbtKitSupplyFormKey, KitIfuFileSlot> {
   const out = emptyIfuFilesMap();
   const json = bom?.ifu_files_json && typeof bom.ifu_files_json === "object" ? bom.ifu_files_json : {};
-  for (const key of ["NO_SPLIT_NO_IC", "NO_SPLIT_WITH_IC", "SPLIT_NO_IC", "SPLIT_WITH_IC"] as AbtKitSupplyFormKey[]) {
+  for (const key of ["NO_SPLIT_NO_IC", "NO_SPLIT_WITH_IC", "SPLIT_NO_IC", "SPLIT_WITH_IC", "NO_SPLIT_RP", "SPLIT_RP"] as AbtKitSupplyFormKey[]) {
     const slot = json[key];
     if (slot && typeof slot === "object") {
       out[key] = {

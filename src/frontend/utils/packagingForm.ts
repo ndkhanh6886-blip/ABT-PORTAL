@@ -11,7 +11,7 @@ import { normalizeAccessorySetKey } from "./extractionAccessories";
  * Chỉ áp dụng cho kit PCR có khai báo phụ kiện (isPcrKitProduct); kit tách chiết, hóa chất khác không phân quy cách.
  */
 export type PackagingForm = "PREALIQUOT" | "WITH_ACCESSORIES";
-export type IcForm = "IC" | "NO_IC";
+export type IcForm = "IC" | "NO_IC" | "RP";
 
 export const PACKAGING_LABEL: Record<PackagingForm, string> = {
   PREALIQUOT: "Chia sẵn",
@@ -21,6 +21,7 @@ export const PACKAGING_LABEL: Record<PackagingForm, string> = {
 export const IC_LABEL: Record<IcForm, string> = {
   IC: "Sẵn IC",
   NO_IC: "Không sẵn IC",
+  RP: "IC nội sinh (RP)",
 };
 
 /** Mã nhận diện tube PCR (ghi trong số lô). */
@@ -50,10 +51,39 @@ export const NON_QPCR_KIT_CODES = new Set<string>([
   "SQH-139",
   "SQH-018",
   "SQH-137",
+  "SQH-115",
+  "SQH-116",
+  "SQH-118",
 ]);
 
+/**
+ * Các mã Kit qPCR hỗ trợ tùy chọn IC nội sinh (gene RP có sẵn trong nền mẫu):
+ * khi chọn RP, công thức sản xuất thay bộ mồi/mẫu dò IC bằng RP và KHÔNG cung cấp kèm ống amplicon IC.
+ */
+export const RP_CAPABLE_KIT_CODES = new Set<string>([
+  "SQH-003",
+  "SQH-004",
+  "SQH-005",
+  "SQH-006",
+  "SQH-017",
+]);
+
+export function isRpCapableKitCode(rawCode: any): boolean {
+  const full = String(rawCode ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "");
+  if (!full) return false;
+  if (RP_CAPABLE_KIT_CODES.has(full)) return true;
+  const base = full.split(".")[0];
+  return RP_CAPABLE_KIT_CODES.has(base);
+}
+
 export function isNonQpcrKitCode(rawCode: any): boolean {
-  const full = String(rawCode ?? "").trim().toUpperCase();
+  const full = String(rawCode ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "");
   if (!full) return false;
   if (NON_QPCR_KIT_CODES.has(full)) return true;
   const base = full.split(".")[0];
@@ -94,7 +124,8 @@ export function parseKitSpecFromText(rawText: any): KitSpec {
   if (/không\s*chia\s*sẵn/i.test(target)) spec.packagingForm = "WITH_ACCESSORIES";
   else if (/chia\s*sẵn/i.test(target)) spec.packagingForm = "PREALIQUOT";
 
-  if (/không\s*sẵn\s*ic/i.test(target)) spec.icForm = "NO_IC";
+  if (/ic\s*nội\s*sinh|\(\s*rp\s*\)|\brp\b/i.test(target)) spec.icForm = "RP";
+  else if (/không\s*sẵn\s*ic/i.test(target)) spec.icForm = "NO_IC";
   else if (/sẵn\s*ic|có\s*ic/i.test(target)) spec.icForm = "IC";
 
   const tubeMatch = target.match(/\b(T02|T01|S02|S01|LQ02|MIC|R01|LP02)\b/i);
@@ -104,19 +135,30 @@ export function parseKitSpecFromText(rawText: any): KitSpec {
   return spec;
 }
 
-export type FactorySupplyFormKey = "NO_SPLIT_NO_IC" | "NO_SPLIT_WITH_IC" | "SPLIT_NO_IC" | "SPLIT_WITH_IC";
+export type FactorySupplyFormKey =
+  | "NO_SPLIT_NO_IC"
+  | "NO_SPLIT_WITH_IC"
+  | "SPLIT_NO_IC"
+  | "SPLIT_WITH_IC"
+  | "NO_SPLIT_RP"
+  | "SPLIT_RP";
 
 /** Chuyển đổi KitSpec (Kinh doanh/Cung ứng) sang supply_form + tube_code của Nhà máy Sản xuất Kit. */
 export function kitSpecToFactorySupplyAndTube(spec: KitSpec): {
   supply_form: FactorySupplyFormKey | null;
   tube_code: TubeType | null;
-  variant_code: "BASE" | "IC" | "C" | "C.IC" | null;
+  variant_code: "BASE" | "IC" | "C" | "C.IC" | "RP" | "C.RP" | null;
 } {
   const tube_code = spec.tubeType ?? null;
   if (!spec.packagingForm && !spec.icForm) {
     return { supply_form: null, tube_code, variant_code: null };
   }
   const isSplit = spec.packagingForm === "PREALIQUOT";
+  if (spec.icForm === "RP") {
+    return isSplit
+      ? { supply_form: "SPLIT_RP", tube_code, variant_code: "C.RP" }
+      : { supply_form: "NO_SPLIT_RP", tube_code, variant_code: "RP" };
+  }
   const hasIc = spec.icForm === "IC";
   if (isSplit && hasIc) return { supply_form: "SPLIT_WITH_IC", tube_code, variant_code: "C.IC" };
   if (isSplit && !hasIc) return { supply_form: "SPLIT_NO_IC", tube_code, variant_code: "C" };
@@ -131,7 +173,13 @@ export function factorySupplyAndTubeToKitSpec(
 ): KitSpec {
   const sf = String(supplyForm ?? "").trim().toUpperCase();
   const spec: KitSpec = {};
-  if (sf === "SPLIT_WITH_IC") {
+  if (sf === "SPLIT_RP") {
+    spec.packagingForm = "PREALIQUOT";
+    spec.icForm = "RP";
+  } else if (sf === "NO_SPLIT_RP") {
+    spec.packagingForm = "WITH_ACCESSORIES";
+    spec.icForm = "RP";
+  } else if (sf === "SPLIT_WITH_IC") {
     spec.packagingForm = "PREALIQUOT";
     spec.icForm = "IC";
   } else if (sf === "SPLIT_NO_IC") {
@@ -180,10 +228,11 @@ export function packagingFormOfLot(lot: any): PackagingForm | null {
   return segs.slice(1).includes("C") ? "PREALIQUOT" : "WITH_ACCESSORIES";
 }
 
-/** IC suy ra từ số lô (đoạn ".IC"). Lô trống: không xác định. */
+/** IC suy ra từ số lô (đoạn ".RP" hoặc ".IC"). Lô trống: không xác định. */
 export function icFormOfLot(lot: any): IcForm | null {
   const segs = lotSegments(lot);
   if (segs.length === 0) return null;
+  if (segs.slice(1).includes("RP")) return "RP";
   return segs.includes("IC") ? "IC" : "NO_IC";
 }
 
@@ -200,7 +249,7 @@ export function normalizePackagingForm(v: any): PackagingForm | null {
 
 export function normalizeIcForm(v: any): IcForm | null {
   const s = String(v ?? "").trim().toUpperCase();
-  return s === "IC" || s === "NO_IC" ? (s as IcForm) : null;
+  return s === "IC" || s === "NO_IC" || s === "RP" ? (s as IcForm) : null;
 }
 
 export function normalizeTubeType(v: any): TubeType | null {

@@ -10,13 +10,21 @@
  */
 import { EXTRACTION_ACCESSORY_GROUPS, findAccessorySet } from "./extractionAccessories";
 
-export type LotSupplyForm = "NO_SPLIT_NO_IC" | "NO_SPLIT_WITH_IC" | "SPLIT_NO_IC" | "SPLIT_WITH_IC";
+export type LotSupplyForm =
+  | "NO_SPLIT_NO_IC"
+  | "NO_SPLIT_WITH_IC"
+  | "SPLIT_NO_IC"
+  | "SPLIT_WITH_IC"
+  | "NO_SPLIT_RP"
+  | "SPLIT_RP";
 
 export const SUPPLY_FORM_SHORT_LABEL: Record<LotSupplyForm, string> = {
   NO_SPLIT_NO_IC: "không chia, không IC",
   NO_SPLIT_WITH_IC: "không chia, sẵn IC",
   SPLIT_NO_IC: "chia sẵn, không IC",
   SPLIT_WITH_IC: "chia sẵn, sẵn IC",
+  NO_SPLIT_RP: "không chia, IC nội sinh (RP)",
+  SPLIT_RP: "chia sẵn, IC nội sinh (RP)",
 };
 
 const SUPPLY_FORMS = new Set<string>(Object.keys(SUPPLY_FORM_SHORT_LABEL));
@@ -44,7 +52,9 @@ export function parseLotVariant(lotCode: unknown): { accessoryVariant: string | 
   const tube = TUBE_CODES.has(last);
   const mid = (tube ? rest.slice(0, -1) : rest).join(".");
   let supplyForm: LotSupplyForm | null = null;
-  if (mid === "C.IC" || mid === "IC.C") supplyForm = "SPLIT_WITH_IC";
+  if (mid === "C.RP" || mid === "RP.C") supplyForm = "SPLIT_RP";
+  else if (mid === "RP") supplyForm = "NO_SPLIT_RP";
+  else if (mid === "C.IC" || mid === "IC.C") supplyForm = "SPLIT_WITH_IC";
   else if (mid === "C") supplyForm = "SPLIT_NO_IC";
   else if (mid === "IC") supplyForm = "NO_SPLIT_WITH_IC";
   else if (mid === "" && tube) supplyForm = "NO_SPLIT_NO_IC";
