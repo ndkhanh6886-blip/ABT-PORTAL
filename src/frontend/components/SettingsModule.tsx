@@ -161,7 +161,7 @@ const PORTAL_BLOCKS: { title: string; keys: string[]; withFactoryDepts?: "busine
 ];
 
 /** Nhóm quyền chi tiết của Khối Kinh doanh: nhóm Phòng IT (quyền theo vai trò) được chèn ngay sau nhóm cuối của khối này. */
-const LAST_BUSINESS_PERMISSION_GROUP = "application";
+const LAST_BUSINESS_PERMISSION_GROUP = "care";
 
 export const getBestPositionMatch = (personPosition: string, allPositions: { title: string }[]): string | null => {
   if (!personPosition || !allPositions || allPositions.length === 0) return null;

@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   Warehouse,
+  HeartHandshake,
 } from "lucide-react";
 import { useAuth } from "@/frontend/contexts/AuthContext";
 import { hasAny, useFactoryMe } from "@/frontend/factory/api";
@@ -72,7 +73,7 @@ function SectionTabs({
   );
 }
 
-export const BUSINESS_TABS: MainTab[] = ["sales", "warehouse", "application", "procurement", "factory-it"];
+export const BUSINESS_TABS: MainTab[] = ["sales", "warehouse", "application", "customer-care", "procurement", "factory-it"];
 export const TECHNICAL_TABS: MainTab[] = [
   "factory-rd",
   "factory-kit",
@@ -99,6 +100,7 @@ export function BusinessTabs({ active, onChange }: { active: MainTab; onChange: 
         { tab: "sales", label: "Kinh Doanh", icon: Briefcase, show: can("sales.view") || can("catalog.view") },
         { tab: "warehouse", label: "Quản Lý Kho", icon: Package, show: can("warehouse.view") },
         { tab: "application", label: "Application", icon: FlaskConical, show: can("application.view") },
+        { tab: "customer-care", label: "Chăm Sóc KH & Sự Cố", icon: HeartHandshake, show: can("care.view") },
         { tab: "procurement", label: "Cung Ứng", icon: ShoppingCart, show: can("procurement.view") },
         { tab: "factory-it", label: "Phòng IT", icon: Code2, show: hasAny(me.data, ["it"]) },
       ]}

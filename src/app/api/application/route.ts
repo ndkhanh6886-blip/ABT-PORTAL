@@ -41,14 +41,14 @@ export async function GET(req: NextRequest) {
       const type = String(searchParams.get("type") || "").trim();
       const res = await query(
         `SELECT * FROM tech_care_logs
-          WHERE ($1 = '' OR LOWER(customer_name) LIKE '%' || LOWER($1) || '%')
+          WHERE care_kind = 'TECH' AND ($1 = '' OR LOWER(customer_name) LIKE '%' || LOWER($1) || '%')
             AND ($2 = '' OR activity_type = $2)
           ORDER BY activity_date DESC, id DESC LIMIT 500`,
         [customer, type]
       );
       const due = await query(
         `SELECT * FROM tech_care_logs
-          WHERE followup_done = FALSE AND next_followup_date IS NOT NULL AND next_followup_date <= CURRENT_DATE + 7
+          WHERE care_kind = 'TECH' AND followup_done = FALSE AND next_followup_date IS NOT NULL AND next_followup_date <= CURRENT_DATE + 7
           ORDER BY next_followup_date ASC LIMIT 200`
       );
       return NextResponse.json({ logs: res.rows, due: due.rows });

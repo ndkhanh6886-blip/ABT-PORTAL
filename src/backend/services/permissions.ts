@@ -253,6 +253,17 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     ]
   },
   {
+    module: "care",
+    title: "4b. Chăm Sóc Khách Hàng & Sự Cố (Khối Kinh Doanh — cấp được cho mọi phòng ban)",
+    permissions: [
+      { key: "care.view", label: "Truy Cập Chăm Sóc KH & Sự Cố", desc: "Xem nhật ký chăm sóc khách hàng, chăm sóc kỹ thuật và danh sách khiếu nại / sự cố (mặc định: có quyền Kinh doanh hoặc Application)" },
+      { key: "care.sales.manage", label: "Ghi Nhật Ký Chăm Sóc Khách Hàng (Kinh doanh)", desc: "Thêm / sửa lần chăm sóc của sale: gọi điện, thăm khách, tặng quà, khảo sát hài lòng, hẹn chăm sóc tiếp" },
+      { key: "care.tech.manage", label: "Ghi Nhật Ký Chăm Sóc Kỹ Thuật", desc: "Thêm / sửa lần chăm sóc kỹ thuật: đào tạo, hỗ trợ từ xa, tư vấn quy trình (mặc định: Application)" },
+      { key: "care.incident.report", label: "Báo Khiếu Nại / Sự Cố", desc: "Tạo phiếu khiếu nại / sự cố thay khách hàng và theo dõi tiến độ xử lý" },
+      { key: "care.incident.handle", label: "Tiếp Nhận & Xử Lý Sự Cố", desc: "Phân công, điều tra nguyên nhân, phản hồi khách và đóng sự cố (mặc định: Application)" },
+    ]
+  },
+  {
     module: "legal",
     title: "5. Pháp Chế, Hợp Đồng & Hồ Sơ Thầu (Khối Văn Phòng)",
     permissions: [
@@ -1376,6 +1387,25 @@ export function getDefaultDepartmentPermissions(departmentName: string, position
   return result;
 }
 
+/** Quyền mặc định của khu Chăm sóc KH & Sự cố khi Quản trị chưa tick riêng cho tài khoản. */
+export function careDefaultPermission(permissionKey: string, has: (k: string) => boolean): boolean {
+  switch (permissionKey) {
+    case "care.view":
+      return has("sales.view") || has("application.view");
+    case "care.sales.manage":
+      return has("sales.view");
+    // Kinh doanh mặc định cũng có quyền xem Application (gửi yêu cầu phối hợp), nên chỉ người Application
+    // (có quyền Application, không có quyền Kinh doanh) mới mặc định ghi chăm sóc kỹ thuật / xử lý sự cố
+    case "care.tech.manage":
+    case "care.incident.handle":
+      return has("application.view") && !has("sales.view");
+    case "care.incident.report":
+      return has("care.view");
+    default:
+      return false;
+  }
+}
+
 export function hasPermission(user: any, permissionKey: string): boolean {
   if (!user) return false;
 
@@ -1425,6 +1455,11 @@ export function hasPermission(user: any, permissionKey: string): boolean {
     if (userPerms[permissionKey] !== undefined) {
       return Boolean(userPerms[permissionKey]);
     }
+  }
+
+  // Chăm sóc KH & Sự cố: chưa tick riêng thì suy ra từ quyền Kinh doanh / Application
+  if (permissionKey.startsWith("care.")) {
+    return careDefaultPermission(permissionKey, (k) => hasPermission(user, k));
   }
 
   // Danh mục sản phẩm: chưa tick riêng thì suy ra từ quyền cũ (đọc / ghi danh mục, xem giá vốn)

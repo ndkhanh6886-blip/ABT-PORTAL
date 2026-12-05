@@ -47,6 +47,7 @@ function TabLoadingFallback() {
 const SalesFullABT = React.memo(dynamic(() => importWithRetry(() => import("@/frontend/components/SalesFullABT").then(m => m.SalesFullABT)), { ssr: false, loading: () => <TabLoadingFallback /> }));
 const WarehouseModule = React.memo(dynamic(() => importWithRetry(() => import("@/frontend/components/WarehouseModule").then(m => m.WarehouseModule)), { ssr: false, loading: () => <TabLoadingFallback /> }));
 const ApplicationFullABT = React.memo(dynamic(() => importWithRetry(() => import("@/frontend/components/ApplicationFullABT").then(m => m.ApplicationFullABT)), { ssr: false, loading: () => <TabLoadingFallback /> }));
+const CustomerCareModule = React.memo(dynamic(() => importWithRetry(() => import("@/frontend/components/CustomerCareModule").then(m => m.CustomerCareModule)), { ssr: false, loading: () => <TabLoadingFallback /> }));
 const ProcurementModule = React.memo(dynamic(() => importWithRetry(() => import("@/frontend/components/ProcurementModule").then(m => m.ProcurementModule)), { ssr: false, loading: () => <TabLoadingFallback /> }));
 const LegalModule = React.memo(dynamic(() => importWithRetry(() => import("@/frontend/components/LegalModule").then(m => m.LegalModule)), { ssr: false, loading: () => <TabLoadingFallback /> }));
 const SettingsModule = React.memo(dynamic(() => importWithRetry(() => import("@/frontend/components/SettingsModule").then(m => m.SettingsModule)), { ssr: false, loading: () => <TabLoadingFallback /> }));
@@ -69,7 +70,7 @@ const FactoryAnalyticsModule = dynamic(() => importWithRetry(() => import("@/fro
 const FactoryExcelImportModule = dynamic(() => importWithRetry(() => import("@/frontend/factory/import/FactoryExcelImportModule")), { ssr: false, loading: () => <TabLoadingFallback /> });
 
 const VALID_TABS: MainTab[] = [
-  "workspace", "sales", "warehouse", "application", "procurement", "legal", "chat", "zalo", "settings",
+  "workspace", "sales", "warehouse", "application", "customer-care", "procurement", "legal", "chat", "zalo", "settings",
   "factory-warehouse", "factory-settings", "factory-qa", "factory-purchase", "factory-orders",
   "factory-oligo", "factory-rd", "factory-device", "factory-it", "factory-kit", "factory-analytics", "factory-import"
 ];
@@ -185,6 +186,7 @@ export default function Home() {
       sales: "sales.view",
       warehouse: "warehouse.view",
       application: "application.view",
+      "customer-care": "care.view",
       procurement: "procurement.view",
       legal: "legal.view",
       zalo: "zalo.view",
@@ -246,6 +248,11 @@ export default function Home() {
           {can("application.view") && (activeTab === "application" || visitedTabs.application) && (
             <div className={activeTab === "application" ? "block" : "hidden"}>
               <ApplicationFullABT />
+            </div>
+          )}
+          {can("care.view") && (activeTab === "customer-care" || visitedTabs["customer-care"]) && (
+            <div className={activeTab === "customer-care" ? "block" : "hidden"}>
+              <CustomerCareModule />
             </div>
           )}
           {can("procurement.view") && (activeTab === "procurement" || visitedTabs.procurement) && (

@@ -17,6 +17,42 @@ export const TECH_CARE_TYPES = [
     "Khác",
 ];
 
+export const SALES_CARE_TYPES = [
+    "Gọi điện hỏi thăm",
+    "Thăm khách hàng",
+    "Tặng quà / chúc mừng dịp lễ",
+    "Giới thiệu sản phẩm / chương trình mới",
+    "Khảo sát mức độ hài lòng",
+    "Tiếp nhận góp ý / phản hồi",
+    "Mời hội thảo / sự kiện",
+    "Khác",
+];
+
+export type CareKind = "TECH" | "SALES";
+
+const KIND_TEXT: Record<CareKind, { title: string; desc: string; empty: string; modalNew: string; modalEdit: string; saved: string; placeholder: string; hint: string }> = {
+    TECH: {
+        title: "Nhật ký chăm sóc khách hàng về kỹ thuật",
+        desc: "Gọi hỏi thăm, đào tạo, hỗ trợ từ xa, tư vấn quy trình, thu thập phản hồi... Hiện cả trên dòng thời gian hoạt động của khách hàng.",
+        empty: "Chưa có nhật ký chăm sóc kỹ thuật nào.",
+        modalNew: "GHI NHẬN CHĂM SÓC KHÁCH HÀNG VỀ KỸ THUẬT",
+        modalEdit: "SỬA NHẬT KÝ CHĂM SÓC KỸ THUẬT",
+        saved: "Đã ghi nhận lần chăm sóc kỹ thuật",
+        placeholder: "Nội dung trao đổi, vấn đề khách nêu, hướng dẫn đã đưa, cam kết với khách...",
+        hint: "Biên bản đào tạo, ảnh buổi hướng dẫn, phiếu khảo sát...",
+    },
+    SALES: {
+        title: "Nhật ký chăm sóc khách hàng (Kinh doanh)",
+        desc: "Gọi điện, thăm khách, tặng quà dịp lễ, giới thiệu sản phẩm, khảo sát hài lòng... kèm lịch hẹn chăm sóc tiếp. Hiện cả trên dòng thời gian hoạt động của khách hàng.",
+        empty: "Chưa có nhật ký chăm sóc khách hàng nào.",
+        modalNew: "GHI NHẬN CHĂM SÓC KHÁCH HÀNG",
+        modalEdit: "SỬA NHẬT KÝ CHĂM SÓC KHÁCH HÀNG",
+        saved: "Đã ghi nhận lần chăm sóc khách hàng",
+        placeholder: "Nội dung trao đổi, nhu cầu / góp ý của khách, cơ hội bán hàng, cam kết với khách...",
+        hint: "Ảnh buổi thăm khách, phiếu khảo sát, tài liệu đã gửi...",
+    },
+};
+
 type Log = {
     id: number; customer_id?: number | null; customer_name: string; contact_name?: string | null; activity_type: string;
     activity_date: string; content: string; satisfaction?: number | null; performed_by?: string | null;
@@ -25,14 +61,22 @@ type Log = {
 
 const ymd = (v: any) => (v ? String(v).slice(0, 10) : "");
 const vn = (v: any) => { const s = ymd(v); return s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : ""; };
-const emptyForm = (performer: string) => ({
-    id: 0, customer_name: "", contact_name: "", activity_type: TECH_CARE_TYPES[0], activity_date: todayVN(), content: "",
+const emptyForm = (performer: string, firstType: string = TECH_CARE_TYPES[0]) => ({
+    id: 0, customer_name: "", contact_name: "", activity_type: firstType, activity_date: todayVN(), content: "",
     satisfaction: 0, performed_by: performer, attachments: [] as Attachment[], next_followup_date: "", next_followup_note: "",
     completes_followup_of: 0,
 });
 
-/** Nhật ký chăm sóc khách hàng về kỹ thuật (không gắn với hỏng máy): gọi hỏi thăm, đào tạo, hỗ trợ từ xa... + lịch hẹn chăm sóc tiếp. */
-export function TechCareLog({ currentUserName, showToast }: { currentUserName: string; showToast: (m: string, t?: any) => void }) {
+/**
+ * Nhật ký chăm sóc khách hàng + lịch hẹn chăm sóc tiếp. `kind`: TECH = chăm sóc kỹ thuật (APP, không gắn với hỏng máy),
+ * SALES = chăm sóc khách hàng của Kinh doanh. `canManage` = false: chỉ xem.
+ */
+export function TechCareLog({ currentUserName, showToast, kind = "TECH", canManage = true }: {
+    currentUserName: string; showToast: (m: string, t?: any) => void; kind?: CareKind; canManage?: boolean;
+}) {
+    const types = kind === "SALES" ? SALES_CARE_TYPES : TECH_CARE_TYPES;
+    const text = KIND_TEXT[kind];
+    const [mineOnly, setMineOnly] = useState(false);
     const [logs, setLogs] = useState<Log[]>([]);
     const [due, setDue] = useState<Log[]>([]);
     const [loading, setLoading] = useState(false);
@@ -40,22 +84,23 @@ export function TechCareLog({ currentUserName, showToast }: { currentUserName: s
     const [typeFilter, setTypeFilter] = useState("");
     const [customers, setCustomers] = useState<string[]>([]);
     const [open, setOpen] = useState(false);
-    const [form, setForm] = useState(() => emptyForm(currentUserName));
+    const [form, setForm] = useState(() => emptyForm(currentUserName, types[0]));
     const [saving, setSaving] = useState(false);
 
     const load = useCallback(async () => {
         setLoading(true);
         try {
-            const r = await fetch(`/api/application?action=tech_care&customer=${encodeURIComponent(search)}&type=${encodeURIComponent(typeFilter)}`);
+            const performer = mineOnly ? currentUserName : "";
+            const r = await fetch(`/api/customer-care?action=care&kind=${kind}&customer=${encodeURIComponent(search)}&type=${encodeURIComponent(typeFilter)}&performer=${encodeURIComponent(performer)}`);
             const d = await r.json().catch(() => ({}));
             if (r.ok) { setLogs(d.logs || []); setDue(d.due || []); }
         } finally { setLoading(false); }
-    }, [search, typeFilter]);
+    }, [search, typeFilter, kind, mineOnly, currentUserName]);
 
     useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
     useEffect(() => {
-        // gợi ý tên khách hàng (không có quyền xem Kinh doanh thì gõ tay)
-        fetch("/api/sales?action=customers").then(r => (r.ok ? r.json() : null)).then(d => {
+        // gợi ý tên khách hàng
+        fetch("/api/customer-care?action=customers").then(r => (r.ok ? r.json() : null)).then(d => {
             if (d && Array.isArray(d.customers)) setCustomers(Array.from(new Set(d.customers.map((c: any) => String(c.name || "").trim()).filter(Boolean))) as string[]);
         }).catch(() => {});
     }, []);
@@ -67,7 +112,7 @@ export function TechCareLog({ currentUserName, showToast }: { currentUserName: s
         soon: due.filter(x => ymd(x.next_followup_date) > today),
     }), [due, today]);
 
-    const openNew = (preset?: Partial<ReturnType<typeof emptyForm>>) => { setForm({ ...emptyForm(currentUserName), ...(preset || {}) }); setOpen(true); };
+    const openNew = (preset?: Partial<ReturnType<typeof emptyForm>>) => { setForm({ ...emptyForm(currentUserName, types[0]), ...(preset || {}) }); setOpen(true); };
     const openEdit = (l: Log) => {
         setForm({
             id: l.id, customer_name: l.customer_name, contact_name: l.contact_name || "", activity_type: l.activity_type,
@@ -84,18 +129,18 @@ export function TechCareLog({ currentUserName, showToast }: { currentUserName: s
         if (form.next_followup_date && form.next_followup_date < form.activity_date) { showToast("Ngày hẹn chăm sóc tiếp phải sau ngày thực hiện", "error"); return; }
         setSaving(true);
         try {
-            const r = await fetch("/api/application?action=tech_care", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+            const r = await fetch("/api/customer-care?action=care", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, kind }) });
             const d = await r.json().catch(() => ({}));
             if (!r.ok || !d.success) { showToast(d.error || "Không lưu được nhật ký", "error"); return; }
-            showToast(form.id ? "Đã cập nhật nhật ký chăm sóc" : "Đã ghi nhận lần chăm sóc kỹ thuật", "success");
+            showToast(form.id ? "Đã cập nhật nhật ký chăm sóc" : text.saved, "success");
             setOpen(false);
             load();
         } catch { showToast("Lỗi kết nối máy chủ", "error"); } finally { setSaving(false); }
     };
 
     const post = async (action: string, id: number, okMsg: string) => {
-        const r = await fetch(`/api/application?action=${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
-        if (r.ok) { showToast(okMsg, "success"); load(); } else showToast("Không thực hiện được", "error");
+        const r = await fetch(`/api/customer-care?action=${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, kind }) });
+        if (r.ok) { showToast(okMsg, "success"); load(); } else showToast((await r.json().catch(() => ({}))).error || "Không thực hiện được", "error");
     };
 
     const input = "w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-slate-200 outline-none focus:ring-1 focus:ring-primary/50";
@@ -107,12 +152,12 @@ export function TechCareLog({ currentUserName, showToast }: { currentUserName: s
                 <div className="font-bold text-white truncate">{x.customer_name}</div>
                 <div className="text-[11px] text-slate-300 truncate">{vn(x.next_followup_date)} · {x.next_followup_note || `Sau lần "${x.activity_type}"`}</div>
             </div>
-            <div className="flex gap-1.5 shrink-0">
+            {canManage && <div className="flex gap-1.5 shrink-0">
                 <button type="button" onClick={() => openNew({ customer_name: x.customer_name, contact_name: x.contact_name || "", completes_followup_of: x.id, content: x.next_followup_note || "" })}
                     className="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-white font-bold text-[11px] cursor-pointer">Ghi nhận lần chăm sóc</button>
-                <button type="button" onClick={() => post("tech_care_followup_done", x.id, "Đã bỏ lịch hẹn")}
+                <button type="button" onClick={() => post("care_followup_done", x.id, "Đã bỏ lịch hẹn")}
                     className="px-2.5 py-1 rounded-lg border border-white/15 text-slate-300 hover:bg-white/10 text-[11px] cursor-pointer" title="Không cần chăm sóc lần này">Bỏ hẹn</button>
-            </div>
+            </div>}
         </div>
     );
 
@@ -120,12 +165,12 @@ export function TechCareLog({ currentUserName, showToast }: { currentUserName: s
         <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h3 className="text-sm font-black text-white flex items-center gap-2"><HeartHandshake className="w-4 h-4 text-teal-400" /> Nhật ký chăm sóc khách hàng về kỹ thuật</h3>
-                    <p className="text-[11px] text-slate-400">Gọi hỏi thăm, đào tạo, hỗ trợ từ xa, tư vấn quy trình, thu thập phản hồi... Hiện cả trên dòng thời gian hoạt động của khách hàng.</p>
+                    <h3 className="text-sm font-black text-white flex items-center gap-2"><HeartHandshake className="w-4 h-4 text-teal-400" /> {text.title}</h3>
+                    <p className="text-[11px] text-slate-400">{text.desc}</p>
                 </div>
-                <button type="button" onClick={() => openNew()} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs cursor-pointer">
+                {canManage && <button type="button" onClick={() => openNew()} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs cursor-pointer">
                     <Plus className="w-4 h-4" /> Ghi nhận chăm sóc
-                </button>
+                </button>}
             </div>
 
             {due.length > 0 && (
@@ -144,8 +189,11 @@ export function TechCareLog({ currentUserName, showToast }: { currentUserName: s
                 </div>
                 <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className={`${input} w-auto`}>
                     <option value="">Tất cả loại hoạt động</option>
-                    {TECH_CARE_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                    {types.map(t => <option key={t} value={t}>{t}</option>)}
                 </select>
+                <label className="inline-flex items-center gap-1.5 text-xs text-slate-300 px-2 cursor-pointer select-none">
+                    <input type="checkbox" checked={mineOnly} onChange={e => setMineOnly(e.target.checked)} className="accent-teal-500" /> Chỉ của tôi
+                </label>
             </div>
 
             <div className="rounded-2xl border border-white/10 overflow-x-auto">
@@ -159,7 +207,7 @@ export function TechCareLog({ currentUserName, showToast }: { currentUserName: s
                     </thead>
                     <tbody>
                         {logs.length === 0 && (
-                            <tr><td colSpan={8} className="p-8 text-center text-slate-500">{loading ? "Đang tải..." : "Chưa có nhật ký chăm sóc kỹ thuật nào."}</td></tr>
+                            <tr><td colSpan={8} className="p-8 text-center text-slate-500">{loading ? "Đang tải..." : text.empty}</td></tr>
                         )}
                         {logs.map(l => (
                             <tr key={l.id} className="border-t border-white/5 align-top hover:bg-white/5">
@@ -184,9 +232,11 @@ export function TechCareLog({ currentUserName, showToast }: { currentUserName: s
                                     {l.followup_done && <CheckCircle2 className="inline w-3.5 h-3.5 ml-1 text-emerald-500" />}
                                 </td>
                                 <td className="p-3 whitespace-nowrap text-right">
+                                    {canManage && <>
                                     <button type="button" onClick={() => openEdit(l)} className="p-1 text-slate-400 hover:text-white cursor-pointer" title="Sửa"><Pencil className="w-3.5 h-3.5" /></button>
-                                    <button type="button" onClick={() => { if (confirm(`Xóa nhật ký chăm sóc "${l.activity_type}" của ${l.customer_name}?`)) post("delete_tech_care", l.id, "Đã xóa nhật ký"); }}
+                                    <button type="button" onClick={() => { if (confirm(`Xóa nhật ký chăm sóc "${l.activity_type}" của ${l.customer_name}?`)) post("delete_care", l.id, "Đã xóa nhật ký"); }}
                                         className="p-1 text-slate-400 hover:text-rose-400 cursor-pointer" title="Xóa"><Trash2 className="w-3.5 h-3.5" /></button>
+                                    </>}
                                 </td>
                             </tr>
                         ))}
@@ -194,13 +244,13 @@ export function TechCareLog({ currentUserName, showToast }: { currentUserName: s
                 </table>
             </div>
 
-            <Modal isOpen={open} onClose={() => setOpen(false)} title={form.id ? "SỬA NHẬT KÝ CHĂM SÓC KỸ THUẬT" : "GHI NHẬN CHĂM SÓC KHÁCH HÀNG VỀ KỸ THUẬT"} size="2xl">
+            <Modal isOpen={open} onClose={() => setOpen(false)} title={form.id ? text.modalEdit : text.modalNew} size="2xl">
                 <form onSubmit={save} className="space-y-4 text-slate-300">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-1">
                             <label className={label}>Khách hàng / cơ sở y tế *</label>
-                            <input required list="tech-care-customers" value={form.customer_name} onChange={e => setForm({ ...form, customer_name: e.target.value })} placeholder="Gõ để tìm khách hàng" className={input} />
-                            <datalist id="tech-care-customers">{customers.map(c => <option key={c} value={c} />)}</datalist>
+                            <input required list={`care-customers-${kind}`} value={form.customer_name} onChange={e => setForm({ ...form, customer_name: e.target.value })} placeholder="Gõ để tìm khách hàng" className={input} />
+                            <datalist id={`care-customers-${kind}`}>{customers.map(c => <option key={c} value={c} />)}</datalist>
                         </div>
                         <div className="space-y-1">
                             <label className={label}>Người liên hệ</label>
@@ -209,7 +259,7 @@ export function TechCareLog({ currentUserName, showToast }: { currentUserName: s
                         <div className="space-y-1">
                             <label className={label}>Loại hoạt động *</label>
                             <select value={form.activity_type} onChange={e => setForm({ ...form, activity_type: e.target.value })} className={input}>
-                                {TECH_CARE_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                                {types.map(t => <option key={t} value={t}>{t}</option>)}
                             </select>
                         </div>
                         <div className="grid grid-cols-2 gap-3">
@@ -226,7 +276,7 @@ export function TechCareLog({ currentUserName, showToast }: { currentUserName: s
                     <div className="space-y-1">
                         <label className={label}>Nội dung / kết quả chăm sóc *</label>
                         <textarea required rows={4} value={form.content} onChange={e => setForm({ ...form, content: e.target.value })}
-                            placeholder="Nội dung trao đổi, vấn đề khách nêu, hướng dẫn đã đưa, cam kết với khách..." className={input} />
+                            placeholder={text.placeholder} className={input} />
                     </div>
                     <div className="space-y-1">
                         <label className={label}>Mức độ hài lòng của khách (nếu có)</label>
@@ -240,7 +290,7 @@ export function TechCareLog({ currentUserName, showToast }: { currentUserName: s
                         </div>
                     </div>
                     <div className="rounded-xl border border-white/10 bg-slate-950/40 p-3">
-                        <AttachmentPicker files={form.attachments} onChange={files => setForm({ ...form, attachments: files })} label="Tài liệu / hình ảnh" hint="Biên bản đào tạo, ảnh buổi hướng dẫn, phiếu khảo sát..." />
+                        <AttachmentPicker files={form.attachments} onChange={files => setForm({ ...form, attachments: files })} label="Tài liệu / hình ảnh" hint={text.hint} />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3">
                         <div className="space-y-1">
