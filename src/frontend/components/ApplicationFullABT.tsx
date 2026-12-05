@@ -24,7 +24,6 @@ import {
     FileText,
     FlaskConical,
     Wrench,
-    HeartHandshake,
     PlusCircle,
     FolderPlus,
     ArrowUpRight,
@@ -64,7 +63,6 @@ import { ApplicationEvaluationAnalytics } from "./ApplicationEvaluationAnalytics
 import { ApplicationExperiments } from "./ApplicationExperiments";
 import { CustomerEquipmentService } from "./CustomerEquipmentService";
 import { AttachmentPicker, type Attachment } from "./AttachmentPicker";
-import { TechCareLog } from "./TechCareLog";
 import { todayVN, toVNDateString } from "@/backend/services/dates";
 import { DateInputVN } from "@/frontend/components/DateInputVN";
 import { CURRENT_YEAR_VN, isPlanInWeek } from "@/frontend/utils/currentYear";
@@ -157,8 +155,9 @@ export function ApplicationFullABT({ only }: { only?: "issues" } = {}) {
 
     useEffect(() => {
         const handleNav = (e: any) => {
+            if (only) return; // bản nhúng trong khu Chăm sóc KH & Sự cố chỉ hiện màn xử lý sự cố
             if (e.detail && e.detail.tab === "application") {
-                if (e.detail.subTab && ["service", "techcare", "resources", "issues", "planner", "tasks", "experiments", "daily", "workload"].includes(e.detail.subTab)) {
+                if (e.detail.subTab && ["service", "resources", "planner", "tasks", "experiments", "daily", "workload"].includes(e.detail.subTab)) {
                     setActiveTab(e.detail.subTab);
                     if (e.detail.subTab === "experiments" && Number(e.detail.itemId) > 0) setExperimentOpenId(Number(e.detail.itemId));
                 }
@@ -1792,7 +1791,7 @@ export function ApplicationFullABT({ only }: { only?: "issues" } = {}) {
             category: "application",
             type: "warning",
             eventKey: "customer_issue",
-            link: { tab: "application", subTab: "issues" }
+            link: { tab: "customer-care", subTab: "incidents" }
         });
         showToast(`Đã tạo phiếu tiếp nhận sự cố ${newId} thành công!`, "success");
     };
@@ -2888,16 +2887,6 @@ export function ApplicationFullABT({ only }: { only?: "issues" } = {}) {
                             <span className="px-1.5 py-0.5 text-[11px] rounded-full bg-amber-500/20 text-amber-300 font-extrabold border border-amber-500/30">Mới</span>
                         </button>
                         <button
-                            onClick={() => setActiveTab("techcare")}
-                            className={cn(
-                                "px-3.5 py-1.5 font-bold text-xs relative transition-all flex items-center gap-2 whitespace-nowrap rounded-lg cursor-pointer",
-                                activeTab === "techcare" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
-                            )}
-                        >
-                            <HeartHandshake className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-                            <span>Chăm sóc kỹ thuật</span>
-                        </button>
-                        <button
                             onClick={() => setActiveTab("resources")}
                             className={cn(
                                 "px-3.5 py-1.5 font-bold text-xs relative transition-all flex items-center gap-2 whitespace-nowrap rounded-lg cursor-pointer",
@@ -2918,15 +2907,14 @@ export function ApplicationFullABT({ only }: { only?: "issues" } = {}) {
                             <FlaskConical className="w-3.5 h-3.5 text-orange-400 shrink-0" />
                             <span>Thí nghiệm &amp; Đánh giá</span>
                         </button>
+                        {/* Chăm sóc kỹ thuật và Xử lý sự cố & CAPA đã chuyển sang khu "Chăm Sóc KH & Sự Cố" (Khối Kinh doanh) */}
                         <button
-                            onClick={() => setActiveTab("issues")}
-                            className={cn(
-                                "px-3.5 py-1.5 font-bold text-xs relative transition-all flex items-center gap-2 whitespace-nowrap rounded-lg cursor-pointer",
-                                activeTab === "issues" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
-                            )}
+                            onClick={() => window.dispatchEvent(new CustomEvent("tbr-navigate", { detail: { tab: "customer-care", subTab: "incidents" } }))}
+                            className="px-3.5 py-1.5 font-bold text-xs relative transition-all flex items-center gap-2 whitespace-nowrap rounded-lg cursor-pointer text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
+                            title="Chăm sóc kỹ thuật và Xử lý sự cố & CAPA nằm ở mục Chăm Sóc KH & Sự Cố của Khối Kinh doanh"
                         >
                             <ShieldAlert className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                            <span>Xử lý Sự cố &amp; CAPA</span>
+                            <span>Chăm sóc KH &amp; Sự cố ↗</span>
                         </button>
                     </div>
                 </div>
@@ -2936,12 +2924,6 @@ export function ApplicationFullABT({ only }: { only?: "issues" } = {}) {
             <div>
                 <AnimatePresence mode="wait">
                     {/* Tab 0: Customer Equipment Service & Maintenance (PM/CM) */}
-                    {activeTab === "techcare" && (
-                        <motion.div key="techcare-tab" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} transition={{ duration: 0.2 }}>
-                            <TechCareLog currentUserName={String((user as any)?.full_name || user?.name || "")} showToast={showToast} />
-                        </motion.div>
-                    )}
-
                     {activeTab === "service" && (
                         <motion.div
                             key="service-tab"

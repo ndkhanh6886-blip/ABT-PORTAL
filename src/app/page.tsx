@@ -167,6 +167,16 @@ export default function Home() {
   useEffect(() => {
     const handleNav = (e: any) => {
       if (e.detail && e.detail.tab) {
+        // Chăm sóc kỹ thuật / Xử lý sự cố đã chuyển từ phòng Application sang khu Chăm Sóc KH & Sự Cố (liên kết cũ)
+        if (e.detail.tab === "application" && (e.detail.subTab === "issues" || e.detail.subTab === "techcare")) {
+          const subTab = e.detail.subTab === "issues" ? "incidents" : "tech";
+          window.dispatchEvent(new CustomEvent("tbr-navigate", { detail: { tab: "customer-care", subTab } }));
+          return;
+        }
+        // khu Chăm sóc KH & Sự cố có thể chưa được mở: ghi lại tab con để nó mở đúng khi vừa tải xong
+        if (e.detail.tab === "customer-care" && e.detail.subTab) {
+          try { sessionStorage.setItem("care_pending_subtab", String(e.detail.subTab)); } catch {}
+        }
         setActiveTab(e.detail.tab as MainTab);
         if (e.detail.tab === "settings" && e.detail.subTab) {
           const validSubTabs = ["personnel", "users", "departments", "audit", "notifications", "finance", "factory", "anomalies"];

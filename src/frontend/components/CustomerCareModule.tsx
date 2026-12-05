@@ -539,8 +539,29 @@ export function CustomerCareModule() {
   const { user, can } = useAuth();
   const { showToast } = useNotification();
   const userName = String((user as any)?.full_name || (user as any)?.name || "");
-  const [tab, setTab] = useState<SubTab>(() => (can("care.sales.manage") || !can("care.tech.manage") ? "sales" : "tech"));
+  const [tab, setTab] = useState<SubTab>(() => {
+    try {
+      const pending = sessionStorage.getItem("care_pending_subtab");
+      sessionStorage.removeItem("care_pending_subtab");
+      if (pending === "sales" || pending === "tech" || pending === "incidents") return pending;
+    } catch {}
+    return can("care.sales.manage") || !can("care.tech.manage") ? "sales" : "tech";
+  });
   const [handling, setHandling] = useState(false);
+
+  // mở thẳng một tab từ thông báo / liên kết cũ của phòng Application
+  useEffect(() => {
+    const onNav = (e: any) => {
+      const sub = e?.detail?.tab === "customer-care" ? e.detail.subTab : null;
+      if (sub === "sales" || sub === "tech" || sub === "incidents") {
+        try { sessionStorage.removeItem("care_pending_subtab"); } catch {}
+        setTab(sub);
+        setHandling(false);
+      }
+    };
+    window.addEventListener("tbr-navigate" as any, onNav);
+    return () => window.removeEventListener("tbr-navigate" as any, onNav);
+  }, []);
 
   const tabs: { key: SubTab; label: string; icon: React.ElementType }[] = [
     { key: "sales", label: "Chăm sóc khách hàng", icon: HeartHandshake },
