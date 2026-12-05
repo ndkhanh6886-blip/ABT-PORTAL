@@ -38,6 +38,10 @@ export interface ConsumptionEstimateOptions {
   programFactor?: number;
   /** Per-role base qty overrides from synthesizer and/or synthesis program (in rule's uom). */
   roleQtyOverrides?: Record<string, number>;
+  /** Selected synthesis program name/code (e.g. "Probe MGB") used to auto-select specialized reagents like OXIDATION_MGB. */
+  programName?: string | null;
+  /** Explicitly force MGB oxidation (OXIDATION_MGB) instead of standard iodine oxidation (OXIDATION). */
+  useMgbOxidation?: boolean;
 }
 
 export interface ConsumptionLine {
@@ -94,7 +98,22 @@ export function estimateConsumption(
     totals.set(key, cur);
   };
 
-  const perCycle = effectiveRules.filter((r) => r.status === "ACTIVE" && r.basis === "PER_CYCLE");
+  const isMgbBatch =
+    Boolean(options?.useMgbOxidation) ||
+    /\bmgb\b|mgb/i.test(String(options?.programName || "")) ||
+    sequences.some((s) =>
+      s.tokens.some((t) => /mgb/i.test(`${t.code || ""} ${t.entry?.code || ""} ${(t as any).raw || ""}`))
+    );
+  const useMgbOxidation = isMgbBatch && active.has("OXIDATION_MGB");
+
+  const perCycle = effectiveRules.filter((r) => {
+    if (r.status !== "ACTIVE" || r.basis !== "PER_CYCLE") return false;
+    if (Number(r.qty) <= 0) return false;
+    // Automatically switch between OXIDATION (0.02M Iodine) and OXIDATION_MGB (0.5M for MGB probes)
+    if (r.role === "OXIDATION_MGB") return useMgbOxidation;
+    if (r.role === "OXIDATION") return !useMgbOxidation;
+    return true;
+  });
   const modDefault = active.get("MOD_DEFAULT");
   for (const s of sequences) {
     const n = s.tokens.length;

@@ -848,6 +848,7 @@ export async function resolveConsumptionOptionsForBatch(
   scaleFactors: Record<string, number>;
   programFactor: number;
   roleQtyOverrides: Record<string, number>;
+  programName: string | null;
 }> {
   await ensureOligoNormProfileSchema(tx);
 
@@ -901,7 +902,7 @@ export async function resolveConsumptionOptionsForBatch(
     }
   }
 
-  return { scaleFactors, programFactor, roleQtyOverrides };
+  return { scaleFactors, programFactor, roleQtyOverrides, programName: params.program_name ?? null };
 }
 
 const timesSchema = z.object({
