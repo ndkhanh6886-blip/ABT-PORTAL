@@ -124,8 +124,38 @@ export function RolesView() {
 
   return (
     <Card title="Vai trò" actions={editing === null && <Button onClick={() => setEditing("new")}>+ Vai trò mới</Button>}>
-      {editing !== null && catalogue.data && (
-        <RoleEditor key={editing === "new" ? "new" : editing.id} role={editing === "new" ? null : editing} catalogue={catalogue.data} onClose={() => setEditing(null)} />
+      {editing !== null && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditing(null);
+          }}
+        >
+          <div className="w-full max-w-4xl max-h-[88vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-2xl">
+            <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200 dark:border-slate-800">
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                {editing === "new" ? "Tạo vai trò mới" : `Chỉnh sửa vai trò: ${editing.name} (${editing.code})`}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                className="px-2 py-1 rounded-lg text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                ✕ Đóng
+              </button>
+            </div>
+            {catalogue.data ? (
+              <RoleEditor
+                key={editing === "new" ? "new" : editing.id}
+                role={editing === "new" ? null : editing}
+                catalogue={catalogue.data}
+                onClose={() => setEditing(null)}
+              />
+            ) : (
+              <div className="py-8 text-center text-xs text-slate-500">Đang tải danh mục quyền…</div>
+            )}
+          </div>
+        </div>
       )}
       <ErrorNote error={roles.error ?? catalogue.error} />
       {visibleRoles.length === 0 && <Empty>Chưa có vai trò. Chạy npm run factory:migrate để tạo các vai trò mặc định.</Empty>}
