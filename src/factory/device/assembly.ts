@@ -1845,8 +1845,8 @@ export async function syncQaPassedDeviceUnitsToWarehouse(
       const loc = (
         await tx.query(
           `SELECT id FROM master.location
-            WHERE warehouse_id = $1 AND status = 'ACTIVE' AND NOT is_quarantine
-            ORDER BY is_default DESC, code ASC
+            WHERE warehouse_id = $1 AND status = 'ACTIVE' AND is_quarantine = false
+            ORDER BY code ASC
             LIMIT 1`,
           [whId]
         )
