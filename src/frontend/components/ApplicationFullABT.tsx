@@ -133,7 +133,7 @@ const taskMatchesSalesRequest = (t: any, sr: any): boolean => {
 };
 
 /** `only = "issues"`: chỉ hiện màn Xử lý sự cố & CAPA (nhúng trong khu Chăm sóc KH & Sự cố của Khối Kinh doanh). */
-export function ApplicationFullABT({ only }: { only?: "issues" } = {}) {
+export function ApplicationFullABT({ only, focusIssueCode }: { only?: "issues"; focusIssueCode?: string } = {}) {
     const { showToast, notifyActivity } = useNotification();
     // Kết quả lưu nền lên máy chủ: báo lỗi cho người dùng thay vì bỏ qua im lặng
     const onSaveResult = (label: string) => async (res: Response) => {
@@ -170,7 +170,8 @@ export function ApplicationFullABT({ only }: { only?: "issues" } = {}) {
     
     // Customer Issue Workflow States
     const [customerIssues, setCustomerIssues] = useState<any[]>([]);
-    const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
+    // mở từ hồ sơ sự cố (khu Chăm sóc KH & Sự cố): chọn sẵn đúng phiếu đó
+    const [selectedIssueId, setSelectedIssueId] = useState<string | null>(focusIssueCode || null);
     const [searchIssueQuery, setSearchIssueQuery] = useState("");
     const [filterIssueStatus, setFilterIssueStatus] = useState("Tất cả");
     const [filterIssueProduct, setFilterIssueProduct] = useState("Tất cả");
@@ -4222,6 +4223,16 @@ export function ApplicationFullABT({ only }: { only?: "issues" } = {}) {
                                                             <p className="text-xs text-slate-400 mt-0.5">Khách hàng: **{activeIssue.customerName}** | Tạo bởi: {activeIssue.createdBy}</p>
                                                         </div>
                                                         <div className="flex items-center gap-2">
+                                                            {activeIssue.dbId && !focusIssueCode && can("care.view") && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => window.dispatchEvent(new CustomEvent("tbr-navigate", { detail: { tab: "customer-care", subTab: "incidents", itemId: activeIssue.dbId } }))}
+                                                                    className="px-3 py-1 rounded-full text-[10px] font-black border border-indigo-500/30 bg-indigo-500/10 text-indigo-200 hover:bg-indigo-500/20 cursor-pointer"
+                                                                    title="Hồ sơ xuyên suốt: xác minh, làm khách hài lòng, CAPA và đóng hồ sơ"
+                                                                >
+                                                                    Mở hồ sơ khiếu nại liền mạch →
+                                                                </button>
+                                                            )}
                                                             {isCompleted && (
                                                                 <span className={cn(
                                                                     "px-3 py-1 rounded-full text-[10px] font-black border uppercase tracking-wider",

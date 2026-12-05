@@ -4,8 +4,10 @@ import { getAuthorizedUser, unauthorizedResponse, forbiddenResponse, setAuditAct
 import { hasPermission } from "@/backend/services/permissions";
 import { query } from "@/backend/db/db";
 import {
+  advanceIncident,
   CareError,
   deleteCare,
+  getIncidentCase,
   listCare,
   listIncidents,
   markFollowupDone,
@@ -39,6 +41,11 @@ export async function GET(req: NextRequest) {
     if (action === "incidents") {
       const incidents = await listIncidents({ state: sp.get("state") || "", customer: sp.get("customer") || "", reporter: sp.get("reporter") || "" });
       return NextResponse.json({ incidents });
+    }
+
+    // hồ sơ một sự cố: phiếu + RMA / thu hồi lô liên quan + phiếu cùng lô / sản phẩm
+    if (action === "incident") {
+      return NextResponse.json(await getIncidentCase(Number(sp.get("id"))));
     }
 
     // gợi ý tên khách hàng cho ô nhập (mọi người có quyền vào khu này, kể cả không có quyền Kinh doanh)
@@ -76,6 +83,11 @@ export async function POST(req: NextRequest) {
     }
     if (action === "report_incident") {
       const incident = await reportIncident(user, body);
+      return NextResponse.json({ success: true, incident });
+    }
+
+    if (action === "incident_step") {
+      const incident = await advanceIncident(user, Number(body.id), String(body.step || ""), body);
       return NextResponse.json({ success: true, incident });
     }
 

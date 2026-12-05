@@ -379,11 +379,15 @@ export async function POST(req: NextRequest) {
         ].filter(Boolean).join("\n\n");
       }
 
+      // Hồ sơ đã xác minh là sự cố ở khu Chăm sóc KH & Sự cố chỉ đóng được khi khách hài lòng và CAPA có hiệu lực:
+      // màn 6 bước (công cụ phân tích) không được tự đóng hồ sơ trước khi hai nhánh hoàn tất.
+      const CASE_FLOW_OPEN = `(COALESCE(verification->>'is_valid', '') = 'true'
+        AND NOT (COALESCE(containment->>'satisfied', '') = 'true' AND COALESCE(capa_track->>'effective', '') = 'true'))`;
       const updateRes = await query(`
         UPDATE customer_incidents
-        SET status = COALESCE($1, status),
-            current_step = COALESCE($2, current_step),
-            resolution_status = COALESCE($3, resolution_status),
+        SET status = CASE WHEN ${CASE_FLOW_OPEN} AND $2 = 'Completed' THEN status ELSE COALESCE($1, status) END,
+            current_step = CASE WHEN ${CASE_FLOW_OPEN} AND $2 = 'Completed' THEN current_step ELSE COALESCE($2, current_step) END,
+            resolution_status = CASE WHEN ${CASE_FLOW_OPEN} AND $2 = 'Completed' THEN resolution_status ELSE COALESCE($3, resolution_status) END,
             handled_by = COALESCE($4, handled_by),
             root_cause_conclusion = COALESCE($5, root_cause_conclusion),
             final_customer_solution = COALESCE($6, final_customer_solution),

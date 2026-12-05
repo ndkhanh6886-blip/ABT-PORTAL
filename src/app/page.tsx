@@ -167,6 +167,8 @@ export default function Home() {
   useEffect(() => {
     const handleNav = (e: any) => {
       if (e.detail && e.detail.tab) {
+        // phân hệ được tải lần đầu sau sự kiện này (chưa kịp lắng nghe) đọc lại điểm đến từ đây
+        (window as any).__tbrLastNav = { ...e.detail, at: Date.now() };
         setActiveTab(e.detail.tab as MainTab);
         if (e.detail.tab === "settings" && e.detail.subTab) {
           const validSubTabs = ["personnel", "users", "departments", "audit", "notifications", "finance", "factory", "anomalies"];

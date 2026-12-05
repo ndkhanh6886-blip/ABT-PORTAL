@@ -85,7 +85,10 @@ describe("khiếu nại & sự cố", () => {
     const ins = calls.find((c) => c.sql.includes("INSERT INTO customer_incidents"))!;
     expect(ins.params[9]).toBe("OTHER");
     expect(ins.params[11]).toBe("MEDIUM");
-    expect(ins.params.slice(-3)).toEqual(["SALES", "Nguyễn Sale", "Kinh Doanh"]);
+    expect(ins.params.slice(15, 18)).toEqual(["SALES", "Nguyễn Sale", "Kinh Doanh"]);
+    // hạn đóng hồ sơ theo mức độ (Trung bình: 45 ngày) và bước đầu tiên của lịch sử hồ sơ
+    expect(ins.params[18]).toBe(45);
+    expect(JSON.parse(ins.params[19])[0].action).toBe("Tiếp nhận khiếu nại");
   });
 
   it("thiếu khách hàng / mô tả hoặc không có quyền thì từ chối", async () => {
