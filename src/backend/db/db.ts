@@ -790,6 +790,26 @@ async function runIntegrityMigrations() {
         ALTER TABLE customer_incidents ADD COLUMN IF NOT EXISTS customer_id INT;
       `)
     );
+    // Hồ sơ sự cố liền mạch: tiếp nhận → xác minh → 2 nhánh song song (làm khách hài lòng | nguyên nhân gốc & CAPA) → đóng.
+    // Chỉ thêm cột (phiếu cũ suy ra giai đoạn từ current_step); hạn đóng hồ sơ điền một lần cho phiếu còn mở theo mức độ.
+    await step("customer_incident_case_flow", async () => {
+      await client.query(`
+        ALTER TABLE customer_incidents ADD COLUMN IF NOT EXISTS verification JSONB NOT NULL DEFAULT '{}'::jsonb;
+        ALTER TABLE customer_incidents ADD COLUMN IF NOT EXISTS containment JSONB NOT NULL DEFAULT '{}'::jsonb;
+        ALTER TABLE customer_incidents ADD COLUMN IF NOT EXISTS capa_track JSONB NOT NULL DEFAULT '{}'::jsonb;
+        ALTER TABLE customer_incidents ADD COLUMN IF NOT EXISTS case_links JSONB NOT NULL DEFAULT '{}'::jsonb;
+        ALTER TABLE customer_incidents ADD COLUMN IF NOT EXISTS case_history JSONB NOT NULL DEFAULT '[]'::jsonb;
+        ALTER TABLE customer_incidents ADD COLUMN IF NOT EXISTS due_date DATE;
+        ALTER TABLE customer_incidents ADD COLUMN IF NOT EXISTS closed_at TIMESTAMP;
+      `);
+      if (await flagDone("migration_customer_incident_due_date_v1")) return;
+      await client.query(`
+        UPDATE customer_incidents
+           SET due_date = (created_at::date + CASE severity WHEN 'CRITICAL' THEN 15 WHEN 'HIGH' THEN 30 WHEN 'LOW' THEN 60 ELSE 45 END)
+         WHERE due_date IS NULL AND COALESCE(current_step, '') <> 'Completed' AND created_at IS NOT NULL
+      `);
+      await setFlag("migration_customer_incident_due_date_v1");
+    });
     // Thí nghiệm & Đánh giá Phòng Application: hồ sơ, mẫu, kit / thiết bị, lần chạy, lịch sử duyệt
     await step("app_experiments", () => client.query(APP_EXPERIMENT_DDL));
     // Danh mục hàng thương mại: mỗi mặt hàng một dòng (thay khối JSON app_storage.sales_commercial_products).

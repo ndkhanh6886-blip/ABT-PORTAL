@@ -2,21 +2,26 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { HeartHandshake, Wrench, ShieldAlert, Plus, Search, RefreshCw, Paperclip, ArrowLeft, ClipboardCheck } from "lucide-react";
+import { HeartHandshake, Wrench, ShieldAlert, Plus, Search, RefreshCw, ArrowLeft } from "lucide-react";
 import { useAuth } from "@/frontend/contexts/AuthContext";
 import { useNotification } from "@/frontend/contexts/NotificationContext";
 import { Modal } from "@/frontend/components/Modal";
-import { AttachmentPicker, AttachmentList, type Attachment } from "@/frontend/components/AttachmentPicker";
+import { AttachmentPicker, type Attachment } from "@/frontend/components/AttachmentPicker";
+import { IncidentCaseView, DeadlineBadge, STAGE_TONE } from "@/frontend/components/IncidentCaseView";
 import { TechCareLog } from "@/frontend/components/TechCareLog";
 import {
   INCIDENT_CATEGORIES,
   INCIDENT_SEVERITIES,
   INCIDENT_SEVERITY_LABEL,
   INCIDENT_SOURCE_LABEL,
-  INCIDENT_STEPS,
+  CASE_STAGE_LABEL,
+  caseDataOf,
+  caseStageOf,
+  containmentDone,
+  capaDone,
 } from "@/shared/customerCare";
 
-// Màn xử lý sự cố 6 bước & CAPA của phòng Application: chỉ tải khi người xử lý mở
+// Công cụ 6 bước của phòng Application (khai thác sâu, thí nghiệm kiểm chứng): mở từ nhánh CAPA của hồ sơ, chỉ tải khi cần
 const ApplicationIssues = dynamic(() => import("@/frontend/components/ApplicationFullABT").then((m) => m.ApplicationFullABT), {
   ssr: false,
   loading: () => <div className="p-8 text-center text-xs text-slate-400">Đang tải màn xử lý sự cố...</div>,
@@ -53,6 +58,11 @@ type Incident = {
   reported_by_dept?: string;
   created_at?: string;
   updated_at?: string;
+  verification?: any;
+  containment?: any;
+  capa_track?: any;
+  due_date?: string;
+  closed_at?: string;
 };
 
 const dt = (v: any) => {
@@ -60,23 +70,7 @@ const dt = (v: any) => {
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? String(v).slice(0, 10) : d.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 };
-const attachmentsOf = (v: any): Attachment[] => {
-  if (Array.isArray(v)) return v;
-  try {
-    const p = JSON.parse(String(v || "[]"));
-    return Array.isArray(p) ? p : [];
-  } catch {
-    return [];
-  }
-};
-const stepOf = (i: Incident) => i.current_step || "Step1";
-const isDone = (i: Incident) => stepOf(i) === "Completed";
-const categoryLabel = (c?: string) =>
-  String(c || "")
-    .split(",")
-    .map((x) => INCIDENT_CATEGORIES[x.trim()] || x.trim())
-    .filter(Boolean)
-    .join(", ");
+const isDone = (i: Incident) => (i.current_step || "Step1") === "Completed";
 
 const SEVERITY_TONE: Record<string, string> = {
   LOW: "bg-slate-500/15 text-slate-300 border-slate-500/30",
@@ -104,31 +98,32 @@ const emptyReport = () => ({
   attachments: [] as Attachment[],
 });
 
-function StepProgress({ step }: { step: string }) {
-  const keys = Object.keys(INCIDENT_STEPS);
-  const idx = Math.max(0, keys.indexOf(step));
+/** Tiến độ hai nhánh song song: A = khách hài lòng, B = nguyên nhân gốc & CAPA. */
+function TrackDots({ inc }: { inc: Incident }) {
+  const stage = caseStageOf(inc);
+  if (stage === "CLOSED_INVALID" || stage === "RECEIVED" || stage === "VERIFYING") return null;
+  const d = caseDataOf(inc);
+  const dot = (done: boolean, failed: boolean) => (done ? "bg-emerald-400" : failed ? "bg-rose-400" : "bg-indigo-400/60");
   return (
-    <div className="flex items-center gap-1">
-      {keys.map((k, i) => (
-        <div
-          key={k}
-          title={INCIDENT_STEPS[k]}
-          className={`h-1.5 flex-1 rounded-full ${i <= idx ? (step === "Completed" ? "bg-emerald-500" : "bg-indigo-500") : "bg-white/10"}`}
-        />
-      ))}
+    <div className="flex items-center gap-2 text-[10px] text-slate-400 mt-1">
+      <span className="inline-flex items-center gap-1" title="Nhánh A: làm khách hài lòng">
+        <span className={`w-2 h-2 rounded-full ${dot(containmentDone(d.containment), d.containment.satisfied === false)}`} /> Khách
+      </span>
+      <span className="inline-flex items-center gap-1" title="Nhánh B: nguyên nhân gốc & CAPA">
+        <span className={`w-2 h-2 rounded-full ${dot(capaDone(d.capa), d.capa.effective === false)}`} /> CAPA
+      </span>
     </div>
   );
 }
 
 /** Danh sách khiếu nại / sự cố cho mọi phòng: theo dõi tiến độ xử lý và báo sự cố thay khách hàng. */
-function IncidentDesk({ canReport, canHandle, userName, onOpenHandling }: { canReport: boolean; canHandle: boolean; userName: string; onOpenHandling: () => void }) {
+function IncidentDesk({ canReport, userName, onOpenCase }: { canReport: boolean; userName: string; onOpenCase: (id: number) => void }) {
   const { showToast } = useNotification();
   const [rows, setRows] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(false);
   const [state, setState] = useState<"open" | "done" | "">("open");
   const [search, setSearch] = useState("");
   const [mineOnly, setMineOnly] = useState(false);
-  const [selected, setSelected] = useState<Incident | null>(null);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(emptyReport);
   const [saving, setSaving] = useState(false);
@@ -157,15 +152,12 @@ function IncidentDesk({ canReport, canHandle, userName, onOpenHandling }: { canR
       .then((d) => d && Array.isArray(d.customers) && setCustomers(d.customers))
       .catch(() => {});
   }, []);
-  useEffect(() => {
-    if (selected) setSelected(rows.find((r) => r.id === selected.id) || null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows]);
 
   const counts = useMemo(
     () => ({
       open: rows.filter((r) => !isDone(r)).length,
       critical: rows.filter((r) => !isDone(r) && (r.severity === "HIGH" || r.severity === "CRITICAL")).length,
+      waiting: rows.filter((r) => caseStageOf(r) === "RECEIVED").length,
     }),
     [rows]
   );
@@ -188,11 +180,12 @@ function IncidentDesk({ canReport, canHandle, userName, onOpenHandling }: { canR
         showToast(d.error || "Không gửi được phiếu sự cố", "error");
         return;
       }
-      showToast(`Đã gửi phiếu ${d.incident?.incident_code || ""} sang bộ phận xử lý sự cố`, "success");
+      showToast(`Đã tiếp nhận ${d.incident?.incident_code || ""} — bộ phận xử lý sự cố sẽ xác minh trên cùng hồ sơ này`, "success");
       setOpen(false);
       setForm(emptyReport());
       setState("open");
-      load();
+      if (d.incident?.id) onOpenCase(Number(d.incident.id));
+      else load();
     } catch {
       showToast("Lỗi kết nối máy chủ", "error");
     } finally {
@@ -208,19 +201,11 @@ function IncidentDesk({ canReport, canHandle, userName, onOpenHandling }: { canR
             <ShieldAlert className="w-4 h-4 text-rose-400" /> Tiếp nhận khiếu nại & Xử lý sự cố
           </h3>
           <p className="text-[11px] text-slate-400">
-            Một danh sách chung cho phiếu khách tự báo qua cổng, phiếu Kinh doanh báo và phiếu Application báo. Bộ phận Application xử lý theo quy trình 6 bước & CAPA.
+            Mỗi khiếu nại là một hồ sơ xuyên suốt: tiếp nhận → xác minh → (nếu là sự cố) song song làm khách hài lòng và phân tích nguyên nhân gốc & CAPA → đóng.
+            Bấm vào một phiếu để xem và xử lý bước đang chờ.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {canHandle && (
-            <button
-              type="button"
-              onClick={onOpenHandling}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-200 font-bold text-xs cursor-pointer"
-            >
-              <ClipboardCheck className="w-4 h-4" /> Xử lý sự cố (6 bước & CAPA)
-            </button>
-          )}
           {canReport && (
             <button
               type="button"
@@ -264,12 +249,14 @@ function IncidentDesk({ canReport, canHandle, userName, onOpenHandling }: { canR
 
       {state !== "done" && counts.open > 0 && (
         <div className="text-[11px] text-slate-400">
-          {counts.open} phiếu đang xử lý{counts.critical > 0 && <span className="text-rose-300 font-bold"> · {counts.critical} phiếu mức Cao / Nghiêm trọng</span>}
+          {counts.open} phiếu đang xử lý
+          {counts.waiting > 0 && <span className="text-amber-300 font-bold"> · {counts.waiting} phiếu chờ nhận xử lý</span>}
+          {counts.critical > 0 && <span className="text-rose-300 font-bold"> · {counts.critical} phiếu mức Cao / Nghiêm trọng</span>}
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-5 gap-4">
-        <div className={`rounded-2xl border border-white/10 overflow-x-auto ${selected ? "xl:col-span-3" : "xl:col-span-5"}`}>
+      <div>
+        <div className="rounded-2xl border border-white/10 overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-white/5 text-slate-400 text-[10px] uppercase">
               <tr>
@@ -277,7 +264,7 @@ function IncidentDesk({ canReport, canHandle, userName, onOpenHandling }: { canR
                 <th className="text-left p-3">Khách hàng</th>
                 <th className="text-left p-3">Sản phẩm / Lô</th>
                 <th className="text-left p-3">Mức độ</th>
-                <th className="text-left p-3 min-w-[160px]">Tiến độ</th>
+                <th className="text-left p-3 min-w-[180px]">Giai đoạn</th>
                 <th className="text-left p-3">Nguồn / Người báo</th>
               </tr>
             </thead>
@@ -292,8 +279,8 @@ function IncidentDesk({ canReport, canHandle, userName, onOpenHandling }: { canR
               {rows.map((r) => (
                 <tr
                   key={r.id}
-                  onClick={() => setSelected(r)}
-                  className={`border-t border-white/5 align-top cursor-pointer hover:bg-white/5 ${selected?.id === r.id ? "bg-indigo-500/10" : ""}`}
+                  onClick={() => onOpenCase(r.id)}
+                  className="border-t border-white/5 align-top cursor-pointer hover:bg-white/5"
                 >
                   <td className="p-3 whitespace-nowrap">
                     <div className="font-bold text-white font-mono">{r.incident_code}</div>
@@ -313,11 +300,12 @@ function IncidentDesk({ canReport, canHandle, userName, onOpenHandling }: { canR
                     </span>
                   </td>
                   <td className="p-3">
-                    <div className={`text-[11px] font-bold mb-1 ${isDone(r) ? "text-emerald-300" : "text-indigo-200"}`}>
-                      {isDone(r) && r.resolution_status === "Not an issue" ? "Không phải sự cố" : INCIDENT_STEPS[stepOf(r)] || stepOf(r)}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${STAGE_TONE[caseStageOf(r)]}`}>{CASE_STAGE_LABEL[caseStageOf(r)]}</span>
+                      <DeadlineBadge incident={r} />
                     </div>
-                    <StepProgress step={stepOf(r)} />
-                    {r.handled_by && <div className="text-[10px] text-slate-400 mt-1">Xử lý: {r.handled_by}</div>}
+                    <TrackDots inc={r} />
+                    {(r.assigned_to || r.handled_by) && <div className="text-[10px] text-slate-400 mt-1">Phụ trách: {r.assigned_to || r.handled_by}</div>}
                   </td>
                   <td className="p-3 text-[11px] text-slate-300">
                     <div>{INCIDENT_SOURCE_LABEL[r.source || "PORTAL"] || r.source}</div>
@@ -328,112 +316,6 @@ function IncidentDesk({ canReport, canHandle, userName, onOpenHandling }: { canR
             </tbody>
           </table>
         </div>
-
-        {selected && (
-          <div className="xl:col-span-2 rounded-2xl border border-white/10 bg-slate-900/40 p-4 space-y-3 text-xs text-slate-300 self-start">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="font-mono font-black text-white">{selected.incident_code}</div>
-                <div className="text-[11px] text-slate-400">
-                  {selected.customer_name}
-                  {selected.customer_phone ? ` · ${selected.customer_phone}` : ""}
-                </div>
-              </div>
-              <button type="button" onClick={() => setSelected(null)} className="text-slate-400 hover:text-white cursor-pointer text-[11px]">
-                Đóng
-              </button>
-            </div>
-            <StepProgress step={stepOf(selected)} />
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <div className={label}>Phân loại</div>
-                <div>{categoryLabel(selected.incident_category) || "—"}</div>
-              </div>
-              <div>
-                <div className={label}>Mức độ</div>
-                <div>{INCIDENT_SEVERITY_LABEL[selected.severity || "MEDIUM"] || selected.severity}</div>
-              </div>
-              <div>
-                <div className={label}>Sản phẩm</div>
-                <div>
-                  {selected.product_name || "—"} {selected.product_code && <span className="text-slate-500">({selected.product_code})</span>}
-                </div>
-              </div>
-              <div>
-                <div className={label}>Lô / Đơn hàng</div>
-                <div>
-                  {selected.lot_number || "—"}
-                  {selected.order_code ? ` · ${selected.order_code}` : ""}
-                </div>
-              </div>
-              {selected.instrument_model && (
-                <div>
-                  <div className={label}>Thiết bị</div>
-                  <div>{selected.instrument_model}</div>
-                </div>
-              )}
-              <div>
-                <div className={label}>Người báo</div>
-                <div>
-                  {selected.reported_by || "Khách hàng"} — {INCIDENT_SOURCE_LABEL[selected.source || "PORTAL"]}
-                </div>
-              </div>
-            </div>
-            <div>
-              <div className={label}>Mô tả</div>
-              <div className="whitespace-pre-wrap break-words">{selected.description}</div>
-            </div>
-            {attachmentsOf(selected.attachments).length > 0 && (
-              <div>
-                <div className={`${label} flex items-center gap-1`}>
-                  <Paperclip className="w-3 h-3" /> Tệp đính kèm
-                </div>
-                <AttachmentList files={attachmentsOf(selected.attachments)} />
-              </div>
-            )}
-            <div className="rounded-xl border border-white/10 bg-slate-950/40 p-3 space-y-2">
-              <div className="font-bold text-white">Kết quả xử lý</div>
-              <div>
-                <span className="text-slate-400">Tiến độ: </span>
-                {INCIDENT_STEPS[stepOf(selected)] || stepOf(selected)}
-                {selected.handled_by ? ` — ${selected.handled_by}` : ""}
-              </div>
-              {selected.not_real_issue_reason && (
-                <div>
-                  <span className="text-slate-400">Không phải sự cố: </span>
-                  {selected.not_real_issue_reason}
-                </div>
-              )}
-              {selected.root_cause_conclusion && (
-                <div>
-                  <span className="text-slate-400">Nguyên nhân: </span>
-                  {selected.root_cause_conclusion}
-                </div>
-              )}
-              {selected.final_customer_solution && (
-                <div>
-                  <span className="text-slate-400">Giải pháp cho khách: </span>
-                  {selected.final_customer_solution}
-                </div>
-              )}
-              {selected.corrective_actions && (
-                <div>
-                  <span className="text-slate-400">Khắc phục: </span>
-                  {selected.corrective_actions}
-                </div>
-              )}
-              {selected.preventive_actions && (
-                <div>
-                  <span className="text-slate-400">Phòng ngừa: </span>
-                  {selected.preventive_actions}
-                </div>
-              )}
-              {!selected.root_cause_conclusion && !selected.final_customer_solution && !selected.not_real_issue_reason && (
-                <div className="text-slate-500">Chưa có kết luận. Cập nhật mới nhất: {dt(selected.updated_at) || "—"}</div>
-              )}
-            </div>
-          </div>
-        )}
       </div>
 
       <Modal isOpen={open} onClose={() => setOpen(false)} title="BÁO KHIẾU NẠI / SỰ CỐ CỦA KHÁCH HÀNG" size="2xl">
@@ -540,7 +422,29 @@ export function CustomerCareModule() {
   const { showToast } = useNotification();
   const userName = String((user as any)?.full_name || (user as any)?.name || "");
   const [tab, setTab] = useState<SubTab>(() => (can("care.sales.manage") || !can("care.tech.manage") ? "sales" : "tech"));
-  const [handling, setHandling] = useState(false);
+  // hồ sơ sự cố đang mở; analysisCode: đang mở công cụ 6 bước của Application cho hồ sơ đó
+  const [caseId, setCaseId] = useState<number | null>(null);
+  const [analysisCode, setAnalysisCode] = useState<string | null>(null);
+  const [listVersion, setListVersion] = useState(0);
+  const canHandle = can("care.incident.handle");
+
+  // mở thẳng một hồ sơ từ thông báo: { tab: "customer-care", subTab: "incidents", itemId: <id> }
+  useEffect(() => {
+    const onNav = (e: any) => {
+      const d = e?.detail;
+      if (!d || d.tab !== "customer-care") return;
+      if (d.subTab === "sales" || d.subTab === "tech" || d.subTab === "incidents") setTab(d.subTab);
+      if (d.subTab === "incidents" && Number(d.itemId) > 0) {
+        setAnalysisCode(null);
+        setCaseId(Number(d.itemId));
+      }
+    };
+    window.addEventListener("tbr-navigate" as any, onNav);
+    // khu này vừa được tải do chính lần điều hướng đó (ví dụ bấm thông báo): áp dụng lại điểm đến
+    const last = (window as any).__tbrLastNav;
+    if (last && last.tab === "customer-care" && Date.now() - Number(last.at || 0) < 5000) onNav({ detail: last });
+    return () => window.removeEventListener("tbr-navigate" as any, onNav);
+  }, []);
 
   const tabs: { key: SubTab; label: string; icon: React.ElementType }[] = [
     { key: "sales", label: "Chăm sóc khách hàng", icon: HeartHandshake },
@@ -568,7 +472,8 @@ export function CustomerCareModule() {
                 type="button"
                 onClick={() => {
                   setTab(t.key);
-                  setHandling(false);
+                  setCaseId(null);
+                  setAnalysisCode(null);
                 }}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                   tab === t.key ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
@@ -583,24 +488,30 @@ export function CustomerCareModule() {
 
       {tab === "sales" && <TechCareLog key="sales" kind="SALES" canManage={can("care.sales.manage")} currentUserName={userName} showToast={showToast} />}
       {tab === "tech" && <TechCareLog key="tech" kind="TECH" canManage={can("care.tech.manage")} currentUserName={userName} showToast={showToast} />}
-      {tab === "incidents" && !handling && (
-        <IncidentDesk
+      {tab === "incidents" && caseId == null && (
+        <IncidentDesk key={listVersion} canReport={can("care.incident.report")} userName={userName} onOpenCase={setCaseId} />
+      )}
+      {tab === "incidents" && caseId != null && !analysisCode && (
+        <IncidentCaseView
+          incidentId={caseId}
           canReport={can("care.incident.report")}
-          canHandle={can("care.incident.handle") && can("application.view")}
+          canHandle={canHandle}
           userName={userName}
-          onOpenHandling={() => setHandling(true)}
+          onBack={() => setCaseId(null)}
+          onChanged={() => setListVersion((v) => v + 1)}
+          onOpenAnalysis={can("application.view") ? setAnalysisCode : undefined}
         />
       )}
-      {tab === "incidents" && handling && (
+      {tab === "incidents" && caseId != null && analysisCode && (
         <div className="space-y-3">
           <button
             type="button"
-            onClick={() => setHandling(false)}
+            onClick={() => setAnalysisCode(null)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/10 text-slate-300 hover:text-white text-xs font-bold cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Về danh sách khiếu nại & sự cố
+            <ArrowLeft className="w-3.5 h-3.5" /> Về hồ sơ {analysisCode}
           </button>
-          <ApplicationIssues only="issues" />
+          <ApplicationIssues only="issues" focusIssueCode={analysisCode} />
         </div>
       )}
     </div>

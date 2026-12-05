@@ -5,6 +5,7 @@ import { getAuthorizedUser, isAdminUser, setAuditActor, unauthorizedResponse } f
 import { getFactoryPool, withTransaction as withFactoryTx } from "@/factory/core/db";
 import { markRead as markFactoryNotificationsRead } from "@/factory/core/notifications";
 import { FACTORY_NOTICE_EVENTS, factoryNoticeKey, TECHNICAL_MATRIX_ROLES } from "@/factory/noticeMatrix";
+import { CASE_STAGE_LABEL, INCIDENT_SEVERITY_LABEL, caseStageOf } from "@/shared/customerCare";
 
 export const dynamic = "force-dynamic";
 let personnelDobColEnsured = false;
@@ -880,6 +881,44 @@ export async function GET(req: NextRequest) {
         workflowId: w.id,
         workflowCode: w.workflow_code || undefined,
         link: { tab: "workspace", subTab: "workflows", itemId: w.workflow_code || String(w.id) },
+      });
+    }
+
+    // 3b. Hồ sơ khiếu nại / sự cố khách hàng: phiếu mới → bộ phận xử lý; mỗi lần chuyển bước → người báo, phụ trách, phụ trách CAPA
+    const incidentRows = await query(
+      `SELECT id, incident_code, customer_name, severity, current_step, resolution_status, assigned_to, handled_by, reported_by,
+              verification, containment, capa_track, due_date, created_at, updated_at
+         FROM customer_incidents
+        WHERE COALESCE(current_step, '') <> 'Completed' OR updated_at > NOW() - INTERVAL '7 days'
+        ORDER BY COALESCE(updated_at, created_at) DESC NULLS LAST, id DESC
+        LIMIT 60`
+    ).catch(() => ({ rows: [] as any[] }));
+    for (const r of incidentRows.rows) {
+      const mRule = resolveMatrixRule("customer_incident", storedMatrix, ["admin", "application"]);
+      if (!mRule.enabled) break;
+      const stage = caseStageOf(r);
+      const names = Array.from(
+        new Set([...splitNames(r.reported_by), ...splitNames(r.assigned_to), ...splitNames(r.capa_track?.owner), ...mRule.targetEmployeeNames].filter(Boolean))
+      );
+      const sev = INCIDENT_SEVERITY_LABEL[r.severity] || r.severity || "";
+      feed.push({
+        id: `LIVE-INC-${r.id}-${stage}`,
+        title: `🛡️ Khiếu nại ${r.incident_code} [${CASE_STAGE_LABEL[stage]}]`,
+        message: `${r.customer_name}${sev ? ` · mức ${sev}` : ""}${r.assigned_to ? ` · Phụ trách: ${r.assigned_to}` : " · Chờ bộ phận xử lý nhận phiếu"}`,
+        type: stage === "CLOSED" || stage === "CLOSED_INVALID" ? "success" : r.severity === "HIGH" || r.severity === "CRITICAL" ? "warning" : "info",
+        category: "task",
+        eventKey: "customer_incident",
+        createdAt: toIso(r.updated_at || r.created_at),
+        readBy: [],
+        sender: { name: r.reported_by || "Khiếu nại khách hàng" },
+        // phiếu chưa ai nhận: báo theo vai trò (bộ phận xử lý); đã có người phụ trách: báo đích danh
+        targetEmployeeNames: stage === "RECEIVED" ? mRule.targetEmployeeNames : names,
+        targetEmployeeIds: mRule.targetEmployeeIds.length > 0 ? mRule.targetEmployeeIds : undefined,
+        assignee: r.assigned_to || undefined,
+        creator: r.reported_by || undefined,
+        recipientDept: "Application",
+        targetRoles: stage === "RECEIVED" || names.length === 0 ? mRule.targetRoles : [],
+        link: { tab: "customer-care", subTab: "incidents", itemId: String(r.id) },
       });
     }
 
