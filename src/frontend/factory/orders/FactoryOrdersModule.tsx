@@ -1705,7 +1705,10 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                 : [...(l.kit_order_lots ?? []), ...(l.oligo_order_codes ?? []), ...(l.device_order_serials ?? [])];
               const remainingQty = Math.max(0, Number(l.qty) - Number(l.qty_delivered));
               const availFg = Number(l.available_fg_qty ?? 0);
-              const hasEnoughStock = availFg >= remainingQty && remainingQty > 0;
+              const kdFactor = Math.max(1e-9, Number((l as any).kd_unit_factor || 1) || 1);
+              const hasKdFactor = Math.abs(kdFactor - 1) > 1e-6;
+              const availInKdUnit = hasKdFactor ? Math.floor((availFg / kdFactor) * 1000) / 1000 : availFg;
+              const hasEnoughStock = availInKdUnit >= remainingQty && remainingQty > 0;
               return (
                 <tr key={l.id}>
                   <td className="py-2 pr-3">{l.line_no}</td>
@@ -1717,7 +1720,15 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-slate-500">
                       {l.item_code ? (
-                        <span>Mã nhà máy: {l.item_code} · Giá chuyển giao: {fmtQty(l.transfer_price)} đ/{l.kd_unit ?? l.base_uom}</span>
+                        <span>
+                          Mã nhà máy: <b className="font-mono text-slate-700 dark:text-slate-300">{l.item_code}</b>
+                          {hasKdFactor && (
+                            <span className="ml-1 px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-800 dark:text-sky-200 font-semibold text-[10px]">
+                              1 {l.kd_unit || "ĐV KD"} = {fmtQty(kdFactor)} {l.base_uom}
+                            </span>
+                          )}
+                          {" "}· Giá chuyển giao: {fmtQty(l.transfer_price)} đ/{l.kd_unit ?? l.base_uom}
+                        </span>
                       ) : (
                         <span className="text-rose-600 font-semibold">Chưa gắn mã nhà máy</span>
                       )}
@@ -1743,11 +1754,11 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                   <td className="py-2 pr-3 whitespace-nowrap">
                     {hasEnoughStock ? (
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
-                        ✅ Sẵn kho: {fmtQty(availFg)} {l.base_uom}
+                        ✅ Sẵn kho: {hasKdFactor ? `${fmtQty(availInKdUnit)} ${l.kd_unit || "ĐV KD"} (${fmtQty(availFg)} ${l.base_uom})` : `${fmtQty(availFg)} ${l.base_uom}`}
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
-                        ⚠️ Tồn TP: {fmtQty(availFg)} {l.base_uom} (Cần SX)
+                        ⚠️ Tồn kho: {hasKdFactor ? `${fmtQty(availInKdUnit)} ${l.kd_unit || "ĐV KD"} (${fmtQty(availFg)} ${l.base_uom})` : `${fmtQty(availFg)} ${l.base_uom}`} (Cần SX)
                       </span>
                     )}
                   </td>

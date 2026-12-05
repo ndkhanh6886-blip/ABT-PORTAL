@@ -451,6 +451,20 @@ export async function updateItem(tx: Tx, actor: AuthzActor, id: string, input: u
 
   const updated = await updateRecord<Item>(tx, actor, "master.item", "item", id, version, patch, reason);
   await syncContinuousBomLines();
+  // Tự động gắn lại item_id cho các dòng Đơn nội bộ đang mở chưa gắn mã nhà máy có cùng kd_item_code
+  const linkedKdCode = String((updated as any).kd_item_code || patch.kd_item_code || "").trim();
+  if (linkedKdCode) {
+    await tx.query(
+      `UPDATE intake.internal_order_line l
+          SET item_id = $1
+         FROM intake.internal_order o
+        WHERE l.order_id = o.id
+          AND l.item_id IS NULL
+          AND o.status NOT IN ('DELIVERED', 'CLOSED', 'CANCELLED', 'REJECTED')
+          AND upper(trim(COALESCE(l.kd_item_code, ''))) = upper(trim($2))`,
+      [updated.id, linkedKdCode]
+    );
+  }
   return updated;
 }
 
