@@ -548,6 +548,7 @@ export const deviceUnitMachine = defineMachine<DeviceUnitStatus, DeviceUnitRow>(
       from: "DELIVERED",
       to: "QA_PASSED",
       permission: "device.order.manage",
+      reasonRequired: true,
       patch: () => ({
         delivered_at: null,
         warranty_start: null,
