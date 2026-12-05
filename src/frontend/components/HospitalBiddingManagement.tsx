@@ -24,8 +24,10 @@ import {
   AlertCircle,
   Percent,
   Cpu,
-  Pencil
+  Pencil,
+  Trash2
 } from "lucide-react";
+import * as XLSX from "xlsx";
 import { Modal } from "@/frontend/components/Modal";
 import { useNotification } from "@/frontend/contexts/NotificationContext";
 import { useAuth } from "@/frontend/contexts/AuthContext";
@@ -111,12 +113,21 @@ export const getTenderTypeBadge = (type: TenderType | string) => {
   }
 };
 
+export interface TenderItem {
+  productCode: string;
+  productName?: string;
+  quantity: number;
+  unit?: string;
+}
+
 export interface HospitalTender {
   id: string;
   bidCode: string; // Số hiệu TBMT / KHLCNT
   tenderName: string; // Tên gói thầu
   hospitalName: string; // Chủ đầu tư / Bệnh viện
   procurementAgency: string; // Bên mời thầu
+  biddingCompany?: string; // Đơn vị dự thầu / Công ty phụ trách gói thầu
+  items?: TenderItem[]; // Danh sách mã sản phẩm & số lượng dự thầu
   tenderType: TenderType;
   biddingMethod: "RONG_RAI_QUA_MANG" | "CHAO_HANG_CANH_TRANH" | "CHI_DINH_THAU";
   packageBudget: number; // Giá gói thầu (VNĐ)
@@ -236,6 +247,8 @@ const createDefaultBidForm = (defaultRep: string = "") => ({
   tenderName: "",
   hospitalName: "",
   procurementAgency: "Phòng Mua hàng / Ban QLDA",
+  biddingCompany: "Công ty TNHH Giải Pháp Y Sinh ABT",
+  items: [] as TenderItem[],
   tenderType: "HOA_CHAT_KIT" as TenderType,
   biddingMethod: "RONG_RAI_QUA_MANG" as HospitalTender["biddingMethod"],
   packageBudget: 2000000000,
@@ -497,6 +510,8 @@ export const HospitalBiddingManagement: React.FC = () => {
       tenderName: tender.tenderName,
       hospitalName: tender.hospitalName,
       procurementAgency: tender.procurementAgency,
+      biddingCompany: tender.biddingCompany || "",
+      items: Array.isArray(tender.items) ? tender.items.map(it => ({ ...it })) : [],
       tenderType: tender.tenderType,
       biddingMethod: tender.biddingMethod,
       packageBudget: parseMoney(tender.packageBudget),
@@ -511,6 +526,14 @@ export const HospitalBiddingManagement: React.FC = () => {
 
   const handleCreateBid = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedItems: TenderItem[] = (newBidForm.items || [])
+      .map(it => ({
+        productCode: String(it.productCode || "").trim(),
+        productName: String(it.productName || "").trim() || undefined,
+        quantity: Number(it.quantity) || 0,
+        unit: String(it.unit || "").trim() || undefined,
+      }))
+      .filter(it => it.productCode.length > 0 || (it.productName && it.productName.length > 0));
 
     // Chế độ chỉnh sửa: cập nhật gói thầu đã có, giữ nguyên trạng thái & lịch sử
     if (editingTenderId) {
@@ -521,6 +544,8 @@ export const HospitalBiddingManagement: React.FC = () => {
               bidCode: newBidForm.bidCode,
               tenderName: newBidForm.tenderName,
               hospitalName: newBidForm.hospitalName,
+              biddingCompany: newBidForm.biddingCompany.trim() || undefined,
+              items: cleanedItems,
               tenderType: newBidForm.tenderType,
               packageBudget: parseMoney(newBidForm.packageBudget),
               ourBidPrice: parseMoney(newBidForm.ourBidPrice),
@@ -544,6 +569,8 @@ export const HospitalBiddingManagement: React.FC = () => {
       tenderName: newBidForm.tenderName,
       hospitalName: newBidForm.hospitalName,
       procurementAgency: newBidForm.procurementAgency,
+      biddingCompany: newBidForm.biddingCompany.trim() || undefined,
+      items: cleanedItems,
       tenderType: newBidForm.tenderType,
       biddingMethod: newBidForm.biddingMethod,
       packageBudget: parseMoney(newBidForm.packageBudget),
@@ -873,15 +900,88 @@ export const HospitalBiddingManagement: React.FC = () => {
         </div>
 
         {/* Action Button */}
-        <div>
+        <div className="flex items-center gap-2">
           {activeSubTab === "tenders" ? (
-            <button
-              onClick={handleOpenNewBid}
-              className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shadow-md shadow-indigo-600/20 transition-all cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>+ Theo Dõi Gói Thầu Mới</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  const list = filteredTenders;
+                  if (list.length === 0) {
+                    showToast("Không có gói thầu nào để xuất Excel!", "warning");
+                    return;
+                  }
+                  const statusLabels: Record<TenderStatus, string> = {
+                    CHUAN_BI_HSDT: "Chuẩn bị HSDT",
+                    DA_NOP_HSDT: "Đã nộp HSDT",
+                    DANG_DANH_GIA: "Đang chấm thầu",
+                    TRUNG_THAU: "Trúng thầu",
+                    TRUNG_MOT_PHAN: "Trúng một phần",
+                    TRUOT_THAU: "Trượt / Hủy thầu",
+                  };
+                  const summaryRows = list.map((t, idx) => ({
+                    "STT": idx + 1,
+                    "Số Hiệu TBMT / KHLCNT": t.bidCode,
+                    "Tên Gói Thầu": t.tenderName,
+                    "Đơn Vị Mời Thầu / Chủ Đầu Tư": t.hospitalName,
+                    "Đơn Vị Dự Thầu (Công Ty Phụ Trách)": t.biddingCompany || "",
+                    "Phân Loại": getTenderTypeBadge(t.tenderType).fullLabel,
+                    "Giá Gói Thầu (VNĐ)": t.packageBudget,
+                    "Giá Dự Thầu (VNĐ)": t.ourBidPrice,
+                    "Giá Trúng Thầu (VNĐ)": t.actualWonPrice ?? "",
+                    "Bảo Lãnh Dự Thầu (VNĐ)": t.bidSecurityAmount,
+                    "Thời Điểm Đóng Thầu": t.submissionDeadline,
+                    "Trạng Thái": statusLabels[t.status] || t.status,
+                    "NVKD Phụ Trách": t.leadSalesRep,
+                    "Danh Sách Mã SP & SL": (t.items || [])
+                      .map(it => `${it.productCode}${it.productName ? ` (${it.productName})` : ""} x ${it.quantity}${it.unit ? ` ${it.unit}` : ""}`)
+                      .join("; "),
+                    "Ghi Chú": t.notes || "",
+                  }));
+
+                  const itemDetailRows: Record<string, any>[] = [];
+                  list.forEach((t) => {
+                    (t.items || []).forEach((it) => {
+                      itemDetailRows.push({
+                        "STT": itemDetailRows.length + 1,
+                        "Số Hiệu TBMT": t.bidCode,
+                        "Tên Gói Thầu": t.tenderName,
+                        "Đơn Vị Mời Thầu": t.hospitalName,
+                        "Đơn Vị Dự Thầu": t.biddingCompany || "",
+                        "Mã Sản Phẩm": it.productCode,
+                        "Tên Sản Phẩm / Ghi Chú": it.productName || "",
+                        "Số Lượng": it.quantity,
+                        "ĐVT": it.unit || "",
+                        "Trạng Thái Gói Thầu": statusLabels[t.status] || t.status,
+                        "NVKD Phụ Trách": t.leadSalesRep,
+                      });
+                    });
+                  });
+
+                  const wb = XLSX.utils.book_new();
+                  const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+                  XLSX.utils.book_append_sheet(wb, wsSummary, "Danh Sach Goi Thau");
+                  if (itemDetailRows.length > 0) {
+                    const wsItems = XLSX.utils.json_to_sheet(itemDetailRows);
+                    XLSX.utils.book_append_sheet(wb, wsItems, "Chi Tiet Ma SP");
+                  }
+                  XLSX.writeFile(wb, `Danh_Sach_Dau_Thau_${todayVN()}.xlsx`);
+                  showToast(`Đã xuất Excel ${list.length} gói thầu!`, "success");
+                }}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
+                title="Xuất danh sách gói thầu và chi tiết mã sản phẩm ra Excel (.xlsx)"
+              >
+                <Download className="w-4 h-4" />
+                <span>Xuất Excel</span>
+              </button>
+              <button
+                onClick={handleOpenNewBid}
+                className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shadow-md shadow-indigo-600/20 transition-all cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>+ Theo Dõi Gói Thầu Mới</span>
+              </button>
+            </>
           ) : (
             <button
               onClick={handleOpenNewRental}
@@ -1008,6 +1108,25 @@ export const HospitalBiddingManagement: React.FC = () => {
                           {tender.notes && !tender.winNotes && (
                             <div className="text-[10px] text-slate-400 italic mt-0.5 line-clamp-1">
                               {tender.notes}
+                            </div>
+                          )}
+                          {tender.biddingCompany && (
+                            <div className="text-[10px] text-indigo-600 dark:text-indigo-300 font-semibold mt-1">
+                              🏢 Đơn vị dự thầu: {tender.biddingCompany}
+                            </div>
+                          )}
+                          {Array.isArray(tender.items) && tender.items.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-1.5">
+                              {tender.items.map((it, i) => (
+                                <span
+                                  key={`${it.productCode}-${i}`}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-mono text-slate-700 dark:text-slate-200"
+                                  title={it.productName || it.productCode}
+                                >
+                                  <span className="font-bold text-cyan-600 dark:text-cyan-400">{it.productCode}</span>
+                                  <span>× {it.quantity}{it.unit ? ` ${it.unit}` : ""}</span>
+                                </span>
+                              ))}
                             </div>
                           )}
                         </td>
@@ -1475,17 +1594,129 @@ export const HospitalBiddingManagement: React.FC = () => {
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                NVKD Phụ Trách Thầu
-              </label>
-              <select
-                value={newBidForm.leadSalesRep}
-                onChange={e => setNewBidForm({ ...newBidForm, leadSalesRep: e.target.value })}
-                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
-              >
-                {renderSalesRepOptions(newBidForm.leadSalesRep)}
-              </select>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                  Đơn Vị Dự Thầu (Công Ty Phụ Trách Gói Thầu)
+                </label>
+                <input
+                  type="text"
+                  value={newBidForm.biddingCompany}
+                  onChange={e => setNewBidForm({ ...newBidForm, biddingCompany: e.target.value })}
+                  list="bidding-company-suggestions"
+                  placeholder="VD: Công ty TNHH Giải Pháp Y Sinh ABT, TBR, Đại lý liên danh..."
+                  className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white"
+                />
+                <datalist id="bidding-company-suggestions">
+                  <option value="Công ty TNHH Giải Pháp Y Sinh ABT" />
+                  <option value="Công ty Cổ Phần Công Nghệ TBR" />
+                </datalist>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                  NVKD Phụ Trách Thầu
+                </label>
+                <select
+                  value={newBidForm.leadSalesRep}
+                  onChange={e => setNewBidForm({ ...newBidForm, leadSalesRep: e.target.value })}
+                  className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
+                >
+                  {renderSalesRepOptions(newBidForm.leadSalesRep)}
+                </select>
+              </div>
+            </div>
+
+            {/* Danh sách mã sản phẩm & số lượng dự thầu */}
+            <div className="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                  <Package className="w-3.5 h-3.5 text-cyan-500" />
+                  Danh Sách Mã Sản Phẩm &amp; Số Lượng Dự Thầu ({newBidForm.items.length} mã)
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setNewBidForm({
+                      ...newBidForm,
+                      items: [...newBidForm.items, { productCode: "", productName: "", quantity: 1, unit: "Hộp" }],
+                    })
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  Thêm mã SP
+                </button>
+              </div>
+
+              {newBidForm.items.length === 0 ? (
+                <div className="text-[11px] text-slate-400 italic py-1">
+                  Chưa có mã sản phẩm nào. Bấm &ldquo;+ Thêm mã SP&rdquo; để nhập chi tiết từng mã hàng và số lượng dự thầu.
+                </div>
+              ) : (
+                <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                  {newBidForm.items.map((it, idx) => (
+                    <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+                      <input
+                        type="text"
+                        value={it.productCode}
+                        onChange={e => {
+                          const next = [...newBidForm.items];
+                          next[idx] = { ...next[idx], productCode: e.target.value };
+                          setNewBidForm({ ...newBidForm, items: next });
+                        }}
+                        placeholder="Mã SP (VD: HI-100)"
+                        className="col-span-3 px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono text-slate-900 dark:text-white"
+                      />
+                      <input
+                        type="text"
+                        value={it.productName || ""}
+                        onChange={e => {
+                          const next = [...newBidForm.items];
+                          next[idx] = { ...next[idx], productName: e.target.value };
+                          setNewBidForm({ ...newBidForm, items: next });
+                        }}
+                        placeholder="Tên sản phẩm / Quy cách"
+                        className="col-span-4 px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white"
+                      />
+                      <input
+                        type="number"
+                        min={1}
+                        value={it.quantity}
+                        onChange={e => {
+                          const next = [...newBidForm.items];
+                          next[idx] = { ...next[idx], quantity: Math.max(0, Number(e.target.value) || 0) };
+                          setNewBidForm({ ...newBidForm, items: next });
+                        }}
+                        placeholder="SL"
+                        className="col-span-2 px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono text-slate-900 dark:text-white"
+                      />
+                      <input
+                        type="text"
+                        value={it.unit || ""}
+                        onChange={e => {
+                          const next = [...newBidForm.items];
+                          next[idx] = { ...next[idx], unit: e.target.value };
+                          setNewBidForm({ ...newBidForm, items: next });
+                        }}
+                        placeholder="ĐVT"
+                        className="col-span-2 px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = newBidForm.items.filter((_, i) => i !== idx);
+                          setNewBidForm({ ...newBidForm, items: next });
+                        }}
+                        className="col-span-1 flex items-center justify-center p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg cursor-pointer"
+                        title="Xóa dòng"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">

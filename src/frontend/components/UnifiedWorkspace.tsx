@@ -3350,6 +3350,7 @@ export const UnifiedWorkspace: React.FC = () => {
     capacityOrSpec: string;
     locationNote?: string;
     icon: string;
+    requiresApproval?: boolean;
   };
   const DEFAULT_COMPANY_RESOURCES: CompanyResourceItem[] = [
     {
@@ -3426,6 +3427,9 @@ export const UnifiedWorkspace: React.FC = () => {
   const [isWorkBoardCollapsed, setIsWorkBoardCollapsed] = useState<boolean>(false);
   const [isMeetingBannerCollapsed, setIsMeetingBannerCollapsed] = useState<boolean>(true);
   const [selectedResourceFilter, setSelectedResourceFilter] = useState<string>("all");
+  const [resourceSidebarSearch, setResourceSidebarSearch] = useState<string>("");
+  const [resourceCalendarView, setResourceCalendarView] = useState<"week" | "month">("week");
+  const [resourceApprovalFilter, setResourceApprovalFilter] = useState<"ALL" | "PENDING" | "APPROVED" | "REJECTED">("ALL");
   const [isAddingNewResource, setIsAddingNewResource] = useState<boolean>(false);
   const [editingResourceId, setEditingResourceId] = useState<string | null>(null);
   const [newResourceForm, setNewResourceForm] = useState<{
@@ -3433,11 +3437,13 @@ export const UnifiedWorkspace: React.FC = () => {
     category: "MEETING_ROOM" | "DEMO_EQUIPMENT" | "VEHICLE" | "SHARED_ASSET";
     capacityOrSpec: string;
     icon?: string;
+    requiresApproval?: boolean;
   }>({
     name: "",
     category: "MEETING_ROOM",
     capacityOrSpec: "",
-    icon: "🏢"
+    icon: "🏢",
+    requiresApproval: false
   });
 
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
@@ -3659,16 +3665,85 @@ export const UnifiedWorkspace: React.FC = () => {
     }
   }, []);
 
+  const doesResourceRequireApproval = useCallback((resItem?: CompanyResourceItem | null): boolean => {
+    if (!resItem) return false;
+    if (resItem.requiresApproval !== undefined) return Boolean(resItem.requiresApproval);
+    const hay = `${resItem.name || ""} ${resItem.capacityOrSpec || ""}`
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/gi, "d")
+      .toLowerCase();
+    return (
+      resItem.category === "VEHICLE" ||
+      /\b(xe\s*7|xe\s*tai|xe\s*o\s*to|xe\s*may|tai\s*xe|anh\s*xuan|tinh)\b/.test(hay)
+    );
+  }, []);
+
+  const canApproveResourceBooking = useMemo(() => {
+    if (rolePerspective === "director" || rolePerspective === "manager") return true;
+    const roleHint = `${user?.role || ""} ${user?.department || ""} ${userDept || ""}`
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/gi, "d")
+      .toLowerCase();
+    return /(admin|manager|director|giam\s*doc|truong\s*(nhom|phong)|hanh\s*chinh|nhan\s*su|dieu\s*phoi)/.test(roleHint);
+  }, [rolePerspective, user?.role, user?.department, userDept]);
+
+  const handleUpdateResourceBookingApproval = useCallback(
+    async (scheduleId: string, decision: "APPROVED" | "REJECTED") => {
+      let rejectReason = "";
+      if (decision === "REJECTED" && typeof window !== "undefined") {
+        const input = window.prompt("Nhập lý do từ chối lịch đặt tài nguyên (không bắt buộc):", "");
+        if (input === null) return;
+        rejectReason = input.trim();
+      }
+      const nowIso = new Date().toISOString();
+      const updated = weeklyScheduleRef.current.map((s) =>
+        s.id === scheduleId
+          ? {
+              ...s,
+              bookingApprovalStatus: decision,
+              bookingApprovedBy: currentStaffName || user?.full_name || "Quản trị viên",
+              bookingApprovedAt: nowIso,
+              bookingRejectReason: decision === "REJECTED" ? rejectReason : "",
+            }
+          : s
+      );
+      weeklyScheduleRef.current = updated;
+      setWeeklySchedule(updated);
+      try {
+        if (typeof window !== "undefined") {
+          localStorage.setItem("unified_weekly_schedule", JSON.stringify(updated));
+        }
+        await fetch("/api/storage?key=unified_weekly_schedule", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-storage-upsert-only": "1" },
+          body: JSON.stringify(updated),
+        });
+      } catch (err) {
+        console.warn("Failed to persist resource booking approval:", err);
+      }
+      showToast(
+        decision === "APPROVED"
+          ? "✅ Đã phê duyệt lịch đăng ký tài nguyên!"
+          : "❌ Đã từ chối lịch đăng ký tài nguyên.",
+        decision === "APPROVED" ? "success" : "info"
+      );
+    },
+    [currentStaffName, user?.full_name, showToast]
+  );
+
   const handleOpenEditResource = useCallback((resItem: CompanyResourceItem) => {
     setEditingResourceId(resItem.id);
     setNewResourceForm({
       name: resItem.name,
       category: resItem.category,
       capacityOrSpec: resItem.capacityOrSpec || "",
-      icon: resItem.icon || "🏢"
+      icon: resItem.icon || "🏢",
+      requiresApproval: doesResourceRequireApproval(resItem),
     });
     setIsAddingNewResource(true);
-  }, []);
+  }, [doesResourceRequireApproval]);
 
   const handleDeleteResource = useCallback(
     async (resItem: CompanyResourceItem) => {
@@ -3763,6 +3838,7 @@ export const UnifiedWorkspace: React.FC = () => {
       for (const isoDate of targetDates) {
         for (const s of weeklySchedule) {
           if (!s || (excludeScheduleId && s.id === excludeScheduleId)) continue;
+          if ((s as any).bookingApprovalStatus === "REJECTED") continue;
           if (!matchScheduleToResource(s, resObj)) continue;
           const sStart = s.date ? String(s.date).slice(0, 10) : "";
           const sEnd = s.endDate ? String(s.endDate).slice(0, 10) : sStart;
@@ -10291,6 +10367,17 @@ export const UnifiedWorkspace: React.FC = () => {
     }
 
     const wasEditing = editingScheduleId !== null;
+    const needsBookingApproval = Boolean(
+      isResourceBooking && matchedCompanyResource && doesResourceRequireApproval(matchedCompanyResource)
+    );
+    const existingForEdit = wasEditing ? weeklyScheduleRef.current.find((s) => s.id === editingScheduleId) : undefined;
+    const initialApprovalStatus: "PENDING" | "APPROVED" | "REJECTED" | undefined = isResourceBooking
+      ? wasEditing
+        ? existingForEdit?.bookingApprovalStatus
+        : needsBookingApproval
+        ? "PENDING"
+        : "APPROVED"
+      : undefined;
     const baseNonce = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     let createdItems = entriesToCreate.map((entry, idx) => ({
       id: wasEditing && idx === 0 ? editingScheduleId : `sch-${baseNonce}-${idx}`,
@@ -10307,6 +10394,7 @@ export const UnifiedWorkspace: React.FC = () => {
       location: matchedCompanyResource ? matchedCompanyResource.name : entry.location,
       resourceId: matchedCompanyResource ? matchedCompanyResource.id : (scheduleForm.resourceId || ""),
       resourceName: matchedCompanyResource ? matchedCompanyResource.name : (scheduleForm.resourceName || ""),
+      ...(initialApprovalStatus ? { bookingApprovalStatus: initialApprovalStatus } : {}),
       linkedTaskCodes: entry.linkedTaskCodes,
       eventType: scheduleForm.eventType || "WORK",
       meetingAgenda: scheduleForm.meetingAgenda || "",
@@ -15813,7 +15901,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         } else {
                           setIsResourceBoardCollapsed(false);
                           setEditingResourceId(null);
-                          setNewResourceForm({ name: "", category: "MEETING_ROOM", capacityOrSpec: "", icon: "🏢" });
+                          setNewResourceForm({ name: "", category: "MEETING_ROOM", capacityOrSpec: "", icon: "🏢", requiresApproval: false });
                           setIsAddingNewResource(true);
                         }
                       }}
@@ -15893,7 +15981,8 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               setNewResourceForm({
                                 ...newResourceForm,
                                 category: cat,
-                                icon: iconMap[cat] || "🏢"
+                                icon: iconMap[cat] || "🏢",
+                                requiresApproval: cat === "VEHICLE" ? true : newResourceForm.requiresApproval
                               });
                             }}
                             className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold"
@@ -15939,7 +16028,8 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                         name: cleanName,
                                         category: newResourceForm.category,
                                         capacityOrSpec: newResourceForm.capacityOrSpec.trim() || "Tài nguyên dùng chung Công ty",
-                                        icon: pickedIcon
+                                        icon: pickedIcon,
+                                        requiresApproval: Boolean(newResourceForm.requiresApproval)
                                       }
                                     : r
                                 );
@@ -15972,12 +16062,13 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                   name: cleanName,
                                   category: newResourceForm.category,
                                   capacityOrSpec: newResourceForm.capacityOrSpec.trim() || "Tài nguyên dùng chung Công ty",
-                                  icon: pickedIcon
+                                  icon: pickedIcon,
+                                  requiresApproval: Boolean(newResourceForm.requiresApproval)
                                 };
                                 await persistCompanyResources([...companyResources, newItem]);
                                 showToast(`🏢 Đã thêm tài nguyên "${cleanName}" vào danh mục Công ty!`, "success");
                               }
-                              setNewResourceForm({ name: "", category: "MEETING_ROOM", capacityOrSpec: "", icon: "🏢" });
+                              setNewResourceForm({ name: "", category: "MEETING_ROOM", capacityOrSpec: "", icon: "🏢", requiresApproval: false });
                               setEditingResourceId(null);
                               setIsAddingNewResource(false);
                             }}
@@ -15987,6 +16078,15 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           </button>
                         </div>
                       </div>
+                      <label className="inline-flex items-center gap-2 pt-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(newResourceForm.requiresApproval)}
+                          onChange={(e) => setNewResourceForm({ ...newResourceForm, requiresApproval: e.target.checked })}
+                          className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                        />
+                        <span>🛡️ Yêu cầu Quản lý / Admin phê duyệt trước khi sử dụng (Áp dụng cho Xe công ty, Tài xế...)</span>
+                      </label>
                     </div>
                   )}
 
@@ -16018,315 +16118,475 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         </button>
                       </div>
                     </div>
-                  ) : (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={() => setIsResourceCardsCollapsed((v) => !v)}
-                        className="text-xs font-extrabold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5 hover:underline cursor-pointer"
-                      >
-                        <span>🏢 Danh mục Thẻ Tài Nguyên Công Ty ({companyResources.length})</span>
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-200 text-[10px] font-bold">
-                          {isResourceCardsCollapsed ? "▼ Xổ thẻ chi tiết" : "▲ Thu gọn thẻ"}
-                        </span>
-                      </button>
-                    </div>
+                  ) : (() => {
+                    const activeRes: CompanyResourceItem =
+                      companyResources.find((r) => r.id === selectedResourceFilter) || companyResources[0];
+                    const activeNeedsApproval = doesResourceRequireApproval(activeRes);
+                    const filteredSidebarResources = companyResources.filter((r) => {
+                      const q = resourceSidebarSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return `${r.name} ${r.capacityOrSpec || ""}`.toLowerCase().includes(q);
+                    });
 
-                    {isResourceCardsCollapsed ? (
-                      <div className="flex items-center gap-1.5 flex-wrap bg-emerald-50/40 dark:bg-slate-800/40 p-2.5 rounded-xl border border-emerald-200/70 dark:border-slate-800">
-                        {companyResources.map((resItem) => {
-                          const count = weeklySchedule.filter(
-                            (s) => matchScheduleToResource(s, resItem) && viewedWeek.all7Days.some((wd) => scheduleOnDay(s, wd))
-                          ).length;
-                          const isFilteringThis = selectedResourceFilter === resItem.id;
-                          return (
-                            <div
-                              key={`compact-res-${resItem.id}`}
-                              className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
-                                isFilteringThis
-                                  ? "bg-emerald-600 text-white border-emerald-600 shadow-2xs"
-                                  : count > 0
-                                  ? "bg-amber-50 dark:bg-amber-950/70 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200"
-                                  : "bg-white dark:bg-slate-900 border-emerald-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                              }`}
-                            >
-                              <button
-                                type="button"
-                                onClick={() => setSelectedResourceFilter(isFilteringThis ? "all" : resItem.id)}
-                                className="cursor-pointer flex items-center gap-1"
-                                title="Bấm để lọc lịch tài nguyên"
-                              >
-                                <span>{resItem.icon} {resItem.name}</span>
-                                <span className={`px-1.5 py-0.2 rounded-full text-[11px] font-extrabold ${
-                                  isFilteringThis
-                                    ? "bg-white/20 text-white"
-                                    : count > 0
-                                    ? "bg-amber-500 text-white"
-                                    : "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
-                                }`}>
-                                  {count > 0 ? `${count} lượt đặt` : "Đang trống"}
-                                </span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openScheduleForm(undefined, undefined, "RESOURCE", resItem.id)}
-                                className={`ml-1 px-1.5 py-0.2 rounded text-[10px] font-extrabold cursor-pointer ${
-                                  isFilteringThis
-                                    ? "bg-white text-emerald-700"
-                                    : "bg-emerald-600 hover:bg-emerald-700 text-white"
-                                }`}
-                                title={`Đặt lịch nhanh cho ${resItem.name}`}
-                              >
-                                + Đặt
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                    {companyResources.map((resItem) => {
-                      const weekBookings = weeklySchedule
-                        .filter((s) => matchScheduleToResource(s, resItem) && viewedWeek.all7Days.some((wd) => scheduleOnDay(s, wd)))
-                        .sort((a, b) => `${a.date || ""}_${a.time || ""}`.localeCompare(`${b.date || ""}_${b.time || ""}`));
-                      const isFilteringThis = selectedResourceFilter === resItem.id;
-                      const isEditingThis = editingResourceId === resItem.id && isAddingNewResource;
-                      return (
-                        <div
-                          key={resItem.id}
-                          className={`p-3 rounded-xl bg-white dark:bg-slate-900 border transition-all flex flex-col justify-between gap-2 text-xs ${
-                            isEditingThis
-                              ? "border-indigo-500 ring-2 ring-indigo-500/25 shadow-sm"
-                              : isFilteringThis
-                              ? "border-emerald-500 ring-2 ring-emerald-500/20 shadow-sm"
-                              : "border-emerald-200/80 dark:border-slate-800 shadow-2xs"
-                          }`}
-                        >
-                          <div className="space-y-1.5">
-                            <div className="flex items-start justify-between gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedResourceFilter(isFilteringThis ? "all" : resItem.id)}
-                                className="text-left font-extrabold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 leading-snug cursor-pointer"
-                                title="Bấm để lọc lịch tuần theo tài nguyên này"
-                              >
-                                <span>{resItem.icon} {resItem.name}</span>
-                              </button>
-                              <span
-                                className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
-                                  weekBookings.length > 0
-                                    ? "bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300"
-                                    : "bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300"
-                                }`}
-                              >
-                                {weekBookings.length > 0 ? `${weekBookings.length} lượt đặt` : "Đang trống"}
-                              </span>
-                            </div>
-                            <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                              {resItem.capacityOrSpec}
-                            </div>
+                    const getApprovalStatusOf = (bk: any, resItem: CompanyResourceItem): "PENDING" | "APPROVED" | "REJECTED" => {
+                      if (bk?.bookingApprovalStatus === "PENDING" || bk?.bookingApprovalStatus === "APPROVED" || bk?.bookingApprovalStatus === "REJECTED") {
+                        return bk.bookingApprovalStatus;
+                      }
+                      return "APPROVED";
+                    };
 
-                            {weekBookings.length > 0 ? (
-                              <div className="space-y-1 pt-1 border-t border-slate-100 dark:border-slate-800 max-h-28 overflow-y-auto">
-                                {weekBookings.map((bk: any) => (
-                                  <div
-                                    key={`res-bk-${resItem.id}-${bk.id}`}
-                                    onClick={() => handleOpenScheduleDetail(bk)}
-                                    className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700 cursor-pointer text-[10px]"
-                                    title={canUserViewScheduleDetail(bk) ? "Bấm để xem chi tiết lịch đặt này" : "🔒 Chỉ người liên quan trực tiếp được xem chi tiết"}
-                                  >
-                                    <div className="font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-1">
-                                      <span>📅 {bk.day} {bk.date ? `(${String(bk.date).slice(8, 10)}/${String(bk.date).slice(5, 7)})` : ""}</span>
-                                      <span className="font-mono">⏰ {bk.time}</span>
-                                    </div>
-                                    <div className="truncate font-semibold text-slate-800 dark:text-slate-200">{bk.title}</div>
-                                    <div className="truncate text-slate-500">👤 {bk.actor} ({bk.category})</div>
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <div className="py-2 text-[10px] text-emerald-600 dark:text-emerald-400 italic">
-                                ✓ Chưa có lịch đặt trong tuần này — Sẵn sàng đăng ký
-                              </div>
-                            )}
+                    const activeResourceBookingsAll = weeklySchedule.filter((s) => matchScheduleToResource(s, activeRes));
+                    const activeResourceBookingsFiltered = activeResourceBookingsAll.filter((s) => {
+                      if (resourceApprovalFilter === "ALL") return true;
+                      return getApprovalStatusOf(s, activeRes) === resourceApprovalFilter;
+                    });
+
+                    const activePendingCount = activeResourceBookingsAll.filter(
+                      (s) => getApprovalStatusOf(s, activeRes) === "PENDING"
+                    ).length;
+
+                    const HOUR_START = 6;
+                    const HOUR_END = 18;
+                    const HOUR_HEIGHT = 44;
+                    const hoursList = Array.from({ length: HOUR_END - HOUR_START + 1 }, (_, i) => HOUR_START + i);
+
+                    return (
+                      <div className="flex flex-col lg:flex-row gap-3">
+                        {/* CỘT TRÁI: DANH SÁCH TÀI NGUYÊN (KIỂU BASE BOOKING) */}
+                        <div className="w-full lg:w-72 shrink-0 bg-slate-50/90 dark:bg-slate-950/70 border border-emerald-200/80 dark:border-slate-800 rounded-xl p-2.5 flex flex-col gap-2">
+                          <div className="relative">
+                            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                            <input
+                              type="text"
+                              value={resourceSidebarSearch}
+                              onChange={(e) => setResourceSidebarSearch(e.target.value)}
+                              placeholder="Tìm kiếm tài nguyên..."
+                              className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-1 focus:ring-emerald-500"
+                            />
                           </div>
 
-                          <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-slate-100 dark:border-slate-800 flex-wrap">
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedResourceFilter(isFilteringThis ? "all" : resItem.id)}
-                                className={`px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${
-                                  isFilteringThis
-                                    ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300"
-                                    : "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-                                }`}
-                                title="Lọc lịch tuần theo tài nguyên này"
-                              >
-                                {isFilteringThis ? "✓ Đang lọc" : "🔍 Lọc"}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleOpenEditResource(resItem)}
-                                className="px-2 py-1 rounded-lg text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 flex items-center gap-0.5 cursor-pointer"
-                                title="Sửa tên, nhóm hoặc thông số tài nguyên này"
-                              >
-                                <Pencil className="w-3 h-3" />
-                                <span>Sửa</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteResource(resItem)}
-                                className="px-2 py-1 rounded-lg text-[10px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-slate-800 flex items-center gap-0.5 cursor-pointer"
-                                title="Xóa tài nguyên này khỏi danh mục"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                                <span>Xóa</span>
-                              </button>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                openScheduleForm(
-                                  undefined,
-                                  undefined,
-                                  "RESOURCE",
-                                  resItem.id
-                                )
-                              }
-                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-2xs cursor-pointer"
-                            >
-                              + Đặt lịch ngay
-                            </button>
+                          <div className="space-y-1 max-h-[540px] overflow-y-auto pr-0.5">
+                            {filteredSidebarResources.map((resItem) => {
+                              const isActive = resItem.id === activeRes.id;
+                              const resAll = weeklySchedule.filter((s) => matchScheduleToResource(s, resItem));
+                              const weekCount = resAll.filter((s) =>
+                                viewedWeek.all7Days.some((wd) => scheduleOnDay(s, wd))
+                              ).length;
+                              const pendingCnt = resAll.filter(
+                                (s) => getApprovalStatusOf(s, resItem) === "PENDING"
+                              ).length;
+                              const needsApp = doesResourceRequireApproval(resItem);
+
+                              return (
+                                <button
+                                  key={`sidebar-res-${resItem.id}`}
+                                  type="button"
+                                  onClick={() => setSelectedResourceFilter(resItem.id)}
+                                  className={`w-full text-left px-2.5 py-2 rounded-xl border transition-all cursor-pointer ${
+                                    isActive
+                                      ? "bg-amber-500 text-slate-950 border-amber-500 shadow-sm font-extrabold"
+                                      : "bg-white dark:bg-slate-900/90 hover:bg-emerald-50/70 dark:hover:bg-slate-800 border-slate-200/80 dark:border-slate-800 text-slate-800 dark:text-slate-200"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-1.5">
+                                    <span className="text-xs font-bold truncate">
+                                      {resItem.icon} {resItem.name}
+                                    </span>
+                                    <span
+                                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold shrink-0 ${
+                                        isActive
+                                          ? "bg-slate-950/15 text-slate-950"
+                                          : weekCount > 0
+                                          ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
+                                          : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                                      }`}
+                                    >
+                                      {weekCount}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center justify-between gap-1 mt-0.5">
+                                    <span
+                                      className={`text-[10px] truncate ${
+                                        isActive ? "text-slate-900/80 font-semibold" : "text-slate-400"
+                                      }`}
+                                    >
+                                      {resItem.capacityOrSpec || "Tài nguyên công ty"}
+                                    </span>
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      {needsApp && (
+                                        <span
+                                          className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${
+                                            isActive
+                                              ? "bg-slate-950/15 text-slate-950"
+                                              : "bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300"
+                                          }`}
+                                          title="Tài nguyên yêu cầu phê duyệt"
+                                        >
+                                          🛡️ Duyệt
+                                        </span>
+                                      )}
+                                      {pendingCnt > 0 && (
+                                        <span className="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold bg-rose-500 text-white">
+                                          ⏳ {pendingCnt}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </button>
+                              );
+                            })}
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                    )}
-                  </div>
-                  )}
 
-                  {/* LƯỚI LỊCH SỬ DỤNG TÀI NGUYÊN THEO NGÀY TRONG TUẦN (THỨ 2 – THỨ 7) ĐỘC LẬP */}
-                  <div className="pt-2.5 border-t border-emerald-100 dark:border-slate-800 space-y-2">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setIsResourceGridCollapsed((v) => !v)}
-                        className="text-xs font-extrabold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1.5 hover:underline cursor-pointer"
-                      >
-                        <span>🗓️ Chi tiết Lịch Sử Dụng Tài Nguyên Theo Ngày (Thứ 2 – Thứ 7)</span>
-                        {selectedResourceFilter !== "all" && (
-                          <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 normal-case">
-                            Đang lọc: {companyResources.find((r) => r.id === selectedResourceFilter)?.name}
-                          </span>
-                        )}
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-200 text-[10px] font-bold normal-case">
-                          {isResourceGridCollapsed ? "▼ Xổ bảng 6 ngày" : "▲ Thu gọn bảng 6 ngày"}
-                        </span>
-                      </button>
-                      <span className="text-[11px] text-slate-500">
-                        Tổng số lượt đăng ký tài nguyên trong tuần: <b>{resourceBookingSchedules.filter((s) => viewedWeek.all7Days.some((wd) => scheduleOnDay(s, wd))).length}</b>
-                      </span>
-                    </div>
-                    {!isResourceGridCollapsed && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
-                      {viewedWeek.days.map((wd) => {
-                        const dayBookings = resourceBookingSchedules
-                          .filter((s) => scheduleOnDay(s, wd))
-                          .sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")));
-                        const isToday = wd.date === todayVN();
-                        return (
-                          <div
-                            key={`res-day-${wd.date}`}
-                            className="bg-emerald-50/40 dark:bg-slate-800/40 border border-emerald-200/80 dark:border-slate-800 rounded-xl p-2.5 min-h-[140px] flex flex-col justify-between"
-                          >
+                        {/* CỘT PHẢI: LỊCH RIÊNG CỦA TÀI NGUYÊN ĐANG CHỌN (TUẦN TRỤC GIỜ / THÁNG 4 TUẦN) */}
+                        <div className="flex-1 min-w-0 bg-white dark:bg-slate-950/50 border border-emerald-200/80 dark:border-slate-800 rounded-xl p-3 space-y-3">
+                          {/* Thanh tiêu đề & bộ lọc của tài nguyên đang chọn */}
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-slate-800">
                             <div>
-                              <div className="text-xs font-bold text-slate-700 dark:text-slate-300 pb-1.5 border-b border-emerald-200/60 dark:border-slate-700 mb-2 flex items-center justify-between">
-                                <span className={isToday ? "text-emerald-600 dark:text-emerald-400" : ""}>
-                                  {wd.name}{isToday ? " · Hôm nay" : ""}
-                                </span>
-                                <span className="text-[10px] text-slate-400 font-mono">{wd.label}</span>
-                              </div>
-                              <div className="space-y-1.5">
-                                {dayBookings.map((bk: any) => {
-                                  const matchedRes = companyResources.find((r) => matchScheduleToResource(bk, r));
-                                  const canSeeBkDetail = canUserViewScheduleDetail(bk);
-                                  return (
-                                    <div
-                                      key={`res-grid-${bk.id}-${wd.date}`}
-                                      onClick={(e) => {
-                                        if ((e.target as HTMLElement).closest("button")) return;
-                                        handleOpenScheduleDetail(bk);
-                                      }}
-                                      className="group relative rounded-lg p-2 text-[11px] bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 text-slate-900 dark:text-slate-100 shadow-2xs cursor-pointer hover:ring-2 hover:ring-emerald-400"
-                                    >
-                                      <div className="flex items-center justify-between gap-1 mb-0.5">
-                                        <span className="px-1.5 py-0.2 rounded bg-emerald-600 text-white text-[11px] font-extrabold truncate">
-                                          {matchedRes ? `${matchedRes.icon} ${matchedRes.name}` : `🏢 ${bk.resourceName || bk.location || "Tài nguyên"}`}
-                                        </span>
-                                        {canSeeBkDetail && (
-                                          <span className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                                            <button
-                                              type="button"
-                                              onClick={() => openScheduleForm(undefined, bk, "RESOURCE")}
-                                              title="Sửa đăng ký tài nguyên"
-                                              className="hover:text-indigo-600 p-0.5 cursor-pointer"
-                                            >
-                                              <Pencil className="w-3 h-3" />
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                if (confirm("Hủy đăng ký sử dụng tài nguyên này?")) handleDeleteSchedule(bk.id);
-                                              }}
-                                              title="Xóa đăng ký tài nguyên"
-                                              className="hover:text-rose-600 p-0.5 cursor-pointer"
-                                            >
-                                              <X className="w-3 h-3" />
-                                            </button>
-                                          </span>
-                                        )}
-                                      </div>
-                                      <div className="font-mono font-bold text-[10px] text-emerald-700 dark:text-emerald-300">
-                                        ⏰ {bk.time}
-                                      </div>
-                                      <div className="font-semibold leading-tight mt-0.5">{bk.title}</div>
-                                      <div className="text-[10px] text-slate-500 mt-0.5 truncate">
-                                        👤 {bk.actor} ({bk.category})
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                                {dayBookings.length === 0 && (
-                                  <div className="text-center py-4 text-[10px] text-slate-400 italic">
-                                    Trống lịch tài nguyên
-                                  </div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                                  {activeRes.icon} {activeRes.name}
+                                </h4>
+                                {activeNeedsApproval ? (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                                    🛡️ Có bước phê duyệt
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+                                    ✓ Tự động xác nhận
+                                  </span>
+                                )}
+                                {activePendingCount > 0 && (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                                    ⏳ {activePendingCount} lịch chờ duyệt
+                                  </span>
                                 )}
                               </div>
+                              <p className="text-[11px] text-slate-500 mt-0.5">{activeRes.capacityOrSpec}</p>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                openScheduleForm(
-                                  wd.date,
-                                  undefined,
-                                  "RESOURCE",
-                                  selectedResourceFilter !== "all" ? selectedResourceFilter : undefined
-                                )
-                              }
-                              className="mt-2 pt-1.5 border-t border-emerald-200/50 dark:border-slate-700/50 py-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100/60 dark:hover:bg-slate-800 rounded transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                            >
-                              <Plus className="w-3 h-3" />
-                              <span>+ Đăng ký tài nguyên</span>
-                            </button>
+
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {/* Lọc trạng thái duyệt */}
+                              <select
+                                value={resourceApprovalFilter}
+                                onChange={(e) => setResourceApprovalFilter(e.target.value as any)}
+                                className="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+                              >
+                                <option value="ALL">Trạng thái: Tất cả</option>
+                                <option value="PENDING">⏳ Chờ duyệt</option>
+                                <option value="APPROVED">✓ Đã duyệt</option>
+                                <option value="REJECTED">✕ Đã từ chối</option>
+                              </select>
+
+                              {/* Chuyển chế độ Tuần (Trục giờ) / Tháng (4 Tuần) */}
+                              <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-900 p-0.5 border border-slate-200 dark:border-slate-700 text-[11px] font-bold">
+                                <button
+                                  type="button"
+                                  onClick={() => setResourceCalendarView("week")}
+                                  className={`px-2.5 py-1 rounded-md cursor-pointer transition-all ${
+                                    resourceCalendarView === "week"
+                                      ? "bg-emerald-600 text-white shadow-2xs"
+                                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+                                  }`}
+                                >
+                                  Tuần
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setResourceCalendarView("month")}
+                                  className={`px-2.5 py-1 rounded-md cursor-pointer transition-all ${
+                                    resourceCalendarView === "month"
+                                      ? "bg-emerald-600 text-white shadow-2xs"
+                                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+                                  }`}
+                                >
+                                  Tháng (4 Tuần)
+                                </button>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditResource(activeRes)}
+                                className="px-2 py-1.5 rounded-lg text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 border border-indigo-200 dark:border-slate-700 cursor-pointer"
+                                title="Sửa thông tin & cài đặt duyệt cho tài nguyên này"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteResource(activeRes)}
+                                className="px-2 py-1.5 rounded-lg text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-slate-800 border border-rose-200 dark:border-slate-700 cursor-pointer"
+                                title="Xóa tài nguyên này"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openScheduleForm(undefined, undefined, "RESOURCE", activeRes.id)}
+                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-2xs cursor-pointer flex items-center gap-1"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Đăng ký ngay</span>
+                              </button>
+                            </div>
                           </div>
-                        );
-                      })}
-                    </div>
-                    )}
-                  </div>
+
+                          {/* CHẾ ĐỘ 1: LỊCH TUẦN THEO TRỤC GIỜ (06:00 – 18:00, KIỂU BASE BOOKING) */}
+                          {resourceCalendarView === "week" ? (
+                            <div className="overflow-x-auto">
+                              <div className="min-w-[740px]">
+                                {/* Header các ngày Thứ 2 -> Thứ 7 */}
+                                <div className="grid grid-cols-[54px_repeat(6,minmax(0,1fr))] border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 rounded-t-lg">
+                                  <div className="p-2 text-[10px] font-bold text-slate-400 text-center">Giờ</div>
+                                  {viewedWeek.days.map((wd) => {
+                                    const isToday = wd.date === todayVN();
+                                    return (
+                                      <div
+                                        key={`res-wk-hdr-${wd.date}`}
+                                        className={`p-2 border-l border-slate-200 dark:border-slate-800 flex items-center justify-between ${
+                                          isToday ? "bg-emerald-50/80 dark:bg-emerald-950/40" : ""
+                                        }`}
+                                      >
+                                        <div>
+                                          <div className={`text-[11px] font-extrabold ${isToday ? "text-emerald-600 dark:text-emerald-400" : "text-slate-700 dark:text-slate-200"}`}>
+                                            {wd.name}
+                                          </div>
+                                          <div className="text-[10px] font-mono text-slate-400">{wd.label}</div>
+                                        </div>
+                                        <button
+                                          type="button"
+                                          onClick={() => openScheduleForm(wd.date, undefined, "RESOURCE", activeRes.id)}
+                                          className="p-1 rounded hover:bg-emerald-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 cursor-pointer"
+                                          title={`Đăng ký ${activeRes.name} ngày ${wd.label}`}
+                                        >
+                                          <Plus className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+
+                                {/* Thân lưới trục giờ */}
+                                <div className="grid grid-cols-[54px_repeat(6,minmax(0,1fr))] relative border-b border-x border-slate-200 dark:border-slate-800 rounded-b-lg">
+                                  {/* Cột nhãn giờ 6h -> 18h */}
+                                  <div className="bg-slate-50/60 dark:bg-slate-900/40">
+                                    {hoursList.map((hr) => (
+                                      <div
+                                        key={`hr-${hr}`}
+                                        style={{ height: `${HOUR_HEIGHT}px` }}
+                                        className="pr-2 pt-0.5 text-right text-[10px] font-mono text-slate-400 border-t border-slate-200/70 dark:border-slate-800/70 first:border-t-0"
+                                      >
+                                        {hr}h
+                                      </div>
+                                    ))}
+                                  </div>
+
+                                  {/* 6 cột ngày Thứ 2 -> Thứ 7 */}
+                                  {viewedWeek.days.map((wd) => {
+                                    const dayBookings = activeResourceBookingsFiltered
+                                      .filter((s) => scheduleOnDay(s, wd))
+                                      .sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")));
+
+                                    return (
+                                      <div
+                                        key={`res-wk-col-${wd.date}`}
+                                        className="relative border-l border-slate-200 dark:border-slate-800"
+                                        style={{ height: `${hoursList.length * HOUR_HEIGHT}px` }}
+                                      >
+                                        {/* Đường kẻ ngang từng giờ */}
+                                        {hoursList.map((hr) => (
+                                          <div
+                                            key={`grid-ln-${wd.date}-${hr}`}
+                                            style={{ height: `${HOUR_HEIGHT}px` }}
+                                            className="border-t border-slate-100 dark:border-slate-800/60 first:border-t-0"
+                                          />
+                                        ))}
+
+                                        {/* Các khối lịch đặt */}
+                                        {dayBookings.map((bk: any, bkIdx: number) => {
+                                          const range = parseScheduleTimeRangeMinutes(bk.time) || [8 * 60, 10 * 60];
+                                          const startMin = Math.max(HOUR_START * 60, Math.min((HOUR_END + 1) * 60 - 30, range[0]));
+                                          const endMin = Math.max(startMin + 30, Math.min((HOUR_END + 1) * 60, range[1]));
+                                          const topPx = ((startMin - HOUR_START * 60) / 60) * HOUR_HEIGHT;
+                                          const heightPx = Math.max(38, ((endMin - startMin) / 60) * HOUR_HEIGHT);
+                                          const appStatus = getApprovalStatusOf(bk, activeRes);
+                                          const canSeeBkDetail = canUserViewScheduleDetail(bk);
+
+                                          const cardStyle: React.CSSProperties =
+                                            appStatus === "PENDING"
+                                              ? {
+                                                  top: `${topPx}px`,
+                                                  height: `${heightPx}px`,
+                                                  backgroundImage:
+                                                    "repeating-linear-gradient(135deg, rgba(245,158,11,0.18), rgba(245,158,11,0.18) 6px, rgba(245,158,11,0.06) 6px, rgba(245,158,11,0.06) 12px)",
+                                                }
+                                              : { top: `${topPx}px`, height: `${heightPx}px` };
+
+                                          return (
+                                            <div
+                                              key={`res-blk-${bk.id}-${wd.date}-${bkIdx}`}
+                                              style={cardStyle}
+                                              onClick={(e) => {
+                                                if ((e.target as HTMLElement).closest("button")) return;
+                                                handleOpenScheduleDetail(bk);
+                                              }}
+                                              className={`group absolute left-1 right-1 z-10 rounded-lg p-1.5 border-l-4 overflow-hidden cursor-pointer shadow-xs transition-all hover:z-30 hover:shadow-md ${
+                                                appStatus === "PENDING"
+                                                  ? "border-amber-500 border border-amber-400/80 bg-amber-50/90 dark:bg-slate-900/95 text-slate-900 dark:text-amber-100"
+                                                  : appStatus === "REJECTED"
+                                                  ? "border-rose-500 border border-rose-300 dark:border-rose-800 bg-rose-50/80 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 opacity-75 line-through"
+                                                  : "border-sky-600 bg-sky-600/90 dark:bg-sky-700/90 text-white"
+                                              }`}
+                                              title={`${bk.time} • ${bk.actor}\n${bk.title}${appStatus === "PENDING" ? "\n(Đang chờ duyệt)" : ""}`}
+                                            >
+                                              <div className="flex items-start justify-between gap-1">
+                                                <div className="text-[10px] font-extrabold leading-tight truncate">
+                                                  {bk.actor}
+                                                </div>
+                                                <div className="flex items-center gap-0.5 shrink-0">
+                                                  {appStatus === "PENDING" && canApproveResourceBooking && (
+                                                    <>
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => handleUpdateResourceBookingApproval(bk.id, "APPROVED")}
+                                                        className="px-1 py-0.2 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[9px] font-extrabold cursor-pointer"
+                                                        title="Phê duyệt lịch này"
+                                                      >
+                                                        ✓
+                                                      </button>
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => handleUpdateResourceBookingApproval(bk.id, "REJECTED")}
+                                                        className="px-1 py-0.2 rounded bg-rose-600 hover:bg-rose-500 text-white text-[9px] font-extrabold cursor-pointer"
+                                                        title="Từ chối lịch này"
+                                                      >
+                                                        ✕
+                                                      </button>
+                                                    </>
+                                                  )}
+                                                  {canSeeBkDetail && (
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => openScheduleForm(undefined, bk, "RESOURCE")}
+                                                      className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-black/15 cursor-pointer"
+                                                      title="Sửa lịch đặt"
+                                                    >
+                                                      <Pencil className="w-2.5 h-2.5" />
+                                                    </button>
+                                                  )}
+                                                </div>
+                                              </div>
+                                              <div className="text-[10px] leading-tight truncate opacity-95">
+                                                {bk.title}
+                                              </div>
+                                              <div className="text-[9px] font-mono opacity-85 truncate">
+                                                {bk.time} {appStatus === "PENDING" ? "• ⏳ Chờ duyệt" : appStatus === "REJECTED" ? "• Từ chối" : ""}
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            /* CHẾ ĐỘ 2: LỊCH THÁNG (4 TUẦN) CỦA RIÊNG TÀI NGUYÊN ĐANG CHỌN */
+                            <div className="space-y-3">
+                              {viewedMonthWeeks.map((wkObj) => (
+                                <div key={`res-m-wk-${wkObj.weekNo}-${wkObj.startDate}`} className="space-y-1.5">
+                                  <div className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300">
+                                    Tuần {wkObj.weekNo} ({wkObj.days[0].label} – {wkObj.days[5].label})
+                                  </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
+                                    {wkObj.days.map((wd) => {
+                                      const dayBookings = activeResourceBookingsFiltered
+                                        .filter((s) => scheduleOnDay(s, wd))
+                                        .sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")));
+                                      const isToday = wd.date === todayVN();
+                                      return (
+                                        <div
+                                          key={`res-m-day-${wd.date}`}
+                                          className={`rounded-xl p-2 min-h-[100px] border flex flex-col justify-between ${
+                                            isToday
+                                              ? "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-700"
+                                              : "bg-slate-50/60 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800"
+                                          }`}
+                                        >
+                                          <div className="space-y-1">
+                                            <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 pb-1 border-b border-slate-200/70 dark:border-slate-800">
+                                              <span className={isToday ? "text-emerald-600 dark:text-emerald-400" : ""}>{wd.name}</span>
+                                              <span className="font-mono">{wd.label}</span>
+                                            </div>
+                                            {dayBookings.length === 0 ? (
+                                              <div className="text-[10px] text-slate-400 italic py-2 text-center">Trống</div>
+                                            ) : (
+                                              dayBookings.map((bk: any) => {
+                                                const appStatus = getApprovalStatusOf(bk, activeRes);
+                                                return (
+                                                  <div
+                                                    key={`res-m-bk-${bk.id}-${wd.date}`}
+                                                    onClick={(e) => {
+                                                      if ((e.target as HTMLElement).closest("button")) return;
+                                                      handleOpenScheduleDetail(bk);
+                                                    }}
+                                                    className={`p-1.5 rounded-lg text-[10px] border cursor-pointer ${
+                                                      appStatus === "PENDING"
+                                                        ? "bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200"
+                                                        : appStatus === "REJECTED"
+                                                        ? "bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 line-through opacity-75"
+                                                        : "bg-sky-50 dark:bg-sky-950/60 border-sky-300 dark:border-sky-800 text-sky-900 dark:text-sky-100"
+                                                    }`}
+                                                  >
+                                                    <div className="font-mono font-bold text-[9px] flex items-center justify-between gap-1">
+                                                      <span>⏰ {bk.time}</span>
+                                                      {appStatus === "PENDING" && <span>⏳</span>}
+                                                    </div>
+                                                    <div className="font-bold truncate">{bk.title}</div>
+                                                    <div className="truncate opacity-80">👤 {bk.actor}</div>
+                                                    {appStatus === "PENDING" && canApproveResourceBooking && (
+                                                      <div className="flex items-center gap-1 mt-1">
+                                                        <button
+                                                          type="button"
+                                                          onClick={() => handleUpdateResourceBookingApproval(bk.id, "APPROVED")}
+                                                          className="flex-1 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[9px] font-bold cursor-pointer"
+                                                        >
+                                                          ✓ Duyệt
+                                                        </button>
+                                                        <button
+                                                          type="button"
+                                                          onClick={() => handleUpdateResourceBookingApproval(bk.id, "REJECTED")}
+                                                          className="flex-1 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white text-[9px] font-bold cursor-pointer"
+                                                        >
+                                                          ✕ Từ chối
+                                                        </button>
+                                                      </div>
+                                                    )}
+                                                  </div>
+                                                );
+                                              })
+                                            )}
+                                          </div>
+                                          <button
+                                            type="button"
+                                            onClick={() => openScheduleForm(wd.date, undefined, "RESOURCE", activeRes.id)}
+                                            className="mt-1.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline text-center cursor-pointer"
+                                          >
+                                            + Đặt lịch
+                                          </button>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
                   </>
                   )}
               </div>

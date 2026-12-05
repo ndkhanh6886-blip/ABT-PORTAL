@@ -6321,9 +6321,33 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 localStorage.setItem("sales_personnel_custom", JSON.stringify(finalList));
             }
 
-            const contactsMap: Record<string, { phone?: string; email?: string }> = {};
+            let savedContactOverrides: Record<string, { phone?: string; email?: string }> = {};
+            try {
+                const contactStorageRes = await fetch("/api/storage?key=sales_personnel_contacts");
+                if (contactStorageRes.ok) {
+                    const contactStorageJson = await contactStorageRes.json();
+                    if (contactStorageJson?.data && typeof contactStorageJson.data === "object") {
+                        savedContactOverrides = contactStorageJson.data;
+                    }
+                }
+            } catch {}
+            if (Object.keys(savedContactOverrides).length === 0 && typeof window !== "undefined") {
+                try {
+                    const localSaved = localStorage.getItem("sales_personnel_contacts");
+                    if (localSaved) {
+                        const parsed = JSON.parse(localSaved);
+                        if (parsed && typeof parsed === "object") savedContactOverrides = parsed;
+                    }
+                } catch {}
+            }
+
+            const contactsMap: Record<string, { phone?: string; email?: string }> = { ...savedContactOverrides };
             combinedCompanyStaff.forEach((p: any) => {
-                contactsMap[p.employee_id] = { phone: p.phone, email: p.email };
+                const ov = savedContactOverrides[p.employee_id];
+                contactsMap[p.employee_id] = {
+                    phone: ov?.phone !== undefined ? ov.phone : p.phone,
+                    email: ov?.email !== undefined ? ov.email : p.email,
+                };
             });
             setSalesPersonnelContacts(contactsMap);
             if (typeof window !== "undefined") {
@@ -30947,7 +30971,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                     const finalPrice = isRowGift ? 0 : resolveQuoteProductPrice(prod, quoteCustomerId, quotePriceTier, code);
                                                                                     const finalSpec = prod ? (prod.specification || (prod.name.toLowerCase().includes("kit") ? "50 test/hộp" : prod.unit || "")) : "50 test/hộp";
                                                                                     const finalMfg = formatSupplierShortName((prod as any)?.isCommercial ? ((prod as any).brand || (prod as any).supplier || "ABT") : "ABT");
-                                                                                    const finalNotes = item.notes || (stockIntel.atp > 0 ? "Hàng có sẵn, giao ngay" : (stockIntel.incomingQty > 0 ? `Hàng đang về (${stockIntel.incomingQty} sp)` : "Hàng đặt, giao sau 2-4 tuần"));
+                                                                                    const finalNotes = item.notes || "";
                                                                                     const isEquip = isEquipmentProduct(prod, code);
                                                                                     const defaultConfigs = isEquip ? getDefaultEquipmentConfig(prod) : (item.configurations || []);
                                                                                     const defaultTechSpecs = (item.productCode === code && item.techSpecs) ? item.techSpecs : ((prod as any)?.techSpecs || (isEquip && (prod as any)?.specification ? (prod as any).specification : ""));
@@ -42705,23 +42729,22 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                                     Nhóm khách hàng (Phân loại)
                                 </label>
-                                <FastInput
-                                    type="text"
+                                <select
                                     value={custClassification}
                                     onChange={(e) => setCustClassification(e.target.value)}
-                                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs outline-none text-white"
-                                    placeholder="Ví dụ: Khách y tế – Công lập..."
-                                    list="customer-classification-list"
-                                />
-                                <datalist id="customer-classification-list">
-                                    <option value="Khách y tế – Công lập" />
-                                    <option value="Khách y tế – Tư nhân" />
-                                    <option value="Khách công nghiệp – Công lập" />
-                                    <option value="Khách công nghiệp – Tư nhân" />
-                                    <option value="Khách nghiên cứu" />
-                                    <option value="Khách thương mại" />
-                                    <option value="Đại lý cấp 1" />
-                                </datalist>
+                                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs outline-none text-white font-medium focus:ring-1 focus:ring-indigo-500"
+                                >
+                                    <option value="">-- Chọn nhóm khách hàng --</option>
+                                    {["Công lập", "Tư nhân", "End-User", "Dealer 1", "Dealer 2"].map((opt) => (
+                                        <option key={opt} value={opt}>
+                                            {opt}
+                                        </option>
+                                    ))}
+                                    {custClassification &&
+                                        !["Công lập", "Tư nhân", "End-User", "Dealer 1", "Dealer 2"].includes(custClassification) && (
+                                            <option value={custClassification}>{custClassification} (Dữ liệu cũ)</option>
+                                        )}
+                                </select>
                             </div>
                         </div>
                     </div>

@@ -208,6 +208,10 @@ export const SalesPerformanceAnalytics: React.FC<SalesPerformanceAnalyticsProps>
   const [kpiFilter, setKpiFilter] = useState<"all" | "assigned" | "unassigned" | "completed" | "at_risk">("all");
   const [kpiSearchTerm, setKpiSearchTerm] = useState("");
   const [kpiViewMode, setKpiViewMode] = useState<"table_and_chart" | "table_only" | "chart_only">("table_and_chart");
+  const [selectedIndustryFilter, setSelectedIndustryFilter] = useState<string>("all");
+  const [selectedCustomerGroupFilter, setSelectedCustomerGroupFilter] = useState<string>("all");
+  const [customerGroupViewMode, setCustomerGroupViewMode] = useState<"group" | "industry" | "combined">("group");
+  const [productCategoryLevel, setProductCategoryLevel] = useState<"level1" | "level2">("level1");
 
   // Robust date normalization helper
   const parseNormalizedDate = (dateVal: any): { year: number; month: number; day: number; dateStr: string } | null => {
@@ -313,14 +317,21 @@ export const SalesPerformanceAnalytics: React.FC<SalesPerformanceAnalyticsProps>
         cust?.customer_code ||
         (rawCode && rawCode !== "KH-CUSTOM" ? rawCode : "") ||
         (cust?.id ? `KH-${cust.id}` : `KH:${normVN(resolvedName) || "khach-hang"}`);
+      const resolvedIndustry = String(cust?.industry || ord?.customer_industry || "").trim();
       const resolvedGroup =
         cust?.classification ||
-        cust?.industry ||
         (ord?.customer_group && ord.customer_group !== "Khách hàng doanh nghiệp" ? ord.customer_group : "") ||
         ord?.customerGroup ||
         cust?.customer_type ||
+        cust?.industry ||
         "Khách hàng doanh nghiệp";
-      return { cust, customer_code: resolvedCode, customer_name: resolvedName, customer_group: resolvedGroup };
+      return {
+        cust,
+        customer_code: resolvedCode,
+        customer_name: resolvedName,
+        customer_industry: resolvedIndustry,
+        customer_group: resolvedGroup,
+      };
     };
   }, [customers]);
 
@@ -441,6 +452,7 @@ export const SalesPerformanceAnalytics: React.FC<SalesPerformanceAnalyticsProps>
             date: normDate ? normDate.dateStr : String(rawDate).slice(0, 10),
             customer_code: custMeta.customer_code,
             customer_name: custMeta.customer_name,
+            customer_industry: custMeta.customer_industry,
             customer_group: custMeta.customer_group,
             sales_rep_id: repMeta.sales_rep_id,
             sales_rep_name: repMeta.sales_rep_name,
@@ -472,7 +484,8 @@ export const SalesPerformanceAnalytics: React.FC<SalesPerformanceAnalyticsProps>
           date: log.date || todayVN(),
           customer_code: `KH-RETAIL-${normVN(log.customerName || "khach-le")}`,
           customer_name: log.customerName || "Khách lẻ Kho 13B",
-          customer_group: "Trung tâm Xét nghiệm Lab",
+          customer_industry: "Y tế",
+          customer_group: "End-User",
           sales_rep_id: repMeta.sales_rep_id !== "UNASSIGNED" ? repMeta.sales_rep_id : (log.salesRepId || "KD-RETAIL"),
           sales_rep_name: repMeta.sales_rep_name !== "Chưa gán NVKD" ? repMeta.sales_rep_name : (log.salesRepName || "Tổ bán lẻ 13B"),
           items: log.items || [],
@@ -493,15 +506,56 @@ export const SalesPerformanceAnalytics: React.FC<SalesPerformanceAnalyticsProps>
     return list;
   }, [allDeliveredOrders, retailLogs13b, resolveCustomerMeta, resolveSalesRepMeta]);
 
-  // Filtered transactions based on Period and Sales Rep
+  const availableIndustries = useMemo(() => {
+    const set = new Set<string>();
+    (customers || []).forEach((c: any) => {
+      const ind = String(c?.industry || "").trim();
+      if (ind) set.add(ind);
+    });
+    unifiedTransactions.forEach((tx: any) => {
+      const ind = String(tx?.customer_industry || "").trim();
+      if (ind) set.add(ind);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "vi"));
+  }, [customers, unifiedTransactions]);
+
+  const availableCustomerGroups = useMemo(() => {
+    const base = ["Công lập", "Tư nhân", "End-User", "Dealer 1", "Dealer 2"];
+    const set = new Set<string>(base);
+    (customers || []).forEach((c: any) => {
+      const grp = String(c?.classification || "").trim();
+      if (grp) set.add(grp);
+    });
+    unifiedTransactions.forEach((tx: any) => {
+      const grp = String(tx?.customer_group || "").trim();
+      if (grp && grp !== "Khách hàng doanh nghiệp") set.add(grp);
+    });
+    return Array.from(set);
+  }, [customers, unifiedTransactions]);
+
+  // Filtered transactions based on Period, Sales Rep, Industry, and Customer Group
   const filteredTransactions = useMemo(() => {
     return unifiedTransactions.filter(tx => {
       const matchP = matchPeriod(tx.date);
       const matchR = selectedRepId === "all" || doesTxMatchRep(tx, selectedRepId);
-      return matchP && matchR;
+      const matchInd =
+        selectedIndustryFilter === "all" ||
+        normVN(tx.customer_industry) === normVN(selectedIndustryFilter);
+      const matchGrp =
+        selectedCustomerGroupFilter === "all" ||
+        normVN(tx.customer_group) === normVN(selectedCustomerGroupFilter);
+      return matchP && matchR && matchInd && matchGrp;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unifiedTransactions, periodType, periodValue, selectedRepId, salesPersonnel]);
+  }, [
+    unifiedTransactions,
+    periodType,
+    periodValue,
+    selectedRepId,
+    selectedIndustryFilter,
+    selectedCustomerGroupFilter,
+    salesPersonnel,
+  ]);
 
   // Format currency helper
   const fmtCurrency = (n: number) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(Math.round(n || 0)) + "đ";
@@ -843,9 +897,21 @@ export const SalesPerformanceAnalytics: React.FC<SalesPerformanceAnalyticsProps>
         subLabel = (rawCode && !rawCode.startsWith("KH:") && rawCode !== "KH-CUSTOM") ? rawCode : "";
         category = tx.customer_group || "Khách hàng";
       } else if (analysisDimension === "customer_group") {
-        key = tx.customer_group || "Khách hàng doanh nghiệp";
-        label = key;
-        category = "Phân khúc khách hàng";
+        const indLabel = String(tx.customer_industry || "").trim() || "Chưa gán ngành";
+        const grpLabel = String(tx.customer_group || "").trim() || "Khách hàng doanh nghiệp";
+        if (customerGroupViewMode === "industry") {
+          key = indLabel;
+          label = indLabel;
+          category = "Ngành hàng";
+        } else if (customerGroupViewMode === "combined") {
+          key = `${indLabel} — ${grpLabel}`;
+          label = key;
+          category = "Ngành × Nhóm KH";
+        } else {
+          key = grpLabel;
+          label = grpLabel;
+          category = "Nhóm khách hàng";
+        }
       } else if (analysisDimension === "debt") {
         const rawCode = String(tx.customer_code || "").trim();
         const rawName = String(tx.customer_name || "").trim();
@@ -862,12 +928,16 @@ export const SalesPerformanceAnalytics: React.FC<SalesPerformanceAnalyticsProps>
           const pCode = String(it.productCode || it.product_code || it.code || "").trim();
           const prod = pCode ? productCatalogMap.get(pCode.toLowerCase()) : undefined;
           const pName = String(it.productName || it.product_name || it.name || prod?.name || pCode || "").trim();
-          const cat = inferProductCategory(pCode, pName, it.category || prod?.category || prod?.product_group);
+          const explicitCat =
+            productCategoryLevel === "level2"
+              ? (prod?.category2 || prod?.subCategory || it.subCategory || prod?.category || it.category || prod?.product_group)
+              : (prod?.category || it.category || prod?.product_group);
+          const cat = inferProductCategory(pCode, pName, explicitCat);
           if (!map[cat]) {
             map[cat] = {
               id: cat,
               label: cat,
-              category: "Nhóm sản phẩm",
+              category: productCategoryLevel === "level2" ? "Phân loại Cấp 2" : "Phân loại Cấp 1",
               orderCount: 0,
               revenue_net: 0,
               vat: 0,
@@ -917,7 +987,11 @@ export const SalesPerformanceAnalytics: React.FC<SalesPerformanceAnalyticsProps>
           const prod = rawCode ? productCatalogMap.get(rawCode.toLowerCase()) : undefined;
           const pName = String(it.productName || it.product_name || it.name || prod?.name || rawCode || "Sản phẩm").trim();
           const pCode = rawCode || `SP:${normVN(pName)}`;
-          const cat = inferProductCategory(rawCode, pName, it.category || prod?.category || prod?.product_group);
+          const explicitProdCat =
+            productCategoryLevel === "level2"
+              ? (prod?.category2 || prod?.subCategory || it.subCategory || prod?.category || it.category || prod?.product_group)
+              : (prod?.category || it.category || prod?.product_group);
+          const cat = inferProductCategory(rawCode, pName, explicitProdCat);
           if (!map[pCode]) {
             map[pCode] = {
               id: pCode,
@@ -1051,7 +1125,7 @@ export const SalesPerformanceAnalytics: React.FC<SalesPerformanceAnalyticsProps>
       return b.revenue_gross - a.revenue_gross;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filteredTransactions, analysisDimension, activeMetric, salesTargets, visibleSalesPersonnel, salesPersonnel, periodType, periodValue, productCatalogMap]);
+  }, [filteredTransactions, analysisDimension, activeMetric, salesTargets, visibleSalesPersonnel, salesPersonnel, periodType, periodValue, productCatalogMap, customerGroupViewMode, productCategoryLevel]);
 
   // Export Dedicated Personnel Target & KPI Evaluation Report
   const handleExportKpiExcel = () => {
@@ -1326,6 +1400,54 @@ export const SalesPerformanceAnalytics: React.FC<SalesPerformanceAnalyticsProps>
             </div>
           )}
 
+          {/* Industry & Customer Group parallel cross-filters */}
+          <div className="flex items-center gap-1.5 bg-slate-900 border border-slate-800 px-2.5 py-1.5 rounded-xl text-xs">
+            <Filter className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+            <span className="text-[10px] text-slate-500 font-bold uppercase">Ngành:</span>
+            <select
+              value={selectedIndustryFilter}
+              onChange={(e) => setSelectedIndustryFilter(e.target.value)}
+              className="bg-transparent text-white font-bold cursor-pointer outline-none border-none focus:ring-0 max-w-[130px]"
+            >
+              <option value="all" className="bg-slate-950 text-slate-300 font-bold">Tất cả ngành</option>
+              {availableIndustries.map((ind) => (
+                <option key={ind} value={ind} className="bg-slate-950 text-white font-bold">
+                  {ind}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5 bg-slate-900 border border-slate-800 px-2.5 py-1.5 rounded-xl text-xs">
+            <Layers className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="text-[10px] text-slate-500 font-bold uppercase">Nhóm KH:</span>
+            <select
+              value={selectedCustomerGroupFilter}
+              onChange={(e) => setSelectedCustomerGroupFilter(e.target.value)}
+              className="bg-transparent text-white font-bold cursor-pointer outline-none border-none focus:ring-0 max-w-[130px]"
+            >
+              <option value="all" className="bg-slate-950 text-slate-300 font-bold">Tất cả nhóm KH</option>
+              {availableCustomerGroups.map((grp) => (
+                <option key={grp} value={grp} className="bg-slate-950 text-white font-bold">
+                  {grp}
+                </option>
+              ))}
+            </select>
+            {(selectedIndustryFilter !== "all" || selectedCustomerGroupFilter !== "all") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedIndustryFilter("all");
+                  setSelectedCustomerGroupFilter("all");
+                }}
+                className="ml-1 text-rose-400 hover:text-rose-300 p-0.5 cursor-pointer"
+                title="Xóa lọc Ngành & Nhóm KH"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
           {/* Export Excel Button */}
           <button
             onClick={handleExportAnalyticsExcel}
@@ -1544,6 +1666,66 @@ export const SalesPerformanceAnalytics: React.FC<SalesPerformanceAnalyticsProps>
               </span>
             </button>
           </div>
+
+          {/* Sub-controls for Customer Group breakdown & Product Category Level 1/2 */}
+          {analysisDimension === "customer_group" && (
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/60 px-3 py-2 rounded-xl border border-slate-800 text-xs">
+              <span className="text-[11px] font-bold text-slate-400">Gom nhóm biểu đồ theo:</span>
+              <div className="flex items-center gap-1">
+                {([
+                  { id: "group", label: "Nhóm khách hàng" },
+                  { id: "industry", label: "Ngành hàng" },
+                  { id: "combined", label: "Ngành × Nhóm KH" },
+                ] as const).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setCustomerGroupViewMode(m.id)}
+                    className={cn(
+                      "px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer",
+                      customerGroupViewMode === m.id
+                        ? "bg-indigo-600 text-white shadow-sm"
+                        : "bg-slate-950 text-slate-400 hover:text-white border border-slate-800"
+                    )}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {(analysisDimension === "category" || analysisDimension === "product") && (
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/60 px-3 py-2 rounded-xl border border-slate-800 text-xs">
+              <span className="text-[11px] font-bold text-slate-400">Cấp độ phân loại sản phẩm (theo Danh mục chuẩn):</span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setProductCategoryLevel("level1")}
+                  className={cn(
+                    "px-3 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer",
+                    productCategoryLevel === "level1"
+                      ? "bg-indigo-600 text-white shadow-sm"
+                      : "bg-slate-950 text-slate-400 hover:text-white border border-slate-800"
+                  )}
+                >
+                  Phân loại Cấp 1 (Ngành hàng)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProductCategoryLevel("level2")}
+                  className={cn(
+                    "px-3 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer",
+                    productCategoryLevel === "level2"
+                      ? "bg-cyan-600 text-white shadow-sm"
+                      : "bg-slate-950 text-slate-400 hover:text-white border border-slate-800"
+                  )}
+                >
+                  Phân loại Cấp 2 (Chi tiết)
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Metric Selector Pills & Chart Type Switcher (only for other dimensions) */}
           {analysisDimension !== "target" && (
