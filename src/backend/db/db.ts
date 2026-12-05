@@ -778,6 +778,18 @@ async function runIntegrityMigrations() {
         CREATE INDEX IF NOT EXISTS idx_tech_care_followup ON tech_care_logs (next_followup_date) WHERE followup_done = FALSE;
       `)
     );
+    // Khu "Chăm sóc KH & Sự cố" (Khối Kinh doanh): nhật ký chăm sóc dùng chung cho kỹ thuật (APP) và kinh doanh (sale);
+    // sự cố ghi rõ nguồn báo (cổng khách hàng / Kinh doanh / Application) và người báo để sale theo dõi khách của mình.
+    await step("customer_care_hub", () =>
+      client.query(`
+        ALTER TABLE tech_care_logs ADD COLUMN IF NOT EXISTS care_kind VARCHAR(10) NOT NULL DEFAULT 'TECH';
+        CREATE INDEX IF NOT EXISTS idx_tech_care_kind ON tech_care_logs (care_kind, activity_date DESC);
+        ALTER TABLE customer_incidents ADD COLUMN IF NOT EXISTS source VARCHAR(20) NOT NULL DEFAULT 'PORTAL';
+        ALTER TABLE customer_incidents ADD COLUMN IF NOT EXISTS reported_by VARCHAR(150);
+        ALTER TABLE customer_incidents ADD COLUMN IF NOT EXISTS reported_by_dept VARCHAR(150);
+        ALTER TABLE customer_incidents ADD COLUMN IF NOT EXISTS customer_id INT;
+      `)
+    );
     // Thí nghiệm & Đánh giá Phòng Application: hồ sơ, mẫu, kit / thiết bị, lần chạy, lịch sử duyệt
     await step("app_experiments", () => client.query(APP_EXPERIMENT_DDL));
     // Danh mục hàng thương mại: mỗi mặt hàng một dòng (thay khối JSON app_storage.sales_commercial_products).

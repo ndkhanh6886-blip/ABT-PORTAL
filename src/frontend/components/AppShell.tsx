@@ -32,6 +32,7 @@ import {
   Sun,
   Warehouse,
   X,
+  HeartHandshake,
 } from "lucide-react";
 import { useTheme } from "@/frontend/contexts/ThemeContext";
 import { useAuth } from "@/frontend/contexts/AuthContext";
@@ -222,6 +223,15 @@ export const AppShell: React.FC<AppShellProps> = ({
         icon: FlaskConical,
         show: can("application.view"),
         keywords: "demo ho tro ky thuat app ung dung",
+      },
+      {
+        tab: "customer-care",
+        label: "Chăm Sóc KH & Sự Cố",
+        shortLabel: "Chăm Sóc KH",
+        group: "business",
+        icon: HeartHandshake,
+        show: can("care.view"),
+        keywords: "cham soc khach hang cskh khieu nai su co incident capa",
       },
       {
         tab: "procurement",

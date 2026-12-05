@@ -132,7 +132,8 @@ const taskMatchesSalesRequest = (t: any, sr: any): boolean => {
     return Boolean(sr.customerName && sr.title && t.title === `[Sales - ${sr.customerName}] ${sr.title}`);
 };
 
-export function ApplicationFullABT() {
+/** `only = "issues"`: chỉ hiện màn Xử lý sự cố & CAPA (nhúng trong khu Chăm sóc KH & Sự cố của Khối Kinh doanh). */
+export function ApplicationFullABT({ only }: { only?: "issues" } = {}) {
     const { showToast, notifyActivity } = useNotification();
     // Kết quả lưu nền lên máy chủ: báo lỗi cho người dùng thay vì bỏ qua im lặng
     const onSaveResult = (label: string) => async (res: Response) => {
@@ -148,7 +149,7 @@ export function ApplicationFullABT() {
     const { user, can } = useAuth();
     
     // Tab states: Customer Service (FSE), Lab Resources, Customer Issues, Weekly Planner, Tasks
-    const [activeTab, setActiveTab] = useState<"service" | "techcare" | "resources" | "issues" | "planner" | "tasks" | "experiments" | "daily" | "workload">("service");
+    const [activeTab, setActiveTab] = useState<"service" | "techcare" | "resources" | "issues" | "planner" | "tasks" | "experiments" | "daily" | "workload">(only ?? "service");
     // Thí nghiệm & Đánh giá: mở thẳng một hồ sơ / mở khung tạo mới điền sẵn (từ CAPA bước 5 hoặc thông báo)
     const [experimentOpenId, setExperimentOpenId] = useState<number | null>(null);
     const [experimentCreatePreset, setExperimentCreatePreset] = useState<Record<string, any> | null>(null);
@@ -215,7 +216,7 @@ export function ApplicationFullABT() {
                         dbId: inc.id,
                         isCustomerPortal: true,
                         createdAt: inc.created_at ? toVNDateString(new Date(inc.created_at)) : todayVN(),
-                        createdBy: inc.handled_by || inc.customer_name || "Cổng Khách Hàng",
+                        createdBy: inc.reported_by ? `${inc.reported_by} (${inc.source === "APP" ? "Application" : "Kinh doanh"})` : (inc.handled_by || inc.customer_name || "Cổng Khách Hàng"),
                         status: step,
                         resolutionStatus: resStatus,
                         productCode: inc.product_code || "BIO-KIT",
@@ -2769,7 +2770,7 @@ export function ApplicationFullABT() {
     return (
         <div className="space-y-5 pb-12">
             {/* Header - Standardized Compact 2-Tier Layout */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/60 border border-slate-800 relative overflow-hidden shadow-xs space-y-3.5">
+            {!only && <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/60 border border-slate-800 relative overflow-hidden shadow-xs space-y-3.5">
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 relative z-10">
                     <div>
                         <div className="flex items-center gap-2">
@@ -2929,7 +2930,7 @@ export function ApplicationFullABT() {
                         </button>
                     </div>
                 </div>
-            </div>
+            </div>}
 
             {/* Content Area */}
             <div>

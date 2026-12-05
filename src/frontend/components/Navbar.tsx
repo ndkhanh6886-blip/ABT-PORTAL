@@ -29,6 +29,7 @@ export type MainTab =
   | "sales"
   | "warehouse"
   | "application"
+  | "customer-care"
   | "procurement"
   | "legal"
   | "chat"
@@ -69,6 +70,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, current
   const canFactoryIt = hasAny(factoryMe.data, ["it"]);
   const businessTabs = ([
     ...(["sales", "warehouse", "application", "procurement"] as const).filter((t) => can(`${t}.view`) || (t === "sales" && can("catalog.view"))),
+    ...(can("care.view") ? (["customer-care"] as const) : []),
     ...(canFactoryIt ? (["factory-it"] as const) : []),
   ] as MainTab[]);
   const canBusiness = businessTabs.length > 0;
