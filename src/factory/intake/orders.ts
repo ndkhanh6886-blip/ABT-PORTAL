@@ -1,6 +1,6 @@
 import type { Tx } from "../core/db";
 import { writeAudit } from "../core/audit";
-import { authorize, hasFactoryPermission, type AuthzActor } from "../core/authz";
+import { authorize, hasFactoryPermission, holdsAnywhere, type AuthzActor } from "../core/authz";
 import { vnToday } from "../core/dates";
 import { forbidden, invalid, notFound } from "../core/errors";
 import { notifyUsers, usersWithPermission } from "../core/notifications";
@@ -158,7 +158,13 @@ export async function updateInternalOrderNotes(tx: Tx, actor: AuthzActor, id: st
 
 /** Org units whose internal orders the actor may see. */
 export async function visibleUnits(tx: Tx, actor: AuthzActor): Promise<string[] | "ALL"> {
-  if (actor.isRootAdmin || (await hasFactoryPermission(tx, actor, "intake.order.view"))) return "ALL";
+  if (
+    actor.isRootAdmin ||
+    (await hasFactoryPermission(tx, actor, "intake.order.view")) ||
+    (await holdsAnywhere(tx, actor, "analytics.view"))
+  ) {
+    return "ALL";
+  }
   const units = (await tx.query("SELECT id FROM core.org_unit WHERE module_key IN ('KIT', 'OLIGO', 'DEVICE')")).rows.map((r) => r.id as string);
   const out: string[] = [];
   for (const u of units) if (await hasFactoryPermission(tx, actor, "intake.order.view", u)) out.push(u);

@@ -1,6 +1,6 @@
 import { z } from "zod/v3";
 import type { Tx } from "../core/db";
-import { authorize, authorizeAnywhere, type AuthzActor } from "../core/authz";
+import { authorize, authorizeAnywhere, authorizeAnywhereOneOf, type AuthzActor } from "../core/authz";
 import { invalid, notFound } from "../core/errors";
 import { writeAudit } from "../core/audit";
 import { parseInput } from "../core/records";
@@ -34,7 +34,7 @@ const statsQuery = z.object({
  * - lượng đã giao trong quý: các dòng Phiếu giao hàng của đơn nội bộ thực tế (không tính Forecast).
  */
 export async function getForecastQuarterStats(tx: Tx, actor: AuthzActor, input: unknown) {
-  await authorizeAnywhere(tx, actor, "intake.order.view");
+  await authorizeAnywhereOneOf(tx, actor, ["intake.order.view", "analytics.view"]);
   const q = parseInput(statsQuery, input);
   const units = await visibleUnits(tx, actor);
   if (units !== "ALL" && !units.length) {

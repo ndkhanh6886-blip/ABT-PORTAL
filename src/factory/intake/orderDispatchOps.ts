@@ -1,7 +1,7 @@
 import { z } from "zod/v3";
 import { query as portalQuery } from "@/backend/db/db";
 import type { Tx } from "../core/db";
-import { authorizeAnywhere, SYSTEM_ACTOR, type AuthzActor } from "../core/authz";
+import { authorizeAnywhere, authorizeAnywhereOneOf, SYSTEM_ACTOR, type AuthzActor } from "../core/authz";
 import { addDays, vnToday } from "../core/dates";
 import { invalid, notFound } from "../core/errors";
 import { writeAudit } from "../core/audit";
@@ -1292,7 +1292,7 @@ export interface ForecastMrpComponentLine {
  * theo đặc thù của từng Phòng Sản Xuất (`KIT`, `DEVICE`, `OLIGO`).
  */
 export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, orderId: string) {
-  await authorizeAnywhere(tx, actor, "intake.order.view");
+  await authorizeAnywhereOneOf(tx, actor, ["intake.order.view", "analytics.view"]);
 
   const order = (
     await tx.query(
@@ -1790,7 +1790,7 @@ const createPrFromOrderMrpSchema = z.object({
  * từ Bảng Nổ BOM & Dự trù Nguyên liệu (MRP) của Đơn Nội Bộ / Forecast Quý chuyển thẳng sang `Cung Ứng NVL`.
  */
 export async function createPrFromOrderMrp(tx: Tx, actor: AuthzActor, input: unknown) {
-  await authorizeAnywhere(tx, actor, "intake.order.view");
+  await authorizeAnywhereOneOf(tx, actor, ["intake.order.view", "analytics.view", "purchase.pr.create"]);
   const d = parseInput(createPrFromOrderMrpSchema, input);
 
   const mrp = await getInternalOrderForecastMrp(tx, actor, d.order_id);

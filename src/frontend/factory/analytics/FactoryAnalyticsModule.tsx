@@ -7,16 +7,19 @@ import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge } from "
 
 import { ROLE_LABELS } from "../kit/shared";
 import { askCascadeQuarantineReason } from "../qa/cascadeQuarantinePrompt";
+import { DepartmentForecastView } from "../orders/DepartmentForecastView";
 
 type AnalyticsSubTab =
   | "scorecard_rbe"
   | "spc_pareto_pdca"
   | "forecast_whatif"
   | "genealogy_bio_iso"
-  | "bom_raw_rollup";
+  | "bom_raw_rollup"
+  | "dept_forecast_mrp";
 
 export function FactoryAnalyticsModule() {
   const [tab, setTab] = useState<AnalyticsSubTab>("scorecard_rbe");
+  const [forecastDept, setForecastDept] = useState<"KIT" | "DEVICE" | "OLIGO">("KIT");
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState<string>("");
@@ -361,6 +364,10 @@ export function FactoryAnalyticsModule() {
             {
               id: "bom_raw_rollup" as const,
               label: "🌳 5. Định Mức Nguyên Liệu Gốc Đa Cấp (Kế Toán / Giá Thành)",
+            },
+            {
+              id: "dept_forecast_mrp" as const,
+              label: "📊 6. Forecast & Dự Trù NVL (Kit / Thiết Bị / Oligo)",
             },
           ].map((t) => (
             <button
@@ -2078,6 +2085,52 @@ export function FactoryAnalyticsModule() {
           </div>
         );
       })()}
+      {/* ================================================================= */}
+      {/* TAB 6: FORECAST & DỰ TRÙ NVL (KIT / THIẾT BỊ / OLIGO) CHO CUNG ỨNG - KHO */}
+      {/* ================================================================= */}
+      {tab === "dept_forecast_mrp" && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
+              Chọn phòng sản xuất cần xem Forecast &amp; Dự trù NVL (MRP) để lập Đề nghị mua hàng (PR):
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { key: "KIT", label: "🧬 Phòng Sản xuất Kit" },
+                  { key: "DEVICE", label: "⚙️ Phòng Kỹ thuật – Thiết bị" },
+                  { key: "OLIGO", label: "🧪 Phòng Tổng hợp Oligo" },
+                ] as const
+              ).map((d) => (
+                <button
+                  key={d.key}
+                  type="button"
+                  onClick={() => setForecastDept(d.key)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    forecastDept === d.key
+                      ? "bg-sky-700 text-white shadow-xs"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                  }`}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <DepartmentForecastView
+            key={forecastDept}
+            moduleKey={forecastDept}
+            deptLabel={
+              forecastDept === "KIT"
+                ? "Phòng Sản xuất Kit"
+                : forecastDept === "DEVICE"
+                  ? "Phòng Kỹ thuật – Thiết bị"
+                  : "Phòng Tổng hợp Oligo"
+            }
+          />
+        </div>
+      )}
+
       {rbeSignBatch && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <form
