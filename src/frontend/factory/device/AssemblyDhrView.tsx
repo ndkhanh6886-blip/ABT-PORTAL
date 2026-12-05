@@ -736,6 +736,15 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
                     <Button
                       disabled={orderSerialMut.isPending || d.units.length === 0}
                       onClick={() => {
+                        const qaReadyCount = d.units.filter((u) => u.status === "QA_PASSED").length;
+                        if (qaReadyCount > 0) {
+                          const ok = window.confirm(
+                            `⚠️ Lưu ý: Nút này sẽ chuyển TẤT CẢ ${qaReadyCount} máy đã QA đạt trên lệnh ${d.code} sang trạng thái "Đã giao khách hàng".\n\n` +
+                              `👉 Nếu bạn muốn giao đúng số lượng (VD: 1 máy) cho Đơn Kinh Doanh (SO / Đơn nội bộ), hãy bấm HỦY và xuất giao tại tab "Đơn nội bộ" (chọn từng số Serial trong KHO-DEVICE).\n\n` +
+                              `Bạn vẫn muốn bàn giao trực tiếp toàn bộ ${qaReadyCount} máy trên lệnh này?`
+                          );
+                          if (!ok) return;
+                        }
                         orderSerialMut.mutate(
                           {
                             operation: "progress_stage",
@@ -902,7 +911,31 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
                           </td>
                           <td className="py-2 pr-3">{fmtDate(unit.warranty_end)}</td>
                           <td className="py-2 pr-3">
-                            <StatusBadge status={ust[0]} label={ust[1]} />
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <StatusBadge status={ust[0]} label={ust[1]} />
+                              {unit.status === "DELIVERED" && (
+                                <button
+                                  type="button"
+                                  title="Hoàn máy này về kho thành phẩm KHO-DEVICE (QA_PASSED) để chọn giao theo từng Đơn nội bộ"
+                                  className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 cursor-pointer"
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    if (!window.confirm(`Hoàn máy S/N ${unit.serial_no} từ "Đã giao khách hàng" về tồn kho KHO-DEVICE (Chờ giao Đơn nội bộ)?`)) return;
+                                    try {
+                                      await api(`/api/factory/device/units/${unit.id}/actions`, {
+                                        method: "POST",
+                                        json: { action: "undo_deliver", expectedVersion: unit.version },
+                                      });
+                                      await qc.invalidateQueries({ queryKey: ["factory", "device"] });
+                                    } catch (err: any) {
+                                      window.alert(err?.message || "Không thể hoàn máy về kho.");
+                                    }
+                                  }}
+                                >
+                                  ↩️ Hoàn về kho
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );

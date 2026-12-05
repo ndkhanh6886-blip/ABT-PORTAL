@@ -544,6 +544,21 @@ export const deviceUnitMachine = defineMachine<DeviceUnitStatus, DeviceUnitRow>(
       },
     },
     {
+      action: "undo_deliver",
+      from: "DELIVERED",
+      to: "QA_PASSED",
+      permission: "device.order.manage",
+      patch: () => ({
+        delivered_at: null,
+        warranty_start: null,
+        warranty_end: null,
+      }),
+      effects: async ({ tx, actor, updated }) => {
+        await syncOrderStatusFromUnits(tx, updated.order_id, actor.userId);
+        await syncQaPassedDeviceUnitsToWarehouse(tx, actor, { unitId: updated.id });
+      },
+    },
+    {
       action: "commission",
       from: "DELIVERED",
       to: "IN_SERVICE_FIELD",
