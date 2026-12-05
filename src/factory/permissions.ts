@@ -19,3 +19,4 @@ import "./rd/permissions";
 import "./device/permissions";
 import "./it/permissions";
 import "./kit/permissions";
+import "./analytics/permissions";

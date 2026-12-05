@@ -38,6 +38,7 @@ const MODULE_LABEL: Record<string, string> = {
   asset: "Thiết bị Phòng Lab & Hiệu chuẩn",
   plan: "Kế hoạch Sản xuất (MPS)",
   work: "Kế hoạch Công việc Tuần",
+  analytics: "Báo cáo & Dự báo Nhà máy",
 };
 
 function PermissionPicker({ catalogue, value, onChange }: { catalogue: Permission[]; value: string[]; onChange: (v: string[]) => void }) {

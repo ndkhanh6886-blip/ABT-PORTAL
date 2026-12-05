@@ -181,6 +181,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const canFactoryOligo = hasAny(factoryMe.data, ["oligo"]);
   const canFactoryDevice = hasAny(factoryMe.data, ["device"]);
   const canFactoryQa = hasAny(factoryMe.data, ["qms.qc.view"]);
+  const canFactoryAnalytics = hasAny(factoryMe.data, ["analytics.view", "qms.qc.view"]);
   const canFactoryOrders = hasAny(factoryMe.data, ["intake"]);
   const canFactoryPurchase = hasAny(factoryMe.data, ["purchase"]);
   const canInternalOrders = can("sales.view") || canFactoryOrders;
@@ -331,7 +332,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         shortLabel: "Báo Cáo",
         group: "technical",
         icon: BarChart3,
-        show: canFactoryQa,
+        show: canFactoryAnalytics,
         keywords: "thong ke bao cao analytics",
       },
       {
@@ -401,6 +402,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       canFactoryOligo,
       canFactoryDevice,
       canFactoryQa,
+      canFactoryAnalytics,
       canFactoryPurchase,
       canFactoryWarehouse,
       canFactorySettings,

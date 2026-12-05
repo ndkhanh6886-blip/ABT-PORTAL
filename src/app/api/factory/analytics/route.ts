@@ -1,11 +1,12 @@
 import { factoryRoute } from "@/factory/http";
-import { authorizeAnywhere } from "@/factory/core/authz";
+import { authorizeAnywhere, authorizeAnywhereOneOf } from "@/factory/core/authz";
 import { invalid } from "@/factory/core/errors";
 import { parseInput } from "@/factory/core/records";
 import { authenticateSigner } from "@/factory/core/signature";
 import { verifyPortalPassword } from "@/factory/portalBridge";
 import "@/factory/master/permissions";
 import "@/factory/inv/permissions";
+import "@/factory/analytics/permissions";
 import { z } from "zod/v3";
 import {
   addSpcControlPoint,
@@ -46,10 +47,10 @@ export const POST = factoryRoute(
         await authorizeAnywhere(tx, actor, "qms.qc.record");
         return addSpcControlPoint(tx, actor, body);
       case "simulate_what_if":
-        await authorizeAnywhere(tx, actor, "inv.stock.view");
+        await authorizeAnywhereOneOf(tx, actor, ["inv.stock.view", "analytics.view", "qms.qc.view"]);
         return simulateWhatIfOrder(tx, actor, body);
       case "lookup_bom_rollup":
-        await authorizeAnywhere(tx, actor, "qms.qc.view");
+        await authorizeAnywhereOneOf(tx, actor, ["analytics.view", "qms.qc.view"]);
         return lookupMultiLevelBomCosting(tx, actor, body);
       case "cascade_quarantine":
         await authorizeAnywhere(tx, actor, "qms.qc.review");

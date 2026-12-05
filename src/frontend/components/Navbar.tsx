@@ -83,6 +83,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, current
   const canFactoryOligo = hasAny(factoryMe.data, ["oligo"]);
   const canFactoryDevice = hasAny(factoryMe.data, ["device"]);
   const canFactoryQa = hasAny(factoryMe.data, ["qms.qc.view"]);
+  const canFactoryAnalytics = hasAny(factoryMe.data, ["analytics.view", "qms.qc.view"]);
   const canFactoryOrders = hasAny(factoryMe.data, ["intake"]);
   const canFactoryPurchase = hasAny(factoryMe.data, ["purchase"]);
 
@@ -94,7 +95,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, current
     canFactoryQa ? "factory-qa" : null,
     canFactoryPurchase ? "factory-purchase" : null,
     canFactoryWarehouse ? "factory-warehouse" : null,
-    canFactoryQa ? "factory-analytics" : null,
+    canFactoryAnalytics ? "factory-analytics" : null,
     canFactorySettings ? "factory-import" : null,
   ] as const).filter((t): t is NonNullable<typeof t> => t !== null);
   const canTechnical = technicalTabs.length > 0;

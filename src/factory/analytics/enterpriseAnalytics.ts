@@ -1,7 +1,8 @@
 import crypto from "crypto";
 import { z } from "zod/v3";
 import type { Tx } from "../core/db";
-import { authorize, authorizeAnywhere, type AuthzActor } from "../core/authz";
+import { authorize, authorizeAnywhere, authorizeAnywhereOneOf, type AuthzActor } from "../core/authz";
+import "./permissions";
 import { writeAudit } from "../core/audit";
 import { addDays, vnToday } from "../core/dates";
 import { conflict, invalid, notFound } from "../core/errors";
@@ -234,8 +235,8 @@ export async function ensureAnalyticsSchema(tx: Tx): Promise<void> {
 }
 
 export async function getEnterpriseAnalyticsOverview(tx: Tx, actor: AuthzActor) {
-  // cross-department quality analytics: whoever may view QC records, deviations and NCRs
-  await authorizeAnywhere(tx, actor, "qms.qc.view");
+  // cross-department analytics: whoever holds analytics.view or qms.qc.view
+  await authorizeAnywhereOneOf(tx, actor, ["analytics.view", "qms.qc.view"]);
   await ensureAnalyticsSchema(tx);
   const today = vnToday();
 
