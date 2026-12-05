@@ -270,28 +270,32 @@ export async function getOrder(tx: Tx, actor: AuthzActor, id: string) {
   const units = await visibleUnits(tx, actor);
   if (units !== "ALL" && !units.includes(order.org_unit_id)) throw notFound("đơn nội bộ");
 
-  // Tự động đối chiếu và gắn lại item_id cho các dòng chưa gắn mã nhà máy nếu đã khai báo kd_item_code trong master.item
-  await tx.query(
-    `UPDATE intake.internal_order_line l
-        SET item_id = m.id
-       FROM (
-         SELECT DISTINCT ON (upper(trim(code_key))) id, upper(trim(code_key)) AS k
-           FROM (
-             SELECT id, kd_item_code AS code_key, 0 AS prio
-               FROM master.item
-              WHERE kd_item_code IS NOT NULL AND trim(kd_item_code) <> '' AND status = 'ACTIVE'
-             UNION ALL
-             SELECT id, code AS code_key, 1 AS prio
-               FROM master.item
-              WHERE status = 'ACTIVE'
-           ) s
-          ORDER BY upper(trim(code_key)), prio ASC
-       ) m
-      WHERE l.order_id = $1
-        AND l.item_id IS NULL
-        AND upper(trim(COALESCE(l.kd_item_code, ''))) = m.k`,
-    [id]
-  );
+  // Tự động đối chiếu và gắn lại item_id cho các dòng đơn đang mở (chưa giao) nếu đã khai báo kd_item_code trong master.item
+  // (Ưu tiên mã nội bộ có gắn kd_item_code tường minh như CSR20 -> HI-100, CNM -> PL001 thay vì mã trùng tên chưa có tồn kho)
+  if (!["DELIVERED", "CLOSED", "CANCELLED", "REJECTED"].includes(String(order.status || ""))) {
+    await tx.query(
+      `UPDATE intake.internal_order_line l
+          SET item_id = m.id
+         FROM (
+           SELECT DISTINCT ON (upper(trim(code_key))) id, upper(trim(code_key)) AS k, prio
+             FROM (
+               SELECT id, kd_item_code AS code_key, 0 AS prio
+                 FROM master.item
+                WHERE kd_item_code IS NOT NULL AND trim(kd_item_code) <> '' AND status = 'ACTIVE'
+               UNION ALL
+               SELECT id, code AS code_key, 1 AS prio
+                 FROM master.item
+                WHERE status = 'ACTIVE'
+             ) s
+            ORDER BY upper(trim(code_key)), prio ASC
+         ) m
+        WHERE l.order_id = $1
+          AND COALESCE(l.qty_delivered, 0) = 0
+          AND (l.item_id IS NULL OR (m.prio = 0 AND l.item_id <> m.id))
+          AND upper(trim(COALESCE(l.kd_item_code, ''))) = m.k`,
+      [id]
+    );
+  }
 
   const lines = (
     await tx.query(
