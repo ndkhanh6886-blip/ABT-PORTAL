@@ -145,10 +145,19 @@ export function DeliverySlipListView({
   const [to, setTo] = useState(addDays(today, 14));
   const [status, setStatus] = useState<"all" | SlipStatus>("all");
   const [payFilter, setPayFilter] = useState<"all" | "paid" | "unpaid">("all");
+  const effectiveSlipPayment = (slip: any, st?: SlipStatus) => {
+    if (!getFinance) return { amount: 0, paid: 0, remaining: 0, orderFullPaid: false, paidFull: false, invoiceNo: "", invoiceDate: "" };
+    const f = getFinance(slip);
+    const amount = Math.max(0, Number(f.amount) || 0);
+    const orderFullPaid = (f.orderTotal || 0) > 0 && (f.orderPaid || 0) >= (f.orderTotal || 0) - 0.5;
+    const paidFull = (amount > 0 && f.paid >= amount - 0.5) || orderFullPaid;
+    const paid = st === "CANCELLED" ? 0 : (orderFullPaid ? amount : Math.min(amount, Math.max(0, Number(f.paid) || 0)));
+    const remaining = st === "CANCELLED" ? 0 : Math.max(0, amount - paid);
+    return { amount, paid, remaining, orderFullPaid, paidFull, invoiceNo: f.invoiceNo || "", invoiceDate: f.invoiceDate || "" };
+  };
   const isSlipPaid = (slip: any) => {
     if (!getFinance) return false;
-    const f = getFinance(slip);
-    return f.amount > 0 && f.paid >= f.amount - 0.5;
+    return effectiveSlipPayment(slip).paidFull;
   };
   const [q, setQ] = useState("");
   const [viewMode, setViewMode] = useState<"flat" | "by_so">("flat");
@@ -511,12 +520,12 @@ export function DeliverySlipListView({
     ]];
     exportRows.forEach(({ slip, date, status: st }) => {
       const items: any[] = slip.items || [];
-      const f = getFinance ? getFinance(slip) : { amount: 0, invoiceNo: "", invoiceDate: "", paid: 0 };
+      const fp = effectiveSlipPayment(slip, st);
       outSum.push([
         slip.id, fmtVN(date), STATUS_META[st].label.replace(/^[^ ]+ /, ""), slip.batchNumber || "", slip.orderCode || "",
         slip.customerName || "", items.length, items.reduce((a, it) => a + (Number(it.quantity) || 0), 0),
-        Math.round(f.amount || 0), f.invoiceNo || "", f.invoiceDate || "", Math.round(f.paid || 0),
-        st === "CANCELLED" ? 0 : Math.max(0, Math.round((f.amount || 0) - (f.paid || 0))),
+        Math.round(fp.amount || 0), fp.invoiceNo || "", fp.invoiceDate || "", Math.round(fp.paid || 0),
+        Math.round(fp.remaining || 0),
         slip.creatorName || "", slip.dispatcherName || "",
       ]);
     });
@@ -932,8 +941,8 @@ export function DeliverySlipListView({
           selectedRows.map((r) => String(r.slip.orderCode || r.slip.orderId || "").trim()).filter(Boolean)
         );
         const selectedRemainingSum = selectedRows.reduce((s, r) => {
-          const f = getFinance(r.slip);
-          return s + Math.max(0, (Number(f.amount) || 0) - (Number(f.paid) || 0));
+          const fp = effectiveSlipPayment(r.slip, r.status);
+          return s + fp.remaining;
         }, 0);
 
         return (
