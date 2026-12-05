@@ -90,7 +90,20 @@ export function scoreItemForReagentRole(
       }
       return 0;
     case "OXIDATION":
-      if (/\b(oxid|iodine\s*0\.0[1-5]\s*m|0\.0[1-5]\s*m\s*iodine|dung\s*dịch\s*i2|dung\s*dich\s*i2|oxi\s*hóa)/i.test(nameL)) {
+      if (
+        codeU !== "STO003-OUT" &&
+        codeU !== "STO003" &&
+        !/\bmgb\b/i.test(nameL) &&
+        /\b(oxid|iodine\s*0\.0[1-5]\s*m|0\.0[1-5]\s*m\s*iodine|dung\s*dịch\s*i2|dung\s*dich\s*i2|oxi\s*hóa)/i.test(nameL)
+      ) {
+        return isPreparedOut ? 95 : 85;
+      }
+      return 0;
+    case "OXIDATION_MGB":
+      if (codeU === "STO003-OUT" || codeU === "STO003") {
+        return isPreparedOut ? 98 : 92;
+      }
+      if (/\bmgb\b/i.test(nameL) && /\b(oxid|oxi|iodine|i2|0\.5\s*m)/i.test(nameL)) {
         return isPreparedOut ? 95 : 85;
       }
       return 0;
@@ -133,6 +146,42 @@ export function scoreItemForReagentRole(
  */
 export async function autoSyncOligoReagentMappings(tx: Tx, actor: AuthzActor, orgUnitId?: string | null) {
   await autoReleaseNonQcPreparations(tx, actor, "OLIGO");
+
+  // Ensure OXIDATION_MGB role exists for K&A / Oligo synthesizers (used for MGB probe oxidation, e.g. STO003-OUT)
+  try {
+    const hasOxiMgb = (
+      await tx.query("SELECT 1 FROM oligo.reagent_rule WHERE role = 'OXIDATION_MGB' LIMIT 1")
+    ).rows.length > 0;
+    if (!hasOxiMgb) {
+      const mgbItem = (
+        await tx.query(
+          `SELECT id
+             FROM master.item
+            WHERE status = 'ACTIVE'
+              AND (
+                upper(code) IN ('STO003-OUT', 'STO003')
+                OR (lower(name) LIKE '%mgb%' AND (lower(name) LIKE '%oxid%' OR lower(name) LIKE '%oxi%'))
+              )
+            ORDER BY
+              CASE
+                WHEN upper(code) = 'STO003-OUT' THEN 1
+                WHEN upper(code) = 'STO003' THEN 2
+                ELSE 3
+              END,
+              code
+            LIMIT 1`
+        )
+      ).rows[0] as { id: string } | undefined;
+      await tx.query(
+        `INSERT INTO oligo.reagent_rule (role, name, display_name, is_visible, basis, qty, uom, item_id, status)
+         VALUES ('OXIDATION_MGB', 'Oxidation MGB Solution (0.5M)', 'OXIDATION MGB 0.5M (Oxi hóa cho MGB)', true, 'PER_CYCLE', 0.2, 'mL', $1, 'ACTIVE')
+         ON CONFLICT (role) DO NOTHING`,
+        [mgbItem?.id ?? null]
+      );
+    }
+  } catch {
+    // Ignore if optional display_name/is_visible columns differ in a stripped test schema
+  }
 
   const warehouses: string[] = orgUnitId
     ? (
@@ -218,6 +267,7 @@ export async function autoSyncOligoReagentMappings(tx: Tx, actor: AuthzActor, or
     "CAP_A",
     "CAP_B",
     "OXIDATION",
+    "OXIDATION_MGB",
     "ACTIVATOR",
     "ACN",
     "ALKYL",

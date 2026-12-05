@@ -11,6 +11,7 @@ import { ensureKitBomRoutingAndIfuSchema } from "../kit/bomRouting";
 import { listDepartmentStaffForKitAndQa, matchDepartmentStaffName } from "../kit/ordersEbr";
 import { normalizeFormulaOutputItems, normalizePrepDeptScope } from "../prep/service";
 import { ensureQaOpsSchema } from "../qms/qaOps";
+import { syncDeviceModelsWithSpecItems } from "../qms/specs";
 import { ensureRdProjectOpsSchema } from "../rd/projectOps";
 import "../master/permissions";
 import "../inv/permissions";
@@ -1929,6 +1930,322 @@ export async function executeExcelBatchImport(tx: Tx, actor: AuthzActor, input: 
       } catch (e: any) {
         await tx.query(`ROLLBACK TO SAVEPOINT ${sp}`);
         errors.push({ row_no: i + 1, code: normStr(r.method_code), message: e?.message || String(e) });
+      }
+    }
+  } else if (templateKey === "QC_SPECS") {
+    await authorizeAnywhere(tx, actor, "qms.spec.manage");
+
+    const normalizeAppliesTo = (raw: string): "ITEM" | "RECEIPT" | "PRODUCT" | "OLIGO" | "DEVICE_MODEL" => {
+      const u = normStr(raw, "PRODUCT")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/gi, "d")
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, "_");
+      if (u.includes("DEVICE") || u.includes("MODEL") || u.includes("THIET_BI")) return "DEVICE_MODEL";
+      if (u.includes("OLIGO")) return "OLIGO";
+      if (u.includes("RECEIPT") || u.includes("IQC") || u.includes("DAU_VAO") || u.includes("NHAP_KHO")) return "RECEIPT";
+      if (u === "ITEM" || u.includes("VAT_TU") || u.includes("NGUYEN_LIEU")) return "ITEM";
+      return "PRODUCT";
+    };
+
+    const normalizeValueType = (raw: string, hasLimits: boolean): "NUMERIC" | "TEXT" | "PASS_FAIL" => {
+      const u = normStr(raw, "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/gi, "d")
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, "_");
+      if (u.includes("NUM") || u === "SO" || u.includes("DINH_LUONG")) return "NUMERIC";
+      if (u.includes("TEXT") || u.includes("MO_TA") || u.includes("CHU") || u.includes("DINH_TINH")) return "TEXT";
+      if (u.includes("PASS") || u.includes("FAIL") || u.includes("DAT")) return "PASS_FAIL";
+      return hasLimits ? "NUMERIC" : "PASS_FAIL";
+    };
+
+    const parseOptionalNum = (v: unknown): number | null => {
+      if (v === null || v === undefined || String(v).trim() === "") return null;
+      const cleaned = String(v).trim().replace(/,/g, ".");
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : null;
+    };
+
+    const parseIsCritical = (v: unknown): boolean => {
+      const u = normStr(v, "CO")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toUpperCase();
+      if (!u) return true;
+      if (["KHONG", "NO", "FALSE", "0", "N", "K"].includes(u)) return false;
+      return true;
+    };
+
+    const groups = new Map<string, { firstRow: number; rows: Record<string, any>[] }>();
+    let lastSpecCode = "";
+    for (let i = 0; i < rawRows.length; i++) {
+      const r = rawRows[i];
+      let code = normCode(r.spec_code || r["Mã tiêu chuẩn"]);
+      if (!code && lastSpecCode && normStr(r.param_name || r["Tên chỉ tiêu"])) {
+        code = lastSpecCode;
+      }
+      if (!code) {
+        errors.push({ row_no: i + 1, code: "", message: "Thiếu Mã tiêu chuẩn (spec_code)" });
+        continue;
+      }
+      lastSpecCode = code;
+      if (!groups.has(code)) groups.set(code, { firstRow: i + 1, rows: [] });
+      groups.get(code)!.rows.push(r);
+    }
+
+    let groupIdx = 0;
+    for (const [specCode, group] of groups.entries()) {
+      groupIdx++;
+      const sp = `sp_qcspec_${groupIdx}`;
+      await tx.query(`SAVEPOINT ${sp}`);
+      try {
+        const first = group.rows[0];
+        const specName = normStr(
+          group.rows.map((x) => normStr(x.spec_name || x["Tên tiêu chuẩn"])).find(Boolean),
+          specCode
+        );
+        const appliesToRaw =
+          group.rows.map((x) => normStr(x.applies_to || x["Áp dụng cho"])).find(Boolean) || "PRODUCT";
+        const appliesTo = normalizeAppliesTo(appliesToRaw);
+        const notes =
+          group.rows.map((x) => normStr(x.notes || x["Ghi chú tiêu chuẩn"] || x["Ghi chú"])).find(Boolean) || null;
+
+        // Collect all linked item codes across rows of this spec
+        const rawItemCodes = Array.from(
+          new Set(
+            group.rows
+              .flatMap((x) =>
+                normStr(x.item_codes || x["Mã SP / Vật tư gắn"] || x["Mã vật tư"] || x["Mã sản phẩm"])
+                  .split(/[,;\n|]+/)
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+              )
+          )
+        );
+
+        const resolvedItemIds: string[] = [];
+        const missingItemCodes: string[] = [];
+        for (const ic of rawItemCodes) {
+          const itemRow = (
+            await tx.query(
+              `SELECT id
+                 FROM master.item
+                WHERE status = 'ACTIVE'
+                  AND (
+                    upper(code) = upper($1)
+                    OR upper(coalesce(kd_item_code, '')) = upper($1)
+                    OR upper(regexp_replace(code, '[^A-Za-z0-9]', '', 'g')) = upper(regexp_replace($1, '[^A-Za-z0-9]', '', 'g'))
+                  )
+                ORDER BY (upper(code) = upper($1)) DESC
+                LIMIT 1`,
+              [ic]
+            )
+          ).rows[0] as { id: string } | undefined;
+          if (itemRow?.id) {
+            if (!resolvedItemIds.includes(itemRow.id)) resolvedItemIds.push(itemRow.id);
+          } else if (appliesTo === "DEVICE_MODEL") {
+            const devRow = (
+              await tx.query(
+                `SELECT item_id
+                   FROM device.device_model
+                  WHERE item_id IS NOT NULL
+                    AND (
+                      upper(code) = upper($1)
+                      OR upper(regexp_replace(code, '[^A-Za-z0-9]', '', 'g')) = upper(regexp_replace($1, '[^A-Za-z0-9]', '', 'g'))
+                    )
+                  LIMIT 1`,
+                [ic]
+              )
+            ).rows[0] as { item_id: string } | undefined;
+            if (devRow?.item_id && !resolvedItemIds.includes(devRow.item_id)) {
+              resolvedItemIds.push(devRow.item_id);
+            } else {
+              missingItemCodes.push(ic);
+            }
+          } else {
+            missingItemCodes.push(ic);
+          }
+        }
+        if (missingItemCodes.length > 0 && resolvedItemIds.length === 0 && rawItemCodes.length > 0) {
+          throw new Error(`Không tìm thấy mã SP/Vật tư trong hệ thống: ${missingItemCodes.join(", ")}`);
+        }
+
+        // Parse parameters
+        const parsedParams: {
+          name: string;
+          method: string | null;
+          value_type: "NUMERIC" | "TEXT" | "PASS_FAIL";
+          unit: string | null;
+          lower_limit: number | null;
+          upper_limit: number | null;
+          target: string | null;
+          is_critical: boolean;
+        }[] = [];
+
+        for (const r of group.rows) {
+          const paramName = normStr(r.param_name || r["Tên chỉ tiêu"]);
+          if (!paramName) continue;
+          const lower = parseOptionalNum(r.lower_limit ?? r["Giới hạn dưới (Min)"] ?? r["Min"]);
+          const upper = parseOptionalNum(r.upper_limit ?? r["Giới hạn trên (Max)"] ?? r["Max"]);
+          const valueType = normalizeValueType(
+            normStr(r.value_type || r["Kiểu đánh giá"]),
+            lower !== null || upper !== null
+          );
+          if (valueType === "NUMERIC" && lower !== null && upper !== null && lower > upper) {
+            throw new Error(`Chỉ tiêu "${paramName}": Giới hạn dưới (${lower}) lớn hơn giới hạn trên (${upper})`);
+          }
+          parsedParams.push({
+            name: paramName,
+            method: normStr(r.method || r["Phương pháp (SOP QC)"] || r["Phương pháp"]) || null,
+            value_type: valueType,
+            unit: normStr(r.unit || r["Đơn vị"]) || null,
+            lower_limit: valueType === "NUMERIC" ? lower : null,
+            upper_limit: valueType === "NUMERIC" ? upper : null,
+            target: normStr(r.target || r["Yêu cầu kỹ thuật / Đích"] || r["Yêu cầu"]) || null,
+            is_critical: parseIsCritical(r.is_critical ?? r["Bắt buộc"]),
+          });
+        }
+
+        if (parsedParams.length === 0) {
+          throw new Error(`Tiêu chuẩn "${specCode}" chưa có chỉ tiêu kiểm nghiệm nào (thiếu Tên chỉ tiêu / param_name)`);
+        }
+
+        const primaryItemId = resolvedItemIds[0] ?? null;
+
+        const existingSpec = (
+          await tx.query(
+            `SELECT id, item_id, status
+               FROM qms.qc_spec
+              WHERE upper(code) = upper($1)
+              ORDER BY (status = 'EFFECTIVE') DESC, spec_version DESC
+              LIMIT 1`,
+            [specCode]
+          )
+        ).rows[0] as { id: string; item_id: string | null; status: string } | undefined;
+
+        let specId: string;
+        if (existingSpec) {
+          specId = existingSpec.id;
+          await tx.query(
+            `UPDATE qms.qc_spec
+                SET name = $2,
+                    applies_to = $3,
+                    item_id = COALESCE($4, item_id),
+                    notes = COALESCE($5, notes),
+                    status = 'EFFECTIVE',
+                    effective_at = COALESCE(effective_at, now()),
+                    version = version + 1,
+                    updated_at = now(),
+                    updated_by = $6
+              WHERE id = $1`,
+            [specId, specName, appliesTo, primaryItemId, notes, actor.userId]
+          );
+
+          // Check if any QC results already reference this spec's parameters
+          const hasResults =
+            ((
+              await tx.query(
+                `SELECT 1
+                   FROM qms.qc_result qr
+                   JOIN qms.qc_spec_parameter sp ON sp.id = qr.parameter_id
+                  WHERE sp.spec_id = $1
+                  LIMIT 1`,
+                [specId]
+              )
+            ).rowCount ?? 0) > 0;
+
+          if (!hasResults) {
+            await tx.query("DELETE FROM qms.qc_spec_parameter WHERE spec_id = $1", [specId]);
+            let seq = 0;
+            for (const p of parsedParams) {
+              await tx.query(
+                `INSERT INTO qms.qc_spec_parameter
+                   (spec_id, seq, name, method, unit, value_type, lower_limit, upper_limit, target, is_critical)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+                [specId, ++seq, p.name, p.method, p.unit, p.value_type, p.lower_limit, p.upper_limit, p.target, p.is_critical]
+              );
+            }
+          } else {
+            const existingParams = (
+              await tx.query("SELECT id, name, seq FROM qms.qc_spec_parameter WHERE spec_id = $1 ORDER BY seq", [specId])
+            ).rows as { id: string; name: string; seq: number }[];
+            const byName = new Map<string, string>();
+            let maxSeq = 0;
+            for (const ep of existingParams) {
+              byName.set(ep.name.trim().toLowerCase(), ep.id);
+              if (Number(ep.seq) > maxSeq) maxSeq = Number(ep.seq);
+            }
+            for (const p of parsedParams) {
+              const existParamId = byName.get(p.name.trim().toLowerCase());
+              if (existParamId) {
+                await tx.query(
+                  `UPDATE qms.qc_spec_parameter
+                      SET method = $2, unit = $3, value_type = $4, lower_limit = $5,
+                          upper_limit = $6, target = $7, is_critical = $8
+                    WHERE id = $1`,
+                  [existParamId, p.method, p.unit, p.value_type, p.lower_limit, p.upper_limit, p.target, p.is_critical]
+                );
+              } else {
+                await tx.query(
+                  `INSERT INTO qms.qc_spec_parameter
+                     (spec_id, seq, name, method, unit, value_type, lower_limit, upper_limit, target, is_critical)
+                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+                  [specId, ++maxSeq, p.name, p.method, p.unit, p.value_type, p.lower_limit, p.upper_limit, p.target, p.is_critical]
+                );
+              }
+            }
+          }
+
+          for (const iid of resolvedItemIds) {
+            await tx.query(
+              "INSERT INTO qms.qc_spec_item (spec_id, item_id) VALUES ($1, $2) ON CONFLICT (spec_id, item_id) DO NOTHING",
+              [specId, iid]
+            );
+          }
+          if (appliesTo === "DEVICE_MODEL") {
+            await syncDeviceModelsWithSpecItems(tx, specId);
+          }
+          updatedCount++;
+        } else {
+          const inserted = (
+            await tx.query(
+              `INSERT INTO qms.qc_spec
+                 (code, spec_version, name, applies_to, item_id, notes, status, effective_at, created_by, updated_by)
+               VALUES ($1, 1, $2, $3, $4, $5, 'EFFECTIVE', now(), $6, $6)
+               RETURNING id`,
+              [specCode, specName, appliesTo, primaryItemId, notes, actor.userId]
+            )
+          ).rows[0] as { id: string };
+          specId = inserted.id;
+
+          for (const iid of resolvedItemIds) {
+            await tx.query(
+              "INSERT INTO qms.qc_spec_item (spec_id, item_id) VALUES ($1, $2) ON CONFLICT (spec_id, item_id) DO NOTHING",
+              [specId, iid]
+            );
+          }
+          let seq = 0;
+          for (const p of parsedParams) {
+            await tx.query(
+              `INSERT INTO qms.qc_spec_parameter
+                 (spec_id, seq, name, method, unit, value_type, lower_limit, upper_limit, target, is_critical)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+              [specId, ++seq, p.name, p.method, p.unit, p.value_type, p.lower_limit, p.upper_limit, p.target, p.is_critical]
+            );
+          }
+          if (appliesTo === "DEVICE_MODEL") {
+            await syncDeviceModelsWithSpecItems(tx, specId);
+          }
+          createdCount++;
+        }
+
+        await tx.query(`RELEASE SAVEPOINT ${sp}`);
+      } catch (e: any) {
+        await tx.query(`ROLLBACK TO SAVEPOINT ${sp}`);
+        errors.push({ row_no: group.firstRow, code: specCode, message: e?.message || String(e) });
       }
     }
   } else if (templateKey === "RD_PROJECT_WBS") {
