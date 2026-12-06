@@ -2197,6 +2197,65 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
   }>>([]);
   const [receiveSoLoading, setReceiveSoLoading] = useState(false);
   const [showOtherOpenSos, setShowOtherOpenSos] = useState(false);
+  const [receiveFactoryShipmentIds, setReceiveFactoryShipmentIds] = useState<string[]>([]);
+
+  const renderFactoryShippedLotBadges = (po: any, it: any, idx: number) => {
+    const shipments: any[] = Array.isArray(po?.factory_shipments) ? po.factory_shipments : [];
+    if (shipments.length === 0) return null;
+    const itemSku = String(it?.product_code || "").trim().toUpperCase();
+    const matched: Array<{
+      shipment_code: string;
+      status: string;
+      lot_number: string;
+      expiry_date: string;
+      quantity: number;
+      unit: string;
+      inbound_code?: string | null;
+    }> = [];
+    for (const s of shipments) {
+      const sLines: any[] = Array.isArray(s.lines) ? s.lines : [];
+      for (const sl of sLines) {
+        const slSku = String(sl.product_code || "").trim().toUpperCase();
+        const sameIdx = sl.line_index !== undefined && sl.line_index !== null && Number(sl.line_index) === idx;
+        const sameSku = Boolean(itemSku && slSku && slSku === itemSku);
+        if (sameIdx || sameSku) {
+          matched.push({
+            shipment_code: String(s.shipment_code || ""),
+            status: String(s.status || "POSTED"),
+            lot_number: String(sl.lot_number || "").trim(),
+            expiry_date: String(sl.expiry_date || "").slice(0, 10),
+            quantity: Number(sl.quantity) || 0,
+            unit: String(sl.unit || it?.unit || ""),
+            inbound_code: s.inbound_code,
+          });
+        }
+      }
+    }
+    if (matched.length === 0) return null;
+    return (
+      <div className="flex flex-wrap items-center gap-1 mt-1">
+        {matched.map((m, mi) => {
+          const isRec = m.status === "RECEIVED";
+          return (
+            <span
+              key={`${m.shipment_code}-${m.lot_number}-${mi}`}
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                isRec
+                  ? "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700"
+                  : "bg-cyan-50 dark:bg-cyan-950/60 text-cyan-800 dark:text-cyan-300 border-cyan-300 dark:border-cyan-800"
+              }`}
+              title={`Phiếu giao Nhà máy: ${m.shipment_code}${m.expiry_date ? ` · HSD: ${m.expiry_date}` : ""}${m.inbound_code ? ` · Đã nhập: ${m.inbound_code}` : " · Chờ kiểm tra & Nhập kho"}`}
+            >
+              <span>{isRec ? "✓ Đã nhập:" : "🚚 NM giao:"}</span>
+              <span>Lô {m.lot_number || "—"}</span>
+              <span>(×{m.quantity}{m.unit ? ` ${m.unit}` : ""})</span>
+              {m.expiry_date && !isRec && <span className="opacity-75">· HSD {m.expiry_date}</span>}
+            </span>
+          );
+        })}
+      </div>
+    );
+  };
 
   const openEditInboundSlipFromPO = (inboundCode?: string) => {
     const code = String(inboundCode || "").trim();
@@ -2215,6 +2274,97 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
   const buildReceiveLinesFromPO = (po: any) => {
     const items: any[] = Array.isArray(po?.items) ? po.items : [];
     const rq = po?.received_qty || {};
+    const pendingFactoryShipments: any[] = (Array.isArray(po?.factory_shipments) ? po.factory_shipments : []).filter(
+      (s: any) => String(s?.status || "") !== "RECEIVED"
+    );
+
+    // Nếu Nhà máy đã xác nhận giao hàng (1 phần hoặc toàn bộ), ưu tiên nạp sẵn đúng từng dòng Số Lô / NSX / HSD / SL nhà máy đã giao
+    if (pendingFactoryShipments.length > 0) {
+      const prefilledLines: any[] = [];
+      const coveredLineIndices = new Set<number>();
+
+      for (const s of pendingFactoryShipments) {
+        const sLines: any[] = Array.isArray(s.lines) ? s.lines : [];
+        for (const sl of sLines) {
+          const slSku = String(sl.product_code || "").trim().toUpperCase();
+          let matchedIdx =
+            sl.line_index !== undefined && sl.line_index !== null && Number(sl.line_index) >= 0 && items[Number(sl.line_index)]
+              ? Number(sl.line_index)
+              : items.findIndex((it: any) => String(it?.product_code || "").trim().toUpperCase() === slSku);
+          if (matchedIdx < 0) matchedIdx = -1;
+          const it = matchedIdx >= 0 ? items[matchedIdx] : null;
+          if (matchedIdx >= 0) coveredLineIndices.add(matchedIdx);
+          const matchedProd = products.find((p: any) => String(p.code || "").trim().toUpperCase() === slSku);
+          const ordered = Number(it?.quantity) || Number(sl.quantity) || 0;
+          const received = matchedIdx >= 0 ? Number(rq[matchedIdx]) || 0 : 0;
+          const qty = Number(sl.quantity) || 0;
+          if (qty <= 0) continue;
+          const expStr = sl.expiry_date ? String(sl.expiry_date).slice(0, 10) : "";
+          const mfgStr = sl.manufacture_date ? String(sl.manufacture_date).slice(0, 10) : "";
+
+          prefilledLines.push({
+            line_index: matchedIdx,
+            selected: true,
+            default_quantity: qty,
+            product_code: sl.product_code || it?.product_code || "",
+            product_name: cleanItemName(sl.product_name || it?.product_name || ""),
+            specification: it?.specification || matchedProd?.specification || "",
+            unit: sl.unit || it?.unit || matchedProd?.unit || "Hộp",
+            unit_price: it?.is_free_gift
+              ? 0
+              : roundPrice3(Number(it?.unit_price ?? sl.unit_price ?? matchedProd?.cost_price ?? 0)),
+            is_free_gift: Boolean(it?.is_free_gift || (it?.unit_price !== undefined && Number(it.unit_price) === 0)),
+            ordered,
+            received,
+            quantity: qty,
+            lot_number: String(sl.lot_number || "").trim(),
+            manufacture_date: mfgStr,
+            expiry_date: expStr,
+            no_expiry: !expStr,
+            storage_condition: it?.storage_condition || matchedProd?.storage_condition || "",
+            shelf_position: it?.shelf_position || matchedProd?.shelf_position || "",
+            qc_status: "Đạt (QA nhà máy đã giải phóng lô)",
+            notes: `Phiếu giao nhà máy ${s.shipment_code}`,
+            factory_shipment_id: s.id,
+          });
+        }
+      }
+
+      // Các dòng PO còn lại chưa nằm trong đợt giao này của nhà máy: hiển thị ở dưới với selected = false để theo dõi đủ đơn
+      items.forEach((it, idx) => {
+        if (coveredLineIndices.has(idx)) return;
+        const ordered = Number(it.quantity) || 0;
+        const received = Number(rq[idx]) || 0;
+        const remaining = Math.max(0, ordered - received);
+        if (remaining <= 0) return;
+        const matchedProd = products.find((p: any) => p.code === it.product_code);
+        prefilledLines.push({
+          line_index: idx,
+          selected: false,
+          default_quantity: remaining,
+          product_code: it.product_code,
+          product_name: cleanItemName(it.product_name),
+          specification: it.specification || matchedProd?.specification || "",
+          unit: it.unit || matchedProd?.unit || "Hộp",
+          unit_price: it.is_free_gift ? 0 : roundPrice3(Number(it.unit_price) ?? Number(matchedProd?.cost_price) ?? 0),
+          is_free_gift: Boolean(it.is_free_gift || (it.unit_price !== undefined && Number(it.unit_price) === 0)),
+          ordered,
+          received,
+          quantity: remaining,
+          lot_number: "",
+          manufacture_date: "",
+          expiry_date: "",
+          no_expiry: false,
+          storage_condition: it.storage_condition || matchedProd?.storage_condition || "",
+          shelf_position: it.shelf_position || matchedProd?.shelf_position || "",
+          qc_status: "Đạt chuẩn 100% (Nguyên niêm phong & COA)",
+          notes: "",
+        });
+      });
+
+      if (prefilledLines.length > 0) return prefilledLines;
+    }
+
     return items
       .map((it, idx) => {
         const ordered = Number(it.quantity) || 0;
@@ -2279,6 +2429,10 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
         notes: "Nhập phát sinh / bổ sung"
       });
     }
+    const pendingFactoryShips: any[] = (Array.isArray(po?.factory_shipments) ? po.factory_shipments : []).filter(
+      (s: any) => String(s?.status || "") !== "RECEIVED"
+    );
+    setReceiveFactoryShipmentIds(pendingFactoryShips.map((s: any) => String(s.id)));
     receiveRequestId.current = `${po.po_code}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     setReceiveHeader({
       receipt_date: todayVN(),
@@ -2287,9 +2441,13 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
       vat_invoice_no: "",
       vat_invoice_date: todayVN(),
       shipping_unit: "",
-      inbound_type: "Nhập mua hàng theo Đơn PO từ NCC"
+      inbound_type: pendingFactoryShips.length > 0 ? "Nhập từ nhà máy" : "Nhập mua hàng theo Đơn PO từ NCC"
     });
-    setReceiveNotes("");
+    setReceiveNotes(
+      pendingFactoryShips.length > 0
+        ? `Phiếu giao nhà máy: ${pendingFactoryShips.map((s: any) => s.shipment_code).join(", ")}`
+        : ""
+    );
     setReceiveSearchQuery("");
     setHideUnselectedReceiveLines(false);
     setReceiveLines(lines);
@@ -2432,6 +2590,12 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
           shipping_unit: receiveHeader.shipping_unit,
           inbound_type: receiveHeader.inbound_type,
           receipt_notes: receiveNotes,
+          factory_shipment_ids: Array.from(
+            new Set([
+              ...lines.map((l: any) => l.factory_shipment_id).filter(Boolean),
+              ...(lines.some((l: any) => l.factory_shipment_id) ? [] : receiveFactoryShipmentIds),
+            ])
+          ),
           allocations: activeAllocations.map((a) => ({
             order_code: a.order_code,
             product_code: a.product_code,
@@ -4773,6 +4937,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
                                             </span>
                                           )}
                                         </div>
+                                        {renderFactoryShippedLotBadges(po, it, 0)}
                                       </div>
                                       <div className="text-right shrink-0">
                                         <span className="font-mono font-bold text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/60 px-2 py-0.5 rounded-md border border-orange-200 dark:border-orange-800">
@@ -4819,6 +4984,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
                                               </span>
                                             )}
                                           </div>
+                                          {renderFactoryShippedLotBadges(po, it, 0)}
                                         </div>
                                         <div className="text-right shrink-0">
                                           <span className="font-mono font-bold text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/60 px-2 py-0.5 rounded-md border border-orange-200 dark:border-orange-800">
@@ -4876,6 +5042,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
                                               </span>
                                             )}
                                           </div>
+                                          {renderFactoryShippedLotBadges(po, it, i)}
                                         </div>
                                         <div className="text-right shrink-0">
                                           <span className="font-mono font-bold text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/60 px-2 py-0.5 rounded-md border border-orange-200 dark:border-orange-800">
@@ -5143,13 +5310,33 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
                                   Chờ duyệt để nhập kho
                                 </span>
                               ) : po.status !== "COMPLETED" ? (
-                                <button
-                                  onClick={() => handleReceiveToWarehouse(po)}
-                                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs flex items-center gap-1 cursor-pointer transition-all hover:scale-105"
-                                  title="Nhập kho hàng NCC đã giao: khai báo số lô, hạn dùng, số lượng thực nhận (nhập được nhiều lần)"
-                                >
-                                  <ArrowDownLeft className="w-3.5 h-3.5" /> {po.status === "PARTIALLY_RECEIVED" ? "Nhập tiếp" : "Nhập Kho"}
-                                </button>
+                                (() => {
+                                  const pendingShipCount = (Array.isArray(po?.factory_shipments) ? po.factory_shipments : []).filter(
+                                    (s: any) => String(s?.status || "") !== "RECEIVED"
+                                  ).length;
+                                  return (
+                                    <button
+                                      onClick={() => handleReceiveToWarehouse(po)}
+                                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold text-white shadow-xs flex items-center gap-1 cursor-pointer transition-all hover:scale-105 ${
+                                        pendingShipCount > 0
+                                          ? "bg-cyan-600 hover:bg-cyan-700 ring-2 ring-cyan-300/60"
+                                          : "bg-emerald-600 hover:bg-emerald-700"
+                                      }`}
+                                      title={
+                                        pendingShipCount > 0
+                                          ? `Nhà máy đã xác nhận giao ${pendingShipCount} đợt — bấm để kiểm tra sẵn số lô & xác nhận Nhập kho`
+                                          : "Nhập kho hàng NCC đã giao: khai báo số lô, hạn dùng, số lượng thực nhận (nhập được nhiều lần)"
+                                      }
+                                    >
+                                      <ArrowDownLeft className="w-3.5 h-3.5" />{" "}
+                                      {pendingShipCount > 0
+                                        ? `Nhập Kho (${pendingShipCount} đợt NM giao)`
+                                        : po.status === "PARTIALLY_RECEIVED"
+                                          ? "Nhập tiếp"
+                                          : "Nhập Kho"}
+                                    </button>
+                                  );
+                                })()
                               ) : (
                                 <button
                                   type="button"

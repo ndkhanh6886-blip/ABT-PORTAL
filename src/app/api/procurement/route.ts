@@ -419,7 +419,7 @@ export async function GET(req: NextRequest) {
         }
       };
 
-      const [suppliersRes, ordersRes, productsRes, inventoryRes, prRes, inventoryItemsRes, reservationsRes, customersRes, supplierProductCountsRes, catalogItemsRes, allSupplierProductsRes, bridgeSuppliersRes, bridgePosRes] = await Promise.all([
+      const [suppliersRes, ordersRes, productsRes, inventoryRes, prRes, inventoryItemsRes, reservationsRes, customersRes, supplierProductCountsRes, catalogItemsRes, allSupplierProductsRes, bridgeSuppliersRes, bridgePosRes, bridgeShipmentsRes] = await Promise.all([
         safeQuery("SELECT * FROM procurement_suppliers ORDER BY supplier_code ASC, id ASC"),
         safeQuery("SELECT * FROM procurement_orders ORDER BY id DESC"),
         safeQuery("SELECT * FROM products ORDER BY code ASC"),
@@ -457,7 +457,8 @@ export async function GET(req: NextRequest) {
           ORDER BY sp.last_updated_at DESC, sp.id DESC
         `),
         safeQuery("SELECT supplier_id, factory_unit FROM factory_bridge_supplier"),
-        safeQuery("SELECT * FROM factory_bridge_po")
+        safeQuery("SELECT * FROM factory_bridge_po"),
+        safeQuery("SELECT id, po_id, shipment_code, ship_mode, ship_to, lines, status, inbound_code, proof_file_name, created_at FROM factory_bridge_shipment ORDER BY created_at DESC")
       ]);
 
       const inboundTxRes = await safeQuery(`
@@ -467,7 +468,19 @@ export async function GET(req: NextRequest) {
         ORDER BY id ASC
       `);
       const suppliers = suppliersRes.rows;
-      const orders = attachInboundPriceComparisonToPOs(ordersRes.rows, inboundTxRes.rows);
+      const factoryShipmentsByPo = new Map<number, any[]>();
+      for (const s of (bridgeShipmentsRes.rows || [])) {
+        const pid = Number(s.po_id);
+        if (!pid) continue;
+        const parsedLines = Array.isArray(s.lines) ? s.lines : (() => { try { return JSON.parse(String(s.lines || "[]")); } catch { return []; } })();
+        const arr = factoryShipmentsByPo.get(pid) || [];
+        arr.push({ ...s, lines: parsedLines });
+        factoryShipmentsByPo.set(pid, arr);
+      }
+      const orders = attachInboundPriceComparisonToPOs(ordersRes.rows, inboundTxRes.rows).map((o: any) => ({
+        ...o,
+        factory_shipments: factoryShipmentsByPo.get(Number(o.id)) || [],
+      }));
       const allSupplierProductsRaw = allSupplierProductsRes.rows || [];
 
       // Build lookup maps from catalog_items and supplier_products to enrich products & restock alerts
@@ -1955,7 +1968,8 @@ export async function POST(req: NextRequest) {
         inbound_type,
         receipt_notes,
         request_id,
-        allocations
+        allocations,
+        factory_shipment_ids
       } = body;
       if (!Array.isArray(lines) || lines.length === 0) {
         throw new HttpError(400, "Nhập kho PO cần khai báo từng dòng hàng thực nhận: số lô, hạn dùng và số lượng. Vui lòng nhập kho tại màn hình Cung ứng → Đơn PO → Nhập kho.");
@@ -2265,6 +2279,26 @@ export async function POST(req: NextRequest) {
               WHERE id = $2`,
             [JSON.stringify([{ invoice_no: invNo.slice(0, 100), invoice_date: invDate, inbound_code: inboundCode }]), po.id]
           );
+        }
+
+        // Đánh dấu đã nhập kho cho các phiếu giao hàng từ Nhà máy (factory_bridge_shipment) tương ứng
+        const shipIdsToAck = Array.isArray(factory_shipment_ids)
+          ? factory_shipment_ids.map((x: any) => String(x || "").trim()).filter(Boolean)
+          : [];
+        if (shipIdsToAck.length > 0) {
+          await c.query(
+            `UPDATE factory_bridge_shipment
+                SET status = 'RECEIVED', inbound_code = COALESCE(inbound_code, $2), received_at = COALESCE(received_at, now())
+              WHERE po_id = $1 AND id::text = ANY($3::text[]) AND status <> 'RECEIVED'`,
+            [po.id, inboundCode, shipIdsToAck]
+          ).catch(() => {});
+        } else if (newStatus === "COMPLETED") {
+          await c.query(
+            `UPDATE factory_bridge_shipment
+                SET status = 'RECEIVED', inbound_code = COALESCE(inbound_code, $2), received_at = COALESCE(received_at, now())
+              WHERE po_id = $1 AND status <> 'RECEIVED'`,
+            [po.id, inboundCode]
+          ).catch(() => {});
         }
 
         if (newStatus === "COMPLETED") {
