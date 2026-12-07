@@ -179,6 +179,29 @@ export function extractOligoLabelAndSeq(
       seqLabel = kvName[1].trim();
     }
   }
+  // 5. Ghi chú dòng hàng (line_notes) chứa tên trình tự trực tiếp (VD: "Pm0762-F", "Pm0762-R", "Pm1231-F")
+  if (!seqLabel && notes) {
+    const cleanedNote = notes
+      .replace(/\[Phân phối hãng[^\]]*\]/gi, "")
+      .replace(/Trình\s*tự\s*:\s*[^|\r\n;]+/gi, "")
+      .trim();
+    const noteSegments = cleanedNote
+      .split(/[|\r\n;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const seg of noteSegments) {
+      const strippedSeq = seg
+        .replace(/\[[^\]]+\]/g, "")
+        .replace(/\/[^/]+\//g, "")
+        .replace(/5['’`´]?|3['’`´]?/g, "")
+        .replace(/[-+\s()]/g, "");
+      if (/^[ACGTUIRYSWKMBDHVN]{8,}$/i.test(strippedSeq)) continue;
+      if (isValidLabel(seg)) {
+        seqLabel = seg;
+        break;
+      }
+    }
+  }
 
   let rawSeq = "";
   const explicitMatches = Array.from(combined.matchAll(/Trình\s*tự\s*:\s*([^|\r\n;]+)/gi)).map((m) => m[1].trim());
@@ -406,6 +429,45 @@ async function ensureDownstreamDepartmentOrder(
         } catch (err) {
           await tx.query("ROLLBACK TO SAVEPOINT sp_kd_oligo_seqs").catch(() => {});
           console.warn("[kdEvents] Skipped auto-populating oligo sequences:", err);
+        }
+      }
+    } else if (oligoOrderId) {
+      // Nếu đơn Oligo đã tồn tại với tên fallback dạng "Standard Primer ... (50nmol | Trình tự: ...)"
+      // và PO/SO có ghi chú hoặc tên trình tự rõ ràng (VD: Pm0762-F), tự động cập nhật lại tên trình tự.
+      const poLines = (
+        await tx.query(
+          "SELECT line_no, kd_item_code, kd_item_name, specification, line_notes FROM intake.internal_order_line WHERE order_id = $1 ORDER BY line_no",
+          [order.id]
+        )
+      ).rows;
+      const labelByNormSeq = new Map<string, string>();
+      const normSeq = (s: string) => s.replace(/\[[^\]]+\]/g, "").replace(/[^A-Za-z]/g, "").toUpperCase();
+      for (const ln of poLines) {
+        const { seqLabel, rawSeq } = extractOligoLabelAndSeq(ln.specification, ln.line_notes, ln.kd_item_name);
+        if (seqLabel && rawSeq) {
+          const k = normSeq(rawSeq);
+          if (k.length >= 6 && !labelByNormSeq.has(k)) {
+            labelByNormSeq.set(k, seqLabel.slice(0, 120));
+          }
+        }
+      }
+      if (labelByNormSeq.size > 0) {
+        const existingSeqs = (
+          await tx.query(
+            "SELECT id, name, sequence_5_3 FROM oligo.oligo_sequence WHERE order_id = $1 AND status <> 'CANCELLED'",
+            [oligoOrderId]
+          )
+        ).rows;
+        for (const s of existingSeqs) {
+          const curName = String(s.name || "");
+          if (!/Trình\s*tự\s*:/i.test(curName)) continue;
+          const nextLabel = labelByNormSeq.get(normSeq(String(s.sequence_5_3 || "")));
+          if (nextLabel && nextLabel !== curName) {
+            await tx.query(
+              "UPDATE oligo.oligo_sequence SET name = $2, version = version + 1, updated_at = now() WHERE id = $1",
+              [s.id, nextLabel]
+            );
+          }
         }
       }
     }

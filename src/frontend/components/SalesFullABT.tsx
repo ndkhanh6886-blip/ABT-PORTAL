@@ -9723,6 +9723,22 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
         });
     };
 
+    const syncOligoLabelAcrossRows = (
+        list: any[],
+        targetIndex: number,
+        newLabel: string
+    ): any[] => {
+        const targetRow = list[targetIndex];
+        if (!targetRow) return list;
+        const groupId = (targetRow as any).oligoGroupId;
+        const trimmed = newLabel.trim();
+        return list.map((it, idx) => {
+            const belongsToGroup = idx === targetIndex || (Boolean(groupId) && (it as any).oligoGroupId === groupId);
+            if (!belongsToGroup) return it;
+            return { ...it, oligoSeqLabel: newLabel, oligo_seq_label: trimmed || undefined };
+        });
+    };
+
     const handleAttachAddonToSoGroup = (primaryIndex: number, addonCode: string) => {
         if (!addonCode) return;
         const entry = getOligoCatalogEntry(addonCode);
@@ -16724,6 +16740,10 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             const ks = kitSpecOf(it);
             const baseSpec = specWithSequence(it.specification || it.brand || "Theo đơn hàng", lineSeq);
             const seqLabel = String(it.oligoSeqLabel || it.oligo_seq_label || "").trim();
+            const specWithLabelAndSeq =
+                seqLabel && !baseSpec.includes(`[${seqLabel}]`) && !baseSpec.includes(`(${seqLabel})`)
+                    ? `[${seqLabel}] ${baseSpec}`
+                    : baseSpec;
             const oligoGroupId = String(it.oligoGroupId || it.oligo_group_id || "").trim();
             const oligoRole = String(it.oligoRole || it.oligo_role || "").trim();
             const needsSeq = isOligoLikeItem(it) && !(isOligoAddonSku(itCode) && (oligoRole === "ADDON" || Boolean(oligoGroupId)));
@@ -16731,8 +16751,9 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 is_custom: false,
                 product_code: itCode,
                 product_name: it.productName || it.name || it.productCode || "Mặt hàng mua ngoài",
-                specification: hasKitSpec(ks) ? withPackagingNote(baseSpec, ks) : baseSpec,
+                specification: hasKitSpec(ks) ? withPackagingNote(specWithLabelAndSeq, ks) : specWithLabelAndSeq,
                 sequence: lineSeq || undefined,
+                sequence_name: seqLabel || undefined,
                 oligo_group_id: oligoGroupId || undefined,
                 oligo_seq_label: seqLabel || undefined,
                 oligo_role: oligoRole || undefined,
@@ -31335,17 +31356,23 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 const parsedSeq = parseOligoSequenceDetails(seqVal);
                                                 return (
                                                     <div className="mt-2 flex flex-wrap items-start gap-2 px-2.5 py-1.5 rounded-lg bg-violet-950/40 border border-violet-700/50">
-                                                        <div className="flex items-center gap-1.5 pt-1.5">
-                                                            {seqLabel && (
-                                                                <span className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-600/50 text-[10px] font-mono font-bold text-emerald-300">
-                                                                    [{seqLabel}]
-                                                                </span>
-                                                            )}
+                                                        <div className="flex items-center gap-1.5 pt-1">
                                                             {oligoRole && (
                                                                 <span className={`px-1.5 py-0.5 rounded text-[11px] font-bold uppercase ${oligoRole === "PRIMARY" ? "bg-violet-900/80 text-violet-200 border border-violet-500/40" : "bg-cyan-950/80 text-cyan-300 border border-cyan-600/40"}`}>
                                                                     {oligoRole === "PRIMARY" ? "Mã chính" : "Phối hợp"}
                                                                 </span>
                                                             )}
+                                                            <span className="text-[11px] font-bold text-emerald-300 whitespace-nowrap">🏷️ Tên trình tự:</span>
+                                                            <input
+                                                                type="text"
+                                                                value={String((item as any).oligoSeqLabel || "")}
+                                                                onChange={(e) => {
+                                                                    const v = e.target.value;
+                                                                    setQuoteItems(prev => syncOligoLabelAcrossRows(prev, index, v));
+                                                                }}
+                                                                placeholder="VD: Pm0762-F"
+                                                                className="w-36 bg-slate-950 border border-emerald-700/60 rounded px-2 py-1 text-xs font-mono text-emerald-200 placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
+                                                            />
                                                             <span className="text-[11px] font-bold text-violet-300 whitespace-nowrap">🧬 Trình tự 5&apos;→3&apos;:</span>
                                                         </div>
                                                         <textarea
@@ -34291,17 +34318,23 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         const addonOptions = ABT_OLIGO_130_CATALOG.filter((e) => isOligoAddonSku(e.code));
                                         return (
                                             <div className="flex flex-wrap items-start gap-2 px-2.5 py-1.5 rounded-lg bg-violet-950/40 border border-violet-700/50">
-                                                <div className="flex items-center gap-1.5 pt-1.5">
-                                                    {seqLabel && (
-                                                        <span className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-600/50 text-[10px] font-mono font-bold text-emerald-300">
-                                                            [{seqLabel}]
-                                                        </span>
-                                                    )}
+                                                <div className="flex items-center gap-1.5 pt-1">
                                                     {oligoRole && (
                                                         <span className={`px-1.5 py-0.5 rounded text-[11px] font-bold uppercase ${oligoRole === "PRIMARY" ? "bg-violet-900/80 text-violet-200 border border-violet-500/40" : "bg-cyan-950/80 text-cyan-300 border border-cyan-600/40"}`}>
                                                             {oligoRole === "PRIMARY" ? "Mã chính" : "Phối hợp"}
                                                         </span>
                                                     )}
+                                                    <span className="text-[11px] font-bold text-emerald-300 whitespace-nowrap">🏷️ Tên trình tự:</span>
+                                                    <input
+                                                        type="text"
+                                                        value={String((item as any).oligoSeqLabel || "")}
+                                                        onChange={(e) => {
+                                                            const v = e.target.value;
+                                                            setFactoryOrderItems(prev => syncOligoLabelAcrossRows(prev, index, v));
+                                                        }}
+                                                        placeholder="VD: Pm0762-F"
+                                                        className="w-36 bg-slate-950 border border-emerald-700/60 rounded px-2 py-1 text-xs font-mono text-emerald-200 placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
+                                                    />
                                                     <span className="text-[11px] font-bold text-violet-300 whitespace-nowrap">🧬 Trình tự 5'→3' *</span>
                                                 </div>
                                                 <textarea

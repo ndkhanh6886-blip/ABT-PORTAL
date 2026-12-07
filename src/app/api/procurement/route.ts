@@ -2657,6 +2657,9 @@ export async function POST(req: NextRequest) {
               unit_price: price,
               total: q * price,
               notes: it.notes || "",
+              sequence: it.sequence || undefined,
+              sequence_name: it.sequence_name || it.oligo_seq_label || it.oligoSeqLabel || undefined,
+              oligo_seq_label: it.oligo_seq_label || it.oligoSeqLabel || it.sequence_name || undefined,
               source_pr_code: it.source_pr_code || "",
             });
             added++;

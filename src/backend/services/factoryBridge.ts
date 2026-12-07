@@ -530,7 +530,9 @@ export async function syncPoWithFactoryIfInternal(
       .map((it: any, i: number) => {
         const ks = kitSpecOf(it);
         const mapped = kitSpecToFactorySupplyAndTube(ks);
-        const seqNameHint = String(it.sequence_name || it.oligo_name || it.primer_name || "").trim();
+        const seqNameHint = String(
+          it.oligo_seq_label || it.oligoSeqLabel || it.sequence_name || it.oligo_name || it.primer_name || ""
+        ).trim();
         const rawSpec = String(it.specification || it.spec || "").trim();
         const rawNotes = String(it.notes || it.note || "").trim();
         const enrichedNotes = seqNameHint && !rawSpec.includes(seqNameHint) && !rawNotes.includes(seqNameHint)
@@ -629,6 +631,12 @@ export async function syncPoWithFactoryIfInternal(
           ).catch(() => ({ rows: [] as any[] }))
         ).rows;
         const notesBySku = new Map<string, string[]>();
+        const notesBySkuAndSeq = new Map<string, string>();
+        const normSeqKey = (v: unknown) =>
+          String(v || "")
+            .replace(/\[[^\]]+\]/g, "")
+            .replace(/[^A-Za-z]/g, "")
+            .toUpperCase();
         for (const sr of soNoteRows) {
           let sItems: any[] = sr.items;
           if (typeof sItems === "string") {
@@ -637,16 +645,34 @@ export async function syncPoWithFactoryIfInternal(
           if (!Array.isArray(sItems)) continue;
           for (const si of sItems) {
             const pc = String(si?.productCode || si?.product_code || si?.code || "").trim().toUpperCase();
-            const n = String(si?.notes || si?.note || "").trim();
-            if (!pc || !n) continue;
+            const seqLbl = String(si?.oligoSeqLabel || si?.oligo_seq_label || si?.sequence_name || "").trim();
+            const rawNote = String(si?.notes || si?.note || "").trim();
+            const combinedNote = seqLbl && !rawNote.includes(seqLbl)
+              ? [rawNote, `Tên: ${seqLbl}`].filter(Boolean).join(" | ")
+              : rawNote;
+            if (!pc || !combinedNote) continue;
+            const siSeq = normSeqKey(si?.sequence || si?.oligo_sequence || "");
+            if (siSeq.length >= 8) {
+              const sk = `${pc}::${siSeq}`;
+              if (!notesBySkuAndSeq.has(sk)) notesBySkuAndSeq.set(sk, combinedNote);
+            }
             const list = notesBySku.get(pc) ?? [];
-            if (!list.includes(n)) list.push(n);
+            if (!list.includes(combinedNote)) list.push(combinedNote);
             notesBySku.set(pc, list);
           }
         }
-        if (notesBySku.size > 0) {
+        if (notesBySku.size > 0 || notesBySkuAndSeq.size > 0) {
           for (const l of missingNoteLines) {
-            const matched = notesBySku.get(String(l.product_code || "").trim().toUpperCase());
+            const pc = String(l.product_code || "").trim().toUpperCase();
+            const lineSpecText = `${l.specification || ""} ${l.product_name || ""}`;
+            const seqMatch = lineSpecText.match(/Trình\s*tự\s*:\s*([^|\r\n;)]+)/i);
+            const lineSeqKey = normSeqKey(seqMatch?.[1] || "");
+            const exactBySeq = lineSeqKey.length >= 8 ? notesBySkuAndSeq.get(`${pc}::${lineSeqKey}`) : undefined;
+            if (exactBySeq) {
+              l.notes = exactBySeq;
+              continue;
+            }
+            const matched = notesBySku.get(pc);
             if (matched && matched.length > 0) {
               l.notes = matched.join(" · ");
             }
