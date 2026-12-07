@@ -3,12 +3,30 @@
 import React, { useEffect, useState } from "react";
 import {
   getCoaSheetLabels,
+  parseScientificSupSegments,
   prepareCoaCertificateModel,
   prepareQcTestReportModel,
   printKitCoaCertificate,
   printLoadedQcTestReport,
   type QcSignerOverrides,
 } from "../coa";
+
+function ScientificText({ text }: { text: string | null | undefined }) {
+  const segs = parseScientificSupSegments(text);
+  return (
+    <>
+      {segs.map((seg, i) =>
+        seg.sup ? (
+          <sup key={i} className="text-[75%] leading-none align-super">
+            {seg.text}
+          </sup>
+        ) : (
+          <React.Fragment key={i}>{seg.text}</React.Fragment>
+        )
+      )}
+    </>
+  );
+}
 import {
   normalizeQcFormsConfig,
   type CoaExportLang,
@@ -491,15 +509,15 @@ export function QcDocumentPreview({
                 <tr key={idx}>
                   <td className="border border-slate-300 bg-slate-50 px-2 py-1.5 font-semibold">{er.leftLabel}</td>
                   <td colSpan={3} className={`border border-slate-300 px-2 py-1.5 font-bold ${er.mono ? "font-mono break-all" : ""}`}>
-                    {er.leftValue}
+                    {er.mono ? er.leftValue : <ScientificText text={er.leftValue} />}
                   </td>
                 </tr>
               ) : (
                 <tr key={idx}>
                   <td className="border border-slate-300 bg-slate-50 px-2 py-1.5 font-semibold">{er.leftLabel}</td>
-                  <td className="border border-slate-300 px-2 py-1.5 font-bold">{er.leftValue}</td>
+                  <td className="border border-slate-300 px-2 py-1.5 font-bold"><ScientificText text={er.leftValue} /></td>
                   <td className="border border-slate-300 bg-slate-50 px-2 py-1.5 font-semibold">{er.rightLabel ?? ""}</td>
-                  <td className="border border-slate-300 px-2 py-1.5 font-bold">{er.rightValue ?? ""}</td>
+                  <td className="border border-slate-300 px-2 py-1.5 font-bold"><ScientificText text={er.rightValue ?? ""} /></td>
                 </tr>
               )
             )}
@@ -537,11 +555,11 @@ export function QcDocumentPreview({
             {m.rows.map((r) => (
               <tr key={r.seq}>
                 <td className="border border-slate-300 px-2 py-1.5 text-center">{r.seq}</td>
-                <td className="border border-slate-300 px-2 py-1.5 font-bold">{r.parameter}</td>
-                <td className="border border-slate-300 px-2 py-1.5">{r.method}</td>
-                <td className="border border-slate-300 px-2 py-1.5">{r.spec}</td>
+                <td className="border border-slate-300 px-2 py-1.5 font-bold"><ScientificText text={r.parameter} /></td>
+                <td className="border border-slate-300 px-2 py-1.5"><ScientificText text={r.method} /></td>
+                <td className="border border-slate-300 px-2 py-1.5"><ScientificText text={r.spec} /></td>
                 {m.includeActualColumn && (
-                  <td className="border border-slate-300 px-2 py-1.5 text-center font-bold">{r.observed}</td>
+                  <td className="border border-slate-300 px-2 py-1.5 text-center font-bold"><ScientificText text={r.observed} /></td>
                 )}
                 <td className={`border border-slate-300 px-2 py-1.5 text-center font-extrabold whitespace-nowrap ${r.passed ? "text-emerald-700" : "text-red-700"}`}>
                   {r.resultText}

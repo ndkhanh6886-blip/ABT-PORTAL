@@ -4,7 +4,13 @@ import React, { Fragment, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate, fmtQty, useFactoryMe } from "../api";
-import { downloadKitCoaPdf, printKitCoaCertificate, printTestCoa } from "../coa";
+import {
+  downloadKitCoaPdf,
+  extractSupFromPastedHtml,
+  parseScientificSupSegments,
+  printKitCoaCertificate,
+  printTestCoa,
+} from "../coa";
 import {
   DEFAULT_COA_TEMPLATES,
   DEFAULT_QC_FORMS_CONFIG,
@@ -826,10 +832,27 @@ function QcDetailPanel({
                                 <Field label="Nồng độ (Concentration)">
                                   <input
                                     className={inputClass}
-                                    placeholder="VD: 10 µM hoặc 1x"
+                                    placeholder="VD: 10^2 copies/µL hoặc 10 µM"
                                     value={customFields.concentration ?? ""}
                                     onChange={(e) => setCustomFields({ ...customFields, concentration: e.target.value })}
+                                    onPaste={(e) => {
+                                      const parsed = extractSupFromPastedHtml(e.clipboardData.getData("text/html"));
+                                      if (parsed) {
+                                        e.preventDefault();
+                                        setCustomFields({ ...customFields, concentration: parsed });
+                                      }
+                                    }}
                                   />
+                                  {customFields.concentration && customFields.concentration.includes("^") && (
+                                    <div className="mt-0.5 text-[11px] text-sky-700">
+                                      Hiển thị trên COA:{" "}
+                                      <b>
+                                        {parseScientificSupSegments(customFields.concentration).map((seg, i) =>
+                                          seg.sup ? <sup key={i}>{seg.text}</sup> : <Fragment key={i}>{seg.text}</Fragment>
+                                        )}
+                                      </b>
+                                    </div>
+                                  )}
                                 </Field>
                               </>
                             )}
@@ -3177,9 +3200,33 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                           custom_fields: { ...(editingCoa.custom_fields ?? {}), concentration: e.target.value },
                         })
                       }
-                      placeholder="Nồng độ"
+                      onPaste={(e) => {
+                        const parsed = extractSupFromPastedHtml(e.clipboardData.getData("text/html"));
+                        if (parsed) {
+                          e.preventDefault();
+                          setEditingCoa({
+                            ...editingCoa,
+                            custom_fields: { ...(editingCoa.custom_fields ?? {}), concentration: parsed },
+                          });
+                        }
+                      }}
+                      placeholder="Nồng độ (VD: 10^2 copies/µL)"
                     />
                   </div>
+                  {editingCoa.custom_fields?.concentration && editingCoa.custom_fields.concentration.includes("^") ? (
+                    <div className="mt-0.5 text-[11px] text-sky-700">
+                      Hiển thị trên COA:{" "}
+                      <b>
+                        {parseScientificSupSegments(editingCoa.custom_fields.concentration).map((seg, i) =>
+                          seg.sup ? <sup key={i}>{seg.text}</sup> : <Fragment key={i}>{seg.text}</Fragment>
+                        )}
+                      </b>
+                    </div>
+                  ) : (
+                    <div className="mt-0.5 text-[10px] text-slate-400">
+                      Mẹo: Gõ <code className="font-mono">10^2 copies/µL</code> (hoặc dán từ Word) sẽ tự hiển thị <b>10<sup>2</sup> copies/µL</b> trên COA.
+                    </div>
+                  )}
                 </Field>
                 <Field label="Tiêu chuẩn Ct / Trình tự (nếu có)">
                   <div className="flex gap-1.5">

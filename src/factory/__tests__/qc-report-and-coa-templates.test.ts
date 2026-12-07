@@ -599,6 +599,7 @@ describe("QC Test Report (BM-QC-TR-01), COA (BM-QC-COA-01), Multilingual Export 
       cfg,
       "VI"
     );
+    expect(pcHtml).toContain("10<sup>4</sup> copies/µL");
     expect(pcHtml).toContain("Ct 26.5 ± 1.5");
     expect(pcHtml).toContain("TCCS 15:2025/ABTLH");
 

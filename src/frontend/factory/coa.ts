@@ -15,6 +15,58 @@ import {
 } from "./qcSignatures";
 
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+export type ScientificTextSegment = { text: string; sup?: boolean };
+
+/**
+ * Tách chuỗi khoa học có ký hiệu mũ (`10^2`, `10^-3`, `10^{12}`, `cm^2`) thành các đoạn text / superscript an toàn.
+ * Ký tự mũ Unicode (`10²`) được giữ nguyên.
+ */
+export function parseScientificSupSegments(raw: unknown): ScientificTextSegment[] {
+  const s = String(raw ?? "");
+  if (!s || !s.includes("^")) return s ? [{ text: s }] : [];
+  const out: ScientificTextSegment[] = [];
+  const re = /\^(?:\{([+-]?[0-9A-Za-z.,]+)\}|([+-]?[0-9]+))/g;
+  let lastIdx = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s)) !== null) {
+    if (m.index > lastIdx) {
+      out.push({ text: s.slice(lastIdx, m.index) });
+    }
+    const exp = m[1] ?? m[2] ?? "";
+    if (exp) out.push({ text: exp, sup: true });
+    lastIdx = re.lastIndex;
+  }
+  if (lastIdx < s.length) {
+    out.push({ text: s.slice(lastIdx) });
+  }
+  return out;
+}
+
+/** Chuyển ký hiệu mũ (`10^2`, `10^-3`, `10^{12}`) thành HTML `<sup>...</sup>` sau khi escape an toàn. */
+export function formatScientificSupHtml(raw: unknown): string {
+  return parseScientificSupSegments(raw)
+    .map((seg) => (seg.sup ? `<sup>${esc(seg.text)}</sup>` : esc(seg.text)))
+    .join("");
+}
+
+/** Chuyển HTML copy từ Word/Excel có thẻ `<sup>` (VD: `10<sup>2</sup> copies/µL`) sang cú pháp `10^2 copies/µL` khi dán vào ô input. */
+export function extractSupFromPastedHtml(html: string): string | null {
+  if (!html || !/<sup\b/i.test(html)) return null;
+  try {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, "text/html");
+    doc.querySelectorAll("sup").forEach((el) => {
+      const txt = (el.textContent || "").trim();
+      if (!txt) return;
+      el.replaceWith(doc.createTextNode(/^[+-]?[0-9]+$/.test(txt) ? `^${txt}` : `^{${txt}}`));
+    });
+    const text = (doc.body.textContent || "").replace(/\s+/g, " ").trim();
+    return text || null;
+  } catch {
+    return null;
+  }
+}
 const d = (v: string | null | undefined) => {
   if (!v) return "";
   const s = String(v).slice(0, 10);
@@ -677,6 +729,7 @@ table.results td { vertical-align: middle; line-height: 1.35; }
 .sig-name { font-size: 9pt; font-weight: 700; color: #0f172a; }
 .sig-verified { font-size: 7.7pt; color: #15803d; font-weight: 600; margin-top: 2px; }
 .doc-foot { margin-top: 14px; font-size: 7.5pt; color: #64748b; text-align: center; border-top: 0.5pt solid #e2e8f0; padding-top: 5px; }
+sup { font-size: 72%; line-height: 0; position: relative; vertical-align: baseline; top: -0.45em; }
 .superseded-banner { border: 2px solid #dc2626; background: #fef2f2; color: #b91c1c; padding: 6px 10px; margin-bottom: 8px; text-align: center; font-weight: 700; }
 @media print {
   body { background: #fff; padding: 0; }
@@ -934,10 +987,10 @@ export function buildCoaCertificateSheetHtml(m: CoaCertificateViewModel): string
       const cls = r.passed ? "pass-text" : "fail-text";
       return `<tr>
         <td style="text-align:center;">${esc(r.seq)}</td>
-        <td><b>${esc(r.parameter)}</b></td>
-        <td>${esc(r.method)}</td>
-        <td>${esc(r.spec)}</td>
-        ${m.includeActualColumn ? `<td style="text-align:center;"><b>${esc(r.observed)}</b></td>` : ""}
+        <td><b>${formatScientificSupHtml(r.parameter)}</b></td>
+        <td>${formatScientificSupHtml(r.method)}</td>
+        <td>${formatScientificSupHtml(r.spec)}</td>
+        ${m.includeActualColumn ? `<td style="text-align:center;"><b>${formatScientificSupHtml(r.observed)}</b></td>` : ""}
         <td class="${cls}">${esc(r.resultText)}</td>
       </tr>`;
     })
@@ -1016,8 +1069,8 @@ export function buildCoaCertificateSheetHtml(m: CoaCertificateViewModel): string
       ${m.extraTraceRows
         .map((er) =>
           er.fullWidth
-            ? `<tr><td class="lbl">${esc(er.leftLabel)}</td><td class="val" colspan="3" style="${er.mono ? "font-family:monospace;word-break:break-all;" : ""}"><b>${esc(er.leftValue)}</b></td></tr>`
-            : `<tr><td class="lbl">${esc(er.leftLabel)}</td><td class="val"><b>${esc(er.leftValue)}</b></td><td class="lbl">${esc(er.rightLabel ?? "")}</td><td class="val"><b>${esc(er.rightValue ?? "")}</b></td></tr>`
+            ? `<tr><td class="lbl">${esc(er.leftLabel)}</td><td class="val" colspan="3" style="${er.mono ? "font-family:monospace;word-break:break-all;" : ""}"><b>${er.mono ? esc(er.leftValue) : formatScientificSupHtml(er.leftValue)}</b></td></tr>`
+            : `<tr><td class="lbl">${esc(er.leftLabel)}</td><td class="val"><b>${formatScientificSupHtml(er.leftValue)}</b></td><td class="lbl">${esc(er.rightLabel ?? "")}</td><td class="val"><b>${formatScientificSupHtml(er.rightValue ?? "")}</b></td></tr>`
         )
         .join("")}
     </table>
@@ -1027,7 +1080,7 @@ export function buildCoaCertificateSheetHtml(m: CoaCertificateViewModel): string
       <thead>${tableHeadHtml}</thead>
       <tbody>${rowsHtml}</tbody>
     </table>
-    ${m.customNotes ? `<div style="font-size:8.3pt;color:#334155;margin:4px 0 6px;"><b>${isEn ? "Remarks:" : "Ghi chú:"}</b> ${esc(m.customNotes)}</div>` : ""}
+    ${m.customNotes ? `<div style="font-size:8.3pt;color:#334155;margin:4px 0 6px;"><b>${isEn ? "Remarks:" : "Ghi chú:"}</b> ${formatScientificSupHtml(m.customNotes)}</div>` : ""}
 
     <div class="sec-title">${esc(m.section3Title)}</div>
     <div class="conclusion-box ${m.overallPassed ? "" : "fail"}">
