@@ -406,6 +406,31 @@ async function ensureFictionalAssigneesCleaned() {
       const activeProjects: any[] = Array.isArray(prjStorageRes.rows[0]?.data) ? prjStorageRes.rows[0].data : [];
       const activeProjectIds = new Set(activeProjects.map((p: any) => String(p?.id || "").trim().toUpperCase()).filter(Boolean));
 
+      // Dọn các công việc mồ côi của Dự án chuyên đề đã bị xóa khỏi `unified_thematic_projects`
+      // (chỉ dọn task sinh từ dự án dạng `TSK-<PRJ_ID>-S<n>(-T<m>)` không thuộc phiếu phối hợp `workflow_requests`)
+      if (prjStorageRes.rows.length > 0 && Array.isArray(prjStorageRes.rows[0]?.data)) {
+        const wfCodeRows = (await query(`SELECT UPPER(workflow_code) AS code FROM workflow_requests`)).rows;
+        const activeWfCodes = new Set(wfCodeRows.map((r: any) => String(r.code || "").trim()).filter(Boolean));
+        const candidateProjTasks = (
+          await query(
+            `SELECT id, task_code, related_workflow_code
+               FROM company_tasks
+              WHERE COALESCE(related_workflow_code, '') <> ''
+                AND UPPER(COALESCE(task_code, '')) ~ '^TSK-(?!WF).+-S[0-9]+(-T[0-9]+)?$'`
+          )
+        ).rows;
+        const orphanIds = candidateProjTasks
+          .filter((t: any) => {
+            const rel = String(t.related_workflow_code || "").trim().toUpperCase();
+            if (!rel || rel.startsWith("WF")) return false;
+            return !activeProjectIds.has(rel) && !activeWfCodes.has(rel);
+          })
+          .map((t: any) => t.id);
+        if (orphanIds.length > 0) {
+          await query(`DELETE FROM company_tasks WHERE id = ANY($1::int[])`, [orphanIds]);
+        }
+      }
+
       for (const prj of activeProjects) {
         const prjId = String(prj?.id || "").trim();
         const prjIdUpper = prjId.toUpperCase();
@@ -2951,6 +2976,21 @@ export async function POST(req: NextRequest) {
       await query("DELETE FROM workflow_requests WHERE id = $1", [row.id]);
       await logAudit("DELETE", "WORKFLOW", `Xóa phiếu phối hợp ${row.workflow_code}`);
       return NextResponse.json({ success: true });
+    }
+
+    // 7c. Xóa toàn bộ công việc liên kết trên Bảng Công Việc khi xóa một Dự án chuyên đề (`unified_thematic_projects`)
+    if (action === "delete_project_tasks") {
+      const projectId = String(body.project_id || "").trim();
+      if (!projectId) return NextResponse.json({ error: "Thiếu mã dự án cần xóa công việc" }, { status: 400 });
+      const prjUpper = projectId.toUpperCase();
+      const delRes = await query(
+        `DELETE FROM company_tasks
+          WHERE UPPER(COALESCE(related_workflow_code, '')) = $1
+             OR UPPER(COALESCE(task_code, '')) LIKE $2`,
+        [prjUpper, `TSK-${prjUpper}-S%`]
+      );
+      await logAudit("DELETE", "TASKS", `Xóa ${delRes.rowCount ?? 0} công việc thuộc dự án đã xóa ${projectId}`);
+      return NextResponse.json({ success: true, deleted_count: delRes.rowCount ?? 0 });
     }
 
     return NextResponse.json({ error: "Hành động POST không hợp lệ" }, { status: 400 });

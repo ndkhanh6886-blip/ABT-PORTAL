@@ -11432,12 +11432,15 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
       if (typeof window !== "undefined") {
         localStorage.setItem("unified_thematic_projects", JSON.stringify(updated));
       }
-      await fetch("/api/storage?key=unified_thematic_projects", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updated)
-      });
       if (updatedProject) {
+        await fetch("/api/storage?key=unified_thematic_projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-storage-upsert-only": "1" },
+          body: JSON.stringify({
+            key: "unified_thematic_projects",
+            patch: { kind: "array", upserts: [updatedProject], deletes: [] }
+          })
+        });
         await syncThematicProjectTasks(updatedProject);
         fetchData();
       }
@@ -11466,11 +11469,16 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
       if (typeof window !== "undefined") {
         localStorage.setItem("unified_thematic_projects", JSON.stringify(updated));
       }
-      await fetch("/api/storage?key=unified_thematic_projects", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updated)
-      });
+      if (updatedProject) {
+        await fetch("/api/storage?key=unified_thematic_projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-storage-upsert-only": "1" },
+          body: JSON.stringify({
+            key: "unified_thematic_projects",
+            patch: { kind: "array", upserts: [updatedProject], deletes: [] }
+          })
+        });
+      }
     } catch {}
     showToast("Đã xóa công việc khỏi giai đoạn", "info");
   };
@@ -11515,13 +11523,15 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
       if (typeof window !== "undefined") {
         localStorage.setItem("unified_thematic_projects", JSON.stringify(updated));
       }
-      await fetch("/api/storage?key=unified_thematic_projects", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updated)
-      });
-
       if (updatedProject) {
+        await fetch("/api/storage?key=unified_thematic_projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-storage-upsert-only": "1" },
+          body: JSON.stringify({
+            key: "unified_thematic_projects",
+            patch: { kind: "array", upserts: [updatedProject], deletes: [] }
+          })
+        });
         await syncThematicProjectTasks(updatedProject);
         fetchData();
       }
@@ -11549,20 +11559,34 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
   // Handle Delete Thematic Project
   const handleDeleteThematicProject = async (id: string) => {
     const updated = labProjects.filter(p => p.id !== id);
-    setLabProjects(updated);
     try {
+      const delStorageRes = await fetch("/api/storage?key=unified_thematic_projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          key: "unified_thematic_projects",
+          patch: { kind: "array", upserts: [], deletes: [id] }
+        })
+      });
+      if (!delStorageRes.ok) {
+        showToast("Không xóa được dự án trên máy chủ, vui lòng thử lại!", "error");
+        return;
+      }
+      setLabProjects(updated);
       if (typeof window !== "undefined") {
         localStorage.setItem("unified_thematic_projects", JSON.stringify(updated));
       }
-      await fetch("/api/storage?key=unified_thematic_projects", {
+      await fetch("/api/workflows?action=delete_project_tasks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updated)
-      });
+        body: JSON.stringify({ project_id: id })
+      }).catch(() => {});
+      fetchData();
+      showToast("Đã xóa dự án & dọn toàn bộ công việc liên kết trên Bảng Công Việc", "info");
     } catch (err) {
       console.warn("Error deleting thematic project:", err);
+      showToast("Lỗi kết nối khi xóa dự án, vui lòng thử lại!", "error");
     }
-    showToast("Đã xóa dự án thành công", "info");
   };
 
   // Handle Save Sales Target (Lưu bền vững xuống Database storage)
