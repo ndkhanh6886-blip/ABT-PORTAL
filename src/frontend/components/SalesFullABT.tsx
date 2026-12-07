@@ -29945,14 +29945,39 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                         <div>
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Đơn vị tính (ĐVT) *</label>
-                            <FastInput
-                                type="text"
-                                required
-                                value={commUnit}
-                                onChange={(e) => setCommUnit(e.target.value)}
-                                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white outline-none"
-                                placeholder="Cái, Bộ, Máy, Hộp, Chai, Pack..."
-                            />
+                            {(() => {
+                                const unitPresets = [
+                                    "Hộp", "Bộ", "Kit", "Cái", "Máy", "Hệ thống",
+                                    "Chai", "Lọ", "Ống", "Tube", "Set", "Pack",
+                                    "Gói", "Túi", "Bịch", "Thùng", "Đĩa", "Cột",
+                                    "Cuộn", "Chiếc", "mL", "L", "g", "kg", "Test", "Rxn", "Lần"
+                                ];
+                                const cur = String(commUnit || "").trim();
+                                const hasCustom = Boolean(cur && !unitPresets.includes(cur));
+                                return (
+                                    <select
+                                        required
+                                        value={cur}
+                                        onChange={(e) => {
+                                            const v = e.target.value;
+                                            if (v === "__CUSTOM_UNIT__") {
+                                                const custom = window.prompt("Nhập Đơn vị tính (ĐVT) khác:", cur);
+                                                if (custom && custom.trim()) setCommUnit(custom.trim());
+                                                return;
+                                            }
+                                            setCommUnit(v);
+                                        }}
+                                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white outline-none font-semibold focus:border-indigo-500 cursor-pointer"
+                                    >
+                                        <option value="">-- Chọn ĐVT --</option>
+                                        {hasCustom && <option value={cur}>{cur}</option>}
+                                        {unitPresets.map((u) => (
+                                            <option key={u} value={u}>{u}</option>
+                                        ))}
+                                        <option value="__CUSTOM_UNIT__">✍️ Nhập ĐVT khác...</option>
+                                    </select>
+                                );
+                            })()}
                         </div>
                     </div>
 
@@ -29981,13 +30006,59 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                         <div>
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Quy cách / Model</label>
-                            <FastInput
-                                type="text"
-                                value={commSpecification}
-                                onChange={(e) => setCommSpecification(e.target.value)}
-                                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white outline-none"
-                                placeholder="Thông số kỹ thuật / Model..."
-                            />
+                            {(() => {
+                                const specGroups: Array<{ label: string; items: string[] }> = [
+                                    {
+                                        label: "🧬 Kit / Xét nghiệm",
+                                        items: [
+                                            "10 Test", "25 Test", "50 Test", "96 Test", "100 Test", "200 Test", "500 Test",
+                                            "48 Phản ứng", "96 Phản ứng", "100 Phản ứng",
+                                            "25 tests/hộp", "50 tests/hộp", "96 tests/hộp", "100 tests/hộp"
+                                        ]
+                                    },
+                                    {
+                                        label: "🧪 Hóa chất / Dung dịch / Vật tư",
+                                        items: [
+                                            "100 µL/ống", "500 µL/ống", "1 mL/ống", "10 mL/chai", "50 mL/chai",
+                                            "100 mL/chai", "500 mL/chai", "1 L/chai", "96 giếng/đĩa",
+                                            "100 cái/gói", "500 cái/gói", "1000 cái/gói"
+                                        ]
+                                    },
+                                    {
+                                        label: "⚙️ Thiết bị / Dụng cụ",
+                                        items: ["1 máy/bộ", "1 bộ/hộp", "1 cái/hộp"]
+                                    }
+                                ];
+                                const allSpecs = specGroups.flatMap((g) => g.items);
+                                const cur = String(commSpecification || "").trim();
+                                const hasCustom = Boolean(cur && !allSpecs.includes(cur));
+                                return (
+                                    <select
+                                        value={cur}
+                                        onChange={(e) => {
+                                            const v = e.target.value;
+                                            if (v === "__CUSTOM_SPEC__") {
+                                                const custom = window.prompt("Nhập Quy cách / Model khác:", cur);
+                                                if (custom !== null) setCommSpecification(custom.trim());
+                                                return;
+                                            }
+                                            setCommSpecification(v);
+                                        }}
+                                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white outline-none font-semibold focus:border-indigo-500 cursor-pointer"
+                                    >
+                                        <option value="">-- Chọn quy cách / model --</option>
+                                        {hasCustom && <option value={cur}>{cur}</option>}
+                                        {specGroups.map((g) => (
+                                            <optgroup key={g.label} label={g.label}>
+                                                {g.items.map((item) => (
+                                                    <option key={item} value={item}>{item}</option>
+                                                ))}
+                                            </optgroup>
+                                        ))}
+                                        <option value="__CUSTOM_SPEC__">✍️ Nhập quy cách / model khác...</option>
+                                    </select>
+                                );
+                            })()}
                         </div>
                     </div>
 
@@ -30122,23 +30193,43 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-cyan-400 mb-1">
                                 Điều kiện bảo quản chuẩn ❄️
                             </label>
-                            <div className="relative">
-                                <FastInput
-                                    type="text"
-                                    list="storageConditionPresets"
-                                    value={commStorageCondition}
-                                    onChange={(e) => setCommStorageCondition(e.target.value)}
-                                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-300 font-medium outline-none focus:border-cyan-500"
-                                    placeholder="Ví dụ: -20°C, 2-8°C, 15-25°C..."
-                                />
-                                <datalist id="storageConditionPresets">
-                                    <option value="-20°C (Lạnh âm sâu - Sinh phẩm, Enzyme qPCR)" />
-                                    <option value="2-8°C (Mát - Hóa chất, Mẫu test)" />
-                                    <option value="15-25°C (Nhiệt độ phòng - Thiết bị, Vật tư)" />
-                                    <option value="-80°C (Âm siêu sâu - Mẫu chuẩn sinh học)" />
-                                    <option value="Tránh ánh sáng trực tiếp, khô ráo" />
-                                </datalist>
-                            </div>
+                            {(() => {
+                                const storagePresets = [
+                                    "-20°C (Lạnh âm sâu - Sinh phẩm, Enzyme qPCR)",
+                                    "-20°C",
+                                    "2-8°C (Mát - Hóa chất, Mẫu test)",
+                                    "2-8°C",
+                                    "15-25°C (Nhiệt độ phòng - Thiết bị, Vật tư)",
+                                    "15-25°C (Nhiệt độ phòng)",
+                                    "15-30°C (Nhiệt độ phòng, khô ráo)",
+                                    "-80°C (Âm siêu sâu - Mẫu chuẩn sinh học)",
+                                    "Tránh ánh sáng trực tiếp, khô ráo"
+                                ];
+                                const cur = String(commStorageCondition || "").trim();
+                                const hasCustom = Boolean(cur && !storagePresets.includes(cur));
+                                return (
+                                    <select
+                                        value={cur}
+                                        onChange={(e) => {
+                                            const v = e.target.value;
+                                            if (v === "__CUSTOM_STORAGE__") {
+                                                const custom = window.prompt("Nhập Điều kiện bảo quản khác:", cur);
+                                                if (custom !== null) setCommStorageCondition(custom.trim());
+                                                return;
+                                            }
+                                            setCommStorageCondition(v);
+                                        }}
+                                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-300 font-semibold outline-none focus:border-cyan-500 cursor-pointer"
+                                    >
+                                        <option value="">-- Chọn điều kiện bảo quản --</option>
+                                        {hasCustom && <option value={cur}>{cur}</option>}
+                                        {storagePresets.map((opt) => (
+                                            <option key={opt} value={opt}>{opt}</option>
+                                        ))}
+                                        <option value="__CUSTOM_STORAGE__">✍️ Nhập điều kiện khác...</option>
+                                    </select>
+                                );
+                            })()}
                         </div>
 
                         <div>
