@@ -399,11 +399,38 @@ export async function getOrder(tx: Tx, actor: AuthzActor, id: string) {
   if (!po) throw notFound("đơn mua");
   const lines = (
     await tx.query(
-      `SELECT l.id, l.line_no, l.item_id, i.code AS item_code, i.name AS item_name, i.tracking, l.uom, l.qty_ordered::text AS qty_ordered,
+      `SELECT l.id, l.line_no, l.item_id, i.code AS item_code, i.name AS item_name, i.item_type, i.tracking,
+              i.storage_condition, i.notes AS item_notes,
+              isup.supplier_item_code,
+              l.uom, l.qty_ordered::text AS qty_ordered,
               l.qty_received::text AS qty_received, l.unit_price::text AS unit_price, l.vat_rate::text AS vat_rate,
-              w.id AS warehouse_id, w.code AS warehouse_code, w.name AS warehouse_name, w.owner_org_unit_id, pr.code AS pr_code
-         FROM purchase.purchase_order_line l JOIN master.item i ON i.id = l.item_id JOIN master.warehouse w ON w.id = l.target_warehouse_id
-         JOIN purchase.purchase_request_line prl ON prl.id = l.pr_line_id JOIN purchase.purchase_request pr ON pr.id = prl.pr_id
+              w.id AS warehouse_id, w.code AS warehouse_code, w.name AS warehouse_name, w.owner_org_unit_id,
+              pr.code AS pr_code, prl.notes AS pr_line_notes,
+              sq.raw_sequence AS oligo_raw_sequence,
+              sq.normalized_sequence AS oligo_normalized_sequence,
+              sq.base_count AS oligo_base_count,
+              sq.product_type AS oligo_product_type,
+              sq.scale_code AS oligo_scale_code,
+              sq.purification AS oligo_purification,
+              sq.format AS oligo_format,
+              sq.modifications AS oligo_modifications
+         FROM purchase.purchase_order_line l
+         JOIN purchase.purchase_order po_h ON po_h.id = l.po_id
+         JOIN master.item i ON i.id = l.item_id
+         JOIN master.warehouse w ON w.id = l.target_warehouse_id
+         JOIN purchase.purchase_request_line prl ON prl.id = l.pr_line_id
+         JOIN purchase.purchase_request pr ON pr.id = prl.pr_id
+         LEFT JOIN master.item_supplier isup ON isup.item_id = l.item_id AND isup.partner_id = po_h.supplier_id
+         LEFT JOIN LATERAL (
+           SELECT s.raw_sequence, s.normalized_sequence, s.base_count, s.product_type,
+                  s.scale_code, s.purification, s.format, s.modifications
+             FROM oligo.oligo_sequence s
+            WHERE lower(s.code) = lower(i.code)
+               OR lower(s.name) = lower(i.code)
+               OR lower(s.name) = lower(i.name)
+            ORDER BY s.created_at DESC
+            LIMIT 1
+         ) sq ON true
         WHERE l.po_id = $1 ORDER BY l.line_no`,
       [id]
     )

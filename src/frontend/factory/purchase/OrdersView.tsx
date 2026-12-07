@@ -66,7 +66,11 @@ interface PoLine {
   line_no: number;
   item_code: string;
   item_name: string;
+  item_type?: string | null;
   tracking: string;
+  storage_condition?: string | null;
+  item_notes?: string | null;
+  supplier_item_code?: string | null;
   uom: string;
   qty_ordered: string;
   qty_received: string;
@@ -75,6 +79,64 @@ interface PoLine {
   warehouse_code: string;
   warehouse_name?: string;
   pr_code: string;
+  pr_line_notes?: string | null;
+  oligo_raw_sequence?: string | null;
+  oligo_normalized_sequence?: string | null;
+  oligo_base_count?: number | null;
+  oligo_product_type?: string | null;
+  oligo_scale_code?: string | null;
+  oligo_purification?: string | null;
+  oligo_format?: string | null;
+  oligo_modifications?: string[] | null;
+}
+
+interface ParsedPoOligoInfo {
+  isOligo: boolean;
+  name: string;
+  sequence: string;
+  role: string;
+  scale: string;
+  purification: string;
+  format: string;
+  modifications: string;
+  cleanNotes: string;
+}
+
+function parsePoLineOligoInfo(l: PoLine): ParsedPoOligoInfo {
+  const rawPrNotes = String(l.pr_line_notes || "").trim();
+  const rawItemNotes = String(l.item_notes || "").trim();
+  const combinedNotes = rawPrNotes || rawItemNotes;
+  const tagMatch = combinedNotes.match(/\[OLIGO_SEQ:\s*([^\]]+)\]/i);
+  const kv: Record<string, string> = {};
+  if (tagMatch?.[1]) {
+    for (const part of tagMatch[1].split("|")) {
+      const idx = part.indexOf("=");
+      if (idx > 0) {
+        kv[part.slice(0, idx).trim().toLowerCase()] = part.slice(idx + 1).trim();
+      }
+    }
+  }
+  const seqFromNotes = kv.seq || "";
+  const seqFromDb = l.oligo_raw_sequence || l.oligo_normalized_sequence || "";
+  const sequence = seqFromNotes || seqFromDb;
+  const nameLooksOligo = /primer|probe|oligo|amplicon|\bmgb\b|\bfam\b|\bhex\b|\bcy5\b|\bbhq/i.test(
+    `${l.item_code} ${l.item_name} ${l.item_type || ""}`
+  );
+  const isOligo = Boolean(
+    tagMatch || sequence || l.item_type === "OLIGO_SERVICE" || nameLooksOligo
+  );
+  const cleanNotes = combinedNotes.replace(/\[OLIGO_SEQ:\s*[^\]]+\]\s*/i, "").trim();
+  return {
+    isOligo,
+    name: kv.name || l.item_name || l.item_code,
+    sequence,
+    role: kv.role || l.oligo_product_type || (isOligo ? (/probe/i.test(`${l.item_name} ${sequence}`) ? "PROBE" : "PRIMER") : ""),
+    scale: kv.scale || l.oligo_scale_code || "",
+    purification: kv.purif || l.oligo_purification || "",
+    format: kv.format || l.oligo_format || "",
+    modifications: Array.isArray(l.oligo_modifications) && l.oligo_modifications.length > 0 ? l.oligo_modifications.join(", ") : "",
+    cleanNotes,
+  };
 }
 
 interface PoReceiptLine {
@@ -387,6 +449,8 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
   const qc = useQueryClient();
   const me = useFactoryMe();
   const [receiving, setReceiving] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
+  const [copiedMailNotice, setCopiedMailNotice] = useState(false);
   const [trkStage, setTrkStage] = useState<PoTrackingStage>("SENT_TO_AGENT");
   const [trkMfrDate, setTrkMfrDate] = useState("");
   const [trkMfrCode, setTrkMfrCode] = useState("");
@@ -439,8 +503,219 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
   const trackingMeta = p ? getPoTrackingMeta(p.tracking_stage, p.status) : null;
   const trackingHistory = Array.isArray(p?.tracking_history) ? p!.tracking_history! : [];
 
+  const handleExportSupplierExcel = async () => {
+    if (!p) return;
+    setExportingExcel(true);
+    try {
+      const XLSX = await import("xlsx");
+      const parsedLines = p.lines.map((l) => ({ line: l, oligo: parsePoLineOligoInfo(l) }));
+      const hasAnyOligo = parsedLines.some((x) => x.oligo.isOligo || Boolean(x.oligo.sequence));
+
+      const headerRows: (string | number)[][] = [
+        ["DANH MỤC ĐẶT HÀNG GỬI NHÀ CUNG CẤP (PURCHASE ORDER)"],
+        ["Mã đơn đặt hàng (PO):", p.code, "", "Nhà cung cấp:", p.supplier_name],
+        ["Ngày đặt hàng:", fmtDate(p.order_date), "", "Ngày giao dự kiến:", fmtDate(p.expected_date)],
+        ["Ghi chú:", p.tracking_note || p.payment_terms || "", "", "Tổng giá trị (gồm VAT):", Number(p.total_amount || 0)],
+        [],
+      ];
+
+      const colHeaders = [
+        "STT",
+        "Mã vật tư ABT",
+        "Mã NCC / Catalog",
+        "Tên vật tư / Primer / Probe",
+        "Số lượng đặt",
+        "ĐVT",
+        "Đơn giá (VND)",
+        "VAT (%)",
+        "Thành tiền (VND)",
+        "Điều kiện bảo quản",
+        "Mã PR",
+        ...(hasAnyOligo
+          ? [
+              "Loại (Primer/Probe)",
+              "Trình tự 5'→3' (Sequence)",
+              "Thang tổng hợp (Scale)",
+              "Tinh sạch (Purification)",
+              "Định dạng (Format)",
+              "Biến đổi (Modifications)",
+            ]
+          : []),
+        "Ghi chú / Quy cách",
+      ];
+
+      const dataRows = parsedLines.map(({ line: l, oligo }) => {
+        const qty = Number(l.qty_ordered) || 0;
+        const price = Number(l.unit_price) || 0;
+        const vat = Number(l.vat_rate) || 0;
+        const amount = Math.round(qty * price * (1 + vat / 100));
+        return [
+          l.line_no,
+          l.item_code,
+          l.supplier_item_code || "",
+          l.item_name,
+          qty,
+          l.uom,
+          price,
+          vat,
+          amount,
+          l.storage_condition || "",
+          l.pr_code || "",
+          ...(hasAnyOligo
+            ? [
+                oligo.role,
+                oligo.sequence,
+                oligo.scale,
+                oligo.purification,
+                oligo.format,
+                oligo.modifications,
+              ]
+            : []),
+          oligo.cleanNotes,
+        ];
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws1 = XLSX.utils.aoa_to_sheet([...headerRows, colHeaders, ...dataRows]);
+      ws1["!cols"] = [
+        { wch: 5 },
+        { wch: 16 },
+        { wch: 18 },
+        { wch: 36 },
+        { wch: 13 },
+        { wch: 10 },
+        { wch: 14 },
+        { wch: 8 },
+        { wch: 16 },
+        { wch: 14 },
+        { wch: 14 },
+        ...(hasAnyOligo ? [{ wch: 14 }, { wch: 46 }, { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 22 }] : []),
+        { wch: 28 },
+      ];
+      XLSX.utils.book_append_sheet(wb, ws1, "Danh_muc_dat_hang");
+
+      if (hasAnyOligo) {
+        const oligoRows = parsedLines.filter((x) => x.oligo.isOligo || Boolean(x.oligo.sequence));
+        const oligoSheetData = [
+          ["OLIGO / PRIMER / PROBE ORDER SHEET — " + p.code],
+          ["Supplier:", p.supplier_name, "", "Order Date:", fmtDate(p.order_date)],
+          [],
+          [
+            "No.",
+            "Oligo Name",
+            "Type",
+            "Sequence (5' -> 3')",
+            "Scale",
+            "Purification",
+            "Format",
+            "Modifications",
+            "Qty",
+            "Unit",
+            "Notes",
+          ],
+          ...oligoRows.map(({ line: l, oligo }, idx) => [
+            idx + 1,
+            oligo.name,
+            oligo.role || "PRIMER",
+            oligo.sequence,
+            oligo.scale,
+            oligo.purification,
+            oligo.format,
+            oligo.modifications,
+            Number(l.qty_ordered) || 0,
+            l.uom,
+            oligo.cleanNotes,
+          ]),
+        ];
+        const ws2 = XLSX.utils.aoa_to_sheet(oligoSheetData);
+        ws2["!cols"] = [
+          { wch: 5 },
+          { wch: 26 },
+          { wch: 14 },
+          { wch: 52 },
+          { wch: 14 },
+          { wch: 14 },
+          { wch: 16 },
+          { wch: 22 },
+          { wch: 8 },
+          { wch: 10 },
+          { wch: 28 },
+        ];
+        XLSX.utils.book_append_sheet(wb, ws2, "Primer_Probe_Oligo");
+      }
+
+      const safeSupplier = String(p.supplier_name || "NCC")
+        .replace(/[\\/:*?"<>|]+/g, "")
+        .trim()
+        .slice(0, 32);
+      XLSX.writeFile(wb, `PO_${p.code}_${safeSupplier}.xlsx`);
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
+  const handleCopySupplierEmail = async () => {
+    if (!p) return;
+    const linesText = p.lines
+      .map((l) => {
+        const oligo = parsePoLineOligoInfo(l);
+        const base = `${l.line_no}. [${l.item_code}${l.supplier_item_code ? ` / Cat#: ${l.supplier_item_code}` : ""}] ${l.item_name} — SL: ${fmtQty(l.qty_ordered)} ${l.uom}`;
+        const extra: string[] = [];
+        if (oligo.sequence) {
+          extra.push(`   • Trình tự (5'→3'): ${oligo.sequence}`);
+        }
+        const oligoSpecs = [
+          oligo.role ? `Loại: ${oligo.role}` : "",
+          oligo.scale ? `Scale: ${oligo.scale}` : "",
+          oligo.purification ? `Tinh sạch: ${oligo.purification}` : "",
+          oligo.format ? `Định dạng: ${oligo.format}` : "",
+          oligo.modifications ? `Mod: ${oligo.modifications}` : "",
+        ].filter(Boolean);
+        if (oligoSpecs.length > 0) extra.push(`   • Thông số Oligo: ${oligoSpecs.join(" | ")}`);
+        if (oligo.cleanNotes) extra.push(`   • Ghi chú: ${oligo.cleanNotes}`);
+        return [base, ...extra].join("\n");
+      })
+      .join("\n");
+
+    const mailBody = [
+      `Kính gửi ${p.supplier_name},`,
+      ``,
+      `Công ty TNHH Giải Pháp Y Sinh ABT xin gửi đơn đặt hàng ${p.code} (Ngày đặt: ${fmtDate(p.order_date)}${p.expected_date ? ` · Yêu cầu giao dự kiến: ${fmtDate(p.expected_date)}` : ""}) với danh mục nguyên vật liệu chi tiết như sau:`,
+      ``,
+      linesText,
+      ``,
+      `Vui lòng xác nhận đơn hàng, ngày gửi PO cho hãng (nếu đặt hãng) và thời gian giao hàng dự kiến (ETA).`,
+      `Trân trọng cảm ơn!`,
+    ].join("\n");
+
+    try {
+      await navigator.clipboard.writeText(mailBody);
+      setCopiedMailNotice(true);
+      setTimeout(() => setCopiedMailNotice(false), 3000);
+    } catch {
+      window.prompt("Copy nội dung đặt hàng gửi Nhà cung cấp:", mailBody);
+    }
+  };
+
   return (
-    <Card title={p ? `Chi tiết Đơn mua ${p.code} — ${p.supplier_name}` : "Đơn mua"} actions={<Button variant="ghost" onClick={onClose}>Đóng</Button>}>
+    <Card
+      title={p ? `Chi tiết Đơn mua ${p.code} — ${p.supplier_name}` : "Đơn mua"}
+      actions={
+        <div className="flex flex-wrap items-center gap-1.5">
+          {p && p.lines.length > 0 && (
+            <>
+              <Button type="button" onClick={handleExportSupplierExcel} disabled={exportingExcel}>
+                {exportingExcel ? "⏳ Đang xuất..." : "📊 Xuất Excel gửi NCC"}
+              </Button>
+              <Button type="button" variant="ghost" onClick={handleCopySupplierEmail}>
+                {copiedMailNotice ? "✅ Đã copy nội dung Mail" : "📋 Copy nội dung Mail NCC"}
+              </Button>
+            </>
+          )}
+          <Button variant="ghost" onClick={onClose}>Đóng</Button>
+        </div>
+      }
+    >
       <ErrorNote error={po.error} />
       {p && (
         <div className="flex flex-col gap-4">
@@ -603,29 +878,55 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
               1. Danh mục Vật tư Đặt mua &amp; Kho Nhận Đích
             </div>
             <Table head={["#", "Vật tư", "Đề nghị (PR)", "Kho nhận đích", "SL Đặt", "SL Đã nhận", "Đơn giá", "VAT"]}>
-              {p.lines.map((l) => (
-                <tr key={l.id}>
-                  <td className="py-2 pr-3">{l.line_no}</td>
-                  <td className="py-2 pr-3">
-                    <span className="font-mono font-bold">{l.item_code}</span> — {l.item_name}
-                  </td>
-                  <td className="py-2 pr-3 font-mono font-semibold text-indigo-700 dark:text-indigo-300">{l.pr_code}</td>
-                  <td className="py-2 pr-3">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 font-mono font-bold text-[11px]">
-                      🏢 {l.warehouse_code}
-                    </span>
-                    {l.warehouse_name && <span className="ml-1 text-[11px] text-slate-500">({l.warehouse_name})</span>}
-                  </td>
-                  <td className="py-2 pr-3 whitespace-nowrap">
-                    {fmtQty(l.qty_ordered)} {l.uom}
-                  </td>
-                  <td className="py-2 pr-3 font-bold text-emerald-700 dark:text-emerald-400">
-                    {fmtQty(l.qty_received)} {l.uom}
-                  </td>
-                  <td className="py-2 pr-3 text-right">{fmtQty(l.unit_price)} đ</td>
-                  <td className="py-2 pr-3">{Number(l.vat_rate)}%</td>
-                </tr>
-              ))}
+              {p.lines.map((l) => {
+                const oligo = parsePoLineOligoInfo(l);
+                return (
+                  <tr key={l.id}>
+                    <td className="py-2 pr-3">{l.line_no}</td>
+                    <td className="py-2 pr-3">
+                      <div>
+                        <span className="font-mono font-bold">{l.item_code}</span> — {l.item_name}
+                        {l.supplier_item_code && (
+                          <span className="ml-1.5 px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-mono text-slate-600 dark:text-slate-300">
+                            Cat#: {l.supplier_item_code}
+                          </span>
+                        )}
+                      </div>
+                      {oligo.sequence && (
+                        <div className="mt-1 p-1.5 rounded-lg bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 text-[11px] space-y-0.5">
+                          <div className="font-mono font-bold text-violet-900 dark:text-violet-200 break-all">
+                            🧬 5&apos;→3&apos;: {oligo.sequence}
+                          </div>
+                          <div className="text-[10px] text-violet-700 dark:text-violet-300 flex flex-wrap gap-x-2">
+                            {oligo.role && <span>Loại: <b>{oligo.role}</b></span>}
+                            {oligo.scale && <span>Scale: <b>{oligo.scale}</b></span>}
+                            {oligo.purification && <span>Tinh sạch: <b>{oligo.purification}</b></span>}
+                            {oligo.format && <span>Định dạng: <b>{oligo.format}</b></span>}
+                          </div>
+                        </div>
+                      )}
+                      {oligo.cleanNotes && (
+                        <div className="text-[11px] text-slate-500 mt-0.5">📝 {oligo.cleanNotes}</div>
+                      )}
+                    </td>
+                    <td className="py-2 pr-3 font-mono font-semibold text-indigo-700 dark:text-indigo-300">{l.pr_code}</td>
+                    <td className="py-2 pr-3">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 font-mono font-bold text-[11px]">
+                        🏢 {l.warehouse_code}
+                      </span>
+                      {l.warehouse_name && <span className="ml-1 text-[11px] text-slate-500">({l.warehouse_name})</span>}
+                    </td>
+                    <td className="py-2 pr-3 whitespace-nowrap">
+                      {fmtQty(l.qty_ordered)} {l.uom}
+                    </td>
+                    <td className="py-2 pr-3 font-bold text-emerald-700 dark:text-emerald-400">
+                      {fmtQty(l.qty_received)} {l.uom}
+                    </td>
+                    <td className="py-2 pr-3 text-right">{fmtQty(l.unit_price)} đ</td>
+                    <td className="py-2 pr-3">{Number(l.vat_rate)}%</td>
+                  </tr>
+                );
+              })}
             </Table>
           </div>
 
