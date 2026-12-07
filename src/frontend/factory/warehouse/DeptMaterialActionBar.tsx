@@ -56,6 +56,9 @@ interface PrDraftLine {
   label: string;
   new_item_code: string;
   new_item_name: string;
+  mfr_code?: string;
+  mfr_name?: string;
+  mfr_brand?: string;
   item_type: "RAW_MATERIAL" | "REAGENT" | "CONSUMABLE" | "COMPONENT" | "OLIGO_SERVICE";
   qty: string;
   uom: string;
@@ -144,6 +147,9 @@ function createEmptyPrLine(mode: "CATALOG" | "NEW" | "OLIGO" = "CATALOG", idx = 
     label: "",
     new_item_code: "",
     new_item_name: "",
+    mfr_code: "",
+    mfr_name: "",
+    mfr_brand: "",
     item_type: mode === "OLIGO" ? "OLIGO_SERVICE" : "RAW_MATERIAL",
     qty: "1",
     uom: mode === "OLIGO" ? "Ống" : "Hộp",
@@ -664,6 +670,9 @@ export function DeptMaterialActionBar({
               item_id: l.mode === "CATALOG" ? l.item_id : null,
               new_item_code: l.mode === "NEW" ? l.new_item_code.trim() || null : null,
               new_item_name: l.mode === "NEW" ? l.new_item_name.trim() || null : null,
+              mfr_code: l.mode === "NEW" ? (l.mfr_code || "").trim() || null : null,
+              mfr_name: l.mode === "NEW" ? (l.mfr_name || "").trim() || null : null,
+              mfr_brand: l.mode === "NEW" ? (l.mfr_brand || "").trim() || null : null,
               item_type: l.mode === "NEW" ? l.item_type : null,
               qty: Number(l.qty.replace(",", ".")),
               uom: l.uom || "Hộp",
@@ -2130,41 +2139,72 @@ export function DeptMaterialActionBar({
                               </div>
                             </div>
                           ) : (
-                            <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
-                              <div className="sm:col-span-4">
-                                <input
-                                  className={inputClass}
-                                  placeholder="Mã mới (VD: NVL-RD-01)"
-                                  value={l.new_item_code}
-                                  onChange={(e) => updatePrLine(idx, { new_item_code: e.target.value.toUpperCase() })}
-                                  title="Nhập mã nguyên vật liệu mới (hoặc để trống hệ thống tự cấp mã)"
-                                />
+                            <div className="space-y-1.5">
+                              <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
+                                <div className="sm:col-span-4">
+                                  <input
+                                    className={inputClass}
+                                    placeholder="Mã nhập kho ABT (VD: NVL-RD-01)"
+                                    value={l.new_item_code}
+                                    onChange={(e) => updatePrLine(idx, { new_item_code: e.target.value.toUpperCase() })}
+                                    title="Mã nhập kho nội bộ ABT (để trống hệ thống tự cấp mã)"
+                                  />
+                                </div>
+                                <div className="sm:col-span-5">
+                                  <input
+                                    className={inputClass}
+                                    placeholder="Tên nhập kho ABT *"
+                                    value={l.new_item_name}
+                                    onChange={(e) => updatePrLine(idx, { new_item_name: e.target.value })}
+                                    required={l.mode === "NEW"}
+                                  />
+                                </div>
+                                <div className="sm:col-span-3">
+                                  <select
+                                    className={inputClass}
+                                    value={l.item_type}
+                                    onChange={(e) =>
+                                      updatePrLine(idx, {
+                                        item_type: e.target.value as PrDraftLine["item_type"],
+                                      })
+                                    }
+                                    title="Phân loại vật tư mới"
+                                  >
+                                    <option value="RAW_MATERIAL">Nguyên liệu</option>
+                                    <option value="REAGENT">Hóa chất/Thuốc thử</option>
+                                    <option value="CONSUMABLE">Vật tư tiêu hao</option>
+                                    <option value="COMPONENT">Linh kiện</option>
+                                  </select>
+                                </div>
                               </div>
-                              <div className="sm:col-span-5">
-                                <input
-                                  className={inputClass}
-                                  placeholder="Tên nguyên liệu / hóa chất mới *"
-                                  value={l.new_item_name}
-                                  onChange={(e) => updatePrLine(idx, { new_item_name: e.target.value })}
-                                  required={l.mode === "NEW"}
-                                />
-                              </div>
-                              <div className="sm:col-span-3">
-                                <select
-                                  className={inputClass}
-                                  value={l.item_type}
-                                  onChange={(e) =>
-                                    updatePrLine(idx, {
-                                      item_type: e.target.value as PrDraftLine["item_type"],
-                                    })
-                                  }
-                                  title="Phân loại vật tư mới"
-                                >
-                                  <option value="RAW_MATERIAL">Nguyên liệu</option>
-                                  <option value="REAGENT">Hóa chất/Thuốc thử</option>
-                                  <option value="CONSUMABLE">Vật tư tiêu hao</option>
-                                  <option value="COMPONENT">Linh kiện</option>
-                                </select>
+                              <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 p-1.5 rounded-lg bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-800/70">
+                                <div className="sm:col-span-4">
+                                  <input
+                                    className={inputClass}
+                                    placeholder="Mã gốc NSX / Catalog (VD: 1.00983)"
+                                    value={l.mfr_code || ""}
+                                    onChange={(e) => updatePrLine(idx, { mfr_code: e.target.value })}
+                                    title="Mã sản phẩm gốc / Catalog No. của Nhà sản xuất để Cung ứng đặt hàng"
+                                  />
+                                </div>
+                                <div className="sm:col-span-5">
+                                  <input
+                                    className={inputClass}
+                                    placeholder="Tên gốc của Nhà sản xuất"
+                                    value={l.mfr_name || ""}
+                                    onChange={(e) => updatePrLine(idx, { mfr_name: e.target.value })}
+                                    title="Tên đầy đủ theo hãng sản xuất gốc"
+                                  />
+                                </div>
+                                <div className="sm:col-span-3">
+                                  <input
+                                    className={inputClass}
+                                    placeholder="Hãng gốc / NSX (VD: Merck)"
+                                    value={l.mfr_brand || ""}
+                                    onChange={(e) => updatePrLine(idx, { mfr_brand: e.target.value })}
+                                    title="Tên hãng sản xuất gốc (Merck, Sigma, Thermo, Bio-Rad...)"
+                                  />
+                                </div>
                               </div>
                             </div>
                           )}

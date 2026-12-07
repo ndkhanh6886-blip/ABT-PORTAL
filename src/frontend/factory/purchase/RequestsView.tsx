@@ -54,6 +54,9 @@ interface Line {
   label: string;
   new_item_code: string;
   new_item_name: string;
+  mfr_code?: string;
+  mfr_name?: string;
+  mfr_brand?: string;
   item_type: "RAW_MATERIAL" | "REAGENT" | "CONSUMABLE" | "COMPONENT" | "OLIGO_SERVICE";
   qty: string;
   uom: string;
@@ -141,6 +144,9 @@ function emptyLine(mode: "CATALOG" | "NEW" | "OLIGO" = "CATALOG", idx = 1): Line
     label: "",
     new_item_code: "",
     new_item_name: "",
+    mfr_code: "",
+    mfr_name: "",
+    mfr_brand: "",
     item_type: mode === "OLIGO" ? "OLIGO_SERVICE" : "RAW_MATERIAL",
     qty: "1",
     uom: mode === "OLIGO" ? "Ống" : "Hộp",
@@ -276,6 +282,9 @@ function NewRequestForm({ onDone }: { onDone: () => void }) {
               item_id: l.mode === "CATALOG" ? l.item_id : null,
               new_item_code: l.mode === "NEW" ? l.new_item_code.trim() || null : null,
               new_item_name: l.mode === "NEW" ? l.new_item_name.trim() || null : null,
+              mfr_code: l.mode === "NEW" ? (l.mfr_code || "").trim() || null : null,
+              mfr_name: l.mode === "NEW" ? (l.mfr_name || "").trim() || null : null,
+              mfr_brand: l.mode === "NEW" ? (l.mfr_brand || "").trim() || null : null,
               item_type: l.mode === "NEW" ? l.item_type : null,
               qty: Number(l.qty.replace(",", ".")),
               uom: l.uom || "Hộp",
@@ -553,12 +562,25 @@ function NewRequestForm({ onDone }: { onDone: () => void }) {
                       </div>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
-                      <div className="sm:col-span-4">
-                        <input className={inputClass} placeholder="Mã mới (tự động nếu trống)" value={l.new_item_code} onChange={(e) => setL(i, { new_item_code: e.target.value.toUpperCase() })} />
+                    <div className="space-y-1.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
+                        <div className="sm:col-span-4">
+                          <input className={inputClass} placeholder="Mã nhập kho ABT (tự động nếu trống)" value={l.new_item_code} onChange={(e) => setL(i, { new_item_code: e.target.value.toUpperCase() })} />
+                        </div>
+                        <div className="sm:col-span-8">
+                          <input className={inputClass} placeholder="Tên nhập kho ABT *" value={l.new_item_name} onChange={(e) => setL(i, { new_item_name: e.target.value })} required={l.mode === "NEW"} />
+                        </div>
                       </div>
-                      <div className="sm:col-span-8">
-                        <input className={inputClass} placeholder="Tên nguyên vật liệu / hóa chất mới *" value={l.new_item_name} onChange={(e) => setL(i, { new_item_name: e.target.value })} required={l.mode === "NEW"} />
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 p-1.5 rounded-lg bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-800/70">
+                        <div className="sm:col-span-4">
+                          <input className={inputClass} placeholder="Mã gốc NSX / Catalog" value={l.mfr_code || ""} onChange={(e) => setL(i, { mfr_code: e.target.value })} />
+                        </div>
+                        <div className="sm:col-span-5">
+                          <input className={inputClass} placeholder="Tên gốc Nhà sản xuất" value={l.mfr_name || ""} onChange={(e) => setL(i, { mfr_name: e.target.value })} />
+                        </div>
+                        <div className="sm:col-span-3">
+                          <input className={inputClass} placeholder="Hãng gốc / NSX" value={l.mfr_brand || ""} onChange={(e) => setL(i, { mfr_brand: e.target.value })} />
+                        </div>
                       </div>
                     </div>
                   )}

@@ -99,6 +99,9 @@ interface ParsedPoOligoInfo {
   purification: string;
   format: string;
   modifications: string;
+  mfrCode: string;
+  mfrName: string;
+  mfrBrand: string;
   cleanNotes: string;
 }
 
@@ -116,6 +119,16 @@ function parsePoLineOligoInfo(l: PoLine): ParsedPoOligoInfo {
       }
     }
   }
+  const mfrMatch = `${rawPrNotes} ${rawItemNotes}`.match(/\[MFR_INFO:\s*([^\]]+)\]/i);
+  const mfrKv: Record<string, string> = {};
+  if (mfrMatch?.[1]) {
+    for (const part of mfrMatch[1].split("|")) {
+      const idx = part.indexOf("=");
+      if (idx > 0) {
+        mfrKv[part.slice(0, idx).trim().toLowerCase()] = part.slice(idx + 1).trim();
+      }
+    }
+  }
   const seqFromNotes = kv.seq || "";
   const seqFromDb = l.oligo_raw_sequence || l.oligo_normalized_sequence || "";
   const sequence = seqFromNotes || seqFromDb;
@@ -125,7 +138,10 @@ function parsePoLineOligoInfo(l: PoLine): ParsedPoOligoInfo {
   const isOligo = Boolean(
     tagMatch || sequence || l.item_type === "OLIGO_SERVICE" || nameLooksOligo
   );
-  const cleanNotes = combinedNotes.replace(/\[OLIGO_SEQ:\s*[^\]]+\]\s*/i, "").trim();
+  const cleanNotes = combinedNotes
+    .replace(/\[OLIGO_SEQ:\s*[^\]]+\]\s*/gi, "")
+    .replace(/\[MFR_INFO:\s*[^\]]+\]\s*/gi, "")
+    .trim();
   return {
     isOligo,
     name: kv.name || l.item_name || l.item_code,
@@ -135,6 +151,9 @@ function parsePoLineOligoInfo(l: PoLine): ParsedPoOligoInfo {
     purification: kv.purif || l.oligo_purification || "",
     format: kv.format || l.oligo_format || "",
     modifications: Array.isArray(l.oligo_modifications) && l.oligo_modifications.length > 0 ? l.oligo_modifications.join(", ") : "",
+    mfrCode: mfrKv.code || "",
+    mfrName: mfrKv.name || "",
+    mfrBrand: mfrKv.brand || "",
     cleanNotes,
   };
 }
@@ -521,9 +540,11 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
 
       const colHeaders = [
         "STT",
-        "Mã vật tư ABT",
-        "Mã NCC / Catalog",
-        "Tên vật tư / Primer / Probe",
+        "Mã nhập kho ABT",
+        "Mã NSX / Catalog gốc",
+        "Tên nhập kho ABT",
+        "Tên gốc Nhà sản xuất",
+        "Hãng gốc / NSX",
         "Số lượng đặt",
         "ĐVT",
         "Đơn giá (VND)",
@@ -552,8 +573,10 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
         return [
           l.line_no,
           l.item_code,
-          l.supplier_item_code || "",
+          oligo.mfrCode || l.supplier_item_code || "",
           l.item_name,
+          oligo.mfrName || "",
+          oligo.mfrBrand || "",
           qty,
           l.uom,
           price,
@@ -580,8 +603,10 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
       ws1["!cols"] = [
         { wch: 5 },
         { wch: 16 },
+        { wch: 20 },
+        { wch: 34 },
+        { wch: 34 },
         { wch: 18 },
-        { wch: 36 },
         { wch: 13 },
         { wch: 10 },
         { wch: 14 },
@@ -659,8 +684,17 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
     const linesText = p.lines
       .map((l) => {
         const oligo = parsePoLineOligoInfo(l);
-        const base = `${l.line_no}. [${l.item_code}${l.supplier_item_code ? ` / Cat#: ${l.supplier_item_code}` : ""}] ${l.item_name} — SL: ${fmtQty(l.qty_ordered)} ${l.uom}`;
+        const catNo = oligo.mfrCode || l.supplier_item_code || "";
+        const base = `${l.line_no}. [${l.item_code}${catNo ? ` / Cat#: ${catNo}` : ""}] ${l.item_name} — SL: ${fmtQty(l.qty_ordered)} ${l.uom}`;
         const extra: string[] = [];
+        if (oligo.mfrBrand || oligo.mfrName || oligo.mfrCode) {
+          const mfrParts = [
+            oligo.mfrBrand ? `Hãng: ${oligo.mfrBrand}` : "",
+            oligo.mfrCode ? `Mã NSX: ${oligo.mfrCode}` : "",
+            oligo.mfrName ? `Tên gốc: ${oligo.mfrName}` : "",
+          ].filter(Boolean);
+          extra.push(`   • Thông tin NSX gốc: ${mfrParts.join(" | ")}`);
+        }
         if (oligo.sequence) {
           extra.push(`   • Trình tự (5'→3'): ${oligo.sequence}`);
         }
@@ -892,6 +926,14 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
                           </span>
                         )}
                       </div>
+                      {(oligo.mfrCode || oligo.mfrName || oligo.mfrBrand) && (
+                        <div className="mt-1 px-2 py-1 rounded-md bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-[11px] text-sky-900 dark:text-sky-200 flex flex-wrap gap-x-2 gap-y-0.5">
+                          <span className="font-bold">🏭 NSX gốc:</span>
+                          {oligo.mfrBrand && <span>Hãng: <b>{oligo.mfrBrand}</b></span>}
+                          {oligo.mfrCode && <span className="font-mono">Mã: <b>{oligo.mfrCode}</b></span>}
+                          {oligo.mfrName && <span>Tên gốc: <b>{oligo.mfrName}</b></span>}
+                        </div>
+                      )}
                       {oligo.sequence && (
                         <div className="mt-1 p-1.5 rounded-lg bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 text-[11px] space-y-0.5">
                           <div className="font-mono font-bold text-violet-900 dark:text-violet-200 break-all">

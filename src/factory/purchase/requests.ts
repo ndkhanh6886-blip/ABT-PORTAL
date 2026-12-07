@@ -27,6 +27,9 @@ const lineSchema = z.object({
   item_id: z.string().uuid().optional().nullable(),
   new_item_code: z.string().trim().max(60).optional().nullable(),
   new_item_name: z.string().trim().max(255).optional().nullable(),
+  mfr_code: z.string().trim().max(120).optional().nullable(),
+  mfr_name: z.string().trim().max(255).optional().nullable(),
+  mfr_brand: z.string().trim().max(150).optional().nullable(),
   item_type: z
     .enum(["RAW_MATERIAL", "REAGENT", "CONSUMABLE", "COMPONENT", "SEMI_FINISHED", "FINISHED_KIT", "DEVICE", "OLIGO_SERVICE", "SPARE_PART"])
     .optional()
@@ -165,6 +168,20 @@ async function resolveHeaderAndLines(
 
   for (const [i, l] of data.lines.entries()) {
     const canonicalUom = await ensureUomExists(tx, l.uom);
+    const mfrCode = String(l.mfr_code || "").trim();
+    const mfrName = String(l.mfr_name || "").trim();
+    const mfrBrand = String(l.mfr_brand || "").trim();
+    const mfrTag =
+      mfrCode || mfrName || mfrBrand
+        ? `[MFR_INFO: ${[
+            mfrCode ? `code=${mfrCode}` : "",
+            mfrName ? `name=${mfrName}` : "",
+            mfrBrand ? `brand=${mfrBrand}` : "",
+          ]
+            .filter(Boolean)
+            .join(" | ")}]`
+        : "";
+    const mergedLineNotes = [mfrTag, String(l.notes || "").trim()].filter(Boolean).join(" ") || null;
     let item: Item | null = null;
 
     if (l.item_id) {
@@ -219,7 +236,7 @@ async function resolveHeaderAndLines(
           is_purchasable: true,
           is_saleable: false,
           is_manufacturable: false,
-          notes: l.notes || "Tạo trực tiếp từ Phiếu đề nghị mua nguyên vật liệu (PR)",
+          notes: mergedLineNotes || "Tạo trực tiếp từ Phiếu đề nghị mua nguyên vật liệu (PR)",
         });
       }
     }
@@ -237,7 +254,7 @@ async function resolveHeaderAndLines(
       qty: l.qty,
       uom: canonicalUom,
       est_price: l.est_price ?? null,
-      notes: l.notes ?? null,
+      notes: mergedLineNotes,
     });
   }
 
