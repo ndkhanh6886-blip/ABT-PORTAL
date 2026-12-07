@@ -372,7 +372,7 @@ async function ensureDownstreamDepartmentOrder(
         const key = seqLabel ? `LBL:${seqLabel.toUpperCase()}` : `SEQ:${rawSeq.toUpperCase()}`;
         const cur = groups.get(key) ?? {
           label: seqLabel,
-          fallbackName: String(ln.kd_item_name || sku || `Oligo ${ln.line_no}`).trim(),
+          fallbackName: `Oligo ${ln.line_no}`,
           rawSeq: "",
           skus: [],
           textParts: [],

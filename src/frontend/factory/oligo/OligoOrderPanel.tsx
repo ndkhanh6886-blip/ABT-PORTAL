@@ -1837,14 +1837,6 @@ export function OligoOrderPanel({
                           {s.molecule_type === "RNA" ? "RNA " : ""}
                           {PRODUCT[s.product_type as keyof typeof PRODUCT]}
                         </span>
-                        {s.source_item_code && (
-                          <span
-                            className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 font-mono text-[10px] font-bold text-indigo-700 dark:text-indigo-300"
-                            title="Mã vật tư đặt từ Đơn nội bộ / PR"
-                          >
-                            {s.source_item_code}
-                          </span>
-                        )}
                       </div>
                       <div className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
                         {isEditingThis ? (
@@ -1856,7 +1848,10 @@ export function OligoOrderPanel({
                           />
                         ) : (
                           <>
-                            {s.name}
+                            {String(s.name || "")
+                              .replace(/\s*\([^()]*Trình\s*tự\s*:[^()]*\)\s*$/i, "")
+                              .replace(/\s*\|\s*Trình\s*tự\s*:.*$/i, "")
+                              .trim() || s.name}
                             {s.relation === "SPLIT" && <span className="text-slate-400"> (ống tách)</span>}
                           </>
                         )}
