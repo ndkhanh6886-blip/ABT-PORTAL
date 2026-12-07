@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import {
+  downloadKitCoaPdf,
+  downloadQcTestReportPdf,
   getCoaSheetLabels,
   parseScientificSupSegments,
   prepareCoaCertificateModel,
@@ -90,6 +92,7 @@ export function QcDocumentPreview({
   const [analystName, setAnalystName] = useState<string>("");
   const [managerName, setManagerName] = useState<string>("");
   const [templateKey, setTemplateKey] = useState<string>("");
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   useEffect(() => {
     setLang(resolvedDefaultLang);
@@ -109,6 +112,19 @@ export function QcDocumentPreview({
   };
 
   const staffList = cfg.staff_signatures;
+
+  const handleDownloadPdf = async () => {
+    setDownloadingPdf(true);
+    try {
+      if (kind === "COA") {
+        await downloadKitCoaPdf(data, cfg, lang, signerOverrides);
+      } else {
+        await downloadQcTestReportPdf(data, cfg, signerOverrides);
+      }
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
 
   const handlePrint = () => {
     if (kind === "COA") {
@@ -236,11 +252,20 @@ export function QcDocumentPreview({
         </div>
       </div>
 
-      <Button onClick={handlePrint}>
-        {kind === "COA"
-          ? `🖨️ In / Xuất PDF COA (${lang === "VI" ? "Tiếng Việt" : lang === "EN" ? "English" : "Song ngữ"})`
-          : "🖨️ In / Xuất PDF Phiếu Trả KQ QC (A4)"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" onClick={handleDownloadPdf} disabled={downloadingPdf}>
+          {downloadingPdf
+            ? "⏳ Đang xuất PDF..."
+            : kind === "COA"
+              ? `⬇️ Tải PDF COA (${lang === "VI" ? "Việt" : lang === "EN" ? "EN" : "Song ngữ"})`
+              : "⬇️ Tải PDF Phiếu KQ QC"}
+        </Button>
+        <Button type="button" variant="ghost" onClick={handlePrint}>
+          {kind === "COA"
+            ? `🖨️ In bản A4 (${lang === "VI" ? "Tiếng Việt" : lang === "EN" ? "English" : "Song ngữ"})`
+            : "🖨️ In bản A4"}
+        </Button>
+      </div>
     </div>
   );
 

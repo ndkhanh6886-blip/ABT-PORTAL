@@ -17,6 +17,33 @@ export async function reviewSignature(tx: Tx, testId: string) {
   );
 }
 
+function parseDeviceMfgDateFromCode(lotNo?: string | null, serialNo?: string | null): string | null {
+  const tryYymmdd = (yymmdd: string): string | null => {
+    if (!/^\d{6}$/.test(yymmdd)) return null;
+    const yy = Number(yymmdd.slice(0, 2));
+    const mm = Number(yymmdd.slice(2, 4));
+    const dd = Number(yymmdd.slice(4, 6));
+    if (yy < 20 || yy > 49 || mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+    const year = 2000 + yy;
+    const dt = new Date(Date.UTC(year, mm - 1, dd));
+    if (dt.getUTCFullYear() !== year || dt.getUTCMonth() + 1 !== mm || dt.getUTCDate() !== dd) return null;
+    return `${year}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+  };
+  const lotStr = String(lotNo ?? "").trim();
+  if (lotStr) {
+    const m = lotStr.match(/(?:^|-)(\d{6})(?:-|$)/);
+    const parsed = m ? tryYymmdd(m[1]) : null;
+    if (parsed) return parsed;
+  }
+  const serStr = String(serialNo ?? "").trim();
+  if (serStr) {
+    const m = serStr.match(/^(\d{6})/);
+    const parsed = m ? tryYymmdd(m[1]) : null;
+    if (parsed) return parsed;
+  }
+  return null;
+}
+
 /**
  * Certificate of Analysis / Quality Test Report (`BM-QC-TR-01`) of one reviewed QC test:
  * enriches batch traceability (`order_code`, `kd_po_code`, `tccs_code`, `specification`, `storage_condition`, `lot_qty`),
@@ -141,6 +168,13 @@ export async function coaForTest(tx: Tx, actor: AuthzActor, testId: string) {
               )
             ).rows[0]
           : null;
+
+  if (t.entity_type === "DEVICE_UNIT" && lot) {
+    const parsedMfg = parseDeviceMfgDateFromCode(lot.code, lot.serial_no);
+    if (parsedMfg) {
+      lot.mfg_date = parsedMfg;
+    }
+  }
 
   // Match test parameters against qms.qc_method to enrich equipment name when not explicitly stored on qc_result
   let methods: { code: string; name: string; instrument_type: string | null }[] = [];

@@ -1429,33 +1429,8 @@ export function printKitCoaCertificate(
   renderHtmlToPrintWindow(html, win, alternates);
 }
 
-/**
- * Tải trực tiếp file PDF COA (`COA - <Mã bộ kit> - <Số lô>.pdf`) về máy tính bằng 1 chạm
- * (không cần mở hộp thoại In của trình duyệt). Render trong iframe cô lập với CSS thuần `#hex`
- * và font Tiếng Việt chuẩn (`Segoe UI` / `Arial`, weight `700`).
- */
-export async function downloadKitCoaPdf(
-  coa: any,
-  configOrTemplate?: Partial<QcFormsConfig> | Record<string, any> | null,
-  lang: CoaExportLang = "BI",
-  signerOverrides?: QcSignerOverrides | null
-): Promise<void> {
-  if (!coa || typeof window === "undefined") return;
-  let configOverrides: Partial<QcFormsConfig> | null = null;
-  if (configOrTemplate && typeof configOrTemplate === "object") {
-    const obj = configOrTemplate as Record<string, any>;
-    if ("company_name_vi" in obj || "qc_report" in obj || "coa" in obj || "staff_signatures" in obj) {
-      configOverrides = obj as Partial<QcFormsConfig>;
-    } else {
-      configOverrides = normalizeQcFormsConfig(obj, null);
-    }
-  }
-
-  const m = prepareCoaCertificateModel(coa, configOverrides, lang, signerOverrides);
-  const sheetHtml = buildCoaCertificateSheetHtml(m);
-  const langSuffix = lang === "EN" ? " (EN)" : lang === "VI" ? " (VI)" : "";
-  const fileName = `${buildCoaPdfTitle(coa, m.coaCode)}${langSuffix}.pdf`;
-
+async function renderSheetHtmlToPdf(sheetHtml: string, fileName: string, htmlLang: "vi" | "en" = "vi"): Promise<void> {
+  if (typeof window === "undefined") return;
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
     import("html2canvas"),
     import("jspdf"),
@@ -1471,7 +1446,7 @@ export async function downloadKitCoaPdf(
     if (!fdoc) throw new Error("Không khởi tạo được khung xuất PDF.");
     fdoc.open();
     fdoc.write(
-      `<!doctype html><html lang="${lang === "EN" ? "en" : "vi"}"><head><meta charset="utf-8">${safeOriginBase()}<style>${OFFICIAL_SHEET_CSS}
+      `<!doctype html><html lang="${htmlLang}"><head><meta charset="utf-8">${safeOriginBase()}<style>${OFFICIAL_SHEET_CSS}
 body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
 .print-sheet { width: 794px !important; min-height: auto !important; margin: 0 !important; padding: 42px 48px !important; box-shadow: none !important; border-radius: 0 !important; }
 </style></head><body><div class="print-sheet">${sheetHtml}</div></body></html>`
@@ -1512,7 +1487,7 @@ body { background: #ffffff !important; padding: 0 !important; margin: 0 !importa
     );
 
     const sheetEl = fdoc.querySelector(".print-sheet") as HTMLElement | null;
-    if (!sheetEl) throw new Error("Không tìm thấy nội dung COA để xuất PDF.");
+    if (!sheetEl) throw new Error("Không tìm thấy nội dung phiếu để xuất PDF.");
 
     const canvas = await html2canvas(sheetEl, {
       scale: 2.2,
@@ -1554,6 +1529,53 @@ body { background: #ffffff !important; padding: 0 !important; margin: 0 !importa
   } finally {
     frame.remove();
   }
+}
+
+/**
+ * Tải trực tiếp file PDF Phiếu Trả Kết Quả Kiểm Nghiệm (`BM-QC-TR-01`) về máy tính bằng 1 chạm.
+ */
+export async function downloadQcTestReportPdf(
+  data: any,
+  configOverrides?: Partial<QcFormsConfig> | null,
+  signerOverrides?: QcSignerOverrides | null
+): Promise<void> {
+  if (!data || typeof window === "undefined") return;
+  const m = prepareQcTestReportModel(data, configOverrides, signerOverrides);
+  const sheetHtml = buildQcTestReportSheetHtml(m);
+  const clean = (s: unknown) => String(s ?? "").replace(/[\\/:*?"<>|]+/g, "-").trim();
+  const baseName = m.serialNo
+    ? `PKTCL - ${clean(m.catalogNo)} - ${clean(m.serialNo)}`
+    : `PKTCL - ${clean(m.reportCode)}`;
+  await renderSheetHtmlToPdf(sheetHtml, `${baseName}.pdf`, "vi");
+}
+
+/**
+ * Tải trực tiếp file PDF COA (`COA - <Mã bộ kit> - <Số lô>.pdf`) về máy tính bằng 1 chạm
+ * (không cần mở hộp thoại In của trình duyệt). Render trong iframe cô lập với CSS thuần `#hex`
+ * và font Tiếng Việt chuẩn (`Segoe UI` / `Arial`, weight `700`).
+ */
+export async function downloadKitCoaPdf(
+  coa: any,
+  configOrTemplate?: Partial<QcFormsConfig> | Record<string, any> | null,
+  lang: CoaExportLang = "BI",
+  signerOverrides?: QcSignerOverrides | null
+): Promise<void> {
+  if (!coa || typeof window === "undefined") return;
+  let configOverrides: Partial<QcFormsConfig> | null = null;
+  if (configOrTemplate && typeof configOrTemplate === "object") {
+    const obj = configOrTemplate as Record<string, any>;
+    if ("company_name_vi" in obj || "qc_report" in obj || "coa" in obj || "staff_signatures" in obj) {
+      configOverrides = obj as Partial<QcFormsConfig>;
+    } else {
+      configOverrides = normalizeQcFormsConfig(obj, null);
+    }
+  }
+
+  const m = prepareCoaCertificateModel(coa, configOverrides, lang, signerOverrides);
+  const sheetHtml = buildCoaCertificateSheetHtml(m);
+  const langSuffix = lang === "EN" ? " (EN)" : lang === "VI" ? " (VI)" : "";
+  const fileName = `${buildCoaPdfTitle(coa, m.coaCode)}${langSuffix}.pdf`;
+  await renderSheetHtmlToPdf(sheetHtml, fileName, lang === "EN" ? "en" : "vi");
 }
 
 /**
