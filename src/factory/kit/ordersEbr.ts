@@ -41,7 +41,6 @@ import {
   type RoutingStepParamDef,
 } from "./bomRouting";
 import "./permissions";
-import { kitBatchYieldPct } from "./yield";
 
 export type ProductionOrderStatus =
   | "DRAFT"
@@ -1151,29 +1150,14 @@ export const productionOrderMachine = defineMachine<ProductionOrderStatus, Produ
         const scrapQty = Number(payload.scrap_qty ?? row.scrap_qty ?? 0);
         const sampleQty = Number(payload.sample_qty ?? row.sample_qty ?? 0);
         const retainQty = Number(payload.retain_qty ?? row.retain_qty ?? 0);
-        const yieldPct = kitBatchYieldPct(goodQty, row.planned_qty);
         return {
           good_qty: goodQty,
           scrap_qty: scrapQty,
           sample_qty: sampleQty,
           retain_qty: retainQty,
-          yield_pct: yieldPct,
           qc_passed: true,
           qc_summary: payload.qc_summary ? String(payload.qc_summary) : "Đạt đầy đủ chỉ tiêu QC xuất xưởng",
         };
-      },
-      effects: async ({ tx, actor, updated }) => {
-        const bounds = await getYieldBounds(tx);
-        const y = Number(updated.yield_pct ?? 100);
-        if (y < bounds.min || y > bounds.max) {
-          await raiseDeviation(tx, actor, {
-            source_module: "KIT",
-            entity_type: "KIT_ORDER",
-            entity_id: updated.id,
-            severity: "MEDIUM",
-            description: `Hiệu suất mẻ Kit ${updated.code} (${y}%) nằm ngoài giới hạn chuẩn [${bounds.min}% – ${bounds.max}%].`,
-          });
-        }
       },
     },
     {

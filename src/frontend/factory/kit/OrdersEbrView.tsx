@@ -2213,12 +2213,14 @@ export function OrdersEbrView({
                       {detail.order.line_clearance_passed ? "ĐÃ ĐẠT LINE CLEARANCE" : "Chưa xác nhận"}
                     </strong>
                   </div>
-                  <div>
-                    Hiệu suất mẻ (Batch Yield):{" "}
-                    <strong className="font-mono text-slate-900 dark:text-white font-bold">
-                      {detail.order.yield_pct != null ? `${fmtQty(detail.order.yield_pct)}%` : "Chưa tính"}
-                    </strong>
-                  </div>
+                  {detail.order.yield_pct != null && (
+                    <div>
+                      Hiệu suất mẻ (Batch Yield):{" "}
+                      <strong className="font-mono text-slate-900 dark:text-white font-bold">
+                        {fmtQty(detail.order.yield_pct)}%
+                      </strong>
+                    </div>
+                  )}
                   <div>
                     Mẫu QC / Mẫu lưu:{" "}
                     <strong className="font-mono text-slate-900 dark:text-white font-bold">

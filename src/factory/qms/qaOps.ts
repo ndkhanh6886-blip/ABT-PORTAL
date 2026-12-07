@@ -24,7 +24,6 @@ import {
   type QcFormsConfig,
 } from "../../frontend/factory/qcSignatures";
 import "./permissions";
-import { kitBatchYieldPct } from "../kit/yield";
 import { internalQcPrepLotSql } from "../prep/internalQc";
 
 const QC_FORMS_SETTING_KEY = "qms.qc_forms_config";
@@ -1531,19 +1530,17 @@ export async function issueCoaFromQcTest(
   }
 
   if (order) {
-    const yieldPct = kitBatchYieldPct(goodQty, order.planned_qty);
     await tx.query(
       `UPDATE kit.production_order
           SET qc_test_id = $2,
               qc_passed = true,
               qc_summary = $3,
               good_qty = $4,
-              yield_pct = $5,
               status = CASE WHEN status = 'PENDING_QC' THEN 'PENDING_RELEASE' ELSE status END,
               version = version + 1,
               updated_at = now()
         WHERE id = $1`,
-      [order.id, test.id, summaryText, goodQty, yieldPct]
+      [order.id, test.id, summaryText, goodQty]
     );
   }
 
