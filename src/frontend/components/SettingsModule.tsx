@@ -12,6 +12,7 @@ import {
   Plus,
   CheckCircle2,
   Lock,
+  Unlock,
   UserCheck,
   UserX,
   Search,
@@ -1205,18 +1206,21 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
     setTimeout(() => setActionMsg(null), 4000);
   };
 
-  // Open Create / Edit Modal
-  const handleOpenUserModal = (userToEdit?: any) => {
+  const [reassignMode, setReassignMode] = useState(false);
+
+  // Open Create / Edit / Reassign Modal
+  const handleOpenUserModal = (userToEdit?: any, isReassign = false) => {
+    setReassignMode(Boolean(userToEdit && isReassign));
     if (userToEdit) {
       setFormData({
         id: userToEdit.id,
         username: userToEdit.username,
-        password: "",
+        password: isReassign ? generateTempPassword() : "",
         full_name: userToEdit.full_name,
         email: userToEdit.email,
         department: userToEdit.department || "Kinh Doanh",
         role: userToEdit.role || "sales_rep",
-        is_active: userToEdit.is_active !== false
+        is_active: isReassign ? true : userToEdit.is_active !== false
       });
     } else {
       setFormData({
@@ -1240,13 +1244,21 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
       const res = await fetch("/api/settings?action=user", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData)
+        body: JSON.stringify({ ...formData, reassign_mode: reassignMode })
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        showToast("success", formData.id ? "Cập nhật tài khoản thành công!" : "Tạo mới tài khoản thành công trên PostgreSQL 18!");
+        showToast(
+          "success",
+          reassignMode
+            ? `Đã mở khóa và cấp lại tài khoản ${formData.username} cho ${formData.full_name}!`
+            : formData.id
+              ? "Cập nhật tài khoản thành công!"
+              : "Tạo mới tài khoản thành công trên PostgreSQL 18!"
+        );
         showInitialCredentials(data.initial_credentials);
         setIsUserModalOpen(false);
+        setReassignMode(false);
         fetchData();
       } else {
         showToast("error", data.error || "Không thể lưu tài khoản");
@@ -1258,8 +1270,19 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
 
   // Toggle Account Active/Deactive
   const handleToggleStatus = async (userItem: any) => {
+    const isCurrentlyActive = userItem.is_active !== false;
+    if (isCurrentlyActive && userItem.id === 1) {
+      showToast("error", "Không thể khóa tài khoản Root Admin.");
+      return;
+    }
+    if (isCurrentlyActive) {
+      const ok = window.confirm(
+        `Tạm khóa tài khoản "${userItem.username}" (${userItem.full_name || "Nhân sự"})?\n\n• Người dùng này sẽ bị đăng xuất ngay và không thể đăng nhập.\n• Lịch sử dữ liệu & phân quyền được giữ nguyên để sau này chỉnh sửa và cấp lại cho nhân sự mới.`
+      );
+      if (!ok) return;
+    }
     try {
-      const newStatus = !userItem.is_active;
+      const newStatus = !isCurrentlyActive;
       const res = await fetch("/api/settings?action=toggle_user_status", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1868,7 +1891,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
                     const isActive = u.is_active !== false;
 
                     return (
-                      <tr key={u.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                      <tr
+                        key={u.id}
+                        className={`transition-colors ${
+                          isActive
+                            ? "hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                            : "bg-rose-50/40 dark:bg-rose-950/15 hover:bg-rose-50/70 dark:hover:bg-rose-950/25"
+                        }`}
+                      >
                         {/* Username & Avatar */}
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-2.5">
@@ -1992,6 +2022,27 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
                               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                               <span>Phân quyền</span>
                             </button>
+                            {u.id !== 1 && (
+                              isActive ? (
+                                <button
+                                  onClick={() => handleToggleStatus(u)}
+                                  className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 border border-rose-200 dark:border-rose-800 rounded-lg transition-all cursor-pointer"
+                                  title="Tạm khóa tài khoản khi nhân sự nghỉ việc (thu hồi phiên đăng nhập ngay, giữ nguyên để cấp lại sau)"
+                                >
+                                  <Lock className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Khóa</span>
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() => handleOpenUserModal(u, true)}
+                                  className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 rounded-lg transition-all cursor-pointer"
+                                  title="Chỉnh sửa thông tin, đặt mật khẩu tạm và mở khóa cấp lại tài khoản này cho nhân sự mới"
+                                >
+                                  <Unlock className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Cấp lại</span>
+                                </button>
+                              )
+                            )}
                             <button
                               onClick={() => handleOpenResetPassword(u)}
                               className="p-1.5 text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all cursor-pointer"
@@ -2002,7 +2053,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
                             <button
                               onClick={() => handleOpenUserModal(u)}
                               className="p-1.5 text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all cursor-pointer"
-                              title="Chỉnh sửa thông tin"
+                              title="Chỉnh sửa thông tin tài khoản"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </button>
@@ -3680,13 +3731,25 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
             </div>
 
             <form onSubmit={handleSaveUser} className="space-y-4">
+              {reassignMode && (
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-xs text-emerald-800 dark:text-emerald-200 space-y-1">
+                  <div className="font-bold flex items-center gap-1.5">
+                    <Unlock className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Cấp lại tài khoản đang khóa cho nhân sự mới</span>
+                  </div>
+                  <p className="text-[11px] leading-relaxed">
+                    Chọn nhân sự mới từ danh bạ (hoặc nhập trực tiếp) bên dưới. Hệ thống sẽ cập nhật thông tin, tạo mật khẩu tạm mới (bắt buộc đổi ở lần đăng nhập đầu) và mở khóa tài khoản, giữ nguyên phân quyền của vị trí.
+                  </p>
+                </div>
+              )}
+
               {/* Quick Link from Personnel Directory */}
-              {!formData.id && (
+              {(!formData.id || reassignMode) && (
                 <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl space-y-1.5">
                   <label className="text-xs font-bold text-indigo-900 dark:text-indigo-300 flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
                       <Link2 className="w-3.5 h-3.5 text-indigo-500" />
-                      <span>Liên Kết Nhanh Từ Danh Bạ Nhân Sự</span>
+                      <span>{reassignMode ? "Chọn Nhân Sự Mới Từ Danh Bạ" : "Liên Kết Nhanh Từ Danh Bạ Nhân Sự"}</span>
                     </span>
                     <span className="text-[10px] text-indigo-500 font-normal">Tự động điền họ tên, email, phòng ban</span>
                   </label>
@@ -3703,8 +3766,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
                           full_name: emp.full_name,
                           email: emp.email || "",
                           department: emp.department,
-                          username: emp.email ? String(emp.email).split("@")[0].replace(/[^a-zA-Z0-9_]/g, "") : `user_${String(emp?.employee_code || "staff").toLowerCase().replace(/[^a-z0-9]/g, "")}`,
-                          role: autoRole,
+                          username: emp.employee_code || (emp.email ? String(emp.email).split("@")[0].replace(/[^a-zA-Z0-9_]/g, "") : formData.username),
+                          role: reassignMode ? formData.role : autoRole,
                         });
                       }
                     }}
@@ -3732,28 +3795,37 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Tên Đăng Nhập (Username)</label>
                   <input
                     type="text"
-                    disabled={!!formData.id}
+                    disabled={formData.id === 1}
                     value={formData.username}
                     onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                    placeholder="ví dụ: sales_rep2"
+                    placeholder="ví dụ: NV-ABT-088"
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white disabled:opacity-60"
                     required
                   />
                 </div>
 
-                {!formData.id && (
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Mật Khẩu Khởi Tạo</label>
-                    <input
-                      type="text"
-                      value={formData.password}
-                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                      placeholder="Mật khẩu tạm (người dùng phải đổi khi đăng nhập lần đầu)"
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white"
-                      required
-                    />
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      {!formData.id ? "Mật Khẩu Khởi Tạo" : reassignMode ? "Mật Khẩu Tạm Cấp Mới" : "Đổi Mật Khẩu (Tùy chọn)"}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setFormData({ ...formData, password: generateTempPassword() })}
+                      className="text-[10px] font-bold text-orange-600 hover:underline cursor-pointer"
+                    >
+                      Tạo MK tạm
+                    </button>
                   </div>
-                )}
+                  <input
+                    type="text"
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    placeholder={!formData.id || reassignMode ? "Mật khẩu tạm (đổi khi đăng nhập)" : "Để trống nếu giữ MK cũ"}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white"
+                    required={!formData.id || reassignMode}
+                  />
+                </div>
               </div>
 
               <div className="space-y-1">
@@ -3856,19 +3928,49 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
                 </div>
               </div>
 
+              {formData.id && formData.id !== 1 && (
+                <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl">
+                  <div>
+                    <div className="text-xs font-bold text-slate-800 dark:text-slate-200">Trạng Thái Truy Cập</div>
+                    <div className="text-[10px] text-slate-500">
+                      {formData.is_active ? "Tài khoản đang được phép đăng nhập hệ thống" : "Tài khoản đang tạm khóa (chặn đăng nhập)"}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, is_active: !formData.is_active })}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                      formData.is_active
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200"
+                        : "bg-rose-50 text-rose-700 border-rose-200 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200"
+                    }`}
+                  >
+                    {formData.is_active ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                    <span>{formData.is_active ? "Đang Hoạt Động" : "Đang Tạm Khóa"}</span>
+                  </button>
+                </div>
+              )}
+
               <div className="pt-2 flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsUserModalOpen(false)}
+                  onClick={() => {
+                    setIsUserModalOpen(false);
+                    setReassignMode(false);
+                  }}
                   className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold rounded-xl text-xs"
                 >
                   Hủy Bỏ
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-xl text-xs shadow-md transition-all cursor-pointer"
+                  className={`px-5 py-2 text-white font-bold rounded-xl text-xs shadow-md transition-all cursor-pointer ${
+                    reassignMode
+                      ? "bg-emerald-600 hover:bg-emerald-500"
+                      : "bg-orange-600 hover:bg-orange-500"
+                  }`}
                 >
-                  Lưu Vào PostgreSQL
+                  {reassignMode ? "Mở Khóa & Cấp Lại Tài Khoản" : "Lưu Vào PostgreSQL"}
                 </button>
               </div>
             </form>

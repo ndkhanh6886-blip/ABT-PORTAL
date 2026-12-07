@@ -818,15 +818,30 @@ export async function POST(req: NextRequest) {
       const department = normalizePersonText(body.department);
       const email = normalizePersonText(body.email).toLowerCase();
       if (id) {
+        const numId = Number(id);
+        const existingUser = (await query("SELECT id, username FROM users WHERE id = $1", [numId])).rows[0];
+        if (!existingUser) {
+          return NextResponse.json({ error: "Không tìm thấy tài khoản cần cập nhật" }, { status: 404 });
+        }
+        const finalUsername = numId === 1 ? existingUser.username : (username || existingUser.username);
+        if (numId !== 1 && finalUsername && finalUsername.toLowerCase() !== String(existingUser.username || "").toLowerCase()) {
+          const dup = (
+            await query("SELECT id FROM users WHERE LOWER(username) = LOWER($1) AND id != $2 LIMIT 1", [finalUsername, numId])
+          ).rows[0];
+          if (dup) {
+            return NextResponse.json({ error: `Tên đăng nhập "${finalUsername}" đã tồn tại trên hệ thống` }, { status: 400 });
+          }
+        }
+        const nextActive = numId === 1 ? true : is_active !== false;
         if (password) {
           const newHash = hashPassword(String(password));
           await query(
-            `UPDATE users SET full_name=$1, role=$2, department=$3, email=$4, is_active=$5, password_hash=$6,
+            `UPDATE users SET username=$1, full_name=$2, role=$3, department=$4, email=$5, is_active=$6, password_hash=$7,
                 must_change_password = true, failed_login_count = 0, locked_until = NULL,
-                session_version = COALESCE(session_version, 0) + 1 WHERE id=$7`,
-            [full_name, role, department, email, is_active !== false, newHash, id]
+                session_version = COALESCE(session_version, 0) + 1 WHERE id=$8`,
+            [finalUsername, full_name, role, department, email, nextActive, newHash, numId]
           );
-          if (username || full_name) {
+          if (finalUsername || full_name) {
             await query(
               `UPDATE users SET password_hash=$1, must_change_password = true, failed_login_count = 0, locked_until = NULL,
                       session_version = COALESCE(session_version, 0) + 1
@@ -838,26 +853,38 @@ export async function POST(req: NextRequest) {
                     ))
                     OR ($4 <> '' AND LOWER(TRIM(full_name)) = LOWER(TRIM($4)))
                   )`,
-              [newHash, id, String(username || ""), String(full_name || "")]
+              [newHash, numId, String(finalUsername || ""), String(full_name || "")]
             ).catch(() => {});
           }
         } else {
           await query(
-            `UPDATE users SET full_name=$1, role=$2, department=$3, email=$4, is_active=$5,
-                session_version = CASE WHEN is_active AND NOT $5 THEN COALESCE(session_version, 0) + 1 ELSE session_version END WHERE id=$6`,
-            [full_name, role, department, email, is_active !== false, id]
+            `UPDATE users SET username=$1, full_name=$2, role=$3, department=$4, email=$5, is_active=$6,
+                session_version = CASE WHEN is_active AND NOT $6 THEN COALESCE(session_version, 0) + 1 ELSE session_version END WHERE id=$7`,
+            [finalUsername, full_name, role, department, email, nextActive, numId]
           );
         }
         // Đồng bộ email sang hồ sơ nhân sự theo mã nhân viên (không theo họ tên để tránh ghi nhầm người trùng tên)
-        if (email && username) {
-          const variants = employeeCodeVariants(username);
+        if (email && finalUsername) {
+          const variants = employeeCodeVariants(finalUsername);
           await query(
             `UPDATE personnel SET email = $1 WHERE LOWER(employee_code) = ANY($2::text[])`,
             [email, variants]
           );
         }
-        await syncSinglePortalUserToFactory({ userId: Number(id), username, department, role }).catch(() => {});
-        await logAudit("UPDATE", "USER", `Cập nhật tài khoản ${username || id}`);
+        await syncSinglePortalUserToFactory({ userId: numId, username: finalUsername, department, role }).catch(() => {});
+        await logAudit(
+          "UPDATE",
+          "USER",
+          body.reassign_mode
+            ? `Cấp lại tài khoản ${existingUser.username} → ${finalUsername} (${full_name})`
+            : `Cập nhật tài khoản ${finalUsername || id}`
+        );
+        if (body.reassign_mode && password) {
+          return NextResponse.json({
+            success: true,
+            initial_credentials: [{ username: finalUsername, full_name, password: String(password) }],
+          });
+        }
       } else {
         // Mật khẩu Quản trị viên nhập hoặc mật khẩu tạm ngẫu nhiên; luôn phải đổi ở lần đăng nhập đầu
         const initialPassword = password ? String(password) : generateTemporaryPassword();
@@ -878,8 +905,12 @@ export async function POST(req: NextRequest) {
 
     if (action === "toggle_user_status") {
       const { id, is_active, username } = body;
+      const numId = Number(id);
+      if (!is_active && (numId === 1 || numId === Number(me.id) || String(username || "").toLowerCase() === "admin")) {
+        return NextResponse.json({ error: "Không thể khóa tài khoản Root Admin hoặc tài khoản đang đăng nhập." }, { status: 400 });
+      }
       // Khóa tài khoản thu hồi ngay mọi phiên đăng nhập đang mở
-      await query(`UPDATE users SET is_active=$1, session_version = CASE WHEN $1 THEN session_version ELSE COALESCE(session_version, 0) + 1 END WHERE id=$2`, [Boolean(is_active), id]);
+      await query(`UPDATE users SET is_active=$1, session_version = CASE WHEN $1 THEN session_version ELSE COALESCE(session_version, 0) + 1 END WHERE id=$2`, [Boolean(is_active), numId]);
       await logAudit("STATUS_CHANGE", "USER", `${is_active ? "Mở khóa" : "Tạm khóa"} tài khoản ${username || id}`);
       return NextResponse.json({ success: true });
     }
