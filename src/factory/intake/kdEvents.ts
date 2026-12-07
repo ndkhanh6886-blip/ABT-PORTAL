@@ -269,6 +269,36 @@ async function ensureDownstreamDepartmentOrder(
   unit: { id: string; code: string; name: string },
   order: any
 ) {
+  if (factoryUnit !== "OLIGO") {
+    // Nếu PO trước đó từng đi qua Phòng Tổng hợp Oligo rồi đổi sang Kit/Thiết bị,
+    // phải gỡ liên kết (và tự động hủy nếu chưa có trình tự) Đơn Oligo mồ côi.
+    await tx.query(
+      `UPDATE oligo.oligo_order oo
+          SET internal_order_id = NULL,
+              status = CASE
+                WHEN oo.status NOT IN ('COMPLETED', 'DELIVERED', 'CANCELLED')
+                 AND NOT EXISTS (
+                   SELECT 1 FROM oligo.oligo_sequence os
+                    WHERE os.order_id = oo.id AND os.status <> 'CANCELLED'
+                 )
+                THEN 'CANCELLED'
+                ELSE oo.status
+              END,
+              notes = CASE
+                WHEN oo.status NOT IN ('COMPLETED', 'DELIVERED', 'CANCELLED')
+                 AND NOT EXISTS (
+                   SELECT 1 FROM oligo.oligo_sequence os
+                    WHERE os.order_id = oo.id AND os.status <> 'CANCELLED'
+                 )
+                THEN COALESCE(NULLIF(trim(oo.notes), '') || E'\n', '') || '[Tự động hủy do PO đã chuyển sang ' || $2 || ']'
+                ELSE oo.notes
+              END,
+              version = oo.version + 1,
+              updated_at = now()
+        WHERE oo.internal_order_id = $1`,
+      [order.id, unit.name]
+    );
+  }
   if (factoryUnit === "OLIGO") {
     const existingOligo = (
       await tx.query("SELECT id, customer_label FROM oligo.oligo_order WHERE internal_order_id = $1 LIMIT 1", [order.id])

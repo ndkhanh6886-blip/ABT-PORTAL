@@ -1219,7 +1219,7 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
     }
   };
 
-  const primaryOligoOrder = o?.linked_oligo_orders?.[0];
+  const primaryOligoOrder = o?.module_key === "OLIGO" ? o?.linked_oligo_orders?.[0] : undefined;
   if (o && o.module_key === "OLIGO" && primaryOligoOrder?.id) {
     return (
       <OligoOrderPanel
@@ -1392,7 +1392,7 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
           </div>
 
           {/* Liên kết trực tiếp với Đơn Oligo & Nút Xuất COA / Thêm Trình Tự Primer-Probe ngay trên Đơn Nội Bộ */}
-          {(o.module_key === "OLIGO" || (o.linked_oligo_orders && o.linked_oligo_orders.length > 0)) && (
+          {o.module_key === "OLIGO" && (
             <div className="p-3 rounded-xl bg-purple-50/70 dark:bg-purple-950/25 border border-purple-200 dark:border-purple-800/70 flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="space-y-0.5">
@@ -4229,7 +4229,7 @@ export function FactoryOrdersModule() {
           >
             {filtered.map((r, idx) => {
               const meta = MODULE_META[r.module_key ?? "KIT"] ?? MODULE_META.KIT;
-              const oligoLinks = r.linked_oligo_orders ?? [];
+              const oligoLinks = r.module_key === "OLIGO" ? (r.linked_oligo_orders ?? []) : [];
               const kitLinks = r.linked_kit_orders ?? [];
               const deviceLinks = r.linked_device_orders ?? [];
               const isLate =

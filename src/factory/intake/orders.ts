@@ -171,8 +171,46 @@ export async function visibleUnits(tx: Tx, actor: AuthzActor): Promise<string[] 
   return out;
 }
 
+/**
+ * Gỡ liên kết (và tự động hủy nếu chưa có trình tự) các Đơn Oligo bị gắn nhầm
+ * vào Đơn nội bộ không thuộc Phòng Tổng hợp Oligo (ví dụ: PO ban đầu chọn Oligo rồi đổi sang Phòng Sản xuất Kit).
+ */
+export async function reconcileMislinkedOligoOrders(tx: Tx, internalOrderId?: string): Promise<void> {
+  await tx.query(
+    `UPDATE oligo.oligo_order oo
+        SET internal_order_id = NULL,
+            status = CASE
+              WHEN oo.status NOT IN ('COMPLETED', 'DELIVERED', 'CANCELLED')
+               AND NOT EXISTS (
+                 SELECT 1 FROM oligo.oligo_sequence os
+                  WHERE os.order_id = oo.id AND os.status <> 'CANCELLED'
+               )
+              THEN 'CANCELLED'
+              ELSE oo.status
+            END,
+            notes = CASE
+              WHEN oo.status NOT IN ('COMPLETED', 'DELIVERED', 'CANCELLED')
+               AND NOT EXISTS (
+                 SELECT 1 FROM oligo.oligo_sequence os
+                  WHERE os.order_id = oo.id AND os.status <> 'CANCELLED'
+               )
+              THEN COALESCE(NULLIF(trim(oo.notes), '') || E'\n', '') || '[Tự động hủy do Đơn nội bộ ' || o.code || ' thuộc ' || u.name || ']'
+              ELSE oo.notes
+            END,
+            version = oo.version + 1,
+            updated_at = now()
+       FROM intake.internal_order o
+       JOIN core.org_unit u ON u.id = o.org_unit_id
+      WHERE oo.internal_order_id = o.id
+        AND u.module_key <> 'OLIGO'
+        AND ($1::uuid IS NULL OR o.id = $1::uuid)`,
+    [internalOrderId ?? null]
+  );
+}
+
 export async function listOrders(tx: Tx, actor: AuthzActor, status?: string) {
   await ensureDeviceTrialInspectionSchema(tx);
+  await reconcileMislinkedOligoOrders(tx);
   const units = await visibleUnits(tx, actor);
   if (units !== "ALL" && !units.length) return [];
   return (
@@ -190,10 +228,15 @@ export async function listOrders(tx: Tx, actor: AuthzActor, status?: string) {
                  ', ' ORDER BY l.line_no
                )
                  FROM intake.internal_order_line l WHERE l.order_id = o.id) AS items_summary,
-              COALESCE((
-                SELECT jsonb_agg(jsonb_build_object('id', oo.id, 'code', oo.code, 'status', oo.status) ORDER BY oo.created_at DESC)
-                  FROM oligo.oligo_order oo WHERE oo.internal_order_id = o.id
-              ), '[]'::jsonb) AS linked_oligo_orders,
+              CASE
+                WHEN u.module_key = 'OLIGO' THEN COALESCE((
+                  SELECT jsonb_agg(jsonb_build_object('id', oo.id, 'code', oo.code, 'status', oo.status) ORDER BY oo.created_at DESC)
+                    FROM oligo.oligo_order oo
+                   WHERE oo.internal_order_id = o.id
+                     AND oo.status <> 'CANCELLED'
+                ), '[]'::jsonb)
+                ELSE '[]'::jsonb
+              END AS linked_oligo_orders,
               COALESCE((
                 SELECT jsonb_agg(jsonb_build_object('id', kpo.id, 'code', kpo.code, 'status', kpo.status) ORDER BY kpo.created_at DESC)
                   FROM kit.production_order kpo
@@ -424,16 +467,20 @@ export async function getOrder(tx: Tx, actor: AuthzActor, id: string) {
       wo_codes: lines.flatMap((ln: any) => (ln.device_order_serials ?? []).map((w: string) => w.split(" ")[0])),
     };
   }
-  const linked_oligo_orders = (
-    await tx.query(
-      `SELECT oo.id, oo.code, oo.status, oo.due_date, oo.notes,
-              (SELECT count(*)::int FROM oligo.oligo_sequence os WHERE os.order_id = oo.id AND os.status NOT IN ('CANCELLED', 'SPLIT')) AS sequence_count
-         FROM oligo.oligo_order oo
-        WHERE oo.internal_order_id = $1
-        ORDER BY oo.created_at DESC`,
-      [id]
-    )
-  ).rows;
+  const linked_oligo_orders =
+    order.module_key === "OLIGO"
+      ? (
+          await tx.query(
+            `SELECT oo.id, oo.code, oo.status, oo.due_date, oo.notes,
+                    (SELECT count(*)::int FROM oligo.oligo_sequence os WHERE os.order_id = oo.id AND os.status NOT IN ('CANCELLED', 'SPLIT')) AS sequence_count
+               FROM oligo.oligo_order oo
+              WHERE oo.internal_order_id = $1
+                AND oo.status <> 'CANCELLED'
+              ORDER BY oo.created_at DESC`,
+            [id]
+          )
+        ).rows
+      : [];
   const shipments = (
     await tx.query(
       `SELECT s.id, s.code, s.order_id, s.status, s.ship_mode, s.created_at, s.delivered_at,

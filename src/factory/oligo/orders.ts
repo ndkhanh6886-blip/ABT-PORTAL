@@ -506,8 +506,11 @@ export async function updateOligoOrderMeta(tx: Tx, actor: AuthzActor, orderId: s
 
   const nextIoId = data.internal_order_id !== undefined ? data.internal_order_id || null : order.internal_order_id;
   const linkedIo = nextIoId
-    ? (await tx.query("SELECT id, status, committed_date FROM intake.internal_order WHERE id = $1", [nextIoId])).rows[0]
+    ? (await tx.query("SELECT id, org_unit_id, status, committed_date FROM intake.internal_order WHERE id = $1", [nextIoId])).rows[0]
     : null;
+  if (data.internal_order_id && (!linkedIo || linkedIo.org_unit_id !== order.org_unit_id)) {
+    throw invalid("Đơn nội bộ không thuộc Phòng Tổng hợp Oligo này.");
+  }
   const isInitialCommitment = Boolean(linkedIo && !linkedIo.committed_date && data.due_date);
 
   const oldDue = order.due_date ? String(order.due_date).slice(0, 10) : null;

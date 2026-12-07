@@ -272,6 +272,25 @@ export async function createInternalOrderManual(
       kdPoCode = `${kdPoCode}-${code}`;
     } else {
       await tx.query("UPDATE intake.internal_order SET org_unit_id = $2 WHERE id = $1", [existingPo.id, unit.id]);
+      if (d.target_module !== "OLIGO") {
+        await tx.query(
+          `UPDATE oligo.oligo_order oo
+              SET internal_order_id = NULL,
+                  status = CASE
+                    WHEN oo.status NOT IN ('COMPLETED', 'DELIVERED', 'CANCELLED')
+                     AND NOT EXISTS (
+                       SELECT 1 FROM oligo.oligo_sequence os
+                        WHERE os.order_id = oo.id AND os.status <> 'CANCELLED'
+                     )
+                    THEN 'CANCELLED'
+                    ELSE oo.status
+                  END,
+                  version = oo.version + 1,
+                  updated_at = now()
+            WHERE oo.internal_order_id = $1`,
+          [existingPo.id]
+        );
+      }
       return existingPo;
     }
   }
@@ -784,6 +803,9 @@ export async function addOligoSequencesToInternalOrder(tx: Tx, actor: AuthzActor
     )
   ).rows[0];
   if (!order) throw notFound("Đơn nội bộ");
+  if (order.module_key !== "OLIGO") {
+    throw invalid("Đơn nội bộ này không thuộc Phòng Tổng hợp Oligo nên không thể liên kết hoặc thêm trình tự Oligo.");
+  }
 
   if (isForecastInternalOrder(order)) {
     throw invalid(
