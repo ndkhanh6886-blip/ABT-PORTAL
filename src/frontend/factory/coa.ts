@@ -151,16 +151,48 @@ export function formatPresentationText(
   testsPerKit: number | null | undefined,
   goodQty: number | null | undefined,
   uom: string | null | undefined,
-  lang: CoaExportLang
+  lang: CoaExportLang,
+  demoInfo?: { isDemo?: boolean; demoSpecification?: string | null; revisionNo?: number | null }
 ): string {
   const specStr = String(specification ?? "").trim();
-  if (specStr) {
-    if (lang === "EN") {
-      return specStr.replace(/\bbộ\b/gi, "Kits").replace(/\bchai\b/gi, "Bottles").replace(/\bhộp\b/gi, "Boxes");
-    }
-    return specStr;
+  const demoSpecStr = demoInfo?.isDemo ? String(demoInfo.demoSpecification ?? "").trim() : "";
+  const demoMatch = demoSpecStr ? demoSpecStr.match(/(\d+)\s*(?:tests?|rxns?|phản\s*ứng)/i) : null;
+  const demoTests = demoMatch ? Number(demoMatch[1]) : null;
+  // Với lệnh Kit Demo ở bản gốc v1 (chưa chỉnh phụ lục), ưu tiên số test Demo (VD: "10 test") ngay cả khi COA cũ lưu nhầm tests_per_kit theo BOM
+  const effectiveTests =
+    demoTests != null && demoTests > 0 && Number(demoInfo?.revisionNo ?? 1) <= 1
+      ? demoTests
+      : Number(testsPerKit) > 0
+        ? Number(testsPerKit)
+        : demoTests != null && demoTests > 0
+          ? demoTests
+          : null;
+
+  if (demoSpecStr && !demoMatch && Number(demoInfo?.revisionNo ?? 1) <= 1 && !(Number(testsPerKit) > 0)) {
+    return demoSpecStr;
   }
-  if (Number(testsPerKit) > 0) return `${testsPerKit} tests`;
+
+  if (specStr) {
+    let resolvedSpec = specStr;
+    if (effectiveTests != null && effectiveTests > 0) {
+      const testCountRe = /(\d+)(\s*(?:tests?|rxns?|phản\s*ứng))/i;
+      const m = resolvedSpec.match(testCountRe);
+      if (m && Number(m[1]) !== effectiveTests) {
+        resolvedSpec = resolvedSpec.replace(testCountRe, `${effectiveTests}$2`);
+      }
+    }
+    if (lang === "EN") {
+      return resolvedSpec
+        .replace(/\/\s*bộ\b/gi, "/Kit")
+        .replace(/\/\s*chai\b/gi, "/Bottle")
+        .replace(/\/\s*hộp\b/gi, "/Box")
+        .replace(/\bbộ\b/gi, "Kits")
+        .replace(/\bchai\b/gi, "Bottles")
+        .replace(/\bhộp\b/gi, "Boxes");
+    }
+    return resolvedSpec;
+  }
+  if (effectiveTests != null && effectiveTests > 0) return `${effectiveTests} tests`;
   if (goodQty != null && Number(goodQty) > 0) return `${num(Number(goodQty))} ${translateUom(uom, lang, Number(goodQty))}`;
   return "—";
 }
@@ -684,7 +716,11 @@ export function prepareCoaCertificateModel(
     shelfLifeText,
     batchSize,
     storageCondition: formatStorageCondition(coa?.bom_storage_condition, coa?.item_storage_condition, lang),
-    presentation: formatPresentationText(coa?.bom_specification, coa?.tests_per_kit, goodQty, coa?.uom, lang),
+    presentation: formatPresentationText(coa?.bom_specification, coa?.tests_per_kit, goodQty, coa?.uom, lang, {
+      isDemo: Boolean(coa?.is_demo),
+      demoSpecification: coa?.demo_specification ?? null,
+      revisionNo: coa?.revision_no ?? 1,
+    }),
     standardCode: standardDisplay,
     includeActualColumn,
     rows,

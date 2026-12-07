@@ -430,6 +430,8 @@ export async function getQaOpsDashboard(tx: Tx, actor: AuthzActor) {
               po.code AS order_code,
               io.kd_po_code AS kd_po_code,
               po.actual_ph::float AS actual_ph,
+              COALESCE(po.is_demo, false) AS is_demo,
+              po.demo_specification AS demo_specification,
               COALESCE(b.tccs_code, b_item.tccs_code) AS tccs_code,
               COALESCE(b.specification, b_item.specification) AS bom_specification,
               COALESCE(b.storage_condition, b_item.storage_condition) AS bom_storage_condition,
@@ -1177,7 +1179,7 @@ export async function issueCoaFromQcTest(
       return { coa: amended, already_issued: false };
     }
 
-    return { coa: existingCoa, already_issued: true };
+    return { coa: (await loadEnrichedCoaById(tx, existingCoa.id)) ?? existingCoa, already_issued: true };
   }
 
   // Gather actual QC Test Parameters & Results evaluated by QA/QC
@@ -1264,6 +1266,10 @@ export async function issueCoaFromQcTest(
     if (bomItemRow?.tccs_code) tccsCode = String(bomItemRow.tccs_code).trim() || null;
     if (bomItemRow?.tests_per_kit) testsPerKit = Number(bomItemRow.tests_per_kit);
     else if (String(lot.base_uom ?? "").toUpperCase() === "KIT") testsPerKit = 50;
+  }
+  if (order?.is_demo && order?.demo_specification) {
+    const demoTests = parseDemoTestsFromSpec(order.demo_specification);
+    if (demoTests != null && demoTests > 0) testsPerKit = demoTests;
   }
 
   // Gather COA template config & resolve selected or auto-suggested COA template variant
@@ -1548,7 +1554,7 @@ export async function issueCoaFromQcTest(
     changes: { coa_code: [null, coa.code], qc_test_code: [null, test.code], lot_code: [null, lot.code] },
   });
 
-  return { coa, already_issued: false };
+  return { coa: (await loadEnrichedCoaById(tx, coa.id)) ?? coa, already_issued: false };
 }
 
 const releaseFromTestSchema = z.object({
@@ -2555,7 +2561,54 @@ export async function updateCoaCertificate(
     reason: revisionReason,
   });
 
-  return newRow;
+  return (await loadEnrichedCoaById(tx, newRow.id)) ?? newRow;
+}
+
+function parseDemoTestsFromSpec(demoSpec: string | null | undefined): number | null {
+  const s = String(demoSpec ?? "").trim();
+  if (!s) return null;
+  const m = s.match(/(\d+)\s*(?:tests?|rxns?|phản\s*ứng)/i);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+}
+
+async function loadEnrichedCoaById(tx: Tx, coaId: string) {
+  return (
+    await tx.query(
+      `SELECT c.*,
+              po.code AS order_code,
+              io.kd_po_code AS kd_po_code,
+              po.actual_ph::float AS actual_ph,
+              COALESCE(po.is_demo, false) AS is_demo,
+              po.demo_specification AS demo_specification,
+              COALESCE(b.tccs_code, b_item.tccs_code) AS tccs_code,
+              COALESCE(b.specification, b_item.specification) AS bom_specification,
+              COALESCE(b.storage_condition, b_item.storage_condition) AS bom_storage_condition,
+              COALESCE(b.shelf_life_months, b_item.shelf_life_months) AS shelf_life_months,
+              i.storage_condition AS item_storage_condition,
+              rv.display_name AS reviewer_name,
+              (c.superseded_by_id IS NOT NULL OR EXISTS (SELECT 1 FROM kit.coa_certificate child WHERE child.amended_from_id = c.id)) AS is_superseded
+         FROM kit.coa_certificate c
+         LEFT JOIN kit.production_order po ON po.id = c.production_order_id
+         LEFT JOIN intake.internal_order_line iol ON iol.id = po.internal_order_line_id
+         LEFT JOIN intake.internal_order io ON io.id = iol.order_id
+         LEFT JOIN inv.lot l ON l.id = c.lot_id
+         LEFT JOIN master.item i ON i.id = l.item_id
+         LEFT JOIN kit.bom b ON b.id = po.bom_id
+         LEFT JOIN LATERAL (
+           SELECT b2.tccs_code, b2.specification, b2.storage_condition, b2.shelf_life_months
+             FROM kit.bom b2
+            WHERE b2.product_item_id = l.item_id
+            ORDER BY (b2.status = 'EFFECTIVE') DESC, b2.bom_version DESC
+            LIMIT 1
+         ) b_item ON po.bom_id IS NULL AND l.item_id IS NOT NULL
+         LEFT JOIN qms.qc_test qt ON qt.id = c.qc_test_id
+         LEFT JOIN core.user_profile rv ON rv.user_id = qt.reviewer_id
+        WHERE c.id = $1`,
+      [coaId]
+    )
+  ).rows[0] ?? null;
 }
 
 const assignSpecItemSchema = z.object({

@@ -621,5 +621,42 @@ describe("QC Test Report (BM-QC-TR-01), COA (BM-QC-COA-01), Multilingual Export 
     const rmTpl = resolveCoaTemplate(cfg, "RAW_MATERIAL");
     expect(rmTpl.show_raw_material_lot).toBe(true);
     expect(rmTpl.hide_tccs).toBe(true);
+
+    // 6e. Kit Demo (10 test) overrides BOM specification "25 tests/hộp" -> "10 tests/hộp" (and "10 tests/Box" in EN)
+    const demoModelVi = prepareCoaCertificateModel(
+      {
+        code: "COA-DEMO-01",
+        product_code: "CT-009",
+        product_name: "Bộ IVD dụng cụ thu và xử lý mẫu",
+        lot_code: "B2612203",
+        order_code: "MO2612-0127",
+        tccs_code: "TCCS-CELLTEK/CT-009",
+        bom_specification: "25 tests/hộp",
+        tests_per_kit: 25,
+        is_demo: true,
+        demo_specification: "10 test",
+        revision_no: 1,
+      },
+      cfg,
+      "BI"
+    );
+    expect(demoModelVi.presentation).toBe("10 tests/hộp");
+    expect(demoModelVi.orderNo).toBe("MO2612-0127");
+    expect(demoModelVi.standardCode).toBe("TCCS-CELLTEK/CT-009");
+
+    const demoModelEn = prepareCoaCertificateModel(
+      {
+        code: "COA-DEMO-01-R2",
+        product_code: "CT-009",
+        product_name: "Bộ IVD dụng cụ thu và xử lý mẫu",
+        lot_code: "B2612203",
+        bom_specification: "25 tests/hộp",
+        tests_per_kit: 10,
+        revision_no: 2,
+      },
+      cfg,
+      "EN"
+    );
+    expect(demoModelEn.presentation).toBe("10 tests/Box");
   });
 });

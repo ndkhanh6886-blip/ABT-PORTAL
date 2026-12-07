@@ -1159,6 +1159,12 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
 
   const startEditingCoa = (c: any) => {
     const rawResults = Array.isArray(c.qc_results_snapshot) ? c.qc_results_snapshot : [];
+    const demoMatch =
+      c.is_demo && c.demo_specification
+        ? String(c.demo_specification).match(/(\d+)\s*(?:tests?|rxns?|phản\s*ứng)/i)
+        : null;
+    const defaultTestsPerKit =
+      demoMatch && Number(c.revision_no ?? 1) <= 1 ? Number(demoMatch[1]) : Number(c.tests_per_kit ?? 0);
     setEditingCoa({
       id: c.id,
       code: c.code ?? "",
@@ -1167,7 +1173,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
       lot_code: c.lot_code ?? "",
       mfg_date: (c.mfg_date ?? "").slice(0, 10),
       expiry_date: (c.expiry_date ?? "").slice(0, 10),
-      tests_per_kit: Number(c.tests_per_kit ?? 0),
+      tests_per_kit: defaultTestsPerKit,
       good_qty: Number(c.good_qty ?? 1),
       uom: c.uom ?? "mL",
       spec_code: c.spec_code ?? "",

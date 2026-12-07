@@ -499,6 +499,8 @@ export async function listQualityRecords(tx: Tx, actor: AuthzActor) {
   const coas = (
     await tx.query(
       `SELECT c.*, po.code AS order_code, io.kd_po_code AS kd_po_code, po.actual_ph::float AS actual_ph,
+              COALESCE(po.is_demo, false) AS is_demo,
+              po.demo_specification AS demo_specification,
               COALESCE(b.tccs_code, b_item.tccs_code) AS tccs_code,
               COALESCE(b.specification, b_item.specification) AS bom_specification,
               COALESCE(b.storage_condition, b_item.storage_condition) AS bom_storage_condition,
