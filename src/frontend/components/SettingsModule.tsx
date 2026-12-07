@@ -1207,6 +1207,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
   };
 
   const [reassignMode, setReassignMode] = useState(false);
+  const [personnelAccountMode, setPersonnelAccountMode] = useState<"AUTO_NEW" | "REUSE_LOCKED" | "SKIP">("AUTO_NEW");
+  const [personnelReuseUserId, setPersonnelReuseUserId] = useState<string>("");
 
   // Open Create / Edit / Reassign Modal
   const handleOpenUserModal = (userToEdit?: any, isReassign = false) => {
@@ -1390,6 +1392,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
         return m ? Math.max(max, Number(m[1])) : max;
       }, 0);
       const nextNum = (maxSeq + 1).toString().padStart(3, "0");
+      setPersonnelAccountMode("AUTO_NEW");
+      setPersonnelReuseUserId("");
       setPersonnelFormData({
         id: null,
         employee_code: `NV-ABT-${nextNum}`,
@@ -1408,15 +1412,35 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
   // Submit Personnel Form
   const handleSavePersonnel = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!personnelFormData.id && personnelAccountMode === "REUSE_LOCKED" && !personnelReuseUserId) {
+      showToast("error", "Vui lòng chọn tài khoản đang khóa cần kế thừa / cấp lại.");
+      return;
+    }
     try {
+      const payload = personnelFormData.id
+        ? personnelFormData
+        : {
+            ...personnelFormData,
+            account_mode: personnelAccountMode,
+            reuse_user_id: personnelAccountMode === "REUSE_LOCKED" ? Number(personnelReuseUserId) : null,
+          };
       const res = await fetch("/api/settings?action=personnel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(personnelFormData)
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        showToast("success", personnelFormData.id ? "Cập nhật hồ sơ nhân sự thành công!" : "Thêm mới nhân sự thành công vào PostgreSQL 18!");
+        showToast(
+          "success",
+          personnelFormData.id
+            ? "Cập nhật hồ sơ nhân sự thành công!"
+            : personnelAccountMode === "REUSE_LOCKED"
+              ? "Đã thêm nhân sự mới và mở khóa cấp lại tài khoản cũ thành công!"
+              : personnelAccountMode === "SKIP"
+                ? "Đã thêm hồ sơ nhân sự (chưa tạo tài khoản đăng nhập)!"
+                : "Thêm mới nhân sự thành công vào PostgreSQL 18!"
+        );
         showInitialCredentials(data.initial_credentials);
         setIsPersonnelModalOpen(false);
         fetchData();
@@ -4233,10 +4257,88 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
                     <option value="ACTIVE">ACTIVE (Đang làm việc chính thức)</option>
                     <option value="PROBATION">PROBATION (Đang thử việc)</option>
                     <option value="ON_LEAVE">ON_LEAVE (Tạm nghỉ chế độ / công tác)</option>
-                    <option value="RESIGNED">RESIGNED (Đã thôi việc)</option>
+                    <option value="RESIGNED">RESIGNED (Đã thôi việc — tự khóa tài khoản)</option>
                   </select>
                 </div>
               </div>
+
+              {!personnelFormData.id && (
+                <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl space-y-2">
+                  <div className="text-xs font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
+                    <KeyRound className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>Cấp Tài Khoản Đăng Nhập Cho Nhân Sự Mới</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPersonnelAccountMode("AUTO_NEW");
+                        setPersonnelReuseUserId("");
+                      }}
+                      className={`px-2.5 py-2 rounded-xl border font-bold text-left transition-all cursor-pointer ${
+                        personnelAccountMode === "AUTO_NEW"
+                          ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                          : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                      }`}
+                    >
+                      ✨ Tạo tài khoản mới
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPersonnelAccountMode("REUSE_LOCKED")}
+                      disabled={users.filter((u) => u.is_active === false && u.id !== 1).length === 0}
+                      className={`px-2.5 py-2 rounded-xl border font-bold text-left transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                        personnelAccountMode === "REUSE_LOCKED"
+                          ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                          : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                      }`}
+                    >
+                      🔓 Kế thừa TK đang khóa ({users.filter((u) => u.is_active === false && u.id !== 1).length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPersonnelAccountMode("SKIP");
+                        setPersonnelReuseUserId("");
+                      }}
+                      className={`px-2.5 py-2 rounded-xl border font-bold text-left transition-all cursor-pointer ${
+                        personnelAccountMode === "SKIP"
+                          ? "bg-slate-700 text-white border-slate-700 shadow-xs"
+                          : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                      }`}
+                    >
+                      ⏸️ Chưa tạo tài khoản
+                    </button>
+                  </div>
+                  {personnelAccountMode === "REUSE_LOCKED" && (
+                    <div className="space-y-1 pt-1">
+                      <label className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                        Chọn tài khoản đang tạm khóa để mở khóa &amp; cấp lại (giữ nguyên phân quyền vị trí cũ):
+                      </label>
+                      <select
+                        value={personnelReuseUserId}
+                        onChange={(e) => setPersonnelReuseUserId(e.target.value)}
+                        className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 rounded-xl text-xs text-slate-900 dark:text-white"
+                        required
+                      >
+                        <option value="">-- Chọn tài khoản đang khóa --</option>
+                        {users
+                          .filter((u) => u.is_active === false && u.id !== 1)
+                          .map((u) => (
+                            <option key={u.id} value={String(u.id)}>
+                              {u.username} — {u.full_name} ({u.department} • {ROLE_LABELS[u.role]?.label || u.role})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  )}
+                  {personnelAccountMode === "SKIP" && (
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                      Chỉ lưu hồ sơ vào Danh bạ Nhân sự; sau này bạn có thể vào tab Tài khoản bấm <b>Cấp lại</b> trên một tài khoản đang khóa để gán cho nhân sự này mà không tạo trùng tài khoản.
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="pt-2 flex items-center justify-end gap-2">
                 <button

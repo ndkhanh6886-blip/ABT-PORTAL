@@ -302,12 +302,13 @@ async function syncPersonnelToUsers(): Promise<InitialCredential[]> {
       'staff' AS role,
       p.department,
       p.email,
-      CASE WHEN p.status = 'INACTIVE' THEN false ELSE true END AS is_active,
+      CASE WHEN p.status IN ('INACTIVE', 'RESIGNED') THEN false ELSE true END AS is_active,
       true AS must_change_password
     FROM personnel p
     WHERE p.employee_code IS NOT NULL
       AND p.employee_code != ''
       AND p.employee_code != 'admin'
+      AND COALESCE(p.status, 'ACTIVE') NOT IN ('INACTIVE', 'RESIGNED')
     ON CONFLICT (username) DO UPDATE SET
       full_name = EXCLUDED.full_name,
       department = EXCLUDED.department,
@@ -523,6 +524,7 @@ export async function POST(req: NextRequest) {
           [cleanName, cleanDept, cleanPos, cleanEmail, cleanPhone, status || "ACTIVE", cleanDob, id]
         );
         // Automatically sync to users table (chat account)
+        const isActiveStatus = status !== "INACTIVE" && status !== "RESIGNED";
         const variants = employeeCodeVariants(requestedCode);
         if (variants.length > 0) {
           await query(
@@ -531,9 +533,10 @@ export async function POST(req: NextRequest) {
                department = $2, 
                email = $3,
                role = CASE WHEN role = 'admin' THEN 'admin' ELSE $4 END,
-               is_active = $5
+               is_active = $5,
+               session_version = CASE WHEN is_active AND NOT $5 THEN COALESCE(session_version, 0) + 1 ELSE session_version END
              WHERE LOWER(username) = ANY($6::text[])`,
-            [cleanName, cleanDept, cleanEmail, role, (status !== "INACTIVE"), variants]
+            [cleanName, cleanDept, cleanEmail, role, isActiveStatus, variants]
           );
         }
         await syncSinglePortalUserToFactory({ username: requestedCode, department: cleanDept, position: cleanPos, role }).catch(() => {});
@@ -560,6 +563,8 @@ export async function POST(req: NextRequest) {
           );
         }
         const code = requestedCode || await nextEmployeeCode();
+        const accountMode = String(body.account_mode || "AUTO_NEW").toUpperCase();
+        const reuseUserId = body.reuse_user_id ? Number(body.reuse_user_id) : null;
         // Dọn sạch mọi cấu hình cá nhân / phân quyền cũ gắn với mã nhân viên này (nếu mã này từng thuộc về nhân sự cũ đã xóa)
         await cleanupDeletedStaffArtifacts({ codes: [code] }).catch(() => {});
         await query(
@@ -567,15 +572,74 @@ export async function POST(req: NextRequest) {
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
           [code, cleanName, cleanDept, cleanPos, cleanEmail, cleanPhone, cleanDob, status || "ACTIVE"]
         );
-        // Tạo tài khoản đăng nhập tương ứng; không ghi đè tài khoản đã tồn tại
+
+        let credential: InitialCredential | null = null;
+        if (accountMode === "REUSE_LOCKED" && reuseUserId && reuseUserId !== 1) {
+          const lockedRow = (await query("SELECT id, username, role FROM users WHERE id = $1", [reuseUserId])).rows[0];
+          if (!lockedRow) {
+            return NextResponse.json({ error: "Không tìm thấy tài khoản tạm khóa được chọn để cấp lại." }, { status: 404 });
+          }
+          const dupUser = (
+            await query("SELECT id FROM users WHERE LOWER(username) = LOWER($1) AND id != $2 LIMIT 1", [code, reuseUserId])
+          ).rows[0];
+          if (dupUser) {
+            return NextResponse.json({ error: `Tên đăng nhập ${code} đã tồn tại ở tài khoản khác.` }, { status: 409 });
+          }
+          // Kế thừa tài khoản đang khóa: giữ nguyên role & phân quyền cũ, đổi sang thông tin nhân sự mới, mở khóa & cấp mật khẩu tạm mới
+          await query(
+            `UPDATE users
+                SET username = $1,
+                    full_name = $2,
+                    department = $3,
+                    email = $4,
+                    is_active = true,
+                    must_change_password = true,
+                    failed_login_count = 0,
+                    locked_until = NULL,
+                    session_version = COALESCE(session_version, 0) + 1
+              WHERE id = $5`,
+            [code, cleanName, cleanDept, cleanEmail, reuseUserId]
+          );
+          if (lockedRow.username && String(lockedRow.username).toLowerCase() !== code.toLowerCase()) {
+            const oldVariants = employeeCodeVariants(String(lockedRow.username));
+            await query(
+              `UPDATE personnel SET status = 'RESIGNED' WHERE LOWER(employee_code) = ANY($1::text[]) AND status NOT IN ('INACTIVE', 'RESIGNED')`,
+              [oldVariants]
+            ).catch(() => {});
+          }
+          credential = await assignTemporaryPassword(code, cleanName);
+          await syncSinglePortalUserToFactory({
+            userId: reuseUserId,
+            username: code,
+            department: cleanDept,
+            position: cleanPos,
+            role: lockedRow.role || role,
+          }).catch(() => {});
+          invalidateHrPersonnelCache();
+          await logAudit(
+            "CREATE",
+            "PERSONNEL",
+            `Thêm nhân sự mới ${cleanName} (${code}) và kế thừa tài khoản đang khóa ${lockedRow.username}`
+          );
+          return NextResponse.json({ success: true, initial_credentials: credential ? [credential] : [] });
+        }
+
+        if (accountMode === "SKIP") {
+          invalidateHrPersonnelCache();
+          await logAudit("CREATE", "PERSONNEL", `Thêm mới hồ sơ nhân sự ${cleanName} (${code}) — chưa tự tạo tài khoản`);
+          return NextResponse.json({ success: true, initial_credentials: [] });
+        }
+
+        // Mặc định (AUTO_NEW): Tạo tài khoản đăng nhập tương ứng; không ghi đè tài khoản đã tồn tại
+        const isActiveNew = status !== "INACTIVE" && status !== "RESIGNED";
         const ins = await query(
           `INSERT INTO users (username, password_hash, full_name, role, department, email, is_active, must_change_password)
-           VALUES ($1, $2, $3, $4, $5, $6, true, true)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, true)
            ON CONFLICT (username) DO NOTHING
            RETURNING username`,
-          [code, unusablePasswordHash(), cleanName, role, cleanDept, cleanEmail]
+          [code, unusablePasswordHash(), cleanName, role, cleanDept, cleanEmail, isActiveNew]
         );
-        const credential = ins.rows.length > 0 ? await assignTemporaryPassword(code, cleanName) : null;
+        credential = ins.rows.length > 0 ? await assignTemporaryPassword(code, cleanName) : null;
         await syncSinglePortalUserToFactory({ username: code, department: cleanDept, position: cleanPos, role }).catch(() => {});
         invalidateHrPersonnelCache();
         await logAudit("CREATE", "PERSONNEL", `Thêm mới nhân sự & tài khoản chat ${cleanName} (${code})`);
