@@ -8,6 +8,7 @@ import { Button, Card, DetailModal, Empty, ErrorNote, Field, inputClass, StatusB
 import { openExcelImportTemplate } from "../import/FactoryExcelImportModule";
 import { CatalogItemCombobox, type CatalogMasterItemOption } from "./CatalogItemCombobox";
 import { DocumentDetail, REASON_VI_LABEL, renderWarehouseFlow } from "./DocumentsView";
+import { getPoTrackingMeta } from "../purchase/poTracking";
 import { StockCategoryBadge, type StockItemGroup } from "./StockView";
 import { DepartmentWorkTasksBar } from "@/frontend/components/DepartmentWorkTasksBar";
 
@@ -544,6 +545,9 @@ export function DeptMaterialActionBar({
     received_line_count?: number;
     po_codes?: string[];
     latest_po_status?: string | null;
+    latest_po_tracking_stage?: string | null;
+    latest_po_mfr_sent_date?: string | null;
+    latest_po_tracking_note?: string | null;
     expected_date?: string | null;
     item_summary?: string;
   }
@@ -566,6 +570,10 @@ export function DeptMaterialActionBar({
       linked_po_code?: string | null;
       linked_po_status?: string | null;
       linked_po_expected_date?: string | null;
+      linked_po_tracking_stage?: string | null;
+      linked_po_mfr_sent_date?: string | null;
+      linked_po_mfr_code?: string | null;
+      linked_po_tracking_note?: string | null;
       linked_mo_code?: string | null;
       linked_mo_status?: string | null;
     }>;
@@ -1694,15 +1702,32 @@ export function DeptMaterialActionBar({
                     );
                   }
                   if (pos.length > 0 || ordered > 0) {
+                    const poTrk = getPoTrackingMeta(r.latest_po_tracking_stage, r.latest_po_status);
                     return (
                       <div className="space-y-0.5">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
-                          🚚 Đã đặt PO ({ordered}/{total}) · Đã nhận {received}/{total}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+                            PO ({ordered}/{total}) · Nhận {received}/{total}
+                          </span>
+                          {poTrk && (
+                            <span
+                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${poTrk.badgeClass}`}
+                              title={r.latest_po_tracking_note || poTrk.description}
+                            >
+                              {poTrk.icon} {poTrk.shortLabel}
+                              {r.latest_po_mfr_sent_date ? ` (${fmtDate(r.latest_po_mfr_sent_date)})` : ""}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-[10px] font-mono text-slate-600 dark:text-slate-400">
                           {pos.join(", ")}
-                          {r.expected_date ? ` · Dự kiến về: ${fmtDate(r.expected_date)}` : ""}
+                          {r.expected_date ? ` · ETA: ${fmtDate(r.expected_date)}` : ""}
                         </div>
+                        {r.latest_po_tracking_note && (
+                          <div className="text-[10px] text-slate-500 truncate max-w-[240px]" title={r.latest_po_tracking_note}>
+                            📝 {r.latest_po_tracking_note}
+                          </div>
+                        )}
                       </div>
                     );
                   }
@@ -2324,8 +2349,25 @@ export function DeptMaterialActionBar({
                           <div className="space-y-0.5">
                             <div className="font-mono font-bold text-indigo-700 dark:text-indigo-300">{l.linked_po_code}</div>
                             {l.linked_po_status && <StatusBadge status={l.linked_po_status} />}
+                            {(() => {
+                              const tm = getPoTrackingMeta(l.linked_po_tracking_stage, l.linked_po_status);
+                              return tm ? (
+                                <div className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border ${tm.badgeClass}`}>
+                                  {tm.icon} {tm.label}
+                                </div>
+                              ) : null;
+                            })()}
+                            {l.linked_po_mfr_sent_date && (
+                              <div className="text-[10px] text-sky-700 dark:text-sky-300">
+                                Gửi hãng: {fmtDate(l.linked_po_mfr_sent_date)}
+                                {l.linked_po_mfr_code ? ` (#${l.linked_po_mfr_code})` : ""}
+                              </div>
+                            )}
                             {l.linked_po_expected_date && (
-                              <div className="text-[10px] text-slate-500">Dự kiến: {fmtDate(l.linked_po_expected_date)}</div>
+                              <div className="text-[10px] text-slate-500">ETA: {fmtDate(l.linked_po_expected_date)}</div>
+                            )}
+                            {l.linked_po_tracking_note && (
+                              <div className="text-[10px] italic text-slate-500">📝 {l.linked_po_tracking_note}</div>
                             )}
                           </div>
                         ) : l.linked_mo_code ? (

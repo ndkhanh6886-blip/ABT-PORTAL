@@ -140,11 +140,115 @@ export async function createOrder(tx: Tx, actor: AuthzActor, input: unknown): Pr
   return po;
 }
 
+const PO_TRACKING_STAGE_VALUES = [
+  "SENT_TO_AGENT",
+  "CONSOLIDATING",
+  "ORDERED_WITH_MFR",
+  "MFR_CONFIRMED",
+  "IN_TRANSIT",
+  "CUSTOMS_CLEARANCE",
+  "READY_TO_DELIVER",
+  "DELAYED",
+] as const;
+
+const updateTrackingSchema = z.object({
+  tracking_stage: z.enum(PO_TRACKING_STAGE_VALUES),
+  mfr_po_sent_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "ngày dạng YYYY-MM-DD").optional().nullable(),
+  mfr_po_code: z.string().trim().max(120).optional().nullable(),
+  expected_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "ngày dạng YYYY-MM-DD").optional().nullable(),
+  tracking_note: z.string().trim().max(1000).optional().nullable(),
+});
+
+let poTrackingEnsured = false;
+export async function ensurePoTrackingColumns(tx: Tx) {
+  if (poTrackingEnsured) return;
+  await tx.query(`
+    ALTER TABLE purchase.purchase_order
+      ADD COLUMN IF NOT EXISTS tracking_stage text,
+      ADD COLUMN IF NOT EXISTS mfr_po_sent_date date,
+      ADD COLUMN IF NOT EXISTS mfr_po_code text,
+      ADD COLUMN IF NOT EXISTS tracking_note text,
+      ADD COLUMN IF NOT EXISTS tracking_updated_at timestamptz,
+      ADD COLUMN IF NOT EXISTS tracking_history jsonb NOT NULL DEFAULT '[]'::jsonb
+  `);
+  poTrackingEnsured = true;
+}
+
+export async function updateOrderTracking(tx: Tx, actor: AuthzActor, id: string, input: unknown) {
+  await ensurePoTrackingColumns(tx);
+  await authorizeAnywhere(tx, actor, "purchase.po.manage");
+  const d = parseInput(updateTrackingSchema, input);
+  const cur = (await tx.query("SELECT * FROM purchase.purchase_order WHERE id = $1 FOR UPDATE", [id])).rows[0];
+  if (!cur) throw notFound("đơn mua");
+  if (cur.status === "CANCELLED") throw invalid("Không thể cập nhật tiến độ cho đơn mua đã hủy.");
+
+  const history: any[] = Array.isArray(cur.tracking_history) ? [...cur.tracking_history] : [];
+  const nextMfrDate =
+    d.mfr_po_sent_date !== undefined
+      ? d.mfr_po_sent_date
+      : d.tracking_stage === "ORDERED_WITH_MFR" && !cur.mfr_po_sent_date
+        ? new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)
+        : cur.mfr_po_sent_date ?? null;
+  const nextMfrCode = d.mfr_po_code !== undefined ? d.mfr_po_code : cur.mfr_po_code ?? null;
+  const nextExpected = d.expected_date !== undefined ? d.expected_date : cur.expected_date ?? null;
+  const nextNote = d.tracking_note !== undefined ? d.tracking_note : cur.tracking_note ?? null;
+
+  history.unshift({
+    at: new Date().toISOString(),
+    by: actor.name || `User #${actor.userId}`,
+    stage: d.tracking_stage,
+    mfr_po_sent_date: nextMfrDate ? String(nextMfrDate).slice(0, 10) : null,
+    mfr_po_code: nextMfrCode || null,
+    expected_date: nextExpected ? String(nextExpected).slice(0, 10) : null,
+    note: nextNote || null,
+  });
+
+  await tx.query(
+    `UPDATE purchase.purchase_order
+        SET tracking_stage = $2,
+            mfr_po_sent_date = $3,
+            mfr_po_code = $4,
+            expected_date = $5,
+            tracking_note = $6,
+            tracking_updated_at = now(),
+            tracking_history = $7::jsonb,
+            updated_at = now(),
+            updated_by = $8
+      WHERE id = $1`,
+    [
+      id,
+      d.tracking_stage,
+      nextMfrDate,
+      nextMfrCode,
+      nextExpected,
+      nextNote,
+      JSON.stringify(history.slice(0, 50)),
+      actor.userId,
+    ]
+  );
+
+  await writeAudit(tx, actor, {
+    entityType: "purchase_order",
+    entityId: id,
+    action: "update_tracking",
+    changes: {
+      tracking_stage: [cur.tracking_stage ?? null, d.tracking_stage],
+      mfr_po_sent_date: [cur.mfr_po_sent_date ?? null, nextMfrDate],
+      mfr_po_code: [cur.mfr_po_code ?? null, nextMfrCode],
+      expected_date: [cur.expected_date ?? null, nextExpected],
+      tracking_note: [cur.tracking_note ?? null, nextNote],
+    },
+  });
+
+  return getOrder(tx, actor, id);
+}
+
 /**
  * Purchasing sees every order; warehouse staff who may receive see the issued / partly received
  * orders that deliver into one of their warehouses (their receiving queue).
  */
 export async function listOrders(tx: Tx, actor: AuthzActor, status?: string) {
+  await ensurePoTrackingColumns(tx);
   let warehouses: string[] | null = null;
   if (!(await hasFactoryPermission(tx, actor, "purchase.po.view")) && !(await hasFactoryPermission(tx, actor, "purchase.po.manage"))) {
     const all = (await tx.query("SELECT id, owner_org_unit_id FROM master.warehouse WHERE status = 'ACTIVE'")).rows;
@@ -155,6 +259,7 @@ export async function listOrders(tx: Tx, actor: AuthzActor, status?: string) {
   return (
     await tx.query(
       `SELECT po.id, po.code, po.status, po.order_date, po.expected_date, po.total_amount::text AS total_amount,
+              po.tracking_stage, po.mfr_po_sent_date, po.mfr_po_code, po.tracking_note, po.tracking_updated_at,
               p.code AS supplier_code, p.name AS supplier_name,
               (SELECT count(*)::int FROM purchase.purchase_order_line l WHERE l.po_id = po.id) AS line_count,
               COALESCE(
@@ -283,6 +388,7 @@ export async function listOrders(tx: Tx, actor: AuthzActor, status?: string) {
 
 /** An order with its lines; warehouse staff who may receive into one of its warehouses can open it too. */
 export async function getOrder(tx: Tx, actor: AuthzActor, id: string) {
+  await ensurePoTrackingColumns(tx);
   const po = (
     await tx.query(
       `SELECT po.*, po.total_amount::text AS total_amount, p.code AS supplier_code, p.name AS supplier_name

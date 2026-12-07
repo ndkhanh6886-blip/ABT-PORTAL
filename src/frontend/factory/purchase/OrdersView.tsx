@@ -5,6 +5,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtDate, fmtDateTime, fmtQty, useFactoryMe, vnToday } from "../api";
 import { Button, Card, DetailModal, Empty, ErrorNote, inputClass, Pager, StatusBadge, Table, usePagination } from "../ui";
+import {
+  getPoTrackingMeta,
+  PO_TRACKING_STAGES,
+  type PoTrackingHistoryEntry,
+  type PoTrackingStage,
+} from "./poTracking";
 
 const PO_STATUS: Record<string, [string, string]> = {
   DRAFT: ["PENDING_QC", "Nháp"],
@@ -147,6 +153,12 @@ interface PoDetail {
   expected_date: string | null;
   total_amount: string;
   payment_terms: string | null;
+  tracking_stage?: PoTrackingStage | null;
+  mfr_po_sent_date?: string | null;
+  mfr_po_code?: string | null;
+  tracking_note?: string | null;
+  tracking_updated_at?: string | null;
+  tracking_history?: PoTrackingHistoryEntry[];
   lines: PoLine[];
   receipts: {
     id: string;
@@ -169,6 +181,11 @@ interface PoListRow {
   order_date: string;
   expected_date: string | null;
   total_amount: string;
+  tracking_stage?: PoTrackingStage | null;
+  mfr_po_sent_date?: string | null;
+  mfr_po_code?: string | null;
+  tracking_note?: string | null;
+  tracking_updated_at?: string | null;
   supplier_name: string;
   line_count: number;
   warehouse_codes?: string[];
@@ -370,17 +387,57 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
   const qc = useQueryClient();
   const me = useFactoryMe();
   const [receiving, setReceiving] = useState(false);
+  const [trkStage, setTrkStage] = useState<PoTrackingStage>("SENT_TO_AGENT");
+  const [trkMfrDate, setTrkMfrDate] = useState("");
+  const [trkMfrCode, setTrkMfrCode] = useState("");
+  const [trkExpected, setTrkExpected] = useState("");
+  const [trkNote, setTrkNote] = useState("");
+  const [trkInitedFor, setTrkInitedFor] = useState<string>("");
   const po = useQuery({ queryKey: ["factory", "po", id], queryFn: () => api<PoDetail>(`/api/factory/purchase/orders/${id}`) });
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["factory", "po", id] });
     qc.invalidateQueries({ queryKey: ["factory", "pos"] });
+    qc.invalidateQueries({ queryKey: ["factory", "dept-prs"] });
+    qc.invalidateQueries({ queryKey: ["factory", "prs"] });
     qc.invalidateQueries({ queryKey: ["factory", "stock"] });
   };
   const p = po.data;
+  React.useEffect(() => {
+    if (!p) return;
+    const key = `${p.id}:${p.tracking_updated_at ?? ""}:${p.expected_date ?? ""}`;
+    if (key === trkInitedFor) return;
+    setTrkInitedFor(key);
+    setTrkStage((p.tracking_stage as PoTrackingStage) || "SENT_TO_AGENT");
+    setTrkMfrDate(p.mfr_po_sent_date ? String(p.mfr_po_sent_date).slice(0, 10) : "");
+    setTrkMfrCode(p.mfr_po_code ?? "");
+    setTrkExpected(p.expected_date ? String(p.expected_date).slice(0, 10) : "");
+    setTrkNote(p.tracking_note ?? "");
+  }, [p, trkInitedFor]);
+
+  const updateTrk = useMutation({
+    mutationFn: () =>
+      api<PoDetail>(`/api/factory/purchase/orders/${id}`, {
+        method: "PATCH",
+        json: {
+          tracking_stage: trkStage,
+          mfr_po_sent_date: trkMfrDate || null,
+          mfr_po_code: trkMfrCode.trim() || null,
+          expected_date: trkExpected || null,
+          tracking_note: trkNote.trim() || null,
+        },
+      }),
+    onSuccess: () => {
+      refresh();
+    },
+  });
+
+  const canManagePo = me.data?.permissions.includes("purchase.po.manage") && p && p.status !== "CANCELLED";
   const canReceive = me.data?.permissions.includes("purchase.receipt.post") && p && ["ISSUED", "PARTIALLY_RECEIVED"].includes(p.status);
   const receiptLines = p?.receipt_lines ?? [];
   const currentBalances = p?.current_balances ?? [];
   const lotMovements = p?.lot_movements ?? [];
+  const trackingMeta = p ? getPoTrackingMeta(p.tracking_stage, p.status) : null;
+  const trackingHistory = Array.isArray(p?.tracking_history) ? p!.tracking_history! : [];
 
   return (
     <Card title={p ? `Chi tiết Đơn mua ${p.code} — ${p.supplier_name}` : "Đơn mua"} actions={<Button variant="ghost" onClick={onClose}>Đóng</Button>}>
@@ -388,11 +445,156 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
       {p && (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
-            <div>
-              <StatusBadge status={PO_STATUS[p.status][0]} label={PO_STATUS[p.status][1]} /> · Ngày đặt <b>{fmtDate(p.order_date)}</b> · Giao dự kiến{" "}
-              <b>{fmtDate(p.expected_date)}</b> · Tổng <b>{fmtQty(p.total_amount)} đ</b> (gồm VAT)
-              {p.payment_terms && <> · {p.payment_terms}</>}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <StatusBadge status={PO_STATUS[p.status][0]} label={PO_STATUS[p.status][1]} />
+              {trackingMeta && (
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ${trackingMeta.badgeClass}`}>
+                  <span>{trackingMeta.icon}</span>
+                  <span>{trackingMeta.label}</span>
+                </span>
+              )}
+              <span>
+                · Ngày đặt <b>{fmtDate(p.order_date)}</b> · Giao dự kiến <b>{fmtDate(p.expected_date)}</b> · Tổng{" "}
+                <b>{fmtQty(p.total_amount)} đ</b> (gồm VAT)
+                {p.payment_terms && <> · {p.payment_terms}</>}
+              </span>
             </div>
+          </div>
+
+          {/* 0. Theo dõi tiến độ đặt hãng & vận chuyển (đặc biệt khi đặt qua công ty trung gian gom đơn) */}
+          <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/40 dark:bg-amber-950/20 p-3 space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-extrabold text-amber-950 dark:text-amber-200">
+                📍 Tiến Độ Đặt Hàng Hãng &amp; Vận Chuyển (Theo sát NCC / Công ty trung gian)
+              </div>
+              {p.tracking_updated_at && (
+                <span className="text-[11px] text-slate-500">
+                  Cập nhật gần nhất: <b>{fmtDateTime(p.tracking_updated_at)}</b>
+                </span>
+              )}
+            </div>
+
+            {(p.mfr_po_sent_date || p.mfr_po_code || p.tracking_note) && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] bg-white/80 dark:bg-slate-900/70 px-2.5 py-1.5 rounded-lg border border-amber-200/70 dark:border-slate-700">
+                {p.mfr_po_sent_date && (
+                  <span>
+                    📅 Ngày NCC gửi PO cho hãng: <b className="text-sky-700 dark:text-sky-300">{fmtDate(p.mfr_po_sent_date)}</b>
+                  </span>
+                )}
+                {p.mfr_po_code && (
+                  <span>
+                    🔖 Mã PO hãng / Vận đơn: <b className="font-mono text-indigo-700 dark:text-indigo-300">{p.mfr_po_code}</b>
+                  </span>
+                )}
+                {p.tracking_note && (
+                  <span>
+                    📝 Ghi chú: <b>{p.tracking_note}</b>
+                  </span>
+                )}
+              </div>
+            )}
+
+            {canManagePo && (
+              <form
+                className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  updateTrk.mutate();
+                }}
+              >
+                <div className="sm:col-span-4">
+                  <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-0.5">
+                    Giai đoạn xử lý chi tiết *
+                  </label>
+                  <select
+                    className={inputClass}
+                    value={trkStage}
+                    onChange={(e) => setTrkStage(e.target.value as PoTrackingStage)}
+                  >
+                    {PO_TRACKING_STAGES.map((st) => (
+                      <option key={st.key} value={st.key}>
+                        {st.icon} {st.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-0.5">
+                    Ngày gửi PO hãng
+                  </label>
+                  <input
+                    type="date"
+                    className={inputClass}
+                    value={trkMfrDate}
+                    onChange={(e) => setTrkMfrDate(e.target.value)}
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-0.5">
+                    Mã PO hãng / Vận đơn (AWB)
+                  </label>
+                  <input
+                    className={inputClass}
+                    placeholder="VD: SO-IDT-9821 / DHL 1234..."
+                    value={trkMfrCode}
+                    onChange={(e) => setTrkMfrCode(e.target.value)}
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-0.5">
+                    Ngày dự kiến giao (ETA)
+                  </label>
+                  <input
+                    type="date"
+                    className={inputClass}
+                    value={trkExpected}
+                    onChange={(e) => setTrkExpected(e.target.value)}
+                  />
+                </div>
+                <div className="sm:col-span-9">
+                  <input
+                    className={inputClass}
+                    placeholder="Ghi chú từ NCC / hãng (VD: NCC báo chờ gom đơn đến thứ 5, hoặc Hãng xác nhận giao ngày 20/12...)"
+                    value={trkNote}
+                    onChange={(e) => setTrkNote(e.target.value)}
+                  />
+                </div>
+                <div className="sm:col-span-3 flex items-center justify-end">
+                  <Button type="submit" disabled={updateTrk.isPending} className="w-full">
+                    {updateTrk.isPending ? "Đang lưu…" : "💾 Lưu tiến độ PO"}
+                  </Button>
+                </div>
+                <div className="sm:col-span-12">
+                  <ErrorNote error={updateTrk.error} />
+                </div>
+              </form>
+            )}
+
+            {trackingHistory.length > 0 && (
+              <div className="pt-1 border-t border-amber-200/70 dark:border-amber-800/50 space-y-1 max-h-32 overflow-y-auto">
+                <div className="text-[10px] font-bold uppercase text-slate-500">
+                  Lịch sử cập nhật tiến độ ({trackingHistory.length}):
+                </div>
+                {trackingHistory.map((h, i) => {
+                  const hm = getPoTrackingMeta(h.stage);
+                  return (
+                    <div key={i} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-700 dark:text-slate-300">
+                      <span className="font-mono text-[10px] text-slate-400">{fmtDateTime(h.at)}</span>
+                      <span className="font-semibold">{h.by}:</span>
+                      {hm && (
+                        <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold border ${hm.badgeClass}`}>
+                          {hm.icon} {hm.shortLabel}
+                        </span>
+                      )}
+                      {h.mfr_po_sent_date && <span>(Gửi hãng: {fmtDate(h.mfr_po_sent_date)})</span>}
+                      {h.mfr_po_code && <span className="font-mono text-indigo-700 dark:text-indigo-300">#{h.mfr_po_code}</span>}
+                      {h.expected_date && <span>· ETA {fmtDate(h.expected_date)}</span>}
+                      {h.note && <span className="italic text-slate-600 dark:text-slate-400">— {h.note}</span>}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* 1. Danh mục vật tư đặt mua & Kho nhận */}
@@ -810,6 +1012,7 @@ function matchesInternalStatusFilter(internalStatus: string, poFilter: string): 
 
 export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: (id: string | null) => void }) {
   const [status, setStatus] = useState("");
+  const [trackingFilter, setTrackingFilter] = useState("");
   const [poScope, setPoScope] = useState<"ALL" | "EXTERNAL" | "INTERNAL">("ALL");
   const [openInternalId, setOpenInternalId] = useState<string | null>(null);
 
@@ -822,7 +1025,11 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
     queryFn: () => api<InternalPoListRow[]>("/api/factory/intake/orders"),
   });
 
-  const externalRows = list.data ?? [];
+  const externalRows = (list.data ?? []).filter((r) => {
+    if (!trackingFilter) return true;
+    const effStage = r.tracking_stage || (["ISSUED", "PARTIALLY_RECEIVED"].includes(r.status) ? "SENT_TO_AGENT" : "");
+    return effStage === trackingFilter;
+  });
   const internalRows = (internalList.data ?? []).filter((r) => {
     const poCode = String(r.kd_po_code || "").toUpperCase();
     const soCode = String(r.kd_so_code || "").toUpperCase();
@@ -847,7 +1054,7 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
       ? []
       : internalRows.map((d): UnifiedPoRow => ({ kind: "INTERNAL", sortKey: d.created_at || d.requested_date || "", data: d }))),
   ].sort((a, b) => b.sortKey.localeCompare(a.sortKey));
-  const poPg = usePagination(unifiedRows, 15, [poScope, status]);
+  const poPg = usePagination(unifiedRows, 15, [poScope, status, trackingFilter]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -902,6 +1109,21 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
                 </option>
               ))}
             </select>
+            {poScope !== "INTERNAL" && (
+              <select
+                className={`${inputClass} w-52`}
+                value={trackingFilter}
+                onChange={(e) => setTrackingFilter(e.target.value)}
+                aria-label="Tiến độ đặt hãng"
+              >
+                <option value="">Mọi tiến độ đặt hãng</option>
+                {PO_TRACKING_STAGES.map((st) => (
+                  <option key={st.key} value={st.key}>
+                    {st.icon} {st.shortLabel}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         }
       >
@@ -1141,15 +1363,45 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
                   </td>
                   <td className="py-2.5 pr-3 text-right font-mono whitespace-nowrap">{fmtQty(r.total_amount)}</td>
                   <td className="py-2.5 pr-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                    <div className="inline-flex items-center gap-1.5">
-                      <StatusBadge status={PO_STATUS[r.status][0]} label={PO_STATUS[r.status][1]} />
-                      <Button
-                        variant="ghost"
-                        className="!px-2 !py-0.5 !text-[11px]"
-                        onClick={() => onOpen(openId === r.id ? null : r.id)}
-                      >
-                        {openId === r.id ? "Đóng" : "🔎 Hành trình"}
-                      </Button>
+                    <div className="flex flex-col items-start gap-1">
+                      <div className="inline-flex items-center gap-1.5">
+                        <StatusBadge status={PO_STATUS[r.status][0]} label={PO_STATUS[r.status][1]} />
+                        <Button
+                          variant="ghost"
+                          className="!px-2 !py-0.5 !text-[11px]"
+                          onClick={() => onOpen(openId === r.id ? null : r.id)}
+                        >
+                          {openId === r.id ? "Đóng" : "🔎 Hành trình"}
+                        </Button>
+                      </div>
+                      {(() => {
+                        const tm = getPoTrackingMeta(r.tracking_stage, r.status);
+                        const isOpenPo = ["ISSUED", "PARTIALLY_RECEIVED"].includes(r.status);
+                        const isOverdue = Boolean(isOpenPo && r.expected_date && String(r.expected_date).slice(0, 10) < vnToday());
+                        return (
+                          <div className="flex flex-wrap items-center gap-1">
+                            {tm && isOpenPo && (
+                              <span
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${tm.badgeClass}`}
+                                title={r.tracking_note || tm.description}
+                              >
+                                {tm.icon} {tm.shortLabel}
+                                {r.mfr_po_sent_date ? ` (${fmtDate(r.mfr_po_sent_date)})` : ""}
+                              </span>
+                            )}
+                            {isOverdue && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-600 text-white">
+                                ⚠️ Quá hạn giao
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
+                      {r.tracking_note && (
+                        <div className="text-[10px] text-slate-500 max-w-[220px] truncate" title={r.tracking_note}>
+                          📝 {r.tracking_note}
+                        </div>
+                      )}
                     </div>
                   </td>
                 </tr>

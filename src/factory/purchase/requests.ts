@@ -8,6 +8,7 @@ import { insertRecord, parseInput } from "../core/records";
 import { getSetting } from "../core/settings";
 import { defineMachine, runTransition, type Guard } from "../core/stateMachine";
 import { getItem, toBaseQty, type Item } from "../master/service";
+import { ensurePoTrackingColumns } from "./orders";
 import "./permissions";
 
 type PrStatus = "DRAFT" | "SUBMITTED" | "PENDING_BOD" | "APPROVED" | "REJECTED" | "ORDERED" | "CLOSED" | "CANCELLED";
@@ -322,6 +323,7 @@ async function visibleOrgUnits(tx: Tx, actor: AuthzActor): Promise<string[] | "A
 }
 
 export async function listRequests(tx: Tx, actor: AuthzActor, status?: string, orgUnitId?: string) {
+  await ensurePoTrackingColumns(tx);
   const units = await visibleOrgUnits(tx, actor);
   if (units !== "ALL" && !units.length) return [];
   if (orgUnitId && units !== "ALL" && !units.includes(orgUnitId)) return [];
@@ -356,6 +358,27 @@ export async function listRequests(tx: Tx, actor: AuthzActor, status?: string, o
                 WHERE l.pr_id = pr.id AND po.status <> 'CANCELLED'
                 ORDER BY po.updated_at DESC, po.created_at DESC
                 LIMIT 1) AS latest_po_status,
+              (SELECT po.tracking_stage
+                 FROM purchase.purchase_request_line l
+                 JOIN purchase.purchase_order_line pol ON pol.pr_line_id = l.id
+                 JOIN purchase.purchase_order po ON po.id = pol.po_id
+                WHERE l.pr_id = pr.id AND po.status <> 'CANCELLED'
+                ORDER BY po.tracking_updated_at DESC NULLS LAST, po.updated_at DESC
+                LIMIT 1) AS latest_po_tracking_stage,
+              (SELECT po.mfr_po_sent_date
+                 FROM purchase.purchase_request_line l
+                 JOIN purchase.purchase_order_line pol ON pol.pr_line_id = l.id
+                 JOIN purchase.purchase_order po ON po.id = pol.po_id
+                WHERE l.pr_id = pr.id AND po.status <> 'CANCELLED' AND po.mfr_po_sent_date IS NOT NULL
+                ORDER BY po.tracking_updated_at DESC NULLS LAST, po.updated_at DESC
+                LIMIT 1) AS latest_po_mfr_sent_date,
+              (SELECT po.tracking_note
+                 FROM purchase.purchase_request_line l
+                 JOIN purchase.purchase_order_line pol ON pol.pr_line_id = l.id
+                 JOIN purchase.purchase_order po ON po.id = pol.po_id
+                WHERE l.pr_id = pr.id AND po.status <> 'CANCELLED' AND po.tracking_note IS NOT NULL
+                ORDER BY po.tracking_updated_at DESC NULLS LAST, po.updated_at DESC
+                LIMIT 1) AS latest_po_tracking_note,
               (SELECT min(po.expected_date)
                  FROM purchase.purchase_request_line l
                  JOIN purchase.purchase_order_line pol ON pol.pr_line_id = l.id
@@ -387,6 +410,7 @@ export async function listRequests(tx: Tx, actor: AuthzActor, status?: string, o
 }
 
 export async function getRequest(tx: Tx, actor: AuthzActor, id: string) {
+  await ensurePoTrackingColumns(tx);
   const pr = (
     await tx.query(
       `SELECT pr.*, pr.est_total::text AS est_total, o.name AS org_unit_name, w.code AS warehouse_code, w.name AS warehouse_name,
@@ -407,13 +431,18 @@ export async function getRequest(tx: Tx, actor: AuthzActor, id: string) {
               po_info.po_code AS linked_po_code,
               po_info.po_status AS linked_po_status,
               po_info.expected_date AS linked_po_expected_date,
+              po_info.tracking_stage AS linked_po_tracking_stage,
+              po_info.mfr_po_sent_date AS linked_po_mfr_sent_date,
+              po_info.mfr_po_code AS linked_po_mfr_code,
+              po_info.tracking_note AS linked_po_tracking_note,
               COALESCE(po_recv.qty_received, 0)::text AS qty_received,
               mo_info.mo_code AS linked_mo_code,
               mo_info.mo_status AS linked_mo_status
          FROM purchase.purchase_request_line l
          JOIN master.item i ON i.id = l.item_id
          LEFT JOIN LATERAL (
-           SELECT po.code AS po_code, po.status AS po_status, po.expected_date
+           SELECT po.code AS po_code, po.status AS po_status, po.expected_date,
+                  po.tracking_stage, po.mfr_po_sent_date, po.mfr_po_code, po.tracking_note
              FROM purchase.purchase_order_line pol
              JOIN purchase.purchase_order po ON po.id = pol.po_id
             WHERE pol.pr_line_id = l.id AND po.status <> 'CANCELLED'
