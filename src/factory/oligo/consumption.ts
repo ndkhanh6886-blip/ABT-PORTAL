@@ -98,22 +98,21 @@ export function estimateConsumption(
     totals.set(key, cur);
   };
 
-  const isMgbBatch =
-    Boolean(options?.useMgbOxidation) ||
-    /\bmgb\b|mgb/i.test(String(options?.programName || "")) ||
-    sequences.some((s) =>
-      s.tokens.some((t) => /mgb/i.test(`${t.code || ""} ${t.entry?.code || ""} ${(t as any).raw || ""}`))
-    );
-  const useMgbOxidation = isMgbBatch && active.has("OXIDATION_MGB");
+  const hasMgbRule = active.has("OXIDATION_MGB");
+  const isMgbProgram =
+    Boolean(options?.useMgbOxidation) || /\bmgb\b|mgb/i.test(String(options?.programName || ""));
 
-  const perCycle = effectiveRules.filter((r) => {
-    if (r.status !== "ACTIVE" || r.basis !== "PER_CYCLE") return false;
-    if (Number(r.qty) <= 0) return false;
-    // Automatically switch between OXIDATION (0.02M Iodine) and OXIDATION_MGB (0.5M for MGB probes)
-    if (r.role === "OXIDATION_MGB") return useMgbOxidation;
-    if (r.role === "OXIDATION") return !useMgbOxidation;
-    return true;
-  });
+  const perCycleBase = effectiveRules.filter(
+    (r) =>
+      r.status === "ACTIVE" &&
+      r.basis === "PER_CYCLE" &&
+      Number(r.qty) > 0 &&
+      r.role !== "OXIDATION" &&
+      r.role !== "OXIDATION_MGB"
+  );
+  const oxiRule = effectiveRules.find((r) => r.status === "ACTIVE" && r.basis === "PER_CYCLE" && r.role === "OXIDATION" && Number(r.qty) > 0);
+  const oxiMgbRule = effectiveRules.find((r) => r.status === "ACTIVE" && r.basis === "PER_CYCLE" && r.role === "OXIDATION_MGB" && Number(r.qty) > 0);
+
   const modDefault = active.get("MOD_DEFAULT");
   for (const s of sequences) {
     const n = s.tokens.length;
@@ -128,7 +127,13 @@ export function estimateConsumption(
           : 1;
     const mult = seqScaleFactor * progFactor;
 
-    for (const r of perCycle) add(r.role, cycles * Number(r.qty) * mult);
+    for (const r of perCycleBase) add(r.role, cycles * Number(r.qty) * mult);
+    // Per-sequence oxidation selection: MGB sequences (or MGB-only program) use OXIDATION_MGB; normal sequences in a mixed batch still use OXIDATION
+    const isMgbSeq =
+      isMgbProgram ||
+      s.tokens.some((t) => /mgb/i.test(`${t.code || ""} ${t.entry?.code || ""} ${(t as any).raw || ""}`));
+    const chosenOxi = isMgbSeq && hasMgbRule && oxiMgbRule ? oxiMgbRule : oxiRule;
+    if (chosenOxi) add(chosenOxi.role, cycles * Number(chosenOxi.qty) * mult);
     s.tokens.forEach((t, idx) => {
       if (n - idx < from) return; // synthesis runs 3' → 5': token idx is coupled at cycle n − idx
       const isPlainBase = !t.entry ? true : t.entry.kind === "BASE" && t.entry.code !== "I";
