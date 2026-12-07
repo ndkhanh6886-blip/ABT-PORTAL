@@ -831,8 +831,18 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
         }
         if (matchedLine) {
           s.source_item_code = matchedLine.kd_item_code || matchedLine.item_code || null;
-          s.requested_qty = s.relation === "SPLIT" ? 1 : (Number(matchedLine.qty) > 0 ? Number(matchedLine.qty) : null);
-          s.requested_unit = matchedLine.kd_unit || matchedLine.base_uom || "Ống";
+          const rawQty = Number(matchedLine.qty) > 0 ? Number(matchedLine.qty) : 1;
+          const rawUnit = String(matchedLine.kd_unit || matchedLine.base_uom || "").trim();
+          const isBaseUnit = /^(base|bp|nt|nucleotide)s?$/i.test(rawUnit);
+          const baseCount = Number(s.base_count) > 0 ? Number(s.base_count) : 0;
+          const tubeCount =
+            s.relation === "SPLIT"
+              ? 1
+              : isBaseUnit
+                ? (baseCount > 0 ? Math.max(1, Math.round(rawQty / baseCount)) : 1)
+                : Math.max(1, Math.round(rawQty));
+          s.requested_qty = tubeCount;
+          s.requested_unit = "ống";
         }
       }
     } catch {

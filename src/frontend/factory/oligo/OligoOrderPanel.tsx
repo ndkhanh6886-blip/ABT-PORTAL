@@ -1946,7 +1946,7 @@ export function OligoOrderPanel({
                               : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                           }`}
                         >
-                          {s.requested_qty.toLocaleString("vi-VN")} {s.requested_unit || "Ống"}
+                          {s.requested_qty.toLocaleString("vi-VN")} ống
                         </span>
                       ) : (
                         <span className="text-slate-400">1 ống</span>
