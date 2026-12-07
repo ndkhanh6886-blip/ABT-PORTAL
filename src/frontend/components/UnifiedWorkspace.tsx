@@ -15252,26 +15252,22 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                         "info"
                                       );
                                     }}
-                                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 shadow-2xs flex items-center gap-1 transition-all cursor-pointer"
+                                    className="px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition-colors cursor-pointer"
                                     title="Mở biểu mẫu Tờ trình & Đề xuất phê duyệt đa cấp cho bước cổng phê duyệt xen kẽ này"
                                   >
                                     <FileText className="w-3.5 h-3.5" />
-                                    <span>📝 Lập Tờ Trình{curSt?.proposal_template_code ? ` (${curSt.proposal_template_code})` : ""}</span>
+                                    <span>Lập Tờ Trình{curSt?.proposal_template_code ? ` (${curSt.proposal_template_code})` : ""}</span>
                                   </button>
                                 )}
                                 <button
                                   type="button"
                                   onClick={() => handleOpenAdvanceStep(wf)}
-                                  className={`px-2.5 py-1 rounded-lg text-xs font-bold text-white shadow-xs flex items-center gap-1 transition-all cursor-pointer ${
-                                    isApprovalGate
-                                      ? "bg-emerald-600 hover:bg-emerald-700"
-                                      : "bg-indigo-600 hover:bg-indigo-700"
-                                  }`}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-600 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-white flex items-center gap-1 transition-colors cursor-pointer"
                                 >
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
                                   <span>
                                     {isApprovalGate
-                                      ? `✅ Phê Duyệt B${currentIdx + 1}`
+                                      ? `Phê Duyệt B${currentIdx + 1}`
                                       : `Nghiệm Thu Bước ${currentIdx + 1} & Bàn Giao`}
                                   </span>
                                 </button>
@@ -15279,10 +15275,10 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                   <button
                                     type="button"
                                     onClick={() => handleRollbackWorkflowStep(wf)}
-                                    className="px-2 py-1 rounded-lg text-xs font-bold border border-rose-300 dark:border-rose-800 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 shadow-2xs flex items-center gap-1 transition-all cursor-pointer"
+                                    className="px-2 py-1 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 flex items-center gap-1 transition-colors cursor-pointer"
                                     title={`Từ chối / Trả hồ sơ về Bước ${currentIdx} để bổ sung`}
                                   >
-                                    <span>↩️ Trả Về B{currentIdx}</span>
+                                    <span>↩ Trả Về B{currentIdx}</span>
                                   </button>
                                 )}
                               </>
@@ -15292,7 +15288,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           {!hasSteps && wf.status === "PENDING" && (
                             <button
                               onClick={() => handleWorkflowStatusTransition(wf.id, "ACCEPTED", "Tiếp nhận phiếu")}
-                              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-600 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 cursor-pointer transition-colors"
                             >
                               Tiếp Nhận
                             </button>
@@ -15300,7 +15296,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           {!hasSteps && wf.status === "ACCEPTED" && (
                             <button
                               onClick={() => handleWorkflowStatusTransition(wf.id, "IN_PROGRESS", "Bắt đầu triển khai")}
-                              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-xs cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-600 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 cursor-pointer transition-colors"
                             >
                               Triển Khai
                             </button>
@@ -15309,9 +15305,9 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           {wf.status !== "COMPLETED" && (
                             <button
                               onClick={() => handleOpenRecordResult(wf)}
-                              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-xs flex items-center gap-1 cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer transition-colors"
                             >
-                              <FileText className="w-3.5 h-3.5" />
+                              <FileText className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                               <span>Báo Cáo / Đính Kèm</span>
                             </button>
                           )}
@@ -15319,9 +15315,9 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           {wf.status === "REVIEW" && (
                             <button
                               onClick={() => handleWorkflowStatusTransition(wf.id, "COMPLETED", "Nghiệm thu hoàn tất")}
-                              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs flex items-center gap-1 cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-600 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-white flex items-center gap-1 cursor-pointer transition-colors"
                             >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <CheckCircle2 className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
                               <span>Nghiệm Thu &amp; Đóng</span>
                             </button>
                           )}
@@ -15329,7 +15325,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           {wf.status === "COMPLETED" && (
                             <button
                               onClick={() => handleOpenRecordResult(wf)}
-                              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer transition-colors"
                             >
                               Xem / Sửa Hồ Sơ
                             </button>
@@ -15340,26 +15336,20 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               type="button"
                               disabled={remindingWfId === wf.id}
                               onClick={() => handleRemindWorkflowStep(wf)}
-                              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer shadow-2xs transition-colors ${
-                                dlMeta.isAnyOverdue
-                                  ? "border-rose-600 bg-rose-600 hover:bg-rose-700 text-white"
-                                  : dlMeta.isAnyDueSoon || dlMeta.isUnassigned
-                                  ? "border-orange-400 dark:border-orange-600 bg-orange-50 hover:bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300"
-                                  : "border-slate-300 dark:border-slate-700 bg-white hover:bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
-                              }`}
+                              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
                               title={
                                 lastRemindedAt
                                   ? `Đã nhắc ${remindCount} lần (gần nhất: ${lastRemindedAt}). Bấm để gửi lại thông báo Chuông + Tin nhắn Chat đôn đốc người phụ trách / bộ phận xử lý.`
                                   : "Gửi thông báo Chuông + Tin nhắn Chat nội bộ + Ghi nhật ký đôn đốc tiến độ SLA cho bước đang chạy"
                               }
                             >
-                              <Bell className="w-3.5 h-3.5" />
+                              <Bell className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                               <span>
                                 {remindingWfId === wf.id
                                   ? "Đang nhắc..."
                                   : remindCount > 0
-                                  ? `🔔 Nhắc (${remindCount})`
-                                  : "🔔 Nhắc việc"}
+                                  ? `Nhắc (${remindCount})`
+                                  : "Nhắc việc"}
                               </span>
                             </button>
                           )}
@@ -15368,10 +15358,10 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             <button
                               type="button"
                               onClick={() => handleEditWorkflowTicket(wf)}
-                              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border border-amber-300 dark:border-amber-700 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 cursor-pointer shadow-2xs"
+                              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
                               title="Chỉnh sửa toàn bộ thông tin phiếu đã khởi tạo: Tiêu đề, Khách hàng, Sản phẩm, Hạn chót, Người thực hiện, Các bước & Thời gian SLA"
                             >
-                              <span>✏️ Sửa / SLA</span>
+                              <span>Sửa / SLA</span>
                             </button>
                           )}
 
@@ -15415,7 +15405,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                   showToast("Lỗi kết nối máy chủ", "error");
                                 }
                               }}
-                              className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold border border-rose-200 dark:border-rose-900/80 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 cursor-pointer"
+                              className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer transition-colors"
                               title="Xóa phiếu phối hợp này (kèm các bước và công việc liên quan)"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
