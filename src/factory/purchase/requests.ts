@@ -189,6 +189,13 @@ async function resolveHeaderAndLines(
       if (item.status !== "ACTIVE" || !(item as any).is_purchasable) {
         await tx.query("UPDATE master.item SET status = 'ACTIVE', is_purchasable = true WHERE id = $1", [item.id]);
       }
+      if (mfrTag) {
+        const prevItemNotes = String((item as any).notes || "")
+          .replace(/\[MFR_INFO:\s*[^\]]+\]\s*/gi, "")
+          .trim();
+        const nextItemNotes = [mfrTag, prevItemNotes].filter(Boolean).join(" ");
+        await tx.query("UPDATE master.item SET notes = $2, updated_at = now() WHERE id = $1", [item.id, nextItemNotes]);
+      }
     } else {
       const rawName = String(l.new_item_name || l.new_item_code || "").trim();
       if (!rawName) {

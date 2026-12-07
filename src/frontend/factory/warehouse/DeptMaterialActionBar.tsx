@@ -670,9 +670,9 @@ export function DeptMaterialActionBar({
               item_id: l.mode === "CATALOG" ? l.item_id : null,
               new_item_code: l.mode === "NEW" ? l.new_item_code.trim() || null : null,
               new_item_name: l.mode === "NEW" ? l.new_item_name.trim() || null : null,
-              mfr_code: l.mode === "NEW" ? (l.mfr_code || "").trim() || null : null,
-              mfr_name: l.mode === "NEW" ? (l.mfr_name || "").trim() || null : null,
-              mfr_brand: l.mode === "NEW" ? (l.mfr_brand || "").trim() || null : null,
+              mfr_code: (l.mfr_code || "").trim() || null,
+              mfr_name: (l.mfr_name || "").trim() || null,
+              mfr_brand: (l.mfr_brand || "").trim() || null,
               item_type: l.mode === "NEW" ? l.item_type : null,
               qty: Number(l.qty.replace(",", ".")),
               uom: l.uom || "Hộp",
@@ -1980,34 +1980,77 @@ export function DeptMaterialActionBar({
                         </td>
                         <td className="py-2 px-2.5">
                           {l.mode === "CATALOG" ? (
-                            <CatalogItemCombobox
-                              value={l.item_id}
-                              selectedLabel={l.label}
-                              items={allCatalogItems.data?.rows ?? []}
-                              totalCatalogCount={allCatalogItems.data?.total}
-                              onSelect={(it) => {
-                                updatePrLine(idx, {
-                                  item_id: it.id,
-                                  label: `${it.code} — ${it.name}`,
-                                  uom:
-                                    it.base_uom && !/^[-–—]+$/.test(it.base_uom.trim())
-                                      ? it.base_uom
-                                      : l.uom || "Hộp",
-                                });
-                              }}
-                              onClear={() => updatePrLine(idx, { item_id: "", label: "" })}
-                              onSwitchToNew={(typed) => {
-                                const isCodeLike =
-                                  /^[A-Za-z0-9._-]{2,30}$/.test(typed) && /[0-9._-]/.test(typed);
-                                updatePrLine(idx, {
-                                  mode: "NEW",
-                                  item_id: "",
-                                  label: "",
-                                  new_item_code: isCodeLike ? typed.toUpperCase() : "",
-                                  new_item_name: isCodeLike ? "" : typed,
-                                });
-                              }}
-                            />
+                            <div className="space-y-1.5">
+                              <CatalogItemCombobox
+                                value={l.item_id}
+                                selectedLabel={l.label}
+                                items={allCatalogItems.data?.rows ?? []}
+                                totalCatalogCount={allCatalogItems.data?.total}
+                                onSelect={(it) => {
+                                  const rawNotes = String((it as any).notes || "");
+                                  const mfrMatch = rawNotes.match(/\[MFR_INFO:\s*([^\]]+)\]/i);
+                                  const kv: Record<string, string> = {};
+                                  if (mfrMatch?.[1]) {
+                                    for (const part of mfrMatch[1].split("|")) {
+                                      const eq = part.indexOf("=");
+                                      if (eq > 0) kv[part.slice(0, eq).trim().toLowerCase()] = part.slice(eq + 1).trim();
+                                    }
+                                  }
+                                  updatePrLine(idx, {
+                                    item_id: it.id,
+                                    label: `${it.code} — ${it.name}`,
+                                    uom:
+                                      it.base_uom && !/^[-–—]+$/.test(it.base_uom.trim())
+                                        ? it.base_uom
+                                        : l.uom || "Hộp",
+                                    ...(kv.code ? { mfr_code: kv.code } : {}),
+                                    ...(kv.name ? { mfr_name: kv.name } : {}),
+                                    ...(kv.brand ? { mfr_brand: kv.brand } : {}),
+                                  });
+                                }}
+                                onClear={() => updatePrLine(idx, { item_id: "", label: "", mfr_code: "", mfr_name: "", mfr_brand: "" })}
+                                onSwitchToNew={(typed) => {
+                                  const isCodeLike =
+                                    /^[A-Za-z0-9._-]{2,30}$/.test(typed) && /[0-9._-]/.test(typed);
+                                  updatePrLine(idx, {
+                                    mode: "NEW",
+                                    item_id: "",
+                                    label: "",
+                                    new_item_code: isCodeLike ? typed.toUpperCase() : "",
+                                    new_item_name: isCodeLike ? "" : typed,
+                                  });
+                                }}
+                              />
+                              <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 p-1.5 rounded-lg bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-800/70">
+                                <div className="sm:col-span-4">
+                                  <input
+                                    className={inputClass}
+                                    placeholder="Mã gốc NSX / Catalog (VD: 1.00983)"
+                                    value={l.mfr_code || ""}
+                                    onChange={(e) => updatePrLine(idx, { mfr_code: e.target.value })}
+                                    title="Mã sản phẩm gốc / Catalog No. của Nhà sản xuất để Cung ứng đặt hàng"
+                                  />
+                                </div>
+                                <div className="sm:col-span-5">
+                                  <input
+                                    className={inputClass}
+                                    placeholder="Tên gốc của Nhà sản xuất"
+                                    value={l.mfr_name || ""}
+                                    onChange={(e) => updatePrLine(idx, { mfr_name: e.target.value })}
+                                    title="Tên đầy đủ theo hãng sản xuất gốc"
+                                  />
+                                </div>
+                                <div className="sm:col-span-3">
+                                  <input
+                                    className={inputClass}
+                                    placeholder="Hãng gốc / NSX (VD: Merck)"
+                                    value={l.mfr_brand || ""}
+                                    onChange={(e) => updatePrLine(idx, { mfr_brand: e.target.value })}
+                                    title="Tên hãng sản xuất gốc (Merck, Sigma, Thermo, Bio-Rad...)"
+                                  />
+                                </div>
+                              </div>
+                            </div>
                           ) : l.mode === "OLIGO" ? (
                             <div className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/80 bg-purple-50/50 dark:bg-purple-950/25 flex flex-col gap-1.5">
                               <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
