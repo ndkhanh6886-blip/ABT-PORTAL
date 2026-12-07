@@ -276,15 +276,16 @@ function DepartmentWorkTasksBarInner({
 
     for (const t of tasks) {
       if (t.status === "CANCELLED") continue;
+      const isDept = isSameWorkspaceDept(t.department, normalizedDept);
+      if (!isDept) continue;
       const isMine = taskHasAssigneeName(t.assignee_name, currentStaffName);
       const isCreated = isTaskCreatedBy(t, currentStaffName, currentUsername);
       const isFollowed = taskHasFollower(t.followers, currentStaffName);
-      const isDept = isSameWorkspaceDept(t.department, normalizedDept);
 
       if (isMine) assignedToMe.push(t);
       if (isCreated) createdByMe.push(t);
       if (isFollowed) following.push(t);
-      if (isDept || isMine || isCreated || isFollowed) deptTasks.push(t);
+      deptTasks.push(t);
     }
 
     return { assignedToMe, createdByMe, following, deptTasks };
@@ -1095,22 +1096,22 @@ function DepartmentWorkTasksBarInner({
                     return (
                       <tr
                         key={t.id}
-                        className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+                        className="align-top hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
                       >
-                        <td className="py-2 px-2.5">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-mono font-bold text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                        <td className="py-2.5 px-2.5 max-w-[380px] min-w-[220px]">
+                          <div className="flex flex-col items-start gap-1">
+                            <span className="font-mono font-bold text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 shrink-0">
                               {t.task_code}
                             </span>
                             <button
                               type="button"
                               onClick={() => openEditModal(t)}
-                              className="font-bold text-slate-900 dark:text-white hover:text-indigo-600 text-left cursor-pointer"
+                              className="font-bold text-slate-900 dark:text-white hover:text-indigo-600 text-left whitespace-normal break-words leading-snug cursor-pointer"
                             >
                               {t.title}
                             </button>
                           </div>
-                          <div className="text-[10px] text-slate-500 mt-0.5">
+                          <div className="text-[10px] text-slate-500 mt-0.5 whitespace-normal break-words">
                             {t.department} • {t.task_category}
                             {t.result ? (
                               <span className="ml-1.5 text-emerald-600 dark:text-emerald-400 font-semibold">
@@ -1119,10 +1120,10 @@ function DepartmentWorkTasksBarInner({
                             ) : null}
                           </div>
                         </td>
-                        <td className="py-2 px-2.5 text-[11px] text-slate-600 dark:text-slate-300">
+                        <td className="py-2.5 px-2.5 text-[11px] text-slate-600 dark:text-slate-300 min-w-[110px] whitespace-normal">
                           {t.created_by_name || t.created_by || "Hệ thống"}
                         </td>
-                        <td className="py-2 px-2.5">
+                        <td className="py-2.5 px-2.5 max-w-[280px] min-w-[160px] whitespace-normal break-words">
                           <div className="font-semibold text-slate-800 dark:text-slate-200">
                             👤 {t.assignee_name || "Chờ phân công"}
                           </div>
