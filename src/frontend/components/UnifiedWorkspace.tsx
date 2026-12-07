@@ -8945,9 +8945,65 @@ export const UnifiedWorkspace: React.FC = () => {
     }
   };
 
+  // Dán trực tiếp hình ảnh từ Clipboard (Ctrl+V / ảnh chụp màn hình Zalo, Win+Shift+S...)
+  const handlePasteImageFiles = async (
+    e: React.ClipboardEvent,
+    target: "record" | "create" | "comment" | "task" | "schedule" | "announcement"
+  ) => {
+    const items = Array.from(e.clipboardData?.items || []);
+    const imageFiles: File[] = [];
+    const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+    items.forEach((item, idx) => {
+      if (item.kind === "file" && item.type.startsWith("image/")) {
+        const raw = item.getAsFile();
+        if (raw) {
+          const ext = (raw.type.split("/")[1] || "png").replace(/[^a-z0-9]/gi, "").toLowerCase() || "png";
+          const named = new File([raw], raw.name && raw.name !== "image.png" ? raw.name : `anh-dan-${stamp}-${idx + 1}.${ext}`, {
+            type: raw.type || "image/png",
+          });
+          imageFiles.push(named);
+        }
+      }
+    });
+    if (imageFiles.length === 0) return;
+    e.preventDefault();
+    await handleFileUpload(imageFiles, target);
+  };
+
+  const handlePasteImageFromClipboardButton = async (
+    target: "record" | "create" | "comment" | "task" | "schedule" | "announcement"
+  ) => {
+    try {
+      if (typeof navigator === "undefined" || !navigator.clipboard?.read) {
+        showToast("Hãy bấm vào ô báo cáo rồi nhấn Ctrl+V (hoặc Cmd+V) để dán ảnh trực tiếp!", "info");
+        return;
+      }
+      const clipItems = await navigator.clipboard.read();
+      const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+      const imageFiles: File[] = [];
+      let idx = 0;
+      for (const ci of clipItems) {
+        const imgType = ci.types.find((t) => t.startsWith("image/"));
+        if (imgType) {
+          const blob = await ci.getType(imgType);
+          const ext = (imgType.split("/")[1] || "png").replace(/[^a-z0-9]/gi, "").toLowerCase() || "png";
+          idx += 1;
+          imageFiles.push(new File([blob], `anh-dan-${stamp}-${idx}.${ext}`, { type: imgType }));
+        }
+      }
+      if (imageFiles.length === 0) {
+        showToast("Clipboard hiện chưa có hình ảnh. Hãy copy ảnh hoặc chụp màn hình (Win+Shift+S) rồi bấm lại hoặc nhấn Ctrl+V.", "warning");
+        return;
+      }
+      await handleFileUpload(imageFiles, target);
+    } catch {
+      showToast("Trình duyệt cần bạn nhấn trực tiếp phím Ctrl+V trong khung Báo cáo kết quả để dán ảnh!", "info");
+    }
+  };
+
   // Upload attachments via /api/upload (supports automatic 2MB chunked upload for large .rar/.zip/.pdf/video files)
   const handleFileUpload = async (
-    files: FileList | null,
+    files: FileList | File[] | null,
     target: "record" | "create" | "comment" | "task" | "schedule" | "announcement"
   ) => {
     if (!files || files.length === 0) return;
@@ -8994,7 +9050,7 @@ export const UnifiedWorkspace: React.FC = () => {
           ...prev,
           attachments: [...(prev.attachments || []), ...uploaded]
         }));
-        showToast(`Đã đính kèm ${uploaded.length} tệp vào công việc!`, "success");
+        showToast(`Đã đính kèm ${uploaded.length} tệp / hình ảnh vào công việc!`, "success");
       } else if (target === "schedule") {
         setScheduleForm((prev: any) => ({
           ...prev,
@@ -21083,7 +21139,19 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
           </div>
 
           {/* KẾT QUẢ THỰC HIỆN & BÁO CÁO NGHIỆM THU */}
-          <div className="bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/80 rounded-xl p-3.5 space-y-2.5">
+          <div
+            onPaste={(e) => handlePasteImageFiles(e, "task")}
+            onDragOver={(e) => {
+              e.preventDefault();
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
+                handleFileUpload(e.dataTransfer.files, "task");
+              }
+            }}
+            className="bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/80 rounded-xl p-3.5 space-y-2.5"
+          >
             <div className="flex items-center justify-between flex-wrap gap-1">
               <label className="block font-bold text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
@@ -21144,25 +21212,36 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   <span>Hình ảnh &amp; Tài liệu đính kèm ({taskForm.attachments?.length || 0})</span>
                 </span>
 
-                <label className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shadow-2xs transition-colors">
-                  <UploadCloud className="w-3.5 h-3.5" />
-                  <span>{isUploading ? "Đang tải lên..." : "+ Đính Kèm Tệp / Hình Ảnh"}</span>
-                  <input
-                    type="file"
-                    multiple
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
                     disabled={isUploading}
-                    accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.xml,.csv,.txt,.rtf,.zip,.rar,.7z,.tar,.gz"
-                    onChange={(e) => handleFileUpload(e.target.files, "task")}
-                    className="hidden"
-                  />
-                </label>
+                    onClick={() => handlePasteImageFromClipboardButton("task")}
+                    className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-[11px] shadow-2xs transition-colors"
+                    title="Dán trực tiếp hình ảnh vừa copy / chụp màn hình vào công việc (hoặc nhấn Ctrl+V)"
+                  >
+                    <span>📋 Dán ảnh (Ctrl+V)</span>
+                  </button>
+                  <label className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shadow-2xs transition-colors">
+                    <UploadCloud className="w-3.5 h-3.5" />
+                    <span>{isUploading ? "Đang tải lên..." : "+ Đính Kèm Tệp / Hình Ảnh"}</span>
+                    <input
+                      type="file"
+                      multiple
+                      disabled={isUploading}
+                      accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.xml,.csv,.txt,.rtf,.zip,.rar,.7z,.tar,.gz"
+                      onChange={(e) => handleFileUpload(e.target.files, "task")}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
               </div>
 
               {/* Upload Dropzone Hint */}
               <div className="bg-white/60 dark:bg-slate-900/60 p-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-800 text-center">
-                <div className="flex items-center justify-center gap-1.5 text-slate-400 text-[11px]">
-                  <Paperclip className="w-3.5 h-3.5" />
-                  <span>Tải lên tài liệu nghiệm thu (PDF), ảnh chụp kết quả (PNG, JPG), file bảng tính (Excel).</span>
+                <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400 text-[11px]">
+                  <Paperclip className="w-3.5 h-3.5 shrink-0" />
+                  <span>Nhấn <b>Ctrl+V</b> để dán trực tiếp ảnh chụp màn hình, kéo-thả tệp vào khung này, hoặc bấm nút đính kèm (PDF, PNG, JPG, Excel).</span>
                 </div>
               </div>
 
