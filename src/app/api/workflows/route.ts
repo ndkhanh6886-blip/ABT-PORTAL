@@ -632,6 +632,92 @@ async function ensureFictionalAssigneesCleaned() {
   }
 }
 
+let autoProposalStepReconciled = false;
+async function reconcileCompletedAutoProposalSteps() {
+  if (autoProposalStepReconciled) return;
+  autoProposalStepReconciled = true;
+  try {
+    const res = await query(
+      `SELECT id, workflow_code, status, current_step_index, steps, logs
+         FROM workflow_requests
+        WHERE steps::text LIKE '%auto_proposal_code%'`
+    );
+    for (const wf of res.rows) {
+      const steps: any[] = Array.isArray(wf.steps) ? wf.steps : [];
+      let wfChanged = false;
+      const doneAutoStepIndices: number[] = [];
+      for (let i = 0; i < steps.length; i++) {
+        const st = steps[i];
+        if (st && st.auto_proposal_code && st.status !== "COMPLETED") {
+          steps[i] = {
+            ...st,
+            status: "COMPLETED",
+            completed_at: st.completed_at || nowVNDateTime(),
+            completed_by: st.completed_by || "Hệ Thống Stage-Gate",
+            result:
+              st.result ||
+              st.deliverables_note ||
+              `⚡ Đã tự động tạo & gửi Đề xuất [${st.auto_proposal_code}] cho ${st.tech_director_name || st.auto_proposal_approver || "PGĐ Kỹ thuật"} phê duyệt`,
+          };
+          wfChanged = true;
+          doneAutoStepIndices.push(i);
+        } else if (st && st.auto_proposal_code && st.status === "COMPLETED") {
+          doneAutoStepIndices.push(i);
+        }
+      }
+      if (doneAutoStepIndices.length === 0) continue;
+
+      const lastAutoIdx = doneAutoStepIndices[doneAutoStepIndices.length - 1];
+      const allDone = steps.every((s: any) => s?.status === "COMPLETED");
+      let nextStatus = wf.status;
+      let nextStepIdx = Number(wf.current_step_index ?? 0);
+      if (allDone && wf.status !== "COMPLETED") {
+        nextStatus = "COMPLETED";
+        nextStepIdx = Math.max(0, steps.length - 1);
+        wfChanged = true;
+      } else if (!allDone && steps[nextStepIdx]?.status === "COMPLETED") {
+        const nextPending = steps.findIndex((s: any, idx: number) => idx > lastAutoIdx && s?.status !== "COMPLETED");
+        if (nextPending >= 0) {
+          steps[nextPending] = { ...steps[nextPending], status: "IN_PROGRESS" };
+          nextStepIdx = nextPending;
+          wfChanged = true;
+        }
+      }
+
+      if (wfChanged) {
+        await query(
+          `UPDATE workflow_requests
+              SET steps = $1::jsonb, current_step_index = $2, status = $3, updated_at = CURRENT_TIMESTAMP
+            WHERE id = $4`,
+          [JSON.stringify(steps), nextStepIdx, nextStatus, wf.id]
+        );
+      }
+
+      for (const idx of doneAutoStepIndices) {
+        const taskCode = idx === 0 ? `TSK-${wf.workflow_code}` : `TSK-${wf.workflow_code}-S${idx + 1}`;
+        const propCode = steps[idx]?.auto_proposal_code || "";
+        const doneNote = `⚡ Đã tự động tạo & gửi Đề xuất [${propCode}] cho PGĐ Kỹ thuật phê duyệt`;
+        await query(
+          `UPDATE company_tasks
+              SET status = 'DONE',
+                  result = CASE WHEN COALESCE(result, '') = '' THEN $1 ELSE result END
+            WHERE related_workflow_code = $2 AND task_code = $3 AND status != 'DONE'`,
+          [doneNote, wf.workflow_code, taskCode]
+        );
+      }
+      if (nextStatus === "COMPLETED") {
+        await query(
+          `UPDATE company_tasks SET status = 'DONE' WHERE related_workflow_code = $1 AND status != 'DONE'`,
+          [wf.workflow_code]
+        );
+      }
+    }
+  } catch (err: any) {
+    autoProposalStepReconciled = false;
+    console.warn("[workflows] reconcileCompletedAutoProposalSteps warning:", err?.message || err);
+  }
+}
+
 export async function GET(req: NextRequest) {
   try {
     // Phiên phải còn hiệu lực (tài khoản chưa bị khóa, mật khẩu chưa đổi): proxy chỉ kiểm tra chữ ký cookie
@@ -639,6 +725,7 @@ export async function GET(req: NextRequest) {
     if (!authUser) return unauthorizedResponse();
     setAuditActor(authUser);
     await ensureFictionalAssigneesCleaned();
+    await reconcileCompletedAutoProposalSteps();
     const { searchParams } = new URL(req.url);
     const action = searchParams.get("action") || "overview";
 
@@ -2114,18 +2201,24 @@ export async function POST(req: NextRequest) {
           }
 
           if (generatedAutoProposal) {
+            const autoDoneNote = `⚡ Đã tự động tạo & gửi Đề xuất [${generatedAutoProposal.proposalCode}] cho ${techDirectorName} phê duyệt`;
             steps[nextIdx].auto_proposal_id = generatedAutoProposal.id;
             steps[nextIdx].auto_proposal_code = generatedAutoProposal.proposalCode;
             steps[nextIdx].tech_director_name = techDirectorName;
             steps[nextIdx].auto_proposal_approver = techDirectorName;
-            steps[nextIdx].deliverables_note = `⚡ Đã tự động tạo & gửi Đề xuất [${generatedAutoProposal.proposalCode}] cho ${techDirectorName} phê duyệt`;
+            steps[nextIdx].deliverables_note = autoDoneNote;
+            // Bước tạo đề xuất tự động đã hoàn thành ngay khi hệ thống phát hành Đề xuất trình PGĐ Kỹ thuật
+            steps[nextIdx].status = "COMPLETED";
+            steps[nextIdx].completed_at = nowVNDateTime();
+            steps[nextIdx].completed_by = actor || "Hệ Thống Stage-Gate";
+            steps[nextIdx].result = autoDoneNote;
           }
         }
 
         currentLogs.push({
           time: nowVNDateTime(),
           action: generatedAutoProposal
-            ? `[Nghiệm thu Bước ${currentIdx + 1}: ${steps[currentIdx].title}] ➔ Bàn giao sang Bước ${nextIdx + 1}: ${steps[nextIdx].title} & Tự động gửi Đề xuất [${generatedAutoProposal.proposalCode}] đến ${steps[nextIdx].tech_director_name} phê duyệt`
+            ? `[Nghiệm thu Bước ${currentIdx + 1}: ${steps[currentIdx].title}] ➔ Tự động hoàn tất Bước ${nextIdx + 1} (${steps[nextIdx].title}) & gửi Đề xuất [${generatedAutoProposal.proposalCode}] đến ${steps[nextIdx].tech_director_name} phê duyệt`
             : `[Nghiệm thu Bước ${currentIdx + 1}: ${steps[currentIdx].title}] ➔ Bàn giao sang Bước ${nextIdx + 1}: ${steps[nextIdx].title} (${newAssigneeName} - ${newTargetDept})`,
           actor: actor || "Hệ Thống"
         });
@@ -2146,51 +2239,85 @@ export async function POST(req: NextRequest) {
           ]
         );
 
-        // Create or update task for next step
-        const nextTaskCode = `TSK-${wf.workflow_code}-S${nextIdx + 1}`;
-        const existingNextTask = await c.query("SELECT id FROM company_tasks WHERE task_code = $1 LIMIT 1", [nextTaskCode]);
-        if (existingNextTask.rows.length > 0) {
+        // Nếu Bước nextIdx là bước Tự động tạo Đề xuất và đã tạo xong Đề xuất:
+        // - Không sinh công việc TODO dư thừa cho bước này nữa.
+        // - Nếu còn bước sau (nextIdx + 1 < steps.length) -> chuyển thẳng sang bước đó; nếu là bước cuối -> hoàn tất toàn bộ quy trình!
+        let taskStepIdxToOpen: number | null = nextIdx;
+        if (generatedAutoProposal) {
+          const autoStepTaskCode = `TSK-${wf.workflow_code}-S${nextIdx + 1}`;
           await c.query(
             `UPDATE company_tasks
-             SET title = $1, department = $2, assignee_name = $3, status = 'TODO',
-                 description = $4,
-                 logs = COALESCE(logs, '[]'::jsonb) || $5::jsonb
-             WHERE id = $6`,
-            [
-              `[Bước ${nextIdx + 1}/${steps.length}] ${steps[nextIdx].title} (${wf.workflow_code})`,
-              newTargetDept,
-              newAssigneeName,
-              `Nhiệm vụ: ${steps[nextIdx].deliverables || steps[nextIdx].title}\nKết quả bước trước: ${step_result || "Đã nghiệm thu"}`,
-              JSON.stringify([{ time: nowVNDateTime(), action: `Kích hoạt lại Bước ${nextIdx + 1} sau nghiệm thu Bước ${currentIdx + 1}`, actor: actor || "Hệ Thống" }]),
-              existingNextTask.rows[0].id
-            ]
+                SET status = 'DONE',
+                    result = CASE WHEN COALESCE(result, '') = '' THEN $1 ELSE result END
+              WHERE related_workflow_code = $2 AND task_code = $3`,
+            [steps[nextIdx].result || `Đã tự động gửi Đề xuất [${generatedAutoProposal.proposalCode}]`, wf.workflow_code, autoStepTaskCode]
           );
-        } else {
-          await c.query(
-            `INSERT INTO company_tasks (
-               task_code, title, department, task_category, assignee_name, customer_name,
-               priority, status, deadline, description, related_workflow_code, logs,
-               created_by, created_by_name, followers
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb)
-             ON CONFLICT (task_code) DO NOTHING`,
-            [
-              nextTaskCode,
-              `[Bước ${nextIdx + 1}/${steps.length}] ${steps[nextIdx].title} (${wf.workflow_code})`,
-              newTargetDept,
-              "Phối hợp liên phòng ban",
-              newAssigneeName,
-              wf.customer_name || "",
-              wf.priority || "MEDIUM",
-              "TODO",
-              wf.due_date || null,
-              `Nhiệm vụ: ${steps[nextIdx].deliverables || steps[nextIdx].title}\nKết quả bước trước: ${step_result || "Đã nghiệm thu"}`,
-              wf.workflow_code,
-              JSON.stringify([{ time: nowVNDateTime(), action: `Tiếp nhận chuyển giao từ Bước ${currentIdx + 1}`, actor: actor || "Hệ Thống" }]),
-              me.username || null,
-              wf.requester_name || actor || me.full_name || me.username || null,
-              JSON.stringify(parseTaskFollowers(wf.followers))
-            ]
-          );
+          if (nextIdx + 1 < steps.length) {
+            const afterIdx = nextIdx + 1;
+            steps[afterIdx].status = "IN_PROGRESS";
+            newCurrentStepIndex = afterIdx;
+            newTargetDept = steps[afterIdx].dept || wf.target_dept;
+            newAssigneeName = steps[afterIdx].assignee_name || wf.assignee_name;
+            taskStepIdxToOpen = afterIdx;
+          } else {
+            newStatus = "COMPLETED";
+            taskStepIdxToOpen = null;
+            currentLogs.push({
+              time: nowVNDateTime(),
+              action: `[Tự động hoàn tất Bước ${nextIdx + 1}/${steps.length}] Đã gửi Đề xuất [${generatedAutoProposal.proposalCode}] trình ${steps[nextIdx].tech_director_name || "PGĐ Kỹ thuật"} ➔ Hoàn tất toàn bộ quy trình!`,
+              actor: actor || "Hệ Thống Stage-Gate",
+            });
+            await c.query("UPDATE company_tasks SET status = 'DONE' WHERE related_workflow_code = $1", [wf.workflow_code]);
+          }
+        }
+
+        // Create or update task for the active next step (if workflow is not yet completed)
+        if (taskStepIdxToOpen !== null) {
+          const nextTaskCode = `TSK-${wf.workflow_code}-S${taskStepIdxToOpen + 1}`;
+          const existingNextTask = await c.query("SELECT id FROM company_tasks WHERE task_code = $1 LIMIT 1", [nextTaskCode]);
+          if (existingNextTask.rows.length > 0) {
+            await c.query(
+              `UPDATE company_tasks
+               SET title = $1, department = $2, assignee_name = $3, status = 'TODO',
+                   description = $4,
+                   logs = COALESCE(logs, '[]'::jsonb) || $5::jsonb
+               WHERE id = $6`,
+              [
+                `[Bước ${taskStepIdxToOpen + 1}/${steps.length}] ${steps[taskStepIdxToOpen].title} (${wf.workflow_code})`,
+                newTargetDept,
+                newAssigneeName,
+                `Nhiệm vụ: ${steps[taskStepIdxToOpen].deliverables || steps[taskStepIdxToOpen].title}\nKết quả bước trước: ${step_result || "Đã nghiệm thu"}`,
+                JSON.stringify([{ time: nowVNDateTime(), action: `Kích hoạt lại Bước ${taskStepIdxToOpen + 1} sau nghiệm thu Bước ${currentIdx + 1}`, actor: actor || "Hệ Thống" }]),
+                existingNextTask.rows[0].id
+              ]
+            );
+          } else {
+            await c.query(
+              `INSERT INTO company_tasks (
+                 task_code, title, department, task_category, assignee_name, customer_name,
+                 priority, status, deadline, description, related_workflow_code, logs,
+                 created_by, created_by_name, followers
+               ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb)
+               ON CONFLICT (task_code) DO NOTHING`,
+              [
+                nextTaskCode,
+                `[Bước ${taskStepIdxToOpen + 1}/${steps.length}] ${steps[taskStepIdxToOpen].title} (${wf.workflow_code})`,
+                newTargetDept,
+                "Phối hợp liên phòng ban",
+                newAssigneeName,
+                wf.customer_name || "",
+                wf.priority || "MEDIUM",
+                "TODO",
+                wf.due_date || null,
+                `Nhiệm vụ: ${steps[taskStepIdxToOpen].deliverables || steps[taskStepIdxToOpen].title}\nKết quả bước trước: ${step_result || "Đã nghiệm thu"}`,
+                wf.workflow_code,
+                JSON.stringify([{ time: nowVNDateTime(), action: `Tiếp nhận chuyển giao từ Bước ${currentIdx + 1}`, actor: actor || "Hệ Thống" }]),
+                me.username || null,
+                wf.requester_name || actor || me.full_name || me.username || null,
+                JSON.stringify(parseTaskFollowers(wf.followers))
+              ]
+            );
+          }
         }
       } else {
         // All steps completed
