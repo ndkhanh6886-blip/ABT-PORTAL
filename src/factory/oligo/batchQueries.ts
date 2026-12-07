@@ -118,8 +118,17 @@ export function scoreItemForReagentRole(
       }
       return 0;
     case "ALKYL":
-      if (/\b(alkyl\s*amidite|alkyl\s*phosphoramidite|alkyne\s*amidite)\b/i.test(nameL) || codeU === "AM5") {
-        return isPreparedOut ? 95 : 85;
+      if (codeU === "STO041-OUT" || codeU === "STO041") {
+        return isPreparedOut ? 98 : 96;
+      }
+      if (
+        /\b(alkyne|anky|alkyl)\b/i.test(nameL) &&
+        /\b(amidite|phosphoramidite)\b/i.test(nameL)
+      ) {
+        return isPreparedOut ? 95 : 90;
+      }
+      if (codeU === "AM23") {
+        return 75;
       }
       return 0;
     default: {
@@ -277,43 +286,47 @@ export async function autoSyncOligoReagentMappings(tx: Tx, actor: AuthzActor, or
   for (const r of rules) {
     if (!r.item_id) continue; // Keep explicitly unmapped (null) rules unmapped unless mapped by user
     const codeU = (r.item_code || "").trim().toUpperCase();
+    const isLegacyMisassignedAlkyl = r.role === "ALKYL" && codeU === "AM5";
     const isDefaultPlaceholder = DEFAULT_PLACEHOLDER_CODES.has(codeU) || codeU === r.role.trim().toUpperCase();
-    if (!isDefaultPlaceholder) continue;
+    if (!isDefaultPlaceholder && !isLegacyMisassignedAlkyl) continue;
 
-    const curAvail = availById.get(r.item_id);
-    if (curAvail !== undefined && curAvail > 0) continue;
-    const cands = await findCandidates(tx, r.item_id, warehouses);
-    const totalAvail = cands.reduce((s, c) => s + Number(c.available), 0);
-    if (totalAvail > 0) continue;
+    if (!isLegacyMisassignedAlkyl) {
+      const curAvail = availById.get(r.item_id);
+      if (curAvail !== undefined && curAvail > 0) continue;
+      const cands = await findCandidates(tx, r.item_id, warehouses);
+      const totalAvail = cands.reduce((s, c) => s + Number(c.available), 0);
+      if (totalAvail > 0) continue;
+    }
 
-    let best: { id: string; score: number; avail: number } | null = null;
+    let best: { id: string; score: number; avail: number; base_uom: string } | null = null;
     for (const c of candidateItems) {
       if (c.id === r.item_id) continue;
-      if (c.avail <= 0) continue;
+      if (c.avail <= 0 && !isLegacyMisassignedAlkyl) continue;
       const score = scoreItemForReagentRole(r.role, c);
       if (score <= 0) continue;
-      const rank = score * 1000 + Math.min(999, c.avail);
-      const bestRank = best ? best.score * 1000 + Math.min(999, best.avail) : -1;
+      const stockBonus = c.avail > 0 ? 50000 : 0;
+      const rank = stockBonus + score * 1000 + Math.min(999, Math.max(0, c.avail));
+      const bestRank = best ? (best.avail > 0 ? 50000 : 0) + best.score * 1000 + Math.min(999, Math.max(0, best.avail)) : -1;
       if (rank > bestRank) {
-        best = { id: c.id, score, avail: c.avail };
+        best = { id: c.id, score, avail: c.avail, base_uom: c.base_uom };
       }
     }
 
     if (best) {
       await tx.query(
-        "UPDATE oligo.reagent_rule SET item_id = $2, updated_at = now() WHERE role = $1",
-        [r.role, best.id]
+        "UPDATE oligo.reagent_rule SET item_id = $2, uom = CASE WHEN $3::boolean THEN COALESCE(NULLIF($4, ''), uom) ELSE uom END, updated_at = now() WHERE role = $1",
+        [r.role, best.id, isLegacyMisassignedAlkyl, best.base_uom]
       );
-      // Also update any synthesizer port for this role that has no installed bottle or whose bottle has 0 stock
+      // Also update any synthesizer port for this role that has no installed bottle or whose bottle has 0 stock (or was misassigned AM5)
       const bestCands = await findCandidates(tx, best.id, warehouses);
       const firstLotId = bestCands.find((c) => c.lot_id && Number(c.available) > 0)?.lot_id ?? null;
       await tx.query(
         `UPDATE oligo.synth_port
             SET item_id = $2,
-                current_lot_id = COALESCE(current_lot_id, $3),
-                installed_at = CASE WHEN current_lot_id IS NULL AND $3::uuid IS NOT NULL THEN now() ELSE installed_at END
+                current_lot_id = CASE WHEN $5::boolean AND item_id = $4 THEN $3 ELSE COALESCE(current_lot_id, $3) END,
+                installed_at = CASE WHEN ($5::boolean AND item_id = $4 AND $3::uuid IS NOT NULL) OR (current_lot_id IS NULL AND $3::uuid IS NOT NULL) THEN now() ELSE installed_at END
           WHERE role = $1 AND (current_lot_id IS NULL OR item_id = $4)`,
-        [r.role, best.id, firstLotId, r.item_id]
+        [r.role, best.id, firstLotId, r.item_id, isLegacyMisassignedAlkyl]
       );
     }
   }
