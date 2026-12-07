@@ -1997,6 +1997,9 @@ export function ProposalsApprovalView({
   const [selectedProposal, setSelectedProposal] = useState<ProposalItem | null>(null);
   const [decisionNote, setDecisionNote] = useState<string>("");
   const [decisionAttachments, setDecisionAttachments] = useState<Attachment[]>([]);
+  const [decisionTaggedStaff, setDecisionTaggedStaff] = useState<string[]>([]);
+  const [postApproveTaggedStaff, setPostApproveTaggedStaff] = useState<string[]>([]);
+  const [postApproveDirective, setPostApproveDirective] = useState<string>("");
   const [executionNoteInput, setExecutionNoteInput] = useState<string>("");
   const [executionAttachments, setExecutionAttachments] = useState<Attachment[]>([]);
   const [delegateToStaff, setDelegateToStaff] = useState<string>("");
@@ -3617,10 +3620,15 @@ export function ProposalsApprovalView({
   const handleDecision = async (
     proposal: ProposalItem,
     decision: "APPROVE" | "RETURN" | "REJECT" | "EXECUTE" | "WITHDRAW",
-    customNote?: string
+    customNote?: string,
+    opts?: { openCreateTask?: boolean }
   ) => {
-    const note = (customNote !== undefined ? customNote : decisionNote).trim();
-    if ((decision === "REJECT" || decision === "RETURN") && !note) {
+    const rawNote = (customNote !== undefined ? customNote : decisionNote).trim();
+    const taggedOnApprove = decision === "APPROVE" ? decisionTaggedStaff.filter(Boolean) : [];
+    const taggedSuffix =
+      taggedOnApprove.length > 0 ? ` [Tag thực thi: ${taggedOnApprove.map((n) => `@${n}`).join(", ")}]` : "";
+    const note = rawNote ? `${rawNote}${taggedSuffix}` : taggedOnApprove.length > 0 ? `Chỉ đạo thực thi:${taggedSuffix}` : "";
+    if ((decision === "REJECT" || decision === "RETURN") && !rawNote) {
       showToast(
         decision === "REJECT"
           ? "Vui lòng nhập lý do từ chối phê duyệt để người đề xuất nắm rõ!"
@@ -3832,12 +3840,20 @@ export function ProposalsApprovalView({
     const prevExecAtts = Array.isArray(proposal.executionAttachments) ? proposal.executionAttachments : [];
     const mergedExecAtts = decision === "EXECUTE" ? [...prevExecAtts, ...executionAttachments] : prevExecAtts;
 
+    const mergedFollowers = Array.from(
+      new Set([...(proposal.followers || []), ...taggedOnApprove].filter(Boolean))
+    );
+    const resolvedExecutor =
+      taggedOnApprove.length > 0 ? taggedOnApprove[0] : proposal.executorName;
+
     const updatedProposal: ProposalItem = {
       ...proposal,
       steps: stepsCopy,
       currentStepIndex: nextStepIdx,
       status: nextStatus,
       updatedAt: nowStr,
+      executorName: resolvedExecutor,
+      followers: mergedFollowers,
       executedAt: decision === "EXECUTE" ? nowStr : proposal.executedAt,
       executionNote: decision === "EXECUTE" ? note || "Đã thực thi hoàn tất" : proposal.executionNote,
       executionAttachments: mergedExecAtts,
@@ -3859,10 +3875,13 @@ export function ProposalsApprovalView({
     setSelectedProposal((prev) => (prev && prev.id === proposal.id ? updatedProposal : prev));
     setDecisionNote("");
     setDecisionAttachments([]);
+    setDecisionTaggedStaff([]);
     setExecutionNoteInput("");
     setExecutionAttachments([]);
 
-    const cleanTargets = Array.from(new Set(notifyTargets.filter((n) => n && !isSamePerson(n, currentStaffName))));
+    const cleanTargets = Array.from(
+      new Set([...notifyTargets, ...taggedOnApprove].filter((n) => n && !isSamePerson(n, currentStaffName)))
+    );
     if (notifyTitle && cleanTargets.length > 0) {
       const nextActiveStep = stepsCopy[nextStepIdx];
       const nextPendingApprover = nextStatus === "PENDING" ? nextActiveStep?.approverName : undefined;
@@ -3873,7 +3892,7 @@ export function ProposalsApprovalView({
         category: "task",
         sender: { name: currentStaffName },
         targetEmployeeNames: cleanTargets,
-        assignee: nextPendingApprover || undefined,
+        assignee: nextPendingApprover || resolvedExecutor || undefined,
         creator: proposal.requesterName,
         targetId: proposal.id,
         orderCode: proposal.proposalCode,
@@ -3891,7 +3910,125 @@ export function ProposalsApprovalView({
       });
     }
 
+    if (taggedOnApprove.length > 0) {
+      const chatTargets = taggedOnApprove.filter((n) => !isSamePerson(n, currentStaffName));
+      if (chatTargets.length > 0) {
+        fetch("/api/chat?action=broadcast_meeting", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: `Chỉ đạo thực thi đề xuất ${proposal.proposalCode}`,
+            content: `📣 [CHỈ ĐẠO THỰC THI SAU PHÊ DUYỆT ${proposal.proposalCode}]\n📄 Tờ trình: ${proposal.title}\n👤 ${currentStaffName} đã duyệt và tag ${chatTargets.map((n) => `@${n}`).join(", ")} thực thi.${rawNote ? `\n📝 Chỉ đạo: "${rawNote}"` : ""}`,
+            attendees: chatTargets,
+            department: proposal.requesterDept || userDept || "Điều hành",
+            sender_role_label: "Chỉ đạo Thực thi",
+            related_work: {
+              type: "PROPOSAL",
+              code: proposal.proposalCode,
+              title: proposal.title,
+              tab: "workspace",
+              subTab: "proposals",
+              itemId: proposal.proposalCode
+            }
+          })
+        }).catch(() => {});
+      }
+    }
+
     showToast(`${auditAction} cho phiếu [${proposal.proposalCode}] thành công!`, "success");
+    if (opts?.openCreateTask) {
+      onCreateTaskFromProposal(updatedProposal);
+      setSelectedProposal(null);
+    }
+  };
+
+  // Tag nhân sự thực thi / gửi chỉ đạo ngay sau khi đề xuất đã duyệt (có thể kèm mở form Tạo việc)
+  const handlePostApproveTagDirective = async (proposal: ProposalItem, alsoCreateTask = false) => {
+    const tagged = postApproveTaggedStaff.filter(Boolean);
+    const directive = postApproveDirective.trim();
+    if (tagged.length === 0 && !directive) {
+      showToast("Vui lòng chọn ít nhất 1 nhân sự để tag thực thi hoặc nhập nội dung chỉ đạo.", "warning");
+      return;
+    }
+    const nowStr = nowVNDateTime();
+    const mergedFollowers = Array.from(new Set([...(proposal.followers || []), ...tagged].filter(Boolean)));
+    const nextExecutor = tagged[0] || proposal.executorName;
+    const tagStr = tagged.map((n) => `@${n}`).join(", ");
+    const commentText = [tagStr ? `Tag thực thi: ${tagStr}` : "", directive].filter(Boolean).join(" — ");
+    const updated: ProposalItem = {
+      ...proposal,
+      updatedAt: nowStr,
+      executorName: nextExecutor,
+      followers: mergedFollowers,
+      comments: [
+        ...(proposal.comments || []),
+        {
+          id: `cmt-${Date.now()}`,
+          author: currentStaffName,
+          dept: userDept,
+          text: commentText,
+          time: nowStr,
+          actionTag: "📣 Chỉ đạo thực thi",
+        },
+      ],
+      auditLogs: [
+        ...(proposal.auditLogs || []),
+        {
+          time: nowStr,
+          actor: currentStaffName,
+          action: "Tag & Chỉ đạo thực thi sau phê duyệt",
+          detail: commentText,
+        },
+      ],
+    };
+    const nextList = proposals.map((p) => (p.id === proposal.id ? updated : p));
+    await onSaveProposals(nextList);
+    setSelectedProposal(updated);
+    setPostApproveTaggedStaff([]);
+    setPostApproveDirective("");
+
+    const notifyList = Array.from(
+      new Set([...tagged, proposal.requesterName].filter((n) => n && !isSamePerson(n, currentStaffName)))
+    );
+    if (notifyList.length > 0) {
+      notifyActivity({
+        title: `📣 Chỉ đạo thực thi [${proposal.proposalCode}]`,
+        message: `${currentStaffName} đã tag ${tagStr || "bộ phận liên quan"} thực thi đề xuất "${proposal.title}"${directive ? `: "${directive}"` : "."}`,
+        type: "info",
+        category: "task",
+        sender: { name: currentStaffName },
+        targetEmployeeNames: notifyList,
+        assignee: nextExecutor || undefined,
+        targetId: proposal.id,
+        orderCode: proposal.proposalCode,
+        targetDept: proposal.requesterDept || "all",
+        link: { tab: "workspace", subTab: "proposals", itemId: proposal.proposalCode },
+      });
+      fetch("/api/chat?action=broadcast_meeting", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: `Chỉ đạo thực thi ${proposal.proposalCode}`,
+          content: `📣 [CHỈ ĐẠO THỰC THI ${proposal.proposalCode}]\n📄 Tờ trình: ${proposal.title}\n👤 ${currentStaffName}: ${commentText}`,
+          attendees: notifyList,
+          department: proposal.requesterDept || userDept || "Điều hành",
+          sender_role_label: "Chỉ đạo Thực thi",
+          related_work: {
+            type: "PROPOSAL",
+            code: proposal.proposalCode,
+            title: proposal.title,
+            tab: "workspace",
+            subTab: "proposals",
+            itemId: proposal.proposalCode,
+          },
+        }),
+      }).catch(() => {});
+    }
+    showToast(`Đã gửi chỉ đạo thực thi tới ${tagStr || "người liên quan"}!`, "success");
+    if (alsoCreateTask) {
+      onCreateTaskFromProposal(updated);
+      setSelectedProposal(null);
+    }
   };
 
   const [isCreatingDxknmProduction, setIsCreatingDxknmProduction] = useState(false);
@@ -4094,9 +4231,13 @@ export function ProposalsApprovalView({
       ...existingAtts,
       ...commentAttachments.filter((a) => a && a.url && !existingUrls.has(a.url))
     ];
+    const mentionedInComment = allStaffNames.filter(
+      (nm) => nm && commentTextClean.toLowerCase().includes(`@${nm.toLowerCase()}`)
+    );
     const updated: ProposalItem = {
       ...selectedProposal,
       updatedAt: nowStr,
+      followers: Array.from(new Set([...(selectedProposal.followers || []), ...mentionedInComment].filter(Boolean))),
       attachments: mergedAtts,
       comments: [...(selectedProposal.comments || []), newCmt]
     };
@@ -4134,6 +4275,7 @@ export function ProposalsApprovalView({
       selectedProposal.executorName || "",
       ...resolvedStepNames,
       ...(selectedProposal.followers || []),
+      ...mentionedInComment,
       ...(selectedProposal.comments || []).map((c) => c.author),
       ...(handoverRaw ? [handoverRaw] : []),
       ...companionList
@@ -8489,6 +8631,52 @@ export function ProposalsApprovalView({
                     className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-amber-300 dark:border-slate-700 text-slate-900 dark:text-white"
                   />
 
+                  <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-300/80 dark:border-slate-700 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                        🏷️ Tag người thực thi / nhận chỉ đạo khi duyệt (tùy chọn):
+                      </span>
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          const name = e.target.value;
+                          if (name && !decisionTaggedStaff.includes(name)) {
+                            setDecisionTaggedStaff((prev) => [...prev, name]);
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-indigo-200 dark:border-slate-700 bg-indigo-50/60 dark:bg-slate-800 text-indigo-800 dark:text-indigo-200"
+                      >
+                        <option value="">+ Chọn nhân sự để @tag...</option>
+                        {allStaffNames
+                          .filter((n) => !decisionTaggedStaff.includes(n))
+                          .map((n) => (
+                            <option key={n} value={n}>
+                              @{n}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                    {decisionTaggedStaff.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {decisionTaggedStaff.map((n) => (
+                          <span
+                            key={n}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800"
+                          >
+                            @{n}
+                            <button
+                              type="button"
+                              onClick={() => setDecisionTaggedStaff((prev) => prev.filter((x) => x !== n))}
+                              className="text-indigo-500 hover:text-rose-600 cursor-pointer"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
                   <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-300/80 dark:border-slate-700">
                     <AttachmentPicker
                       files={decisionAttachments}
@@ -8535,14 +8723,25 @@ export function ProposalsApprovalView({
                         </button>
                       </>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleDecision(p, "APPROVE")}
-                        className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>✅ Đồng Ý Phê Duyệt{decisionAttachments.length > 0 ? ` (& Gửi ${decisionAttachments.length} file)` : ""}</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleDecision(p, "APPROVE")}
+                          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>✅ Đồng Ý Phê Duyệt{decisionAttachments.length > 0 ? ` (& Gửi ${decisionAttachments.length} file)` : ""}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDecision(p, "APPROVE", undefined, { openCreateTask: true })}
+                          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer"
+                          title="Phê duyệt tờ trình và mở ngay hộp thoại Giao việc triển khai cho người được tag"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>📌 Duyệt &amp; Tạo Việc Thực Thi</span>
+                        </button>
+                      </>
                     )}
 
                     <button
@@ -8617,9 +8816,79 @@ export function ProposalsApprovalView({
                           onCreateTaskFromProposal(p);
                           setSelectedProposal(null);
                         }}
-                        className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 border border-indigo-300 font-bold text-xs hover:bg-indigo-50 cursor-pointer shrink-0"
+                        className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs cursor-pointer shrink-0 shadow-xs"
                       >
-                        📌 Giao việc triển khai
+                        📌 Tạo việc triển khai
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Tag người thực thi / Gửi chỉ đạo nhanh sau phê duyệt */}
+                  <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800/70 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-extrabold text-indigo-900 dark:text-indigo-200">
+                        🏷️ Tag người thực thi / Giao chỉ đạo sau phê duyệt:
+                      </span>
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          const name = e.target.value;
+                          if (name && !postApproveTaggedStaff.includes(name)) {
+                            setPostApproveTaggedStaff((prev) => [...prev, name]);
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-indigo-200 dark:border-slate-700 bg-indigo-50/70 dark:bg-slate-800 text-indigo-800 dark:text-indigo-200"
+                      >
+                        <option value="">+ Chọn nhân sự để @tag...</option>
+                        {allStaffNames
+                          .filter((n) => !postApproveTaggedStaff.includes(n))
+                          .map((n) => (
+                            <option key={n} value={n}>
+                              @{n}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                    {postApproveTaggedStaff.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {postApproveTaggedStaff.map((n) => (
+                          <span
+                            key={n}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800"
+                          >
+                            @{n}
+                            <button
+                              type="button"
+                              onClick={() => setPostApproveTaggedStaff((prev) => prev.filter((x) => x !== n))}
+                              className="text-indigo-500 hover:text-rose-600 cursor-pointer"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                      <input
+                        type="text"
+                        value={postApproveDirective}
+                        onChange={(e) => setPostApproveDirective(e.target.value)}
+                        placeholder="Nhập nội dung chỉ đạo thực thi (VD: Triển khai gấp trong tuần này, báo cáo kết quả trước thứ 6)..."
+                        className="flex-1 px-3 py-1.5 rounded-xl text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handlePostApproveTagDirective(p, false)}
+                        className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs cursor-pointer shrink-0"
+                      >
+                        📣 Gửi chỉ đạo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handlePostApproveTagDirective(p, true)}
+                        className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs cursor-pointer shrink-0"
+                      >
+                        📌 Tag &amp; Tạo việc
                       </button>
                     </div>
                   </div>
@@ -8749,12 +9018,29 @@ export function ProposalsApprovalView({
                     )}
                   </div>
                   <form onSubmit={handleAddComment} className="space-y-2 pt-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          const nm = e.target.value;
+                          if (!nm) return;
+                          setCommentInput((prev) => (prev ? `${prev} @${nm} ` : `@${nm} `));
+                        }}
+                        className="px-2 py-1 rounded-lg text-[11px] font-bold border border-indigo-200 dark:border-slate-700 bg-indigo-50/70 dark:bg-slate-800 text-indigo-700 dark:text-indigo-300"
+                        title="Tag nhanh nhân sự vào nội dung thảo luận (tự động gửi thông báo chuông & chat)"
+                      >
+                        <option value="">@Tag</option>
+                        {allStaffNames.map((n) => (
+                          <option key={n} value={n}>
+                            @{n}
+                          </option>
+                        ))}
+                      </select>
                       <input
                         type="text"
                         value={commentInput}
                         onChange={(e) => setCommentInput(e.target.value)}
-                        placeholder="Nhập ý kiến trao đổi / giải trình hoặc đính kèm file..."
+                        placeholder="Nhập ý kiến trao đổi, @tag nhân sự hoặc đính kèm file..."
                         className="flex-1 px-3 py-1.5 rounded-xl text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
                       />
                       <button
