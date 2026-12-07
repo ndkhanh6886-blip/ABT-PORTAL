@@ -418,7 +418,8 @@ export function prepareCoaCertificateModel(
     summaryUpper.includes("FAIL");
   const overallPassed = !hasExplicitFail;
 
-  const rawTccsCode = String(cf.kit_tccs_code || coa?.tccs_code || coa?.spec_code || "").trim();
+  const rawTccsCodeRaw = String(cf.kit_tccs_code || coa?.tccs_code || coa?.spec_code || "").trim();
+  const rawTccsCode = /^[-—–]+$/.test(rawTccsCodeRaw) ? "" : rawTccsCodeRaw;
   const tccsCode = tpl.hide_tccs ? "" : rawTccsCode;
   const standardDisplay = tpl.hide_tccs
     ? lang === "EN"
@@ -496,6 +497,7 @@ export function prepareCoaCertificateModel(
     });
   } else {
     includeActualColumn = true;
+    const isSelfPrep = tpl.category === "SELF_PREP" || tpl.key === "SELF_PREP";
     rows = snapshot.map((st: any, idx: number) => {
       const p = st.passed !== false;
       const obs =
@@ -505,16 +507,46 @@ export function prepareCoaCertificateModel(
               .map(([k, v]) => `${k}: ${v}`)
               .join(" · ")
           : "—");
+      const rawParam = String(st.parameter_name ?? `${st.step_code ?? ""} ${st.step_name ?? ""}`.trim());
+      const rawMethod = String(st.method ?? "SOP-QC");
+      const rawSpec = String(st.spec_limit ?? (lang === "EN" ? "Conforms" : "Đạt chuẩn"));
+      const isLegacyTccsRow =
+        st.source === "COA_TCCS" ||
+        /đạt yêu cầu về cảm quan và kỹ thuật theo/i.test(rawSpec);
+      if (isSelfPrep && isLegacyTccsRow) {
+        return {
+          seq: st.seq ?? idx + 1,
+          parameter: lang === "EN" ? tpl.tccs_param_en : tpl.tccs_param_vi,
+          method: lang === "EN" ? tpl.tccs_method_en : tpl.tccs_method_vi,
+          spec: lang === "EN" ? tpl.tccs_spec_fallback_en : tpl.tccs_spec_fallback_vi,
+          observed: resultLabel(p),
+          resultText: resultLabel(p),
+          passed: p,
+        };
+      }
       return {
         seq: st.seq ?? idx + 1,
-        parameter: String(st.parameter_name ?? `${st.step_code ?? ""} ${st.step_name ?? ""}`.trim()),
-        method: String(st.method ?? "SOP-QC"),
-        spec: String(st.spec_limit ?? (lang === "EN" ? "Conforms" : "Đạt chuẩn")),
+        parameter: rawParam,
+        method: rawMethod,
+        spec: rawSpec,
         observed: String(obs),
         resultText: resultLabel(p),
         passed: p,
       };
     });
+    if (isSelfPrep && rows.length === 0) {
+      rows = [
+        {
+          seq: 1,
+          parameter: lang === "EN" ? tpl.tccs_param_en : tpl.tccs_param_vi,
+          method: lang === "EN" ? tpl.tccs_method_en : tpl.tccs_method_vi,
+          spec: lang === "EN" ? tpl.tccs_spec_fallback_en : tpl.tccs_spec_fallback_vi,
+          observed: resultLabel(overallPassed),
+          resultText: resultLabel(overallPassed),
+          passed: overallPassed,
+        },
+      ];
+    }
   }
 
   const analystRaw = signerOverrides?.analyst_name || coa?.analyst_name || cfg.default_analyst_name;

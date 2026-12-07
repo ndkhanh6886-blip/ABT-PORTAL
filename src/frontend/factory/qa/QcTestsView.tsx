@@ -3156,7 +3156,28 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                   <select
                     className={inputClass}
                     value={editingCoa.template_key || "STANDARD"}
-                    onChange={(e) => setEditingCoa({ ...editingCoa, template_key: e.target.value })}
+                    onChange={(e) => {
+                      const nextKey = e.target.value;
+                      const isNextSelfPrep = nextKey === "SELF_PREP";
+                      const nextRows =
+                        isNextSelfPrep && Array.isArray(editingCoa.qc_results_snapshot)
+                          ? editingCoa.qc_results_snapshot.map((r: any) =>
+                              r?.source === "COA_TCCS" || /đạt yêu cầu về cảm quan và kỹ thuật theo/i.test(String(r?.spec_limit ?? ""))
+                                ? {
+                                    ...r,
+                                    parameter_name: "Đánh giá cảm quan",
+                                    method: "Đánh giá cảm quan",
+                                    spec_limit: "Đạt yêu cầu về cảm quan",
+                                  }
+                                : r
+                            )
+                          : editingCoa.qc_results_snapshot;
+                      setEditingCoa({
+                        ...editingCoa,
+                        template_key: nextKey,
+                        qc_results_snapshot: nextRows,
+                      });
+                    }}
                   >
                     {formsConfig.coa_templates.map((t) => (
                       <option key={t.key} value={t.key}>

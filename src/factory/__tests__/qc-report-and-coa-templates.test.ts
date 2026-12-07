@@ -572,11 +572,25 @@ describe("QC Test Report (BM-QC-TR-01), COA (BM-QC-COA-01), Multilingual Export 
         tccs_code: "SHOULD-BE-HIDDEN",
         template_key: "SELF_PREP",
         custom_fields: { volume: "500 mL", concentration: "0.1 M", sequence: "ATCGATCG53" },
+        qc_results_snapshot: [
+          {
+            seq: 1,
+            source: "COA_TCCS",
+            parameter_name: "Cảm quan và kỹ thuật",
+            method: "Kiểm tra theo SOP",
+            spec_limit: "Đạt yêu cầu về cảm quan và kỹ thuật theo —",
+            observed_value: "ĐẠT (PASS)",
+            passed: true,
+          },
+        ],
       },
       cfg,
       "VI"
     );
     expect(selfPrepHtml).not.toContain("SHOULD-BE-HIDDEN");
+    expect(selfPrepHtml).not.toContain("theo —");
+    expect(selfPrepHtml).toContain("Đánh giá cảm quan");
+    expect(selfPrepHtml).toContain("Đạt yêu cầu về cảm quan");
     expect(selfPrepHtml).toContain("500 mL");
     expect(selfPrepHtml).toContain("0.1 M");
     expect(selfPrepHtml).toContain("ATCGATCG53");
