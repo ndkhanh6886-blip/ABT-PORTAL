@@ -11242,21 +11242,23 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
     // Commercial Products Handlers
     const openAddCommercialModal = () => {
+        const defaultSheet: CatalogStandardSheet = catalogSheetFilter !== "all" ? catalogSheetFilter : "Kit test";
+        const defaultIsEquip = defaultSheet === "Thiết bị";
         setEditingCommercialProduct(null);
-        setCommCode(`EQ-${Date.now().toString().slice(-4)}`);
+        setCommCode(defaultIsEquip ? `EQ-${Date.now().toString().slice(-4)}` : "");
         setCommName("");
-        setCommCategory("Thiết bị Phòng Lab");
-        setCommSubCategory("Thiết bị SHPT");
-        setCommCatalogSheet(catalogSheetFilter !== "all" ? catalogSheetFilter : "Kit test");
-        setCommCatalogStatus("Available");
+        setCommCategory(defaultIsEquip ? "Thiết bị Phòng Lab" : defaultSheet === "Hóa chất" ? "Hóa chất & Sinh phẩm" : defaultSheet === "Vật tư" ? "Vật tư tiêu hao" : defaultSheet === "Oligo" ? "Oligo" : defaultSheet === "Giải pháp tự pha" ? "Giải pháp tự pha" : "PCR Kit");
+        setCommSubCategory(defaultIsEquip ? "Thiết bị SHPT" : defaultSheet === "Kit test" ? "Kit trên người" : "");
+        setCommCatalogSheet(defaultSheet);
+        setCommCatalogStatus(catalogReleaseStatusFilter === "Coming soon" ? "Coming soon" : "Available");
         setCommRegistrationNo("");
         setCommCfsNo("");
         setCommPurification("");
         setCommShelfLife("12 tháng");
         setCommChangeReason("Bổ sung mã mới cho kỳ cập nhật");
-        setCommBrand("");
-        setCommOrigin("");
-        setCommUnit("Hệ thống");
+        setCommBrand("ABT");
+        setCommOrigin("Việt Nam");
+        setCommUnit(defaultIsEquip ? "Hệ thống" : "Hộp");
         setCommSpecification("");
         setCommCostPrice("");
         setCommPrice("");
@@ -11264,12 +11266,12 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
         setCommPriceDealer2("");
         setCommWarranty("24 tháng");
         setCommLeadTime("Có sẵn kho");
-        setCommStorageCondition("15-25°C (Nhiệt độ phòng)");
+        setCommStorageCondition(defaultIsEquip ? "15-25°C (Nhiệt độ phòng)" : "-20°C (Lạnh âm sâu - Sinh phẩm, Enzyme qPCR)");
         setCommSupplier("");
         setCommNotes("");
         setCommImageUrl("");
         setCommTechSpecs("");
-        setCommIsEquipment(true);
+        setCommIsEquipment(defaultIsEquip);
         setCommConfigurations([]);
         setIsCommercialModalOpen(true);
     };
@@ -11467,6 +11469,26 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
         });
 
         setIsCommercialModalOpen(false);
+        // Nếu đang bật bộ lọc làm ẩn mã mới vừa thêm/sửa (ví dụ lọc theo Trạng thái, Bảo quản, Nhóm, Sheet...),
+        // tự đưa về trang 1 và gỡ các bộ lọc xung đột để thấy ngay mã vừa lưu.
+        setCommercialPage(1);
+        const savedSheet = resolveCatalogSheet(newProd);
+        const savedRelStatus = resolveCatalogReleaseStatus(newProd);
+        if (catalogSheetFilter !== "all" && catalogSheetFilter !== savedSheet) {
+            setCatalogSheetFilter("all");
+        }
+        if (catalogReleaseStatusFilter !== "all" && catalogReleaseStatusFilter !== savedRelStatus) {
+            setCatalogReleaseStatusFilter("all");
+        }
+        if (commercialStorageFilter !== "all") {
+            setCommercialStorageFilter("all");
+        }
+        if (commercialCategoryFilter !== "all") {
+            setCommercialCategoryFilter("all");
+        }
+        if (commercialSearchQuery.trim() && !newProd.code.toLowerCase().includes(commercialSearchQuery.trim().toLowerCase())) {
+            setCommercialSearchQuery("");
+        }
         showToast(`Đã lưu hàng hóa thương mại "${newProd.name}" (${newProd.code}) thành công!`, "success");
     };
 
@@ -29853,6 +29875,14 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 onChange={(e) => {
                                     const nextCat = e.target.value;
                                     setCommCategory(nextCat);
+                                    const isNextEquip = nextCat.includes("Thiết bị");
+                                    setCommIsEquipment(isNextEquip);
+                                    if (isNextEquip) setCommCatalogSheet("Thiết bị");
+                                    else if (nextCat === "PCR Kit" || nextCat === "Kit Tách chiết" || nextCat === "Kit Xét nghiệm") setCommCatalogSheet("Kit test");
+                                    else if (nextCat === "Giải pháp tự pha") setCommCatalogSheet("Giải pháp tự pha");
+                                    else if (nextCat === "Oligo") setCommCatalogSheet("Oligo");
+                                    else if (nextCat === "Vật tư tiêu hao" || nextCat === "Dụng cụ") setCommCatalogSheet("Vật tư");
+                                    else if (nextCat === "Hóa chất & Sinh phẩm") setCommCatalogSheet("Hóa chất");
                                     // Gợi ý Phân loại cấp 2 phù hợp khi đổi Cấp 1 (nhưng không bao giờ gán trùng tên Cấp 1 = Cấp 2)
                                     const defaultSubMap: Record<string, string> = {
                                         "PCR Kit": "Kit trên người",
