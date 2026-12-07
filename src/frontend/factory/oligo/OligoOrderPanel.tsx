@@ -26,7 +26,7 @@ interface Seq {
   purification: string; format: string; mw: number; tm: number; nmol_per_od: number; ug_per_od: number; ext_coeff_260: number; gc_percent: number;
   raw_sequence: string; modifications: string[]; warnings: string[]; status: string;
   oligo_role?: string | null; target_pathogen?: string | null;
-  source_item_code?: string | null; requested_qty?: number | null; requested_unit?: string | null;
+  source_item_code?: string | null; requested_qty?: number | null; requested_unit?: string | null; line_notes?: string | null;
   unit_price?: number; price?: number; price_lines_json?: PriceLine[];
   relation: string | null; pool_master_code: string | null; version: number;
 }
@@ -1822,6 +1822,7 @@ export function OligoOrderPanel({
                 "Thông số Lý hóa",
                 "Thang · Tinh sạch · Định dạng",
                 "SL đặt",
+                "Ghi chú",
                 "Trạng thái",
                 "Thao tác",
               ]}
@@ -1949,6 +1950,13 @@ export function OligoOrderPanel({
                         </span>
                       ) : (
                         <span className="text-slate-400">1 ống</span>
+                      )}
+                    </td>
+                    <td className="py-2 pr-3 text-xs text-slate-700 dark:text-slate-300 max-w-[200px]">
+                      {s.line_notes ? (
+                        <span className="whitespace-pre-wrap break-words">{s.line_notes}</span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
                       )}
                     </td>
                     <td className="py-2 pr-3 whitespace-nowrap">

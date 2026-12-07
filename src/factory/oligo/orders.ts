@@ -657,6 +657,20 @@ function extractLabelAndSeqFromIoLine(specRaw: unknown, notesRaw: unknown, nameR
     const m4 = combined.match(/(?:^|[|;\s])(?:tên(?:\s*trình\s*tự)?|name)\s*[:=]\s*([^|;\r\n()]{1,60})/i);
     if (m4 && okLabel(m4[1])) label = m4[1].trim();
   }
+  if (!label && notesRaw) {
+    const cleanedNote = String(notesRaw)
+      .replace(/\[Phân phối hãng[^\]]*\]/gi, "")
+      .replace(/Trình\s*tự\s*:\s*[^|\r\n;]+/gi, "")
+      .trim();
+    for (const seg of cleanedNote.split(/[|\r\n;]+/).map((x) => x.trim()).filter(Boolean)) {
+      const strippedSeq = seg.replace(/\[[^\]]+\]|\/[^/]+\/|5['’`´]?|3['’`´]?|[-+\s()]/g, "");
+      if (/^[ACGTUIRYSWKMBDHVN]{8,}$/i.test(strippedSeq)) continue;
+      if (okLabel(seg)) {
+        label = seg;
+        break;
+      }
+    }
+  }
 
   let normSeq = "";
   const seqCandidates = [
@@ -684,7 +698,7 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
   const order = (
     await tx.query(
       `SELECT o.*, o.price_percentage::float AS price_percentage, o.vat_rate::float AS vat_rate, o.total_price::float AS total_price,
-              io.code AS internal_order_code, io.kd_po_code, io.requested_date, io.committed_date, io.notes AS internal_order_notes
+              io.code AS internal_order_code, io.kd_po_code, io.kd_so_code, io.requested_date, io.committed_date, io.notes AS internal_order_notes
          FROM oligo.oligo_order o
          LEFT JOIN intake.internal_order io ON io.id = o.internal_order_id
         WHERE o.id = $1`,
@@ -743,6 +757,39 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
         }
       }
 
+      // Nếu dòng nội bộ chưa có line_notes (đơn cũ đồng bộ trước khi bổ sung), đối chiếu ngược ghi chú từng trình tự từ sales_orders
+      const soNoteBySeq = new Map<string, string>();
+      const soLabelBySeq = new Map<string, string>();
+      if (ioLines.some((ln: any) => !String(ln.line_notes || "").trim()) && (order.kd_po_code || order.kd_so_code)) {
+        const soRows = (
+          await tx
+            .query(
+              `SELECT items FROM sales_orders
+                WHERE ($1::text IS NOT NULL AND procure_order_code = $1)
+                   OR ($2::text IS NOT NULL AND order_code = $2)
+                ORDER BY id ASC`,
+              [order.kd_po_code || null, order.kd_so_code || null]
+            )
+            .catch(() => ({ rows: [] as any[] }))
+        ).rows;
+        for (const sr of soRows) {
+          let sItems: any[] = sr.items;
+          if (typeof sItems === "string") {
+            try { sItems = JSON.parse(sItems); } catch { sItems = []; }
+          }
+          if (!Array.isArray(sItems)) continue;
+          for (const si of sItems) {
+            const rawSeqStr = String(si?.sequence || si?.oligo_sequence || "").trim();
+            const seqKey = rawSeqStr.replace(/\[[^\]]+\]|\/[^/]+\/|5['’`´]?|3['’`´]?|[-+\s()]/g, "").toUpperCase();
+            if (seqKey.length < 6) continue;
+            const n = String(si?.notes || si?.note || "").trim();
+            const lbl = String(si?.oligoSeqLabel || si?.oligo_seq_label || si?.sequence_name || "").trim();
+            if (n && !soNoteBySeq.has(seqKey)) soNoteBySeq.set(seqKey, n);
+            if (lbl && !soLabelBySeq.has(seqKey)) soLabelBySeq.set(seqKey, lbl);
+          }
+        }
+      }
+
       const normSeqOf = (s: any) =>
         String(s.normalized_sequence || s.raw_sequence || "")
           .replace(/\[[^\]]+\]|\/[^/]+\/|5['’`´]?|3['’`´]?|[-+\s()]/g, "")
@@ -750,8 +797,12 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
 
       for (const s of sequences) {
         const seqKey = normSeqOf(s);
-        if (GENERIC_SEQ_NAME_RE.test(String(s.name || "").trim())) {
-          const matchedLabel = labelBySeq.get(seqKey);
+        const curNameStr = String(s.name || "").trim();
+        if (GENERIC_SEQ_NAME_RE.test(curNameStr) || /Trình\s*tự\s*:/i.test(curNameStr)) {
+          const matchedLabel =
+            labelBySeq.get(seqKey) ||
+            soLabelBySeq.get(seqKey) ||
+            extractLabelAndSeqFromIoLine("", soNoteBySeq.get(seqKey) || "", "").label;
           if (matchedLabel && matchedLabel !== s.name) {
             await tx.query("UPDATE oligo.oligo_sequence SET name = $2, updated_at = now() WHERE id = $1", [s.id, matchedLabel]);
             s.name = matchedLabel;
@@ -771,6 +822,13 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
           matchedLine = ioLineByLineNo.get(Number(s.line_no));
         }
 
+        const resolvedNote =
+          String(matchedLine?.line_notes || "").trim() ||
+          soNoteBySeq.get(seqKey) ||
+          null;
+        if (resolvedNote) {
+          s.line_notes = resolvedNote;
+        }
         if (matchedLine) {
           s.source_item_code = matchedLine.kd_item_code || matchedLine.item_code || null;
           s.requested_qty = s.relation === "SPLIT" ? 1 : (Number(matchedLine.qty) > 0 ? Number(matchedLine.qty) : null);
