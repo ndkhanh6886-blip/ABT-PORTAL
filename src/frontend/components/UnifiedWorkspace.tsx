@@ -11157,52 +11157,88 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
     };
 
     const previousProjectId = editingThematicId;
+    const isEditing = Boolean(editingThematicId);
     let updated: any[];
-    if (editingThematicId) {
+    if (isEditing) {
       updated = labProjects.map(p => p.id === editingThematicId ? { ...p, ...projectData } : p);
-      showToast(`Đã cập nhật dự án & đồng bộ ${totalSubTasksCount} công việc sang Bảng Công Việc!`, "success");
-      notifyActivity({
-        title: "Cập nhật Dự án / Nhóm công việc",
-        message: `${currentStaffName} đã cập nhật dự án [${projectData.id}] "${projectData.name}".`,
-        type: "info",
-        category: "plan",
-        sender: { name: currentStaffName },
-        targetEmployeeNames: [projectData.lead, ...(projectData.collaborators || [])].filter(Boolean),
-        targetDept: projectData.dept,
-        link: { tab: "workspace", subTab: "projects" }
-      });
     } else {
       updated = [...labProjects, projectData];
-      showToast(`Đã tạo dự án mới & phân bổ ${totalSubTasksCount} công việc về các phòng ban!`, "success");
-      notifyActivity({
-        title: "Dự án / Nhóm công việc mới",
-        message: `${currentStaffName} đã khởi tạo dự án [${projectData.id}] "${projectData.name}" do ${projectData.lead} chủ trì.`,
-        type: "success",
-        category: "plan",
-        sender: { name: currentStaffName },
-        targetEmployeeNames: [projectData.lead, ...(projectData.collaborators || [])].filter(Boolean),
-        targetDept: projectData.dept,
-        link: { tab: "workspace", subTab: "projects" }
-      });
     }
 
-    setLabProjects(updated);
+    const persistProjectToServer = async (): Promise<Response> => {
+      const payload = JSON.stringify({
+        key: "unified_thematic_projects",
+        patch: { kind: "array", upserts: [projectData], deletes: [] }
+      });
+      const doPost = () =>
+        fetch("/api/storage?key=unified_thematic_projects", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-storage-upsert-only": "1"
+          },
+          body: payload
+        });
+      try {
+        const r = await doPost();
+        if (r.status === 502 || r.status === 503 || r.status === 504) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          return await doPost();
+        }
+        return r;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        return await doPost();
+      }
+    };
+
     try {
+      const saveRes = await persistProjectToServer();
+      if (!saveRes.ok) {
+        const errBody = await saveRes.json().catch(() => ({}));
+        showToast(
+          errBody?.error || `Chưa lưu được dự án lên máy chủ (HTTP ${saveRes.status}). Máy chủ có thể đang cập nhật, vui lòng bấm Lưu lại sau vài giây!`,
+          "error"
+        );
+        return;
+      }
+      setLabProjects(updated);
       if (typeof window !== "undefined") {
         localStorage.setItem("unified_thematic_projects", JSON.stringify(updated));
       }
-      await fetch("/api/storage?key=unified_thematic_projects", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updated)
-      });
+      if (isEditing) {
+        showToast(`Đã cập nhật dự án & đồng bộ ${totalSubTasksCount} công việc sang Bảng Công Việc!`, "success");
+        notifyActivity({
+          title: "Cập nhật Dự án / Nhóm công việc",
+          message: `${currentStaffName} đã cập nhật dự án [${projectData.id}] "${projectData.name}".`,
+          type: "info",
+          category: "plan",
+          sender: { name: currentStaffName },
+          targetEmployeeNames: [projectData.lead, ...(projectData.collaborators || [])].filter(Boolean),
+          targetDept: projectData.dept,
+          link: { tab: "workspace", subTab: "projects" }
+        });
+      } else {
+        showToast(`Đã tạo dự án mới & phân bổ ${totalSubTasksCount} công việc về các phòng ban!`, "success");
+        notifyActivity({
+          title: "Dự án / Nhóm công việc mới",
+          message: `${currentStaffName} đã khởi tạo dự án [${projectData.id}] "${projectData.name}" do ${projectData.lead} chủ trì.`,
+          type: "success",
+          category: "plan",
+          sender: { name: currentStaffName },
+          targetEmployeeNames: [projectData.lead, ...(projectData.collaborators || [])].filter(Boolean),
+          targetDept: projectData.dept,
+          link: { tab: "workspace", subTab: "projects" }
+        });
+      }
       await syncThematicProjectTasks(projectData, previousProjectId);
       fetchData();
+      setIsLabProjectModalOpen(false);
+      setEditingThematicId(null);
     } catch (err) {
       console.warn("Error saving thematic projects:", err);
+      showToast("Mất kết nối máy chủ khi lưu dự án (có thể máy chủ đang cập nhật). Dữ liệu vẫn giữ trên màn hình, vui lòng bấm Lưu lại!", "error");
     }
-    setIsLabProjectModalOpen(false);
-    setEditingThematicId(null);
   };
 
   // Toggle an individual sub-task inside a Stage directly from the Project Card
