@@ -939,6 +939,21 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
             itemId: autoItemId
         } : undefined;
 
+        const isTestMatrixNotif = String(title || "").startsWith("🔔 [Test Matrix]");
+        const senderObj = sender || { name: user?.name || "Hệ thống ABT" };
+        const senderReadKeys = !isTestMatrixNotif
+            ? Array.from(
+                  new Set(
+                      [
+                          user?.email || "",
+                          user?.username || "",
+                          user?.name || "",
+                          (user as any)?.full_name || "",
+                      ].filter(Boolean)
+                  )
+              )
+            : [];
+
         const newNotif: Notification = {
             id: `ACT-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
             title,
@@ -947,8 +962,8 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
             category,
             eventKey: matchedKey,
             createdAt: new Date().toISOString(),
-            readBy: [],
-            sender: sender || { name: user?.name || "Hệ thống ABT" },
+            readBy: senderReadKeys,
+            sender: senderObj,
             targetEmployeeIds: resolvedEmployeeIds,
             targetEmployeeNames: resolvedEmployeeNames,
             targetUsers: params.targetUsers,
@@ -1213,6 +1228,40 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
                     }
                 }
 
+                // 1. Kiểm tra đích danh người nhận & người gửi (tránh tự nhận lại thông báo do chính mình vừa thao tác/phê duyệt)
+                const isExplicitTargetById = Array.isArray(n.targetEmployeeIds) && n.targetEmployeeIds.some(id => {
+                    const idLower = String(id || "").toLowerCase();
+                    return idLower === effectiveEmpId || idLower === uEmpId || idLower === effectiveEmail || idLower === uUsername || idLower === effectiveName;
+                });
+
+                const explicitRecipientNames = [
+                    ...(n.targetEmployeeNames || []),
+                    ...(n.targetUsers || []),
+                    ...(n.assignees || []),
+                    n.assignee || "",
+                    (n.metadata as any)?.approverName || "",
+                ].filter(Boolean).map(s => String(s).toLowerCase());
+
+                const isExplicitRecipient = explicitRecipientNames.some(cand =>
+                    nameTokens.some(tok => cand.includes(tok) || tok.includes(cand))
+                );
+
+                const isTestMatrixNotif = String(n.title || "").startsWith("🔔 [Test Matrix]");
+                const senderCandidates = [n.sender?.name || "", n.sender?.id || ""]
+                    .filter(Boolean)
+                    .map(s => String(s).toLowerCase());
+                const isSenderSelf = senderCandidates.some(cand =>
+                    (effectiveEmail && cand === effectiveEmail) ||
+                    (uUsername && cand === uUsername) ||
+                    nameTokens.some(tok => cand.includes(tok) || tok.includes(cand))
+                );
+
+                // Nếu chính tài khoản đang đăng nhập là người thực hiện/gửi thông báo (ví dụ vừa duyệt Bước 1 / duyệt đề xuất / gửi phản hồi)
+                // và không nằm trong danh sách người nhận đích danh -> KHÔNG đẩy lại thông báo đó vào hộp thư cá nhân ("MINE").
+                if (!isTestMatrixNotif && isSenderSelf && !isExplicitTargetById && !isExplicitRecipient) {
+                    return false;
+                }
+
                 if (isExplicitlyInMatrixEmployees) return true;
 
                 // Nếu thông báo từ Hệ thống Nhà máy (FN- / Khối Kỹ thuật) đã có targetRoles từ Ma trận mà phòng ban của người xem không khớp bất kỳ role nào,
@@ -1226,26 +1275,13 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
                 }
 
                 // 1. Direct employee ID match
-                if (Array.isArray(n.targetEmployeeIds) && n.targetEmployeeIds.some(id => {
-                    const idLower = String(id || "").toLowerCase();
-                    return idLower === effectiveEmpId || idLower === uEmpId || idLower === effectiveEmail || idLower === uUsername || idLower === effectiveName;
-                })) return true;
+                if (isExplicitTargetById) return true;
 
-                // 2. Direct employee name / targetUsers / assignees match
-                const explicitRecipientNames = [
-                    ...(n.targetEmployeeNames || []),
-                    ...(n.targetUsers || []),
-                    ...(n.assignees || []),
-                    n.assignee || "",
-                    (n.metadata as any)?.approverName || "",
-                ].filter(Boolean).map(s => String(s).toLowerCase());
-
+                // 2. Direct employee name / targetUsers / assignees / requester match
                 const candidateNames = [
                     ...explicitRecipientNames,
                     n.creator || "",
                     (n.metadata as any)?.requesterName || "",
-                    n.sender?.name || "",
-                    n.sender?.id || ""
                 ].filter(Boolean).map(s => String(s).toLowerCase());
 
                 if (candidateNames.some(cand => nameTokens.some(tok => cand.includes(tok) || tok.includes(cand)))) {

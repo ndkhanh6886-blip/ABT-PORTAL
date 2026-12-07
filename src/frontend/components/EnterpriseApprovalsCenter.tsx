@@ -463,12 +463,16 @@ export const EnterpriseApprovalsCenter: React.FC<EnterpriseApprovalsCenterProps>
         const tDate = String(fd.to_date || fDate);
         const tDays = String(fd.total_days_or_hours || "1");
         const handover = String(fd.handover_person || "Theo phân công phòng ban");
-        const allStaffNames = staffDirectory.map((u: any) => u.full_name).filter(Boolean);
+        const approverName = currentUser?.full_name || currentUser?.username || "";
+        const allStaffNames = staffDirectory
+          .map((u: any) => u.full_name)
+          .filter((nm: any) => nm && String(nm).toLowerCase() !== approverName.toLowerCase());
         notifyActivity({
           title: `🏖️ THÔNG BÁO NGHỈ PHÉP [${selectedReq.request_code}]: ${selectedReq.requester_name} (${selectedReq.requester_dept}) — ${tDays} ngày (${fDate}${tDate && tDate !== fDate ? ` → ${tDate}` : ""})`,
           message: `Loại: ${lType} • Người nhận bàn giao công việc: ${handover}`,
           category: "WORKFLOW",
-          targetStaffNames: allStaffNames,
+          sender: approverName ? { name: approverName } : undefined,
+          targetEmployeeNames: allStaffNames,
         });
       }
       setDecisionNote("");
