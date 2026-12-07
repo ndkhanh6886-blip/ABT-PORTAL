@@ -15,9 +15,11 @@ import {
   LayoutDashboard,
   ListTodo,
   LogOut,
+  Maximize2,
   Menu,
   MessageSquare,
   Microscope,
+  Minimize2,
   Moon,
   Package,
   PackageCheck,
@@ -114,6 +116,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [isCmdOpen, setIsCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
   const [isTasksDrawerOpen, setIsTasksDrawerOpen] = useState(false);
+  const [isTasksDrawerFullscreen, setIsTasksDrawerFullscreen] = useState(false);
   const [deptOpenTaskCount, setDeptOpenTaskCount] = useState<number | null>(null);
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
@@ -1035,7 +1038,11 @@ export const AppShell: React.FC<AppShellProps> = ({
             className="fixed inset-0 bg-slate-950/40 backdrop-blur-[1px]"
             onClick={() => setIsTasksDrawerOpen(false)}
           />
-          <aside className="abt-v2-drawer relative w-full max-w-3xl bg-white dark:bg-slate-900 h-full shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col z-10">
+          <aside
+            className={`abt-v2-drawer relative w-full bg-white dark:bg-slate-900 h-full shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col z-10 transition-[max-width] duration-150 ${
+              isTasksDrawerFullscreen ? "max-w-full border-l-0" : "max-w-[92vw] xl:max-w-[1360px]"
+            }`}
+          >
             <div className="h-12 px-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <ListTodo className="w-4 h-4 text-sky-600 shrink-0" />
@@ -1043,14 +1050,24 @@ export const AppShell: React.FC<AppShellProps> = ({
                   Công việc phòng — {deptTaskConfig.deptLabel}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsTasksDrawerOpen(false)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                title="Đóng (Esc)"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setIsTasksDrawerFullscreen((v) => !v)}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  title={isTasksDrawerFullscreen ? "Thu gọn khung" : "Phóng to toàn màn hình"}
+                >
+                  {isTasksDrawerFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsTasksDrawerOpen(false)}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  title="Đóng (Esc)"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
             <div className="flex-1 overflow-y-auto p-4">
               <DepartmentWorkTasksBar
