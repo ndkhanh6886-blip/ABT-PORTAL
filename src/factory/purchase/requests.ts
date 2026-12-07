@@ -310,23 +310,78 @@ async function visibleOrgUnits(tx: Tx, actor: AuthzActor): Promise<string[] | "A
   if ((await hasFactoryPermission(tx, actor, "purchase.pr.view")) || (await hasFactoryPermission(tx, actor, "purchase.po.manage"))) return "ALL";
   const units = (await tx.query("SELECT id FROM core.org_unit WHERE status = 'ACTIVE'")).rows.map((r) => r.id as string);
   const out: string[] = [];
-  for (const u of units) if (await hasFactoryPermission(tx, actor, "purchase.pr.view", u)) out.push(u);
+  for (const u of units) {
+    if (
+      (await hasFactoryPermission(tx, actor, "purchase.pr.view", u)) ||
+      (await hasFactoryPermission(tx, actor, "purchase.pr.create", u))
+    ) {
+      out.push(u);
+    }
+  }
   return out;
 }
 
-export async function listRequests(tx: Tx, actor: AuthzActor, status?: string) {
+export async function listRequests(tx: Tx, actor: AuthzActor, status?: string, orgUnitId?: string) {
   const units = await visibleOrgUnits(tx, actor);
   if (units !== "ALL" && !units.length) return [];
+  if (orgUnitId && units !== "ALL" && !units.includes(orgUnitId)) return [];
   return (
     await tx.query(
-      `SELECT pr.id, pr.code, pr.status, pr.est_total::text AS est_total, pr.needed_by, pr.reason, pr.requires_bod, pr.created_at,
+      `SELECT pr.id, pr.code, pr.org_unit_id, pr.status, pr.est_total::text AS est_total, pr.needed_by, pr.reason, pr.requires_bod, pr.created_at,
               o.name AS org_unit_name, w.code AS warehouse_code, up.display_name AS requester_name,
-              (SELECT count(*)::int FROM purchase.purchase_request_line l WHERE l.pr_id = pr.id) AS line_count
-         FROM purchase.purchase_request pr JOIN core.org_unit o ON o.id = pr.org_unit_id
-         JOIN master.warehouse w ON w.id = pr.target_warehouse_id LEFT JOIN core.user_profile up ON up.user_id = pr.requester_id
-        WHERE ($1::uuid[] IS NULL OR pr.org_unit_id = ANY($1::uuid[])) AND ($2::text IS NULL OR pr.status = $2)
+              (SELECT count(*)::int FROM purchase.purchase_request_line l WHERE l.pr_id = pr.id) AS line_count,
+              (SELECT count(*)::int
+                 FROM purchase.purchase_request_line l
+                WHERE l.pr_id = pr.id AND l.qty_ordered > 0) AS ordered_line_count,
+              (SELECT count(*)::int
+                 FROM purchase.purchase_request_line l
+                WHERE l.pr_id = pr.id
+                  AND COALESCE((
+                    SELECT sum(pol.qty_received)
+                      FROM purchase.purchase_order_line pol
+                      JOIN purchase.purchase_order po ON po.id = pol.po_id
+                     WHERE pol.pr_line_id = l.id AND po.status <> 'CANCELLED'
+                  ), 0) >= l.qty) AS received_line_count,
+              COALESCE((
+                SELECT array_agg(DISTINCT po.code ORDER BY po.code)
+                  FROM purchase.purchase_request_line l
+                  JOIN purchase.purchase_order_line pol ON pol.pr_line_id = l.id
+                  JOIN purchase.purchase_order po ON po.id = pol.po_id
+                 WHERE l.pr_id = pr.id AND po.status <> 'CANCELLED'
+              ), ARRAY[]::text[]) AS po_codes,
+              (SELECT po.status
+                 FROM purchase.purchase_request_line l
+                 JOIN purchase.purchase_order_line pol ON pol.pr_line_id = l.id
+                 JOIN purchase.purchase_order po ON po.id = pol.po_id
+                WHERE l.pr_id = pr.id AND po.status <> 'CANCELLED'
+                ORDER BY po.updated_at DESC, po.created_at DESC
+                LIMIT 1) AS latest_po_status,
+              (SELECT min(po.expected_date)
+                 FROM purchase.purchase_request_line l
+                 JOIN purchase.purchase_order_line pol ON pol.pr_line_id = l.id
+                 JOIN purchase.purchase_order po ON po.id = pol.po_id
+                WHERE l.pr_id = pr.id AND po.status IN ('DRAFT', 'ISSUED', 'PARTIALLY_RECEIVED')
+                  AND po.expected_date IS NOT NULL) AS expected_date,
+              COALESCE((
+                SELECT string_agg(sub.label, ', ')
+                  FROM (
+                    SELECT i.code || ' — ' || i.name AS label
+                      FROM purchase.purchase_request_line l
+                      JOIN master.item i ON i.id = l.item_id
+                     WHERE l.pr_id = pr.id
+                     ORDER BY l.line_no
+                     LIMIT 2
+                  ) sub
+              ), '') AS item_summary
+         FROM purchase.purchase_request pr
+         JOIN core.org_unit o ON o.id = pr.org_unit_id
+         JOIN master.warehouse w ON w.id = pr.target_warehouse_id
+         LEFT JOIN core.user_profile up ON up.user_id = pr.requester_id
+        WHERE ($1::uuid[] IS NULL OR pr.org_unit_id = ANY($1::uuid[]))
+          AND ($2::text IS NULL OR pr.status = $2)
+          AND ($3::uuid IS NULL OR pr.org_unit_id = $3::uuid)
         ORDER BY pr.created_at DESC LIMIT 300`,
-      [units === "ALL" ? null : units, status ?? null]
+      [units === "ALL" ? null : units, status ?? null, orgUnitId ?? null]
     )
   ).rows;
 }
@@ -351,18 +406,26 @@ export async function getRequest(tx: Tx, actor: AuthzActor, id: string) {
               l.qty_ordered::text AS qty_ordered, l.notes,
               po_info.po_code AS linked_po_code,
               po_info.po_status AS linked_po_status,
+              po_info.expected_date AS linked_po_expected_date,
+              COALESCE(po_recv.qty_received, 0)::text AS qty_received,
               mo_info.mo_code AS linked_mo_code,
               mo_info.mo_status AS linked_mo_status
          FROM purchase.purchase_request_line l
          JOIN master.item i ON i.id = l.item_id
          LEFT JOIN LATERAL (
-           SELECT po.code AS po_code, po.status AS po_status
+           SELECT po.code AS po_code, po.status AS po_status, po.expected_date
              FROM purchase.purchase_order_line pol
              JOIN purchase.purchase_order po ON po.id = pol.po_id
             WHERE pol.pr_line_id = l.id AND po.status <> 'CANCELLED'
             ORDER BY po.created_at DESC
             LIMIT 1
          ) po_info ON true
+         LEFT JOIN LATERAL (
+           SELECT sum(pol.qty_received) AS qty_received
+             FROM purchase.purchase_order_line pol
+             JOIN purchase.purchase_order po ON po.id = pol.po_id
+            WHERE pol.pr_line_id = l.id AND po.status <> 'CANCELLED'
+         ) po_recv ON true
          LEFT JOIN LATERAL (
            SELECT kpo.code AS mo_code, kpo.status AS mo_status
              FROM intake.internal_order io

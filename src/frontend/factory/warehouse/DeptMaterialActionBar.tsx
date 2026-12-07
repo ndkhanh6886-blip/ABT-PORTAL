@@ -511,6 +511,12 @@ export function DeptMaterialActionBar({
       api<{ rows: CatalogMasterItem[]; total: number }>(`/api/factory/master/items?page_size=2000&status=ACTIVE&dept_scope=${deptScopeParam}`),
     enabled: panel === "pr",
   });
+  const [prSubTab, setPrSubTab] = useState<"create" | "list">("list");
+  const [prListFilter, setPrListFilter] = useState<"ALL" | "OPEN" | "ORDERED" | "DONE" | "REJECTED">("ALL");
+  const [prListSearch, setPrListSearch] = useState("");
+  const [selectedPrId, setSelectedPrId] = useState<string | null>(null);
+  const [justSubmittedPrCode, setJustSubmittedPrCode] = useState<string | null>(null);
+
   const [prOrgUnitId, setPrOrgUnitId] = useState("");
   const [prWhId, setPrWhId] = useState("");
   const [prNeededBy, setPrNeededBy] = useState("");
@@ -519,6 +525,67 @@ export function DeptMaterialActionBar({
   const [prPurposeEntityType, setPrPurposeEntityType] = useState<string | null>(null);
   const [prPurposeEntityId, setPrPurposeEntityId] = useState<string | null>(null);
   const [prLines, setPrLines] = useState<PrDraftLine[]>(() => [createEmptyPrLine("CATALOG")]);
+
+  interface DeptPrRow {
+    id: string;
+    code: string;
+    org_unit_id: string;
+    org_unit_name: string;
+    warehouse_code: string;
+    status: string;
+    est_total: string;
+    needed_by: string | null;
+    reason: string;
+    requires_bod: boolean;
+    created_at: string;
+    requester_name: string | null;
+    line_count: number;
+    ordered_line_count?: number;
+    received_line_count?: number;
+    po_codes?: string[];
+    latest_po_status?: string | null;
+    expected_date?: string | null;
+    item_summary?: string;
+  }
+
+  interface DeptPrDetail extends DeptPrRow {
+    warehouse_name?: string;
+    approver_name?: string | null;
+    lines: Array<{
+      id: string;
+      line_no: number;
+      item_id: string;
+      item_code: string;
+      item_name: string;
+      qty: string;
+      uom: string;
+      est_price: string | null;
+      qty_ordered: string;
+      qty_received?: string;
+      notes: string | null;
+      linked_po_code?: string | null;
+      linked_po_status?: string | null;
+      linked_po_expected_date?: string | null;
+      linked_mo_code?: string | null;
+      linked_mo_status?: string | null;
+    }>;
+  }
+
+  const deptPrs = useQuery({
+    queryKey: ["factory", "dept-prs", moduleKey, prOrgUnitId],
+    queryFn: () => {
+      const qs = prOrgUnitId ? `?org_unit_id=${encodeURIComponent(prOrgUnitId)}` : "";
+      return api<DeptPrRow[]>(`/api/factory/purchase/requests${qs}`);
+    },
+    enabled: panel === "pr" && Boolean(prOrgUnitId),
+    refetchInterval: panel === "pr" ? 30_000 : false,
+  });
+
+  const prDetail = useQuery({
+    queryKey: ["factory", "dept-pr-detail", selectedPrId],
+    queryFn: () => api<DeptPrDetail>(`/api/factory/purchase/requests/${selectedPrId}`),
+    enabled: Boolean(selectedPrId),
+  });
 
   React.useEffect(() => {
     if (!prOptions.data?.length || prOrgUnitId) return;
@@ -598,11 +665,13 @@ export function DeptMaterialActionBar({
           }),
         },
       }),
-    onSuccess: () => {
+    onSuccess: (created) => {
       setPrLines([createEmptyPrLine("CATALOG")]);
       qc.invalidateQueries({ queryKey: ["factory", "prs"] });
+      qc.invalidateQueries({ queryKey: ["factory", "dept-prs"] });
       qc.invalidateQueries({ queryKey: ["factory", "items"] });
-      setPanel("none");
+      setJustSubmittedPrCode(created?.code ?? "PR mới");
+      setPrSubTab("list");
     },
   });
 
@@ -1483,8 +1552,210 @@ export function DeptMaterialActionBar({
       {panel === "pr" && (
         <Card
           title={`Đề nghị cấp / Mua nguyên vật liệu (PR) — ${deptLabel}`}
-          actions={<Button variant="ghost" onClick={() => setPanel("none")}>Đóng</Button>}
+          actions={
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPrSubTab("list")}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                  prSubTab === "list"
+                    ? "bg-sky-600 text-white border-sky-600"
+                    : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                📋 Theo dõi PR đã gửi ({deptPrs.data?.length ?? 0})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setJustSubmittedPrCode(null);
+                  setPrSubTab("create");
+                }}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                  prSubTab === "create"
+                    ? "bg-emerald-600 text-white border-emerald-600"
+                    : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                ➕ Lập đề nghị mới
+              </button>
+              <Button variant="ghost" onClick={() => setPanel("none")}>Đóng</Button>
+            </div>
+          }
         >
+          {justSubmittedPrCode && (
+            <div className="mb-3 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 flex items-center justify-between gap-2">
+              <span>
+                ✅ Đã gửi đề nghị mua <b className="font-mono">{justSubmittedPrCode}</b> sang <b>Phòng Cung ứng &amp; Kho</b>. Tiến độ duyệt, lập PO và nhận hàng sẽ tự động cập nhật ngay tại bảng bên dưới.
+              </span>
+              <button
+                type="button"
+                onClick={() => setJustSubmittedPrCode(null)}
+                className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer shrink-0"
+              >
+                Ẩn
+              </button>
+            </div>
+          )}
+
+          {prSubTab === "list" ? (
+            <div className="space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { key: "ALL", label: "Tất cả" },
+                      { key: "OPEN", label: "⏳ Chờ duyệt / Chờ PO" },
+                      { key: "ORDERED", label: "🚚 Đã lập PO / Đang giao" },
+                      { key: "DONE", label: "✅ Đã nhận / Đóng" },
+                      { key: "REJECTED", label: "❌ Từ chối / Hủy" },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.key}
+                      type="button"
+                      onClick={() => setPrListFilter(f.key)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                        prListFilter === f.key
+                          ? "bg-slate-800 text-white border-slate-800 dark:bg-slate-100 dark:text-slate-900"
+                          : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    className={`${inputClass} w-56`}
+                    placeholder="Tìm mã PR, tên vật tư, lý do..."
+                    value={prListSearch}
+                    onChange={(e) => setPrListSearch(e.target.value)}
+                  />
+                  <Button type="button" variant="ghost" onClick={() => deptPrs.refetch()}>
+                    ↻ Làm mới
+                  </Button>
+                </div>
+              </div>
+
+              <ErrorNote error={deptPrs.error} />
+              {deptPrs.isLoading && (
+                <div className="py-6 text-center text-slate-500">Đang tải danh sách đề nghị cấp / mua...</div>
+              )}
+              {!deptPrs.isLoading && (() => {
+                const q = prListSearch.trim().toLowerCase();
+                const filtered = (deptPrs.data ?? []).filter((r) => {
+                  const allReceived = r.line_count > 0 && Number(r.received_line_count ?? 0) >= r.line_count;
+                  if (prListFilter === "OPEN" && !["DRAFT", "SUBMITTED", "PENDING_BOD", "APPROVED"].includes(r.status)) return false;
+                  if (prListFilter === "ORDERED" && !(r.status === "ORDERED" && !allReceived)) return false;
+                  if (prListFilter === "DONE" && !(r.status === "CLOSED" || allReceived)) return false;
+                  if (prListFilter === "REJECTED" && !["REJECTED", "CANCELLED"].includes(r.status)) return false;
+                  if (q) {
+                    const hay = `${r.code} ${r.reason || ""} ${r.item_summary || ""} ${(r.po_codes || []).join(" ")} ${r.requester_name || ""}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                  }
+                  return true;
+                });
+
+                if (filtered.length === 0) {
+                  return (
+                    <Empty>
+                      Chưa có đề nghị cấp / mua nào khớp bộ lọc.{" "}
+                      <button
+                        type="button"
+                        onClick={() => setPrSubTab("create")}
+                        className="text-sky-600 font-bold hover:underline cursor-pointer"
+                      >
+                        Bấm lập đề nghị mới →
+                      </button>
+                    </Empty>
+                  );
+                }
+
+                const renderSupplyProgress = (r: DeptPrRow) => {
+                  const total = r.line_count || 0;
+                  const ordered = Number(r.ordered_line_count ?? 0);
+                  const received = Number(r.received_line_count ?? 0);
+                  const pos = r.po_codes ?? [];
+                  if (r.status === "REJECTED" || r.status === "CANCELLED") {
+                    return <span className="text-rose-600 font-semibold">Đã dừng xử lý</span>;
+                  }
+                  if (r.status === "DRAFT" || r.status === "SUBMITTED" || r.status === "PENDING_BOD") {
+                    return <span className="text-amber-700 dark:text-amber-400">Chờ duyệt trước khi chuyển Cung ứng</span>;
+                  }
+                  if (total > 0 && received >= total) {
+                    return (
+                      <div className="space-y-0.5">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                          ✅ Đã nhận đủ {received}/{total} mục
+                        </span>
+                        {pos.length > 0 && <div className="text-[10px] font-mono text-slate-500">{pos.join(", ")}</div>}
+                      </div>
+                    );
+                  }
+                  if (pos.length > 0 || ordered > 0) {
+                    return (
+                      <div className="space-y-0.5">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+                          🚚 Đã đặt PO ({ordered}/{total}) · Đã nhận {received}/{total}
+                        </span>
+                        <div className="text-[10px] font-mono text-slate-600 dark:text-slate-400">
+                          {pos.join(", ")}
+                          {r.expected_date ? ` · Dự kiến về: ${fmtDate(r.expected_date)}` : ""}
+                        </div>
+                      </div>
+                    );
+                  }
+                  if (r.status === "CLOSED") {
+                    return <span className="text-emerald-700 font-semibold">Đã hoàn tất / đóng phiếu</span>;
+                  }
+                  return <span className="text-indigo-700 dark:text-indigo-300 font-semibold">Đã duyệt — Cung ứng đang xử lý / lập PO</span>;
+                };
+
+                return (
+                  <Table head={["Mã PR", "Ngày lập / Cần", "Nội dung & Vật tư", "Trạng thái PR", "Tiến độ Cung ứng", ""]}>
+                    {filtered.map((r) => (
+                      <tr key={r.id}>
+                        <td className="py-2 pr-3 font-mono font-bold text-sky-700 dark:text-sky-300 whitespace-nowrap">
+                          {r.code}
+                          <div className="text-[10px] font-sans font-normal text-slate-500">{r.requester_name || "—"}</div>
+                        </td>
+                        <td className="py-2 pr-3 whitespace-nowrap text-[11px]">
+                          <div>Lập: {fmtDate(r.created_at)}</div>
+                          <div className="text-slate-500">Cần: {fmtDate(r.needed_by)}</div>
+                        </td>
+                        <td className="py-2 pr-3 max-w-xs">
+                          <div className="font-semibold text-slate-900 dark:text-slate-100 truncate" title={r.reason}>
+                            {r.reason}
+                          </div>
+                          {r.item_summary && (
+                            <div className="text-[11px] text-slate-500 truncate" title={r.item_summary}>
+                              {r.item_summary}
+                              {r.line_count > 2 ? ` (+${r.line_count - 2} mục)` : ""}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2 pr-3 whitespace-nowrap">
+                          <StatusBadge status={r.status} />
+                        </td>
+                        <td className="py-2 pr-3 text-[11px]">{renderSupplyProgress(r)}</td>
+                        <td className="py-2 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedPrId(r.id)}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 cursor-pointer"
+                          >
+                            👁️ Chi tiết
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </Table>
+                );
+              })()}
+            </div>
+          ) : (
+            <>
           <div className="mb-3 p-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/80 text-[11px] text-amber-900 dark:text-amber-200">
             💡 <b>Một đầu mối đề nghị duy nhất:</b> Nhân viên chỉ cần kê khai tất cả các mã vật tư/hóa chất/bán thành phẩm hoặc <b>gõ trình tự Oligo (Primer / Probe / Amplicon 5&apos;→3&apos;)</b> đang cần vào phiếu này. Khi chuyển về <b>Phòng Cung ứng &amp; Kho</b>, hệ thống sẽ tự động kiểm tra tồn kho để: <b>(1) Cấp từ Kho Tổng (KHO-TONG)</b> nếu có sẵn, <b>(2) Luân chuyển từ Kho nhánh khác (VD: KHO-KIT)</b>, <b>(3) Phân luồng SX nội bộ cho P.Oligo tổng hợp / P.Sản xuất pha chế</b>, hoặc <b>(4) Tạo PO mua ngoài</b>.
           </div>
@@ -1975,14 +2246,105 @@ export function DeptMaterialActionBar({
                 💡 Bạn có thể chọn vật tư có sẵn trong kho hoặc chuyển cột <b>Nguồn chọn</b> sang <b>✨ Gõ mã/tên mới</b> để đề nghị mua vật tư mới chưa có trong danh mục.
               </span>
               <div className="flex justify-end gap-2">
-                <Button type="button" variant="ghost" onClick={() => setPanel("none")}>Hủy</Button>
+                <Button type="button" variant="ghost" onClick={() => setPrSubTab("list")}>Xem danh sách PR</Button>
                 <Button type="submit" disabled={createPrMut.isPending || validPrLines.length === 0 || !prReason.trim()}>
                   {createPrMut.isPending ? "Đang gửi…" : `Lưu đề nghị mua (${validPrLines.length} mục → Chuyển sang Cung Ứng NVL)`}
                 </Button>
               </div>
             </div>
           </form>
+            </>
+          )}
         </Card>
+      )}
+
+      {selectedPrId && (
+        <DetailModal onClose={() => setSelectedPrId(null)} maxWidth="max-w-4xl">
+          <div className="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-slate-200 dark:border-slate-700">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              {prDetail.data ? `Chi tiết đề nghị mua ${prDetail.data.code}` : "Đang tải chi tiết PR..."}
+            </h3>
+            <Button type="button" variant="ghost" onClick={() => setSelectedPrId(null)}>Đóng</Button>
+          </div>
+          <ErrorNote error={prDetail.error} />
+          {prDetail.isLoading && <div className="py-6 text-center text-xs text-slate-500">Đang tải chi tiết phiếu PR...</div>}
+          {prDetail.data && (
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                <div>
+                  <div className="text-[10px] text-slate-500">Trạng thái PR</div>
+                  <div className="mt-0.5"><StatusBadge status={prDetail.data.status} /></div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-500">Người lập / Người duyệt</div>
+                  <div className="font-semibold">{prDetail.data.requester_name || "—"}</div>
+                  {prDetail.data.approver_name && <div className="text-[10px] text-emerald-700">Duyệt: {prDetail.data.approver_name}</div>}
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-500">Phòng / Kho nhận</div>
+                  <div className="font-semibold">{prDetail.data.org_unit_name}</div>
+                  <div className="text-[10px] font-mono text-slate-500">{prDetail.data.warehouse_code}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-500">Ngày lập / Ngày cần</div>
+                  <div>{fmtDate(prDetail.data.created_at)}</div>
+                  <div className="text-[10px] text-slate-500">Cần: {fmtDate(prDetail.data.needed_by)}</div>
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
+                <b>Mục đích / Lý do:</b> {prDetail.data.reason}
+              </div>
+
+              <Table head={["#", "Vật tư / Hóa chất", "SL đề nghị", "Đã đặt PO", "Đã nhận kho", "PO / SX liên kết", "Ghi chú"]}>
+                {prDetail.data.lines.map((l) => {
+                  const reqQty = Number(l.qty) || 0;
+                  const ordQty = Number(l.qty_ordered) || 0;
+                  const recQty = Number(l.qty_received) || 0;
+                  return (
+                    <tr key={l.id}>
+                      <td className="py-2 pr-2 font-mono">{l.line_no}</td>
+                      <td className="py-2 pr-3">
+                        <div className="font-mono font-bold text-sky-700 dark:text-sky-300">{l.item_code}</div>
+                        <div className="text-slate-800 dark:text-slate-200">{l.item_name}</div>
+                      </td>
+                      <td className="py-2 pr-3 font-semibold whitespace-nowrap">{fmtQty(l.qty)} {l.uom}</td>
+                      <td className="py-2 pr-3 whitespace-nowrap">
+                        <span className={ordQty >= reqQty && reqQty > 0 ? "text-sky-700 font-bold" : "text-slate-600"}>
+                          {fmtQty(l.qty_ordered)} {l.uom}
+                        </span>
+                      </td>
+                      <td className="py-2 pr-3 whitespace-nowrap">
+                        <span className={recQty >= reqQty && reqQty > 0 ? "text-emerald-700 font-bold" : recQty > 0 ? "text-amber-700 font-bold" : "text-slate-400"}>
+                          {fmtQty(String(recQty))} {l.uom}
+                        </span>
+                      </td>
+                      <td className="py-2 pr-3 whitespace-nowrap">
+                        {l.linked_po_code ? (
+                          <div className="space-y-0.5">
+                            <div className="font-mono font-bold text-indigo-700 dark:text-indigo-300">{l.linked_po_code}</div>
+                            {l.linked_po_status && <StatusBadge status={l.linked_po_status} />}
+                            {l.linked_po_expected_date && (
+                              <div className="text-[10px] text-slate-500">Dự kiến: {fmtDate(l.linked_po_expected_date)}</div>
+                            )}
+                          </div>
+                        ) : l.linked_mo_code ? (
+                          <div className="space-y-0.5">
+                            <div className="font-mono font-bold text-violet-700 dark:text-violet-300">{l.linked_mo_code}</div>
+                            {l.linked_mo_status && <StatusBadge status={l.linked_mo_status} />}
+                          </div>
+                        ) : (
+                          <span className="text-slate-400">Chưa lập PO</span>
+                        )}
+                      </td>
+                      <td className="py-2 text-[11px] text-slate-600 dark:text-slate-400">{l.notes || "—"}</td>
+                    </tr>
+                  );
+                })}
+              </Table>
+            </div>
+          )}
+        </DetailModal>
       )}
     </div>
   );
