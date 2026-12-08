@@ -115,40 +115,44 @@ export const LoginScreen: React.FC = () => {
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b15_1px,transparent_1px),linear-gradient(to_bottom,#1e293b15_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)] pointer-events-none" />
 
       {/* Top Navigation Bar */}
-      <header className="relative z-10 w-full px-6 py-4 flex items-center justify-between border-b border-slate-800/80 bg-slate-950/60 backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-lg ring-2 ring-orange-400/30 overflow-hidden">
+      <header className="relative z-10 w-full px-4 sm:px-6 py-3 sm:py-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-950/60 backdrop-blur-md">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 shrink-0 rounded-xl bg-white flex items-center justify-center shadow-lg ring-2 ring-orange-400/30 overflow-hidden">
             <img src="/icon.png" alt="ABT" className="w-9 h-9 object-contain" />
           </div>
-          <div>
+          <div className="hidden sm:block">
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-base tracking-tight text-white font-mono">ABT PORTAL</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-400 border border-orange-500/30">
+              <span className="hidden sm:inline text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-400 border border-orange-500/30">
                 Y Sinh ABT
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 text-left">Công ty TNHH Giải pháp Y sinh ABT</p>
+            <p className="hidden sm:block text-[11px] text-slate-400 text-left">Công ty TNHH Giải pháp Y sinh ABT</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           {/* Dual Portal Switcher */}
-          <div className="flex items-center p-1 bg-slate-900 border border-slate-800 rounded-xl">
+          <div role="group" aria-label="Chọn cổng đăng nhập" className="flex items-center p-1 bg-slate-900 border border-slate-800 rounded-xl">
             <button
               type="button"
               onClick={() => setPortalMode("staff")}
-              className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-orange-600 text-white shadow-sm flex items-center gap-1.5 cursor-pointer"
+              aria-pressed="true"
+              className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-orange-600 text-white shadow-sm flex items-center gap-1.5 cursor-pointer"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Cổng Nội Bộ ABT</span>
+              <span className="sm:hidden">Nội bộ</span>
+              <span className="hidden sm:inline">Cổng Nội Bộ ABT</span>
             </button>
             <button
               type="button"
               onClick={() => setPortalMode("customer")}
-              className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-teal-400 hover:text-white hover:bg-teal-600/20 flex items-center gap-1.5 cursor-pointer"
+              aria-pressed="false"
+              className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-teal-400 hover:text-white hover:bg-teal-600/20 flex items-center gap-1.5 cursor-pointer"
             >
               <HeartPulse className="w-3.5 h-3.5 text-rose-400" />
-              <span>Cổng Khách Hàng (Client Hub)</span>
+              <span className="sm:hidden">Khách hàng</span>
+              <span className="hidden sm:inline">Cổng Khách Hàng (Client Hub)</span>
             </button>
           </div>
 
@@ -160,6 +164,7 @@ export const LoginScreen: React.FC = () => {
             onClick={toggleTheme}
             className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 border border-slate-700/60 transition-all cursor-pointer"
             title="Đổi nền sáng/tối"
+            aria-label={theme === "dark" ? "Chuyển sang nền sáng" : "Chuyển sang nền tối"}
           >
             {theme === "dark" ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-300" />}
           </button>
@@ -167,11 +172,11 @@ export const LoginScreen: React.FC = () => {
       </header>
 
       {/* Main Content Area */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-8">
+      <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-6 sm:py-8">
         <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           
           {/* Left Hero Column */}
-          <div className="lg:col-span-5 space-y-6 text-left">
+          <div className="login-hero-col lg:col-span-5 space-y-6 text-left">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-500/10 border border-orange-500/20 text-orange-400 text-xs font-semibold">
               <ShieldCheck className="w-4 h-4 text-orange-400" />
               <span>Cổng Đăng Nhập Xác Thực Tập Trung</span>
@@ -214,7 +219,7 @@ export const LoginScreen: React.FC = () => {
           </div>
 
           {/* Right Column: Login Card & Quick Select */}
-          <div className="lg:col-span-7 space-y-6">
+          <div className="login-form-col lg:col-span-7 space-y-6">
             {/* Login Box */}
             <div className="bg-slate-950/80 backdrop-blur-xl border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-black/60 relative">
               <div className="flex items-center justify-between pb-5 border-b border-slate-800/80">
@@ -260,7 +265,7 @@ export const LoginScreen: React.FC = () => {
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       placeholder="admin, sales_head, hoặc email..."
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 placeholder-slate-500 text-xs focus:outline-hidden focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition-all"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 placeholder-slate-500 text-base sm:text-sm focus:outline-hidden focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition-all"
                       required
                     />
                   </div>
@@ -292,7 +297,7 @@ export const LoginScreen: React.FC = () => {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 placeholder-slate-500 text-xs focus:outline-hidden focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition-all font-mono"
+                      className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 placeholder-slate-500 text-base sm:text-sm focus:outline-hidden focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition-all font-mono"
                       required
                     />
                     <button
