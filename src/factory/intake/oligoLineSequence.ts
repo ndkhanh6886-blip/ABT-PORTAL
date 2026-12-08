@@ -51,7 +51,6 @@ export const OLIGO_LINE_SEQUENCE_SQL = `
 
 function stripInternalOligoFields(line: Record<string, any>) {
   delete line._oligo_seq_id;
-  delete line._oligo_seq_code;
   delete line._oligo_seq_name;
   delete line._oligo_base_count;
   delete line._oligo_seq_price;
@@ -120,15 +119,6 @@ export async function enrichOligoShipmentLines<T extends { module_key?: string |
       // Phiếu giao hàng Oligo: ĐVT luôn là Ống, SL giao là số ống, đơn giá là đơn giá 1 trình tự
       const originalItemName = String(ln.item_name || "");
       ln.unit = "Ống";
-
-      // Hiển thị mã trình tự thay cho mã hàng hóa đơn (PRI-02.100...)
-      const seqCode =
-        String(ln._oligo_seq_code || "").trim() ||
-        String(ln.lot_code || "").replace(/^LOT-/i, "").trim();
-      if (seqCode) {
-        ln.item_code = seqCode;
-        ln.kd_item_code = seqCode;
-      }
 
       // Hiển thị tên trình tự kèm số base thay cho tên mã hàng
       const rawSeqName = String(ln._oligo_seq_name || "").trim();

@@ -509,7 +509,6 @@ export async function getOrder(tx: Tx, actor: AuthzActor, id: string) {
                     'expiry_date', l.expiry_date::text,
                     'location_code', loc.code,
                     '_oligo_seq_id', oseq.sequence_id,
-                    '_oligo_seq_code', oseq.code,
                     '_oligo_seq_name', oseq.seq_name,
                     '_oligo_base_count', oseq.base_count,
                     '_oligo_seq_price', oseq.seq_price,
