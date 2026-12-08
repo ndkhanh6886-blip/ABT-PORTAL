@@ -2733,3 +2733,11 @@ html .app-dialog-ok.app-dialog-ok { color: #ffffff !important; -webkit-text-fill
 @media (min-width: 640px) {
   .app-notice-stack { left: auto; width: 24rem; }
 }
+
+/* Trang dang nhap: tren dien thoai dua o dang nhap len truoc phan gioi thieu */
+.login-form-col { order: 1; }
+.login-hero-col { order: 2; }
+@media (min-width: 1024px) {
+  .login-hero-col { order: 1; }
+  .login-form-col { order: 2; }
+}
