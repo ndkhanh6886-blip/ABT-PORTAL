@@ -582,7 +582,23 @@ export async function explodeKitBom(
         compName = selectedTubeItem.name;
         compUom = selectedTubeItem.base_uom;
       }
-      unitNorm = targetPcrTubes;
+      const explicitAliqTube =
+        isAliquoted && l.qty_per_base_aliquoted !== null && Number(l.qty_per_base_aliquoted) > 0
+          ? Number(l.qty_per_base_aliquoted)
+          : 0;
+      if (explicitAliqTube > 0) {
+        unitNorm = isDemo
+          ? resolveDemoPcrTubesPerKit(effectiveDemoSpec, explicitAliqTube, demoRatio)
+          : explicitAliqTube;
+      } else {
+        // Hỗ trợ Kit nhiều Mix (VD: SQH-006 có 2 Mix -> BOM không chia nhập 160 tube = 80x2):
+        // tự suy hệ số nhân tube (160/80 = 2) để dạng chia sẵn ra đúng 64x2 = 128 tube/bộ.
+        const bomTubeQty = Number(l.qty_per_base) || 0;
+        const bomRefTubes = ["C", "C.IC", "C.RP"].includes(bomVariant) ? 64 : 80;
+        const tubeMixMultiplier =
+          bomTubeQty > bomRefTubes ? Math.max(1, Math.round(bomTubeQty / bomRefTubes)) : 1;
+        unitNorm = targetPcrTubes * tubeMixMultiplier;
+      }
     } else if (
       isAliquoted &&
       (l.qty_per_base_aliquoted === null || Number(l.qty_per_base_aliquoted) <= 0) &&
@@ -2282,13 +2298,44 @@ export async function createProductionOrder(tx: Tx, actor: AuthzActor, input: un
   const effectiveDemoSpec = d.demo_specification ?? parsedTypedLot.demoSpec ?? (isDemo ? "25 test" : null);
   const orderMode = isDemo ? "DEMO" : isAliquoted ? "ALIQUOTED" : d.order_mode ?? "STANDARD";
   const mixTestsPerKit = isPcrKit ? (isAliquoted ? 64 : 75) : Number(bom.tests_per_kit || 50);
-  const standardPcrTubesPerKit = isPcrKit ? (isAliquoted ? 64 : 80) : 0;
+  const bomVariantCode = isPcrKit ? String(bom.variant_code || targetVariantCode || "BASE") : "BASE";
+  let bomTubeMultiplier = 1;
+  let bomExplicitAliqTubes = 0;
+  if (isPcrKit) {
+    const bomTubeLine = (
+      await tx.query(
+        `SELECT bl.qty_per_base, bl.qty_per_base_aliquoted
+           FROM kit.bom_line bl
+           JOIN master.item it ON it.id = bl.component_item_id
+          WHERE bl.bom_id = $1
+            AND (bl.component_role = 'PCR_TUBE_STRIP' OR upper(it.code) LIKE 'VT-TUBE-%')
+          ORDER BY bl.line_no ASC
+          LIMIT 1`,
+        [bom.id]
+      )
+    ).rows[0];
+    if (bomTubeLine) {
+      if (isAliquoted && bomTubeLine.qty_per_base_aliquoted !== null && Number(bomTubeLine.qty_per_base_aliquoted) > 0) {
+        bomExplicitAliqTubes = Number(bomTubeLine.qty_per_base_aliquoted);
+      } else {
+        const bomTubeQty = Number(bomTubeLine.qty_per_base) || 0;
+        const bomRefTubes = ["C", "C.IC", "C.RP"].includes(bomVariantCode.toUpperCase()) ? 64 : 80;
+        if (bomTubeQty > bomRefTubes) {
+          bomTubeMultiplier = Math.max(1, Math.round(bomTubeQty / bomRefTubes));
+        }
+      }
+    }
+  }
+  const standardPcrTubesPerKit = isPcrKit
+    ? bomExplicitAliqTubes > 0
+      ? bomExplicitAliqTubes
+      : (isAliquoted ? 64 : 80) * bomTubeMultiplier
+    : 0;
   const pcrTubesPerKit = isPcrKit
     ? isDemo
       ? resolveDemoPcrTubesPerKit(effectiveDemoSpec, standardPcrTubesPerKit, parseDemoRatio(effectiveDemoSpec, mixTestsPerKit))
       : standardPcrTubesPerKit
     : 0;
-  const bomVariantCode = isPcrKit ? String(bom.variant_code || targetVariantCode || "BASE") : "BASE";
 
   let customLotCode = d.lot_code?.trim() || undefined;
   // Nếu người dùng gõ mã lô có sẵn hậu tố Demo ở cuối (VD: B2611001.DM25), tách tạm hậu tố Demo để gắn đúng mã Tube / Mã phụ ở giữa trước
