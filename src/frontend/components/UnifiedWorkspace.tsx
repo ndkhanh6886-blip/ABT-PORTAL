@@ -5210,6 +5210,7 @@ export const UnifiedWorkspace: React.FC = () => {
     if (!targetDept || targetDept === "all") return true;
 
     // 0. Nếu targetDept là một Ban / Nhóm chức năng hoặc Tổ hợp phòng ban (VD: BAN ISO, BAN ĐÀO TẠO, PHÒNG KẾ TOÁN...)
+    // Chỉ hiển thị các công việc được tạo trực tiếp cho nhóm đó (không kéo công việc khác của thành viên ở phòng ban khác)
     const matchedGroup = (functionalGroups || []).find(
       (g) => g.id.toLowerCase() === String(targetDept).toLowerCase()
     );
@@ -5225,20 +5226,6 @@ export const UnifiedWorkspace: React.FC = () => {
           return dl === grpIdLower || (grpNameLower && dl === grpNameLower);
         })
       ) {
-        return true;
-      }
-      const combinedDepts = Array.isArray(matchedGroup.combinedDepts) ? matchedGroup.combinedDepts.filter(Boolean) : [];
-      if (combinedDepts.length > 0) {
-        if (combinedDepts.some((gd) => isSameWorkspaceDept(t.department, gd))) return true;
-        if (
-          Array.isArray(t.involvedDepts) &&
-          t.involvedDepts.some((d: string) => combinedDepts.some((gd) => isSameWorkspaceDept(d, gd)))
-        ) {
-          return true;
-        }
-      }
-      const explicitMembers = [matchedGroup.lead, ...(matchedGroup.members || [])].filter(Boolean);
-      if (combinedDepts.length === 0 && explicitMembers.length > 0 && explicitMembers.some((m) => taskHasAssignee(t.assignee_name, m))) {
         return true;
       }
       return false;
@@ -5415,10 +5402,75 @@ export const UnifiedWorkspace: React.FC = () => {
     });
   };
 
+  // Chỉ thành viên trong nhóm (Trưởng nhóm / Thành viên) mới thấy nhóm;
+  // BGĐ không thuộc nhóm cũng không thấy; chỉ trừ Admin hệ thống được thấy toàn bộ nhóm.
+  const isSystemAdminUser = Boolean(
+    (user as any)?.isRootAdmin ||
+      String((user as any)?.role || "").trim().toLowerCase() === "admin" ||
+      String((user as any)?.username || "").trim().toLowerCase() === "admin"
+  );
+
+  const canAccessFunctionalGroup = useCallback(
+    (fg: CustomFunctionalGroup | null | undefined): boolean => {
+      if (!fg) return false;
+      if (isSystemAdminUser) return true;
+      if (!currentStaffName) return false;
+      const people = [fg.lead, ...(Array.isArray(fg.members) ? fg.members : [])].filter(Boolean);
+      return people.some((m) => sameStaffName(m, currentStaffName));
+    },
+    [isSystemAdminUser, currentStaffName]
+  );
+
+  const accessibleFunctionalGroups = useMemo(
+    () => (functionalGroups || []).filter((fg) => canAccessFunctionalGroup(fg)),
+    [functionalGroups, canAccessFunctionalGroup]
+  );
+
+  const handleAddMemberToFunctionalGroup = async (groupId: string, memberName: string) => {
+    const cleanName = memberName.trim();
+    if (!cleanName) return;
+    const target = functionalGroups.find((g) => g.id === groupId);
+    if (!target) return;
+    const existingAll = [target.lead, ...(target.members || [])].filter(Boolean);
+    if (existingAll.some((m) => sameStaffName(m, cleanName))) {
+      showToast(`${cleanName} đã có trong nhóm ${target.name}`, "info");
+      return;
+    }
+    const nextGroup: CustomFunctionalGroup = {
+      ...target,
+      lead: target.lead || cleanName,
+      members: target.lead ? [...(target.members || []), cleanName] : [...(target.members || [])],
+      updatedAt: new Date().toISOString(),
+    };
+    const nextGroups = functionalGroups.map((g) => (g.id === groupId ? nextGroup : g));
+    await persistFunctionalGroups(nextGroups);
+    showToast(`Đã thêm ${cleanName} vào nhóm "${target.name}"`, "success");
+  };
+
+  const handleRemoveMemberFromFunctionalGroup = async (groupId: string, memberName: string) => {
+    const target = functionalGroups.find((g) => g.id === groupId);
+    if (!target) return;
+    const remainingMembers = (target.members || []).filter((m) => !sameStaffName(m, memberName));
+    let nextLead = target.lead || "";
+    if (nextLead && sameStaffName(nextLead, memberName)) {
+      nextLead = remainingMembers.shift() || "";
+    }
+    const nextGroup: CustomFunctionalGroup = {
+      ...target,
+      lead: nextLead,
+      members: remainingMembers,
+      updatedAt: new Date().toISOString(),
+    };
+    const nextGroups = functionalGroups.map((g) => (g.id === groupId ? nextGroup : g));
+    await persistFunctionalGroups(nextGroups);
+    showToast(`Đã xóa ${memberName} khỏi nhóm "${target.name}"`, "info");
+  };
+
   const handleDeleteFunctionalGroup = async (groupId: string) => {
     const next = functionalGroups.filter((g) => g.id !== groupId);
     await persistFunctionalGroups(next);
     if (selectedDept === groupId) setSelectedDept("all");
+    if (viewingFunctionalGroupId === groupId) setViewingFunctionalGroupId(null);
     showToast(`Đã xóa Ban / Nhóm chức năng "${groupId}"`, "info");
   };
 
@@ -13388,9 +13440,9 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">
-                              Ban / Nhóm ({functionalGroups.length}):
+                              Ban / Nhóm ({accessibleFunctionalGroups.length}):
                             </span>
-                            {functionalGroups.map((fg) => {
+                            {accessibleFunctionalGroups.map((fg) => {
                               const act = selectedDept === fg.id;
                               return (
                                 <button
@@ -17064,9 +17116,9 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             <optgroup label="🏛️ Ban Lãnh Đạo" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
                               <option value="Ban Giám Đốc">🏛️ Ban Giám Đốc (BOD)</option>
                             </optgroup>
-                            {functionalGroups.length > 0 && (
+                            {accessibleFunctionalGroups.length > 0 && (
                               <optgroup label="🏛️ Ban / Nhóm Chức Năng" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                                {functionalGroups.map((fg) => (
+                                {accessibleFunctionalGroups.map((fg) => (
                                   <option key={fg.id} value={fg.id}>
                                     {fg.icon || "🏛️"} {fg.name || fg.id}
                                     {fg.combinedDepts?.length ? ` (${fg.combinedDepts.length} phòng)` : ""}
@@ -17423,7 +17475,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       : "bg-amber-200/80 dark:bg-amber-900 text-amber-900 dark:text-amber-100"
                   }`}
                 >
-                  {functionalGroups.length}
+                  {accessibleFunctionalGroups.length}
                 </span>
               </button>
             </div>
@@ -17442,7 +17494,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
 
           {projectsInnerTab === "groups" && (() => {
             const q = searchQuery.trim().toLowerCase();
-            const visibleGroups = functionalGroups.filter((fg) => {
+            const visibleGroups = accessibleFunctionalGroups.filter((fg) => {
               if (!q) return true;
               const hay = [
                 fg.id,
@@ -17470,7 +17522,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                         <span>Ban / Nhóm Chức Năng &amp; Tổ Hợp Phòng Ban</span>
                         <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                          {visibleGroups.length} / {functionalGroups.length} nhóm
+                          {visibleGroups.length} / {accessibleFunctionalGroups.length} nhóm
                         </span>
                       </h3>
                       <p className="text-xs text-slate-500">
@@ -17663,8 +17715,9 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
 
           {/* FULL-PAGE DRAWER: XEM DANH SÁCH CÔNG VIỆC & DỰ ÁN CỦA BAN / NHÓM / PHÒNG BAN */}
           {viewingFunctionalGroupId && (() => {
-            const fg = functionalGroups.find((g) => g.id === viewingFunctionalGroupId);
+            const fg = accessibleFunctionalGroups.find((g) => g.id === viewingFunctionalGroupId);
             if (!fg) return null;
+            const fgMembersList = Array.from(new Set([fg.lead, ...(fg.members || [])].filter(Boolean)));
             const fgAllTasks = tasks.filter((t) => t.status !== "CANCELLED" && taskInvolvesDept(t, fg.id));
             const fgAssignedToMe = fgAllTasks.filter((t) => taskHasAssignee(t.assignee_name, currentStaffName));
             const fgCreatedByMe = fgAllTasks.filter((t) => isTaskCreatedByStaff(t, currentStaffName, (user as any)?.username));
@@ -17688,19 +17741,24 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               return true;
             });
 
-            const combinedLower = new Set(
-              [fg.id, ...(Array.isArray(fg.combinedDepts) ? fg.combinedDepts : [])]
-                .map((d) => String(d || "").trim().toLowerCase())
-                .filter(Boolean)
-            );
+            const grpIdLower = fg.id.toLowerCase();
+            const grpNameLower = String(fg.name || "").trim().toLowerCase();
             const fgProjects = (labProjects || []).filter((p: any) => {
               if (!p || p.isHubProject) return false;
               const partDepts: string[] = Array.isArray(p.participatingDepts) ? p.participatingDepts : [];
+              const pDept = String(p.dept || "").trim().toLowerCase();
               return (
-                combinedLower.has(String(p.dept || "").trim().toLowerCase()) ||
-                partDepts.some((d) => combinedLower.has(String(d || "").trim().toLowerCase()))
+                pDept === grpIdLower ||
+                (grpNameLower && pDept === grpNameLower) ||
+                partDepts.some((d) => {
+                  const dl = String(d || "").trim().toLowerCase();
+                  return dl === grpIdLower || (grpNameLower && dl === grpNameLower);
+                })
               );
             });
+            const availableStaffToAdd = (personnelList || [])
+              .map((p: any) => String(p.full_name || "").trim())
+              .filter((name) => name && !fgMembersList.some((m) => sameStaffName(m, name)));
 
             return (
               <div className="fixed inset-0 z-[65] flex justify-end">
@@ -17760,6 +17818,50 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   </div>
 
                   <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                    {/* Thanh quản lý thành viên nhóm (Thêm / Xóa trực tiếp) */}
+                    <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-xs">
+                      <span className="font-bold text-slate-600 dark:text-slate-300 mr-1">
+                        👥 Thành viên nhóm ({fgMembersList.length}):
+                      </span>
+                      {fgMembersList.map((member) => {
+                        const isLead = Boolean(fg.lead && sameStaffName(fg.lead, member));
+                        return (
+                          <span
+                            key={member}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                              isLead
+                                ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-300 dark:border-amber-700"
+                                : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
+                            }`}
+                          >
+                            <span>{isLead ? `⭐ ${member}` : member}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveMemberFromFunctionalGroup(fg.id, member)}
+                              className="text-slate-400 hover:text-rose-600 font-bold cursor-pointer ml-0.5 leading-none"
+                              title={`Xóa ${member} khỏi nhóm ${fg.name}`}
+                            >
+                              ×
+                            </button>
+                          </span>
+                        );
+                      })}
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          if (e.target.value) handleAddMemberToFunctionalGroup(fg.id, e.target.value);
+                        }}
+                        className="ml-auto px-2.5 py-1 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] cursor-pointer"
+                      >
+                        <option value="">+ Thêm thành viên...</option>
+                        {availableStaffToAdd.map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
                       <div className="flex items-center gap-1.5">
                         <button
@@ -21220,9 +21322,9 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white font-semibold"
               >
-                {functionalGroups.length > 0 && (
+                {accessibleFunctionalGroups.length > 0 && (
                   <optgroup label="🏛️ Ban / Nhóm Chức Năng & Tổ Hợp Phòng Ban">
-                    {functionalGroups.map((fg) => (
+                    {accessibleFunctionalGroups.map((fg) => (
                       <option key={fg.id} value={fg.id}>
                         {fg.icon || "🏛️"} {fg.name || fg.id}
                         {fg.combinedDepts?.length ? ` (${fg.combinedDepts.length} phòng)` : ""}
@@ -26580,9 +26682,9 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   <optgroup label="🏛️ Ban Lãnh Đạo">
                     <option value="Ban Giám Đốc">🏛️ Ban Giám Đốc</option>
                   </optgroup>
-                  {functionalGroups.length > 0 && (
+                  {accessibleFunctionalGroups.length > 0 && (
                     <optgroup label="🏛️ Ban / Nhóm Chức Năng & Tổ Hợp Phòng Ban">
-                      {functionalGroups.map((fg) => (
+                      {accessibleFunctionalGroups.map((fg) => (
                         <option key={fg.id} value={fg.id}>
                           {fg.icon || "🏛️"} {fg.name || fg.id}
                           {fg.combinedDepts?.length ? ` (${fg.combinedDepts.length} phòng)` : ""}
@@ -27486,12 +27588,12 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h4 className="font-extrabold text-slate-800 dark:text-slate-200 text-xs">
-                📋 Danh sách Ban / Nhóm Chức Năng &amp; Tổ Hợp Phòng Ban hiện có ({functionalGroups.length} nhóm):
+                📋 Danh sách Ban / Nhóm Chức Năng &amp; Tổ Hợp Phòng Ban hiện có ({accessibleFunctionalGroups.length} nhóm):
               </h4>
             </div>
 
             <div className="grid grid-cols-1 gap-2.5 max-h-80 overflow-y-auto pr-1">
-              {functionalGroups.map((fg) => {
+              {accessibleFunctionalGroups.map((fg) => {
                 const allMembers = Array.from(new Set([fg.lead, ...(fg.members || [])].filter(Boolean)));
                 return (
                   <div
