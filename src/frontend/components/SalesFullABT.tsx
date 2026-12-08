@@ -17766,10 +17766,15 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                         // giá, VAT luôn lấy theo đơn hiện tại: bản nháp cũ (trước khi SO được sửa) không được ghi đè SO.
                         const freshByGroup = new Map<string, any>();
                         items.forEach((fIt: any) => { if (!freshByGroup.has(fIt.lineGroupKey)) freshByGroup.set(fIt.lineGroupKey, fIt); });
-                        const freshKeyByCode = new Map<string, string>();
-                        items.forEach((fIt: any) => { if (!freshKeyByCode.has(fIt.productCode)) freshKeyByCode.set(fIt.productCode, fIt.lineGroupKey); });
+                        const freshKeysByCode = new Map<string, string[]>();
+                        items.forEach((fIt: any) => {
+                            const list = freshKeysByCode.get(fIt.productCode) || [];
+                            if (!list.includes(fIt.lineGroupKey)) list.push(fIt.lineGroupKey);
+                            freshKeysByCode.set(fIt.productCode, list);
+                        });
                         let changed = false;
                         let curGroupKey = "";
+                        let curDraftGroupKey = "";
                         let curGroupCode = "";
                         const merged: any[] = [];
                         const usedGroups = new Set<string>();
@@ -17781,21 +17786,41 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 dCode &&
                                 curGroupCode &&
                                 dCode.toLowerCase() === curGroupCode.toLowerCase() &&
-                                (!dIt.lineGroupKey || dIt.lineGroupKey === curGroupKey)
+                                (!dIt.lineGroupKey || dIt.lineGroupKey === curGroupKey || (curDraftGroupKey && dIt.lineGroupKey === curDraftGroupKey))
                             );
                             if (!isValidExtraLot) {
-                                curGroupKey = (dIt.lineGroupKey && freshByGroup.has(dIt.lineGroupKey) && freshByGroup.get(dIt.lineGroupKey)?.productCode?.toLowerCase() === dCode.toLowerCase())
-                                    ? dIt.lineGroupKey
-                                    : (freshKeyByCode.get(dCode) || "");
-                                curGroupCode = dCode;
+                                // Mỗi dòng chính trong bản nháp chỉ ánh xạ 1-1 vào một dòng chưa dùng của SO hiện tại,
+                                // tránh trường hợp dòng trùng đã bị xóa trên SO bị ánh xạ lặp lại vào cùng 1 dòng.
+                                let nextKey = "";
+                                if (
+                                    dIt.lineGroupKey &&
+                                    freshByGroup.has(dIt.lineGroupKey) &&
+                                    !usedGroups.has(dIt.lineGroupKey) &&
+                                    freshByGroup.get(dIt.lineGroupKey)?.productCode?.toLowerCase() === dCode.toLowerCase()
+                                ) {
+                                    nextKey = dIt.lineGroupKey;
+                                } else {
+                                    const candidates = freshKeysByCode.get(dCode) || [];
+                                    nextKey = candidates.find(k => !usedGroups.has(k)) || "";
+                                }
+                                curGroupKey = nextKey;
+                                curDraftGroupKey = nextKey ? String(dIt.lineGroupKey || "") : "";
+                                curGroupCode = nextKey ? dCode : "";
                             }
                             const fresh = curGroupKey ? freshByGroup.get(curGroupKey) : null;
                             if (!fresh || String(fresh.productCode || "").toLowerCase() !== dCode.toLowerCase()) {
                                 changed = true;
-                                return; // mặt hàng không còn trong đơn / đã giao đủ hoặc lệch mã
+                                return; // mặt hàng không còn trong đơn / dòng trùng đã xóa / đã giao đủ hoặc lệch mã
+                            }
+                            const alreadyHadGroup = usedGroups.has(curGroupKey);
+                            if (!isValidExtraLot && alreadyHadGroup) {
+                                changed = true;
+                                curGroupKey = "";
+                                curDraftGroupKey = "";
+                                curGroupCode = "";
+                                return;
                             }
                             if (Number(dIt.orderedQty) !== Number(fresh.orderedQty) || Number(dIt.remainingQty) !== Number(fresh.remainingQty)) changed = true;
-                            const alreadyHadGroup = usedGroups.has(curGroupKey);
                             usedGroups.add(curGroupKey);
                             merged.push({
                                 ...fresh,
