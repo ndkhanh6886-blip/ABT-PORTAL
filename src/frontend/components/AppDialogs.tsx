@@ -234,7 +234,7 @@ function DialogBox({ req, isTop }: { req: DialogRequest; isTop: boolean }) {
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={msgId}
-        className="relative w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl"
+        className="relative w-full max-w-md rounded-xl border border-line bg-surface shadow-2xl"
       >
         <form
           onSubmit={(e) => {
@@ -243,7 +243,7 @@ function DialogBox({ req, isTop }: { req: DialogRequest; isTop: boolean }) {
           }}
         >
           <div className="px-5 pt-5 pb-4 flex flex-col gap-3">
-            <h2 id={titleId} className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            <h2 id={titleId} className="text-base font-semibold text-fg">
               {title}
             </h2>
             <p id={msgId} className="text-sm leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre-line max-h-[50vh] overflow-y-auto">

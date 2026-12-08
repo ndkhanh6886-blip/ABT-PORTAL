@@ -46,6 +46,15 @@
   /* bg-primary / text-primary được dùng ở nhiều nút nhưng chưa khai báo màu (nút không có nền) */
   --color-primary: var(--primary);
   --color-slate-905: #0d1424;
+  /* Màu ngữ nghĩa dùng chung cho nền sáng và tối (giá trị đổi theo .dark ở @layer base bên dưới).
+     Dùng bg-surface / text-fg / text-muted / border-line thay cho cặp bg-white dark:bg-slate-900…
+     Thành phần viết bằng các lớp này không cần khối ghi đè chế độ sáng phía dưới. */
+  --color-canvas: var(--bg-main);
+  --color-surface: var(--bg-card);
+  --color-surface-subtle: var(--bg-card-subtle);
+  --color-fg: var(--text-main);
+  --color-muted: var(--text-muted);
+  --color-line: var(--border-main);
 }
 
 @custom-variant dark (&:where(.dark, .dark *));

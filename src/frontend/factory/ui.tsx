@@ -6,10 +6,10 @@ import React from "react";
 
 export function Card({ title, actions, children }: { title?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+    <section className="rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800/90">
-          <h2 className="text-[13px] font-bold tracking-tight text-slate-900 dark:text-slate-100">{title}</h2>
+        <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-line/70">
+          <h2 className="text-[13px] font-bold tracking-tight text-fg">{title}</h2>
           <div className="flex flex-wrap items-center gap-1.5">{actions}</div>
         </header>
       )}
@@ -100,9 +100,9 @@ export function Button({
 export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1 text-xs">
-      <span className="font-semibold text-slate-600 dark:text-slate-300">{label}</span>
+      <span className="font-semibold text-fg/80">{label}</span>
       {children}
-      {hint && <span className="text-[11px] text-slate-400">{hint}</span>}
+      {hint && <span className="text-[11px] text-muted">{hint}</span>}
     </label>
   );
 }
@@ -120,7 +120,7 @@ export function ErrorNote({ error }: { error: unknown }) {
 }
 
 export function Empty({ children, text }: { children?: React.ReactNode; text?: string }) {
-  return <div className="py-10 text-center text-sm text-slate-400">{children ?? text}</div>;
+  return <div className="py-10 text-center text-sm text-muted">{children ?? text}</div>;
 }
 
 export function Table({ head, children }: { head: React.ReactNode[]; children: React.ReactNode }) {
@@ -128,7 +128,7 @@ export function Table({ head, children }: { head: React.ReactNode[]; children: R
     <div className="overflow-x-auto -mx-4 px-4">
       <table className="w-full text-xs">
         <thead>
-          <tr className="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60">
+          <tr className="text-left text-muted border-b border-line bg-surface-subtle/60">
             {head.map((h, i) => (
               <th key={i} className="py-2.5 px-2.5 first:pl-3 last:pr-3 text-[11px] font-semibold tracking-tight whitespace-nowrap">
                 {h}
@@ -136,7 +136,7 @@ export function Table({ head, children }: { head: React.ReactNode[]; children: R
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-200">{children}</tbody>
+        <tbody className="divide-y divide-line/70 text-fg/90">{children}</tbody>
       </table>
     </div>
   );
@@ -272,7 +272,7 @@ export function usePagination<T>(items: T[], pageSize = 15, resetDeps: readonly 
 export function Pager({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (p: number) => void }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
-    <div className="flex items-center justify-between pt-3 text-xs text-slate-500">
+    <div className="flex items-center justify-between pt-3 text-xs text-muted">
       <span>{total.toLocaleString("vi-VN")} dòng</span>
       <div className="flex items-center gap-2">
         <Button variant="ghost" disabled={page <= 1} onClick={() => onPage(page - 1)}>
@@ -361,7 +361,7 @@ export function InfoHint({ text }: { text: string }) {
         i
       </button>
       {open && (
-        <span className="absolute left-0 top-7 z-40 w-80 max-w-[85vw] p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl text-xs font-normal text-slate-600 dark:text-slate-300 leading-relaxed whitespace-normal">
+        <span className="absolute left-0 top-7 z-40 w-80 max-w-[85vw] p-3 rounded-xl border border-line bg-surface shadow-xl text-xs font-normal text-fg/80 leading-relaxed whitespace-normal">
           {text}
         </span>
       )}
@@ -396,7 +396,7 @@ export function KpiStrip({ items }: { items: KpiStripItem[] }) {
         ? "grid-cols-1 sm:grid-cols-3"
         : "grid-cols-2 lg:grid-cols-4";
   return (
-    <div className={`abt-v2-kpi-strip grid ${gridCls} divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800`}>
+    <div className={`abt-v2-kpi-strip grid ${gridCls} divide-y sm:divide-y-0 sm:divide-x divide-line`}>
       {items.map((it) => {
         const Tag = it.onClick ? "button" : "div";
         return (
@@ -406,13 +406,13 @@ export function KpiStrip({ items }: { items: KpiStripItem[] }) {
             className={`abt-v2-kpi-cell px-4 py-2.5 text-left ${it.onClick ? "cursor-pointer" : ""} ${it.active ? "is-active" : ""}`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">{it.label}</span>
+              <span className="text-[11px] font-semibold text-muted truncate">{it.label}</span>
               <span className={`w-2 h-2 rounded-full shrink-0 ${KPI_DOT[it.tone ?? "neutral"]}`} />
             </div>
-            <div className="text-lg font-bold font-mono text-slate-900 dark:text-slate-100 mt-0.5 leading-tight">
+            <div className="text-lg font-bold font-mono text-fg mt-0.5 leading-tight">
               {it.value}
             </div>
-            {it.sub && <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{it.sub}</div>}
+            {it.sub && <div className="text-[11px] text-muted truncate mt-0.5">{it.sub}</div>}
           </Tag>
         );
       })}
@@ -436,12 +436,12 @@ export function PageHeader({
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate">
+          <h1 className="text-base sm:text-lg font-bold tracking-tight text-fg truncate">
             {title}
           </h1>
           {infoHint && <InfoHint text={infoHint} />}
         </div>
-        {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-muted mt-0.5 truncate">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
     </div>
