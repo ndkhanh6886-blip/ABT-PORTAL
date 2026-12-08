@@ -110,7 +110,22 @@ async function resolveOrCreateMasterItemForPoLine(
 
   if (existing) {
     if (!existing.kd_item_code) {
-      await tx.query("UPDATE master.item SET kd_item_code = $2 WHERE id = $1", [existing.id, code]);
+      await tx.query("SAVEPOINT sp_set_kd_item_code");
+      try {
+        await tx.query(
+          `UPDATE master.item
+              SET kd_item_code = $2
+            WHERE id = $1
+              AND NOT EXISTS (
+                SELECT 1 FROM master.item m2
+                 WHERE m2.kd_item_code = $2 AND m2.id <> $1
+              )`,
+          [existing.id, code]
+        );
+        await tx.query("RELEASE SAVEPOINT sp_set_kd_item_code");
+      } catch {
+        await tx.query("ROLLBACK TO SAVEPOINT sp_set_kd_item_code").catch(() => {});
+      }
     }
     return existing;
   }

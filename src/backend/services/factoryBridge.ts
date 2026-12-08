@@ -558,7 +558,7 @@ export async function syncPoWithFactoryIfInternal(
           product_name: it.product_name || it.name || null,
           unit: it.unit || (factoryUnit === "OLIGO" ? "tube" : factoryUnit === "DEVICE" ? "Cái" : "Hộp"),
           quantity: Number(it.quantity) || 0,
-          unit_price: Number(it.unit_price) || 0,
+          unit_price: Math.max(0, Number(it.unit_price) || 0),
           supply_form: mapped.supply_form || null,
           tube_code: mapped.tube_code || null,
           specification: rawSpec || null,
@@ -720,6 +720,15 @@ export async function syncPoWithFactoryIfInternal(
       ]
     );
 
+    // Xóa các sự kiện KdPoIssued cũ bị lỗi/treo của cùng PO này trước khi đẩy bản mới để chạy ngay lập tức
+    await c.query(
+      `DELETE FROM factory_bridge_outbox
+        WHERE processed_at IS NULL
+          AND event_type = 'KdPoIssued'
+          AND payload->>'kd_po_code' = $1`,
+      [String(po.po_code)]
+    );
+
     await c.query("INSERT INTO factory_bridge_outbox (event_type, payload) VALUES ('KdPoIssued', $1)", [
       JSON.stringify({
         kd_po_id: Number(poId),
@@ -767,13 +776,34 @@ export async function syncPoWithFactoryIfInternal(
     }
   }
 
+  let syncError: string | null = null;
+  if (!summary && !txInfo.cancelled) {
+    const errRow = (
+      await query(
+        `SELECT last_error
+           FROM factory_bridge_outbox
+          WHERE event_type = 'KdPoIssued'
+            AND payload->>'kd_po_code' = $1
+            AND last_error IS NOT NULL
+          ORDER BY created_at DESC
+          LIMIT 1`,
+        [txInfo.po_code]
+      ).catch(() => ({ rows: [] as any[] }))
+    ).rows[0];
+    if (errRow?.last_error) {
+      syncError = String(errRow.last_error);
+      console.error(`[SYNC_INTERNAL_PO_ERR] ${txInfo.po_code}:`, syncError);
+    }
+  }
+
   return {
-    synced: true,
+    synced: Boolean(summary || txInfo.cancelled),
     factory_unit: txInfo.factory_unit,
     department_name: FACTORY_UNITS[txInfo.factory_unit],
     factory_order_code: summary?.code ?? null,
     factory_status: summary?.status ?? "RECEIVED",
     ...(promotedToOrdered ? { po_status: "ORDERED" } : {}),
+    ...(syncError ? { error: syncError } : {}),
   };
 }
 
