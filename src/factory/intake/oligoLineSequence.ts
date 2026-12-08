@@ -243,9 +243,18 @@ export async function enrichOligoShipmentLines<
             ? Math.max(1, Math.round(rawQty / baseCount))
             : Math.max(1, rawQty || 1);
 
+      const prodTypeStr = String(ln._oligo_product_type || "").toUpperCase();
+      const rawSeqForDisplay = String(ln._oligo_seq_str || parsedFromItemName?.sequenceStr || "").trim();
+      const isAmplicon =
+        prodTypeStr === "AMPLICON_LINEAR" ||
+        prodTypeStr === "AMPLICON_PLASMID" ||
+        /\b(?:amplicon|lineardna|circledna)\b/i.test(`${ln.kd_item_code || ""} ${ln.item_code || ""} ${originalItemName}`);
+      const showSeqUnderName = Boolean(rawSeqForDisplay) && !isAmplicon && !(baseCount > 150);
+
       const seqLine = {
         ...ln,
         item_name: seqDisplayName,
+        sequence_5_3: showSeqUnderName ? rawSeqForDisplay : null,
         unit: "Ống",
         qty: seqTubeQty,
         transfer_price: resolvedSeqPrice,

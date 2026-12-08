@@ -12,6 +12,8 @@ export interface ShipmentLineRecord {
   item_code: string | null;
   kd_item_code: string | null;
   item_name: string | null;
+  /** Chuỗi trình tự 5'-3' hiển thị bên dưới tên trình tự trên phiếu giao Oligo (ẩn với Amplicon dài). */
+  sequence_5_3?: string | null;
   unit: string | null;
   base_uom: string | null;
   qty: number;
@@ -130,11 +132,21 @@ function buildShipmentDeliveryNoteHtml(
                     l.expiry_date ? fmtDate(l.expiry_date) : "—"
                   }</span>`
                 : "—";
+            const seqDisplay = bySequence && l.sequence_5_3
+              ? /^5['’`´]-/i.test(l.sequence_5_3)
+                ? l.sequence_5_3
+                : `5'-${l.sequence_5_3}-3'`
+              : "";
             return `<tr>
               <td style="text-align:center">${idx + 1}</td>
               ${bySequence ? "" : `<td class="mono" style="font-weight:700">${escHtml(code)}</td>`}
               <td>
                 <div class="wrap-cell" style="font-weight:600">${escHtml(name)}</div>
+                ${
+                  seqDisplay
+                    ? `<div class="mono wrap-cell" style="font-size:10px;color:#475569;margin-top:2px">${escHtml(seqDisplay)}</div>`
+                    : ""
+                }
                 ${
                   l.location_code
                     ? `<div style="font-size:10px;color:#64748b">Vị trí xuất: ${escHtml(l.location_code)}</div>`
@@ -320,9 +332,9 @@ function buildShipmentDeliveryNoteHtml(
     <table>
       <thead>
         <tr>
-          <th style="width:30px">STT</th>
+          <th class="nowrap" style="width:36px">STT</th>
           ${bySequence ? "" : `<th style="width:78px">Mã hàng</th>`}
-          <th>${bySequence ? "Tên trình tự / Số base" : "Tên sản phẩm / Quy cách"}</th>
+          <th>${bySequence ? "Tên trình tự / Trình tự (5'-3')" : "Tên sản phẩm / Quy cách"}</th>
           <th style="width:44px">ĐVT</th>
           <th style="width:94px">Số Lô (LOT)</th>
           <th style="width:82px">NSX / HSD</th>
@@ -647,6 +659,11 @@ export function ShipmentDetailModal({
                           </>
                         )}
                       </div>
+                      {bySequence && l.sequence_5_3 && (
+                        <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 break-all mt-0.5">
+                          {/^5['’`´]-/i.test(l.sequence_5_3) ? l.sequence_5_3 : `5'-${l.sequence_5_3}-3'`}
+                        </div>
+                      )}
                       {l.location_code && (
                         <div className="text-[11px] text-slate-500">Vị trí xuất: {l.location_code}</div>
                       )}
