@@ -134,7 +134,7 @@ function buildShipmentDeliveryNoteHtml(
               <td style="text-align:center">${idx + 1}</td>
               ${bySequence ? "" : `<td class="mono" style="font-weight:700">${escHtml(code)}</td>`}
               <td>
-                <div style="font-weight:600">${escHtml(name)}</div>
+                <div class="wrap-cell" style="font-weight:600">${escHtml(name)}</div>
                 ${
                   l.location_code
                     ? `<div style="font-size:10px;color:#64748b">Vị trí xuất: ${escHtml(l.location_code)}</div>`
@@ -142,14 +142,14 @@ function buildShipmentDeliveryNoteHtml(
                 }
               </td>
               <td style="text-align:center">${escHtml(unit)}</td>
-              <td class="mono" style="font-weight:700;text-align:center;color:#0369a1">${escHtml(l.lot_code || "—")}</td>
-              <td style="text-align:center;font-size:11px">${dateRange}</td>
-              <td class="mono" style="text-align:right;font-weight:800">${escHtml(fmtQty(qty))}</td>
+              <td class="mono wrap-cell" style="font-weight:700;text-align:center;color:#0369a1">${escHtml(l.lot_code || "—")}</td>
+              <td style="text-align:center;font-size:10.5px">${dateRange}</td>
+              <td class="mono nowrap" style="text-align:right;font-weight:800">${escHtml(fmtQty(qty))}</td>
               ${
                 hidePrices
                   ? ""
-                  : `<td class="mono" style="text-align:right">${price > 0 ? escHtml(fmtMoneyVnd(price)) : "—"}</td>
-                     <td class="mono" style="text-align:right;font-weight:700">${amount > 0 ? escHtml(fmtMoneyVnd(amount)) : "—"}</td>`
+                  : `<td class="mono nowrap" style="text-align:right">${price > 0 ? escHtml(fmtMoneyVnd(price)) : "—"}</td>
+                     <td class="mono nowrap" style="text-align:right;font-weight:700">${amount > 0 ? escHtml(fmtMoneyVnd(amount)) : "—"}</td>`
               }
             </tr>`;
           })
@@ -224,14 +224,26 @@ function buildShipmentDeliveryNoteHtml(
     .meta-label { color: #475569; font-weight: 600; }
     table {
       width: 100%;
+      table-layout: fixed;
       border-collapse: collapse;
       margin-top: 4px;
-      font-size: 11.5px;
+      font-size: 11px;
     }
     th, td {
       border: 1px solid #94a3b8;
-      padding: 6px 7px;
+      padding: 5px 6px;
       vertical-align: top;
+      overflow-wrap: break-word;
+      word-break: break-word;
+    }
+    .wrap-cell {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .nowrap {
+      white-space: nowrap;
+      word-break: normal;
+      overflow-wrap: normal;
     }
     th {
       background: #e2e8f0;
@@ -308,18 +320,18 @@ function buildShipmentDeliveryNoteHtml(
     <table>
       <thead>
         <tr>
-          <th style="width:34px">STT</th>
-          ${bySequence ? "" : `<th style="width:92px">Mã hàng</th>`}
+          <th style="width:30px">STT</th>
+          ${bySequence ? "" : `<th style="width:78px">Mã hàng</th>`}
           <th>${bySequence ? "Tên trình tự / Số base" : "Tên sản phẩm / Quy cách"}</th>
-          <th style="width:52px">ĐVT</th>
-          <th style="width:110px">Số Lô (LOT)</th>
-          <th style="width:94px">NSX / HSD</th>
-          <th style="width:62px">SL giao</th>
+          <th style="width:44px">ĐVT</th>
+          <th style="width:94px">Số Lô (LOT)</th>
+          <th style="width:82px">NSX / HSD</th>
+          <th style="width:48px">SL giao</th>
           ${
             hidePrices
               ? ""
-              : `<th style="width:88px">Đơn giá (VNĐ)</th>
-                 <th style="width:96px">Thành tiền (VNĐ)</th>`
+              : `<th style="width:82px">Đơn giá (VNĐ)</th>
+                 <th style="width:98px">Thành tiền (VNĐ)</th>`
           }
         </tr>
       </thead>
@@ -329,12 +341,12 @@ function buildShipmentDeliveryNoteHtml(
       <tfoot>
         <tr>
           <td colspan="${bySequence ? 5 : 6}" style="text-align:right">TỔNG CỘNG (${lines.length} ${bySequence ? "trình tự" : "dòng hàng"}):</td>
-          <td class="mono" style="text-align:right">${escHtml(fmtQty(totalQty))}</td>
+          <td class="mono nowrap" style="text-align:right">${escHtml(fmtQty(totalQty))}</td>
           ${
             hidePrices
               ? ""
               : `<td></td>
-                 <td class="mono" style="text-align:right;color:#0c4a6e">${totalValue > 0 ? escHtml(fmtMoneyVnd(totalValue)) + " đ" : "—"}</td>`
+                 <td class="mono nowrap" style="text-align:right;color:#0c4a6e">${totalValue > 0 ? escHtml(fmtMoneyVnd(totalValue)) + " đ" : "—"}</td>`
           }
         </tr>
       </tfoot>
@@ -624,8 +636,8 @@ export function ShipmentDetailModal({
                 return (
                   <tr key={`${l.id}-${idx}`}>
                     <td className="py-2 pr-2 font-mono text-slate-400">{idx + 1}</td>
-                    <td className="py-2 pr-3">
-                      <div className="font-semibold text-slate-900 dark:text-slate-100">
+                    <td className="py-2 pr-3 max-w-[300px]">
+                      <div className="font-semibold text-slate-900 dark:text-slate-100 break-words [overflow-wrap:anywhere]">
                         {bySequence ? (
                           l.item_name || "—"
                         ) : (
