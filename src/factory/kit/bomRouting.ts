@@ -3851,7 +3851,7 @@ function normalizeComparableUom(uom: string | null | undefined): { family: "VOL"
   return { family: "OTHER", factorToBase: 1 };
 }
 
-function convertQtyBetweenUoms(qty: number, fromUom: string, toUom: string): number {
+export function convertQtyBetweenUoms(qty: number, fromUom: string, toUom: string): number {
   const a = normalizeComparableUom(fromUom);
   const b = normalizeComparableUom(toUom);
   if (a.family !== "OTHER" && a.family === b.family && b.factorToBase > 0) {

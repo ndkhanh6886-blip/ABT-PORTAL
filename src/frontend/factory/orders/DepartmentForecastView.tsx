@@ -610,7 +610,7 @@ export function DepartmentForecastView({
                   {mrpQuery.data && !mrpProductFilter && (
                     <div className="mb-3 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-950 dark:text-amber-200">
                       📊 <b>Tổng hợp toàn bộ Forecast:</b> {mrpQuery.data.product_line_count ?? lines.length} mã SP →{" "}
-                      <b>{allMrpComponents.length} mã NVL</b> (đã gộp theo mã, cộng nhu cầu, đối chiếu tồn Kho Phòng + Kho Tổng và PR/PO đang mở)
+                      <b>{allMrpComponents.length} mã NVL gốc</b> (đã phân rã đa cấp BTP → nguyên liệu gốc, gộp theo mã, cộng nhu cầu, đối chiếu tồn Kho Phòng + Kho Tổng và PR/PO đang mở)
                       {" · "}
                       <b className={shortageCount > 0 ? "text-rose-700 dark:text-rose-300" : "text-emerald-700 dark:text-emerald-300"}>
                         {shortageCount} mã thiếu cần mua
