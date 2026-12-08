@@ -123,6 +123,51 @@ async function logAttachmentAudit(entries: AttachmentAuditEntry[], me: Authorize
   }
 }
 
+function mergeAnnouncementReadReceipts(current: any, incoming: any): any {
+  if (!Array.isArray(current) || !Array.isArray(incoming)) return incoming;
+  const curById = new Map<string, any>();
+  for (const item of current) {
+    const id = itemIdentity(item);
+    if (id) curById.set(String(id), item);
+  }
+  const normName = (v: unknown) =>
+    String(v || "")
+      .normalize("NFC")
+      .trim()
+      .toLowerCase();
+  return incoming.map((inc: any) => {
+    const id = itemIdentity(inc);
+    const prev = id ? curById.get(String(id)) : null;
+    if (!prev || typeof prev !== "object") return inc;
+
+    const ackMap = new Map<string, any>();
+    for (const a of Array.isArray(prev.acknowledgedBy) ? prev.acknowledgedBy : []) {
+      const k = normName(a?.name || a);
+      if (k && !ackMap.has(k)) ackMap.set(k, a);
+    }
+    for (const a of Array.isArray(inc.acknowledgedBy) ? inc.acknowledgedBy : []) {
+      const k = normName(a?.name || a);
+      if (k && !ackMap.has(k)) ackMap.set(k, a);
+    }
+
+    const cmtMap = new Map<string, any>();
+    for (const cm of Array.isArray(prev.comments) ? prev.comments : []) {
+      const k = String(cm?.id || `${normName(cm?.author)}|${cm?.time || ""}|${cm?.text || ""}`);
+      if (k && !cmtMap.has(k)) cmtMap.set(k, cm);
+    }
+    for (const cm of Array.isArray(inc.comments) ? inc.comments : []) {
+      const k = String(cm?.id || `${normName(cm?.author)}|${cm?.time || ""}|${cm?.text || ""}`);
+      if (k && !cmtMap.has(k)) cmtMap.set(k, cm);
+    }
+
+    return {
+      ...inc,
+      acknowledgedBy: Array.from(ackMap.values()),
+      ...(Array.isArray(prev.comments) || Array.isArray(inc.comments) ? { comments: Array.from(cmtMap.values()) } : {}),
+    };
+  });
+}
+
 /** Danh sách được phép xóa nhiều trong một lần (VD: "Xóa tất cả thông báo"). */
 const BULK_DELETE_ALLOWED_KEYS = new Set(["tbr_activity_notifications"]);
 
@@ -578,6 +623,9 @@ export async function POST(request: NextRequest) {
           }
         }
         let next = applyStoragePatch(current, patch);
+        if (key === "unified_announcements" && Array.isArray(next)) {
+          next = mergeAnnouncementReadReceipts(current, next);
+        }
         if (key === PROTECTED_WEEKLY_SCHEDULE_KEY && Array.isArray(next)) {
           next = dedupeWeeklyScheduleList(next);
           const archAux = await c.query(
@@ -685,6 +733,9 @@ export async function POST(request: NextRequest) {
             me.username, me.full_name
           ).catch(() => {});
         }
+      } else if (key === "unified_announcements") {
+        const curList = cur.rows[0]?.data ?? null;
+        data = mergeAnnouncementReadReceipts(curList, data);
       }
     }
     if (data === undefined) {

@@ -11981,19 +11981,52 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
   };
 
   // ==================== HỆ THỐNG BAN HÀNH THÔNG BÁO, QUYẾT ĐỊNH & QUY CHẾ (ENTERPRISE ANNOUNCEMENTS) ====================
-  const saveAnnouncementsToStorage = async (nextList: any[]) => {
+  const saveAnnouncementsToStorage = async (
+    nextList: any[],
+    opts?: { upsertItem?: any; deleteId?: string }
+  ): Promise<boolean> => {
     setAnnouncements(nextList);
     try {
       if (typeof window !== "undefined") {
         localStorage.setItem("unified_announcements", JSON.stringify(nextList));
       }
-      await fetch("/api/storage?key=unified_announcements", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(nextList)
-      });
+      let res: Response;
+      if (opts?.upsertItem) {
+        res = await fetch("/api/storage?key=unified_announcements", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-storage-upsert-only": "1" },
+          body: JSON.stringify({
+            key: "unified_announcements",
+            patch: { kind: "array", upserts: [opts.upsertItem], deletes: [] }
+          })
+        });
+      } else if (opts?.deleteId) {
+        res = await fetch("/api/storage?key=unified_announcements", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            key: "unified_announcements",
+            patch: { kind: "array", upserts: [], deletes: [opts.deleteId] }
+          })
+        });
+      } else {
+        res = await fetch("/api/storage?key=unified_announcements", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-storage-upsert-only": "1" },
+          body: JSON.stringify({
+            key: "unified_announcements",
+            patch: { kind: "array", upserts: nextList, deletes: [] }
+          })
+        });
+      }
+      if (!res.ok) {
+        console.warn("Could not persist announcements to server:", res.status);
+        return false;
+      }
+      return true;
     } catch (err) {
       console.warn("Could not save announcements:", err);
+      return false;
     }
   };
 
@@ -12478,7 +12511,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
     };
 
     const nextList = announcements.map((a: any) => (a.id === ann.id ? approvedItem : a));
-    await saveAnnouncementsToStorage(nextList);
+    await saveAnnouncementsToStorage(nextList, { upsertItem: approvedItem });
     if (selectedAnnouncementDetail && selectedAnnouncementDetail.id === approvedItem.id) {
       setSelectedAnnouncementDetail(approvedItem);
     }
@@ -12528,7 +12561,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
       updatedAt: nowTimeStr,
     };
     const nextList = announcements.map((a: any) => (a.id === ann.id ? rejectedItem : a));
-    await saveAnnouncementsToStorage(nextList);
+    await saveAnnouncementsToStorage(nextList, { upsertItem: rejectedItem });
     if (selectedAnnouncementDetail && selectedAnnouncementDetail.id === rejectedItem.id) {
       setSelectedAnnouncementDetail(rejectedItem);
     }
@@ -12735,11 +12768,15 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
     ];
     const updatedItem = { ...ann, acknowledgedBy: nextAck };
     const nextList = announcements.map((a: any) => (a.id === ann.id ? updatedItem : a));
-    await saveAnnouncementsToStorage(nextList);
+    const ok = await saveAnnouncementsToStorage(nextList, { upsertItem: updatedItem });
     if (selectedAnnouncementDetail && selectedAnnouncementDetail.id === ann.id) {
       setSelectedAnnouncementDetail(updatedItem);
     }
-    showToast(`✅ Đã xác nhận đọc và nắm rõ văn bản [${ann.docCode}]!`, "success");
+    if (ok) {
+      showToast(`✅ Đã xác nhận đọc và nắm rõ văn bản [${ann.docCode}]!`, "success");
+    } else {
+      showToast("Chưa lưu được xác nhận đọc lên máy chủ, vui lòng thử lại!", "error");
+    }
   };
 
   const handleRemindUnreadAnnouncement = async (ann: any) => {
@@ -12797,7 +12834,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
   const handleTogglePinAnnouncement = async (ann: any) => {
     const updatedItem = { ...ann, pinned: !ann.pinned };
     const nextList = announcements.map((a: any) => (a.id === ann.id ? updatedItem : a));
-    await saveAnnouncementsToStorage(nextList);
+    await saveAnnouncementsToStorage(nextList, { upsertItem: updatedItem });
     if (selectedAnnouncementDetail && selectedAnnouncementDetail.id === ann.id) {
       setSelectedAnnouncementDetail(updatedItem);
     }
@@ -12807,7 +12844,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
   const handleDeleteAnnouncement = async (ann: any) => {
     if (!window.confirm(`Bạn có chắc chắn muốn xóa văn bản [${ann.docCode}] "${ann.title}"?`)) return;
     const nextList = announcements.filter((a: any) => a.id !== ann.id);
-    await saveAnnouncementsToStorage(nextList);
+    await saveAnnouncementsToStorage(nextList, { deleteId: ann.id });
     if (selectedAnnouncementDetail && selectedAnnouncementDetail.id === ann.id) {
       setSelectedAnnouncementDetail(null);
     }

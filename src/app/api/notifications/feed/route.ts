@@ -680,7 +680,14 @@ export async function GET(req: NextRequest) {
     }
 
     // 1. Factory core.notification entries (cross-dept outbox events)
+    // Dọn vĩnh viễn các thông báo sai lệch hiệu suất mẻ Kit cũ (đã tắt cơ chế tự tính hiệu suất không đúng thực tế)
+    const falseYieldNotifIds: string[] = [];
     for (const fn of factoryNotifRes.rows) {
+      const rawTitleBody = `${fn.title || ""} ${fn.body || ""}`;
+      if (/Hiệu suất mẻ Kit\s+.+\s+nằm ngoài giới hạn chuẩn/i.test(rawTitleBody)) {
+        if (fn.id) falseYieldNotifIds.push(String(fn.id));
+        continue;
+      }
       const category = inferFactoryCategory(fn.type, fn.link);
       const evKey = factoryNoticeKey(fn.type);
       const defaultRoles = resolveDefaultFactoryRoles(fn.type, category);
@@ -816,6 +823,12 @@ export async function GET(req: NextRequest) {
         },
         linkUrl: fn.link || undefined,
       });
+    }
+    if (falseYieldNotifIds.length > 0) {
+      void query(
+        "DELETE FROM core.notification WHERE id = ANY($1::uuid[]) OR body ILIKE '%Hiệu suất mẻ Kit%nằm ngoài giới hạn chuẩn%'",
+        [falseYieldNotifIds]
+      ).catch(() => {});
     }
 
     // 2. Live Company Tasks
