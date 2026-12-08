@@ -101,6 +101,7 @@ function buildShipmentDeliveryNoteHtml(
         .join(" · ")
     : "Giao nhận nội bộ từ Kho Thành phẩm Nhà máy sang Kho Kinh doanh";
 
+  const isOligo = s.module_key === "OLIGO";
   const rowsHtml =
     lines.length === 0
       ? `<tr><td colspan="${hidePrices ? 7 : 9}" style="text-align:center;color:#64748b;padding:16px">Chưa có dòng mặt hàng trên phiếu giao này.</td></tr>`
@@ -108,7 +109,7 @@ function buildShipmentDeliveryNoteHtml(
           .map((l, idx) => {
             const code = l.kd_item_code || l.item_code || "—";
             const name = l.item_name || "—";
-            const unit = l.unit || l.base_uom || "ĐV";
+            const unit = isOligo ? "Ống" : (l.unit || l.base_uom || "ĐV");
             const qty = Number(l.qty || 0);
             const price = Number(l.transfer_price || 0);
             const amount = qty * price;
@@ -429,6 +430,7 @@ export function ShipmentDetailModal({
     0
   );
   const isDropShip = shipment.ship_mode === "DROP_SHIP";
+  const isOligo = shipment.module_key === "OLIGO";
 
   return (
     <div
@@ -563,7 +565,7 @@ export function ShipmentDetailModal({
                       {l.mfg_date ? fmtDate(l.mfg_date) : "—"} → {l.expiry_date ? fmtDate(l.expiry_date) : "—"}
                     </td>
                     <td className="py-2 pr-3 font-mono font-bold whitespace-nowrap">
-                      {fmtQty(qty)} {l.unit || l.base_uom || ""}
+                      {fmtQty(qty)} {isOligo ? "Ống" : (l.unit || l.base_uom || "")}
                     </td>
                     <td className="py-2 pr-3 font-mono whitespace-nowrap">
                       {price > 0 ? `${fmtMoneyVnd(price)} đ` : "—"}

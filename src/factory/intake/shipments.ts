@@ -9,7 +9,7 @@ import { enqueueEvent } from "../core/outbox";
 import { parseInput } from "../core/records";
 import { runTransition } from "../core/stateMachine";
 import { createStockDocument, stockDocumentMachine } from "../inv/documents";
-import { OLIGO_LINE_SEQUENCE_SQL } from "./oligoLineSequence";
+import { enrichOligoShipmentLines, OLIGO_LINE_SEQUENCE_SQL } from "./oligoLineSequence";
 import { orderMachine, visibleUnits } from "./orders";
 import { isVariantTwinItem, matchLotVariant } from "@/frontend/utils/lotVariant";
 
@@ -237,9 +237,9 @@ export async function listShipments(
   const status = filters?.status?.trim() || null;
   const moduleKey = filters?.moduleKey?.trim() || null;
 
-  return (
+  const rows = (
     await tx.query(
-      `SELECT s.id, s.code, s.order_id, s.status, s.ship_mode, s.created_at, s.delivered_at,
+      `SELECT s.id, s.code, s.order_id, s.kind, s.status, s.ship_mode, s.created_at, s.delivered_at,
               s.kd_acknowledged_at, s.kd_inbound_code, s.notes, s.version,
               s.warehouse_id, w.code AS warehouse_code, w.name AS warehouse_name,
               s.stock_document_id, sd.code AS stock_doc_code,
@@ -255,7 +255,7 @@ export async function listShipments(
                   'item_code', COALESCE(i.code, ol.kd_item_code),
                   'kd_item_code', ol.kd_item_code,
                   'item_name', COALESCE(ol.kd_item_name, i.name),
-                  'unit', COALESCE(ol.kd_unit, i.base_uom, 'ĐV'),
+                  'unit', CASE WHEN u.module_key = 'OLIGO' OR s.kind = 'OLIGO' THEN 'Ống' ELSE COALESCE(ol.kd_unit, i.base_uom, 'ĐV') END,
                   'base_uom', i.base_uom,
                   'qty', sl.qty::float,
                   'ordered_qty', ol.qty::float,
@@ -264,15 +264,24 @@ export async function listShipments(
                   'lot_code', COALESCE(l.code, oseq.code),
                   'mfg_date', COALESCE(l.mfg_date, oseq.mfg_date)::text,
                   'expiry_date', l.expiry_date::text,
-                  'location_code', loc.code
+                  'location_code', loc.code,
+                  '_oligo_seq_id', oseq.sequence_id,
+                  '_oligo_seq_price', oseq.seq_price,
+                  '_oligo_pricing_type', oseq.pricing_type,
+                  '_oligo_price_pct', oseq.price_percentage,
+                  '_oligo_seq_str', COALESCE(oseq.normalized_sequence, oseq.raw_sequence),
+                  '_oligo_scale', oseq.scale_code,
+                  '_oligo_purification', oseq.purification,
+                  '_oligo_format', oseq.format,
+                  '_oligo_product_type', oseq.product_type
                 ) ORDER BY ol.line_no, sl.id)
                   FROM intake.shipment_line sl
                   JOIN intake.internal_order_line ol ON ol.id = sl.order_line_id
                   LEFT JOIN master.item i ON i.id = sl.item_id
                   LEFT JOIN inv.lot l ON l.id = sl.lot_id
                   LEFT JOIN master.location loc ON loc.id = sl.from_location_id
-                  -- Phiếu giao Oligo: không có lô kho -> Số Lô = mã trình tự của dòng (khớp theo trình tự / tên trên dòng PO)
-                  LEFT JOIN LATERAL (${OLIGO_LINE_SEQUENCE_SQL}) oseq ON sl.lot_id IS NULL
+                  -- Phiếu giao Oligo: lấy mã trình tự, NSX & đơn giá 1 trình tự theo công thức phần mềm
+                  LEFT JOIN LATERAL (${OLIGO_LINE_SEQUENCE_SQL}) oseq ON (sl.lot_id IS NULL OR s.kind = 'OLIGO' OR u.module_key = 'OLIGO')
                  WHERE sl.shipment_id = s.id
               ), '[]'::jsonb) AS lines
          FROM intake.shipment s
@@ -290,4 +299,5 @@ export async function listShipments(
       [units === "ALL" ? null : units, orderId, status, moduleKey]
     )
   ).rows;
+  return enrichOligoShipmentLines(tx, rows);
 }
