@@ -8,13 +8,14 @@ import { linesTotal, loadPriceConfig, orderSequenceLines, type PriceConfig } fro
  * Cần các alias `s` (shipment), `ol` (internal_order_line) và `l` (inv.lot).
  */
 export const OLIGO_LINE_SEQUENCE_SQL = `
-  SELECT q.sequence_id, q.code, q.seq_name, q.base_count, q.mfg_date, q.seq_price, q.pricing_type, q.price_percentage,
+  SELECT q.sequence_id, q.code, q.seq_name, q.base_count, q.tube_count, q.mfg_date, q.seq_price, q.pricing_type, q.price_percentage,
          q.raw_sequence, q.normalized_sequence, q.scale_code, q.purification, q.format, q.product_type
     FROM (
     SELECT os.id AS sequence_id,
            os.code,
            os.name AS seq_name,
            os.base_count::int AS base_count,
+           COALESCE(di.tube_count, 1)::int AS tube_count,
            os.price::float AS seq_price,
            oo.pricing_type,
            oo.price_percentage::float AS price_percentage,
@@ -53,6 +54,7 @@ function stripInternalOligoFields(line: Record<string, any>) {
   delete line._oligo_seq_id;
   delete line._oligo_seq_name;
   delete line._oligo_base_count;
+  delete line._oligo_tube_count;
   delete line._oligo_seq_price;
   delete line._oligo_pricing_type;
   delete line._oligo_price_pct;
@@ -61,6 +63,11 @@ function stripInternalOligoFields(line: Record<string, any>) {
   delete line._oligo_purification;
   delete line._oligo_format;
   delete line._oligo_product_type;
+}
+
+function isBaseUom(unit: unknown): boolean {
+  const u = String(unit || "").trim().toLowerCase();
+  return u === "base" || u === "bp" || u === "nt" || u === "nu";
 }
 
 function cleanOligoSeqName(rawName: string): string {
@@ -96,10 +103,15 @@ function parseOligoFallbackFromName(itemName: string): {
 }
 
 /**
- * Chuẩn hóa ĐVT = 'Ống' và đơn giá 1 trình tự (theo công thức tính giá phần mềm)
- * CHỈ áp dụng cho Phiếu giao hàng Oligo; các hàng hóa khác giữ nguyên.
+ * Chuẩn hóa 2 chế độ Phiếu giao hàng CHỈ áp dụng cho Oligo (các hàng hóa khác giữ nguyên):
+ * 1. `lines` (mặc định — Giao theo trình tự): gộp theo từng trình tự, không lặp nếu 1 trình tự gồm nhiều mã hàng;
+ *    Tên = `<Tên trình tự> (<số base> base)`, ĐVT = `Ống`, SL = số ống, Đơn giá = đơn giá 1 trình tự theo công thức phần mềm.
+ * 2. `item_lines` (Giao theo mã đặt hàng): giữ từng dòng mã hàng PO, ĐVT giữ theo mã hàng (`Base`, `Chuỗi`, `Ống`...),
+ *    nếu mã hàng tính theo `Base` mà SL đang ghi theo ống thì quy đổi về số base để nhân đúng đơn giá/base.
  */
-export async function enrichOligoShipmentLines<T extends { module_key?: string | null; kind?: string | null; lines?: any[] }>(
+export async function enrichOligoShipmentLines<
+  T extends { module_key?: string | null; kind?: string | null; lines?: any[]; item_lines?: any[] }
+>(
   tx: Tx,
   shipments: T[],
   defaultModuleKey?: string | null
@@ -107,23 +119,29 @@ export async function enrichOligoShipmentLines<T extends { module_key?: string |
   let cfg: PriceConfig | null = null;
 
   for (const s of shipments) {
-    const lines = Array.isArray(s.lines) ? s.lines : [];
+    const rawLines = Array.isArray(s.lines) ? s.lines : [];
     const isOligo = (s.module_key ?? defaultModuleKey) === "OLIGO" || s.kind === "OLIGO";
 
-    for (const ln of lines) {
-      if (!isOligo) {
-        stripInternalOligoFields(ln);
-        continue;
-      }
+    if (!isOligo) {
+      for (const ln of rawLines) stripInternalOligoFields(ln);
+      continue;
+    }
 
-      // Phiếu giao hàng Oligo: ĐVT luôn là Ống, SL giao là số ống, đơn giá là đơn giá 1 trình tự
+    const itemLines: any[] = [];
+    const seqLines: any[] = [];
+    const seenSeqIds = new Set<string>();
+
+    for (const ln of rawLines) {
       const originalItemName = String(ln.item_name || "");
-      ln.unit = "Ống";
+      const originalUnit = String(ln.unit || ln.base_uom || "ĐV");
+      const rawQty = Number(ln.qty || 0);
+      const rawTransferPrice = Number(ln.transfer_price || 0);
 
-      // Hiển thị tên trình tự kèm số base thay cho tên mã hàng
+      const seqId = (ln._oligo_seq_id as string | null | undefined) || null;
       const rawSeqName = String(ln._oligo_seq_name || "").trim();
       const cleanedSeqName = rawSeqName ? cleanOligoSeqName(rawSeqName) : "";
       let baseCount = Number(ln._oligo_base_count ?? 0);
+      const tubeCountFromDelivery = Number(ln._oligo_tube_count ?? 0);
       const parsedFromItemName = !rawSeqName || !(baseCount > 0) ? parseOligoFallbackFromName(originalItemName) : null;
       if (!(baseCount > 0)) {
         const seqCandidate = String(ln._oligo_seq_str || parsedFromItemName?.sequenceStr || "").trim();
@@ -131,22 +149,46 @@ export async function enrichOligoShipmentLines<T extends { module_key?: string |
           baseCount = seqCandidate.replace(/\[[^\]]*\]/g, "").replace(/[^A-Za-z]/g, "").length;
         }
       }
+
+      // 1) Dòng cho chế độ "Giao theo mã đặt hàng" (giữ mã hàng, ĐVT = Base / ĐVT mã hàng, đơn giá theo PO)
+      const itemQty =
+        isBaseUom(originalUnit) && baseCount > 0 && rawQty > 0 && rawQty < baseCount
+          ? rawQty * baseCount
+          : rawQty;
+      const itemLine = {
+        ...ln,
+        item_name: originalItemName,
+        unit: originalUnit,
+        qty: itemQty,
+        transfer_price: rawTransferPrice,
+      };
+      stripInternalOligoFields(itemLine);
+      itemLines.push(itemLine);
+
+      // 2) Dòng cho chế độ "Giao theo trình tự" (gộp theo trình tự nếu 1 trình tự có nhiều mã hàng)
+      const dedupeKey = seqId || (ln.lot_code ? `lot:${ln.lot_code}` : null);
+      if (dedupeKey && seenSeqIds.has(dedupeKey)) {
+        continue;
+      }
+      if (dedupeKey) seenSeqIds.add(dedupeKey);
+
+      let seqDisplayName = originalItemName;
       if (cleanedSeqName) {
-        ln.item_name = baseCount > 0 ? `${cleanedSeqName} (${baseCount} base)` : cleanedSeqName;
+        seqDisplayName = baseCount > 0 ? `${cleanedSeqName} (${baseCount} base)` : cleanedSeqName;
       } else if (baseCount > 0) {
-        const fallbackLabel = cleanOligoSeqName(String(ln.item_name || ""));
+        const fallbackLabel = cleanOligoSeqName(originalItemName);
         if (fallbackLabel) {
-          ln.item_name = `${fallbackLabel} (${baseCount} base)`;
+          seqDisplayName = `${fallbackLabel} (${baseCount} base)`;
         }
       }
 
-      const seqId = ln._oligo_seq_id as string | null | undefined;
       const seqPrice = Number(ln._oligo_seq_price ?? 0);
       const pricingType = String(ln._oligo_pricing_type || "auto");
       const pricePct = Number(ln._oligo_price_pct ?? 100);
+      let resolvedSeqPrice = rawTransferPrice;
 
       if (seqId && (seqPrice > 0 || pricingType === "demo")) {
-        ln.transfer_price = seqPrice;
+        resolvedSeqPrice = seqPrice;
       } else {
         const seqStr = String(ln._oligo_seq_str || "").trim();
         let computed: number | null = null;
@@ -190,12 +232,30 @@ export async function enrichOligoShipmentLines<T extends { module_key?: string |
           }
         }
         if (computed !== null && computed > 0) {
-          ln.transfer_price = computed;
+          resolvedSeqPrice = computed;
         }
       }
 
-      stripInternalOligoFields(ln);
+      const seqTubeQty =
+        tubeCountFromDelivery > 0
+          ? tubeCountFromDelivery
+          : isBaseUom(originalUnit) && baseCount > 0 && rawQty >= baseCount
+            ? Math.max(1, Math.round(rawQty / baseCount))
+            : Math.max(1, rawQty || 1);
+
+      const seqLine = {
+        ...ln,
+        item_name: seqDisplayName,
+        unit: "Ống",
+        qty: seqTubeQty,
+        transfer_price: resolvedSeqPrice,
+      };
+      stripInternalOligoFields(seqLine);
+      seqLines.push(seqLine);
     }
+
+    s.lines = seqLines;
+    s.item_lines = itemLines;
   }
 
   return shipments;

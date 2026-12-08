@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { writeSafePrintDocument } from "@/frontend/utils/safePrint";
 import { fmtDate, fmtDateTime, fmtQty } from "../api";
 import { Button, Table } from "../ui";
@@ -54,7 +54,11 @@ export interface ShipmentRecord {
   org_unit_name?: string | null;
   module_key?: string | null;
   lines?: ShipmentLineRecord[];
+  /** Chỉ có ở Phiếu giao hàng Oligo: danh sách theo từng mã đặt hàng (ĐVT Base / SKU PO). */
+  item_lines?: ShipmentLineRecord[];
 }
+
+export type OligoNoteMode = "sequence" | "item";
 
 export const SHIPMENT_STATUS_LABELS: Record<string, string> = {
   POSTED: "Đã xuất giao",
@@ -78,9 +82,16 @@ function fmtMoneyVnd(n: number): string {
 
 function buildShipmentDeliveryNoteHtml(
   s: ShipmentRecord,
-  hidePrices: boolean
+  hidePrices: boolean,
+  oligoMode: OligoNoteMode = "sequence"
 ): string {
-  const lines = Array.isArray(s.lines) ? s.lines : [];
+  const isOligo = s.module_key === "OLIGO";
+  const bySequence = isOligo && oligoMode === "sequence";
+  const lines = bySequence
+    ? (Array.isArray(s.lines) ? s.lines : [])
+    : isOligo && Array.isArray(s.item_lines) && s.item_lines.length > 0
+      ? s.item_lines
+      : (Array.isArray(s.lines) ? s.lines : []);
   const totalQty = lines.reduce((acc, l) => acc + Number(l.qty || 0), 0);
   const totalValue = lines.reduce(
     (acc, l) => acc + Number(l.qty || 0) * Number(l.transfer_price || 0),
@@ -101,15 +112,15 @@ function buildShipmentDeliveryNoteHtml(
         .join(" · ")
     : "Giao nhận nội bộ từ Kho Thành phẩm Nhà máy sang Kho Kinh doanh";
 
-  const isOligo = s.module_key === "OLIGO";
+  const colCount = (bySequence ? 6 : 7) + (hidePrices ? 0 : 2);
   const rowsHtml =
     lines.length === 0
-      ? `<tr><td colspan="${hidePrices ? 7 : 9}" style="text-align:center;color:#64748b;padding:16px">Chưa có dòng mặt hàng trên phiếu giao này.</td></tr>`
+      ? `<tr><td colspan="${colCount}" style="text-align:center;color:#64748b;padding:16px">Chưa có dòng mặt hàng trên phiếu giao này.</td></tr>`
       : lines
           .map((l, idx) => {
             const code = l.kd_item_code || l.item_code || "—";
             const name = l.item_name || "—";
-            const unit = isOligo ? "Ống" : (l.unit || l.base_uom || "ĐV");
+            const unit = bySequence ? "Ống" : (l.unit || l.base_uom || "ĐV");
             const qty = Number(l.qty || 0);
             const price = Number(l.transfer_price || 0);
             const amount = qty * price;
@@ -121,7 +132,7 @@ function buildShipmentDeliveryNoteHtml(
                 : "—";
             return `<tr>
               <td style="text-align:center">${idx + 1}</td>
-              <td class="mono" style="font-weight:700">${escHtml(code)}</td>
+              ${bySequence ? "" : `<td class="mono" style="font-weight:700">${escHtml(code)}</td>`}
               <td>
                 <div style="font-weight:600">${escHtml(name)}</div>
                 ${
@@ -298,8 +309,8 @@ function buildShipmentDeliveryNoteHtml(
       <thead>
         <tr>
           <th style="width:34px">STT</th>
-          <th style="width:92px">Mã hàng</th>
-          <th>Tên sản phẩm / Quy cách</th>
+          ${bySequence ? "" : `<th style="width:92px">Mã hàng</th>`}
+          <th>${bySequence ? "Tên trình tự / Số base" : "Tên sản phẩm / Quy cách"}</th>
           <th style="width:52px">ĐVT</th>
           <th style="width:110px">Số Lô (LOT)</th>
           <th style="width:94px">NSX / HSD</th>
@@ -317,7 +328,7 @@ function buildShipmentDeliveryNoteHtml(
       </tbody>
       <tfoot>
         <tr>
-          <td colspan="6" style="text-align:right">TỔNG CỘNG (${lines.length} dòng hàng):</td>
+          <td colspan="${bySequence ? 5 : 6}" style="text-align:right">TỔNG CỘNG (${lines.length} ${bySequence ? "trình tự" : "dòng hàng"}):</td>
           <td class="mono" style="text-align:right">${escHtml(fmtQty(totalQty))}</td>
           ${
             hidePrices
@@ -375,21 +386,53 @@ function buildShipmentDeliveryNoteHtml(
 
 export function printShipmentDeliveryNote(
   s: ShipmentRecord,
-  options?: { hidePrices?: boolean }
+  options?: { hidePrices?: boolean; oligoMode?: OligoNoteMode }
 ) {
   const hidePrices = Boolean(options?.hidePrices);
-  const htmlWithPrice = buildShipmentDeliveryNoteHtml(s, false);
-  const htmlNoPrice = buildShipmentDeliveryNoteHtml(s, true);
-  const primaryHtml = hidePrices ? htmlNoPrice : htmlWithPrice;
-  const alternates = hidePrices
-    ? [
-        { label: "Không giá", html: htmlNoPrice },
-        { label: "Có giá", html: htmlWithPrice },
-      ]
-    : [
-        { label: "Có giá", html: htmlWithPrice },
-        { label: "Không giá", html: htmlNoPrice },
-      ];
+  const isOligo = s.module_key === "OLIGO";
+  const initialMode: OligoNoteMode = options?.oligoMode ?? "sequence";
+
+  let primaryHtml: string;
+  let alternates: { label: string; html: string }[];
+
+  if (isOligo) {
+    const seqWithPrice = buildShipmentDeliveryNoteHtml(s, false, "sequence");
+    const seqNoPrice = buildShipmentDeliveryNoteHtml(s, true, "sequence");
+    const itemWithPrice = buildShipmentDeliveryNoteHtml(s, false, "item");
+    const itemNoPrice = buildShipmentDeliveryNoteHtml(s, true, "item");
+    primaryHtml =
+      initialMode === "item"
+        ? hidePrices
+          ? itemNoPrice
+          : itemWithPrice
+        : hidePrices
+          ? seqNoPrice
+          : seqWithPrice;
+    const allOpts = [
+      { key: "sequence:0", label: "Theo trình tự (Có giá)", html: seqWithPrice },
+      { key: "sequence:1", label: "Theo trình tự (Không giá)", html: seqNoPrice },
+      { key: "item:0", label: "Theo mã hàng (Có giá)", html: itemWithPrice },
+      { key: "item:1", label: "Theo mã hàng (Không giá)", html: itemNoPrice },
+    ];
+    const primaryKey = `${initialMode}:${hidePrices ? 1 : 0}`;
+    alternates = [
+      ...allOpts.filter((o) => o.key === primaryKey),
+      ...allOpts.filter((o) => o.key !== primaryKey),
+    ].map(({ label, html }) => ({ label, html }));
+  } else {
+    const htmlWithPrice = buildShipmentDeliveryNoteHtml(s, false, "item");
+    const htmlNoPrice = buildShipmentDeliveryNoteHtml(s, true, "item");
+    primaryHtml = hidePrices ? htmlNoPrice : htmlWithPrice;
+    alternates = hidePrices
+      ? [
+          { label: "Không giá", html: htmlNoPrice },
+          { label: "Có giá", html: htmlWithPrice },
+        ]
+      : [
+          { label: "Có giá", html: htmlWithPrice },
+          { label: "Không giá", html: htmlNoPrice },
+        ];
+  }
 
   const w = window.open("", "_blank", "width=960,height=860");
   if (!w) {
@@ -423,14 +466,20 @@ export function ShipmentDetailModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const lines = Array.isArray(shipment.lines) ? shipment.lines : [];
+  const isDropShip = shipment.ship_mode === "DROP_SHIP";
+  const isOligo = shipment.module_key === "OLIGO";
+  const [oligoMode, setOligoMode] = useState<OligoNoteMode>("sequence");
+  const bySequence = isOligo && oligoMode === "sequence";
+  const lines = bySequence
+    ? (Array.isArray(shipment.lines) ? shipment.lines : [])
+    : isOligo && Array.isArray(shipment.item_lines) && shipment.item_lines.length > 0
+      ? shipment.item_lines
+      : (Array.isArray(shipment.lines) ? shipment.lines : []);
   const totalQty = lines.reduce((acc, l) => acc + Number(l.qty || 0), 0);
   const totalValue = lines.reduce(
     (acc, l) => acc + Number(l.qty || 0) * Number(l.transfer_price || 0),
     0
   );
-  const isDropShip = shipment.ship_mode === "DROP_SHIP";
-  const isOligo = shipment.module_key === "OLIGO";
 
   return (
     <div
@@ -460,12 +509,38 @@ export function ShipmentDetailModal({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button onClick={() => printShipmentDeliveryNote(shipment, { hidePrices: false })}>
+            {isOligo && (
+              <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setOligoMode("sequence")}
+                  className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
+                    oligoMode === "sequence"
+                      ? "bg-sky-600 text-white"
+                      : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  Theo trình tự (Ống)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOligoMode("item")}
+                  className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
+                    oligoMode === "item"
+                      ? "bg-sky-600 text-white"
+                      : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  Theo mã hàng (Base)
+                </button>
+              </div>
+            )}
+            <Button onClick={() => printShipmentDeliveryNote(shipment, { hidePrices: false, oligoMode })}>
               🖨️ In Phiếu Giao (A4)
             </Button>
             <Button
               variant="secondary"
-              onClick={() => printShipmentDeliveryNote(shipment, { hidePrices: true })}
+              onClick={() => printShipmentDeliveryNote(shipment, { hidePrices: true, oligoMode })}
               title="In phiếu giao hàng không hiển thị đơn giá chuyển giao (dùng cho giao nhận / giao thẳng khách)"
             >
               🖨️ In không giá
@@ -535,7 +610,7 @@ export function ShipmentDetailModal({
             <Table
               head={[
                 "#",
-                "Mã & Tên sản phẩm",
+                bySequence ? "Tên trình tự / Số base" : "Mã & Tên sản phẩm",
                 "Số Lô (LOT)",
                 "NSX / HSD",
                 "SL giao",
@@ -547,12 +622,18 @@ export function ShipmentDetailModal({
                 const qty = Number(l.qty || 0);
                 const price = Number(l.transfer_price || 0);
                 return (
-                  <tr key={l.id}>
+                  <tr key={`${l.id}-${idx}`}>
                     <td className="py-2 pr-2 font-mono text-slate-400">{idx + 1}</td>
                     <td className="py-2 pr-3">
                       <div className="font-semibold text-slate-900 dark:text-slate-100">
-                        <span className="font-mono font-bold">{l.kd_item_code || l.item_code}</span> —{" "}
-                        {l.item_name || "—"}
+                        {bySequence ? (
+                          l.item_name || "—"
+                        ) : (
+                          <>
+                            <span className="font-mono font-bold">{l.kd_item_code || l.item_code}</span> —{" "}
+                            {l.item_name || "—"}
+                          </>
+                        )}
                       </div>
                       {l.location_code && (
                         <div className="text-[11px] text-slate-500">Vị trí xuất: {l.location_code}</div>
@@ -565,7 +646,7 @@ export function ShipmentDetailModal({
                       {l.mfg_date ? fmtDate(l.mfg_date) : "—"} → {l.expiry_date ? fmtDate(l.expiry_date) : "—"}
                     </td>
                     <td className="py-2 pr-3 font-mono font-bold whitespace-nowrap">
-                      {fmtQty(qty)} {isOligo ? "Ống" : (l.unit || l.base_uom || "")}
+                      {fmtQty(qty)} {bySequence ? "Ống" : (l.unit || l.base_uom || "")}
                     </td>
                     <td className="py-2 pr-3 font-mono whitespace-nowrap">
                       {price > 0 ? `${fmtMoneyVnd(price)} đ` : "—"}
