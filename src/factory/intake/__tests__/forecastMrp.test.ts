@@ -104,4 +104,97 @@ describe("getInternalOrderForecastMrp — Forecast KIT", () => {
       [`DD-KHONG-KHOP-${sfx}`, "NO_ITEM"],
     ]);
   });
+
+  it("khớp BOM theo parent_item_code / mã biến thể con (HI-007.A-B32), không cộng trùng vật tư mã phụ và nổ BTP đa cấp xuống NVL gốc", async () => {
+    const site = await makeSite();
+    const pool = getFactoryPool();
+    await pool.query("UPDATE core.org_unit SET module_key = NULL WHERE module_key = 'KIT'");
+    await pool.query("UPDATE core.org_unit SET module_key = 'KIT' WHERE id = $1", [site.dept]);
+    const user = await createUser("Trưởng SX Kit forecast variant");
+    await grant(user, ["intake.order.view", "kit.view", "kit.bom.manage"], site.dept);
+    const sfx = Date.now().toString(36).slice(-4).toUpperCase();
+
+    // Mã thương mại trên Forecast (không gắn trực tiếp BOM) vs mã biến thể con mang BOM
+    const parentKit = await makeItem(site, { code: "HI-007.A", name: "TopPURE Maga Extraction Kit", item_type: "FINISHED_KIT", base_uom: "Hộp" }).catch(
+      async () => (await pool.query("SELECT * FROM master.item WHERE upper(code) = 'HI-007.A' LIMIT 1")).rows[0]
+    );
+    const variantKit = await makeItem(site, { code: "HI-007.A-B32", name: "TopPURE Maga Extraction Kit (B32)", item_type: "FINISHED_KIT", base_uom: "Hộp" }).catch(
+      async () => (await pool.query("SELECT * FROM master.item WHERE upper(code) = 'HI-007.A-B32' LIMIT 1")).rows[0]
+    );
+    const hgt32 = await makeItem(site, { code: `HGT32-${sfx}`, name: "Hộp giấy tách chiết 32", item_type: "CONSUMABLE", base_uom: "cái" });
+    const btpLysis = await makeItem(site, { code: `ST-LYS-${sfx}`, name: "Lysis Buffer BTP", item_type: "SEMI_FINISHED", base_uom: "mL" });
+    const tris = await makeItem(site, { code: `RN-TRIS-${sfx}`, name: "Tris base", item_type: "RAW_MATERIAL", base_uom: "g" });
+
+    // Xóa BOM cũ của HI-007.A / HI-007.A-B32 nếu DB test có sẵn
+    await pool.query("UPDATE kit.bom SET status = 'OBSOLETE' WHERE product_item_id IN ($1, $2)", [parentKit.id, variantKit.id]);
+
+    await withTransaction(async (tx) => {
+      const btpBom = await createBom(tx, user, {
+        org_unit_id: site.dept,
+        product_item_id: btpLysis.id,
+        name: `BOM ${btpLysis.code}`,
+        bom_type: "semi_finished",
+        bom_category: "Tách chiết / Khác",
+        qc_retention_qty: 0,
+      });
+      await updateBomHeader(tx, user, btpBom.id, { bom_type: "semi_finished", base_qty: 1000 });
+      await addBomLine(tx, user, { bom_id: btpBom.id, component_item_id: tris.id, qty_per_base: 50, uom: "g", box_no: 1, scrap_pct: 0 });
+
+      const kitBom = await createBom(tx, user, {
+        org_unit_id: site.dept,
+        product_item_id: variantKit.id,
+        parent_item_code: "HI-007.A",
+        name: "BOM HI-007.A-B32",
+        bom_type: "finished_good",
+        bom_category: "Tách chiết / Khác",
+        qc_retention_qty: 0,
+      });
+      await addBomLine(tx, user, {
+        bom_id: kitBom.id,
+        component_item_id: hgt32.id,
+        qty_per_base: 1,
+        uom: "cái",
+        box_no: 1,
+        component_role: "PACKAGING",
+        scrap_pct: 0,
+      });
+      // BTP pha dùng ngay (is_stocked = false) vẫn phải được phân rã xuống Tris gốc
+      await addBomLine(tx, user, {
+        bom_id: kitBom.id,
+        component_item_id: btpLysis.id,
+        qty_per_base: 20,
+        uom: "mL",
+        box_no: 1,
+        is_stocked: false,
+        scrap_pct: 0,
+      });
+    });
+
+    const order = (
+      await pool.query(
+        `INSERT INTO intake.internal_order (code, kd_po_id, kd_po_code, org_unit_id, ship_mode, notes)
+         VALUES ($1, 0, $2, $3, 'TO_KD', '[FORECAST QUÝ] variant test') RETURNING id`,
+        [`DNB-FCV-${sfx}`, `FC-VAR-${sfx}-KIT`, site.dept]
+      )
+    ).rows[0];
+    await pool.query(
+      `INSERT INTO intake.internal_order_line (order_id, line_no, kd_line_index, kd_item_code, kd_item_name, kd_unit, item_id, qty, accessory_set)
+       VALUES ($1, 1, 0, 'HI-007.A', 'TopPURE Maga Extraction Kit', 'Hộp', $2, 10, 'HI.A:B32')`,
+      [order.id, parentKit.id]
+    );
+
+    const mrp = await withTransaction((tx) => getInternalOrderForecastMrp(tx, user, order.id));
+    expect(mrp.products_without_bom).toHaveLength(0);
+
+    const boxLine = mrp.components.find((c) => c.component_item_id === hgt32.id)!;
+    expect(boxLine).toBeTruthy();
+    expect(boxLine.gross_required_qty).toBe(10);
+    expect(boxLine.source_type).toBe("PACKAGING");
+
+    // BTP Lysis không nằm trong bảng MRP; thay vào đó là Tris gốc: 10 bộ × (20 mL / 1000 mL) × 50 g = 10 g
+    expect(mrp.components.find((c) => c.component_item_id === btpLysis.id)).toBeUndefined();
+    const trisLine = mrp.components.find((c) => c.component_item_id === tris.id)!;
+    expect(trisLine).toBeTruthy();
+    expect(trisLine.gross_required_qty).toBeCloseTo(10, 4);
+  });
 });

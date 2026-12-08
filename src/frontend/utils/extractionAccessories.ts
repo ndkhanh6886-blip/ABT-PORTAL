@@ -47,6 +47,8 @@ const NVL: Record<string, string> = {
   TCKF96: "Tipcom Kingfisher Flex",
 };
 
+export const EXTRACTION_ACCESSORY_ITEM_CODES: ReadonlySet<string> = new Set(Object.keys(NVL).map((k) => k.toUpperCase()));
+
 const pairs = (...codes: string[]): [string, string][] => codes.map((c) => [c, NVL[c]] as [string, string]);
 
 export const EXTRACTION_ACCESSORY_GROUPS: AccessoryGroup[] = [

@@ -2803,7 +2803,15 @@ function QuarterlyForecastCreatorPanel({
         const cleanCode = rawCode.replace(/\s+/g, "").toUpperCase();
         if (!cleanCode || /^(STT|MÃ|THỐNG)/i.test(cleanCode)) continue;
 
-        const qtyNum = Number(String(rawQty).replace(/[^\d.,-]/g, "").replace(",", "."));
+        const parseForecastQty = (val: unknown): number => {
+          if (typeof val === "number") return val;
+          const s = String(val ?? "").trim().replace(/\s+/g, "");
+          if (!s) return NaN;
+          if (/^\d{1,3}(,\d{3})+$/.test(s)) return Number(s.replace(/,/g, ""));
+          if (/^\d{1,3}(\.\d{3})+$/.test(s)) return Number(s.replace(/\./g, ""));
+          return Number(s.replace(/[^\d.,-]/g, "").replace(",", "."));
+        };
+        const qtyNum = parseForecastQty(qtyCol >= 0 ? row[qtyCol] : rawQty);
         if (!Number.isFinite(qtyNum) || qtyNum <= 0) continue;
 
         const parsedAcc = parseProductCodeWithAccessory(cleanCode, rawAcc);
@@ -2862,6 +2870,7 @@ function QuarterlyForecastCreatorPanel({
     const out: {
       product_code: string;
       product_name: string;
+      unit: string | undefined;
       quantity: number;
       accessory_set: string | null;
       domain_key: "KIT" | "OLIGO" | "DEVICE";
@@ -2877,6 +2886,7 @@ function QuarterlyForecastCreatorPanel({
       out.push({
         product_code: code,
         product_name: name,
+        unit: r.uom.trim() || undefined,
         quantity: qty,
         accessory_set: parsedAcc.accessorySet?.key ?? null,
         domain_key: dom,
@@ -2903,9 +2913,10 @@ function QuarterlyForecastCreatorPanel({
           notes:
             notes.trim() ||
             "Dự trù nguyên vật liệu theo bảng Forecast Quý của Phòng Kinh doanh (chỉ dự trù NVL, không phát lệnh sản xuất)",
-          items: validItems.map(({ product_code, product_name, quantity, accessory_set }) => ({
+          items: validItems.map(({ product_code, product_name, unit, quantity, accessory_set }) => ({
             product_code,
             product_name,
+            unit,
             quantity,
             accessory_set,
           })),

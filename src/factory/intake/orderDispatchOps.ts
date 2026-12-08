@@ -19,6 +19,7 @@ import { createRequest } from "../purchase/requests";
 import { DEFAULT_ABT_KIT_BOM_COMPONENTS } from "@/shared/defaultKitBomComponents";
 import { kitBomLineRequirement, type ForecastProductWithoutBom } from "./forecastMrpCalc";
 import {
+  EXTRACTION_ACCESSORY_ITEM_CODES,
   findAccessorySet,
   isExtractionAccessoryProduct,
   parseProductCodeWithAccessory,
@@ -1338,6 +1339,7 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
   const orderLines = (
     await tx.query(
       `SELECT l.*, i.code AS item_code, i.name AS item_name, i.base_uom, i.item_type,
+              i.kd_unit AS item_kd_unit,
               COALESCE(i.kd_unit_factor, 1)::float AS kd_unit_factor
          FROM intake.internal_order_line l
          LEFT JOIN master.item i ON i.id = l.item_id
@@ -1471,54 +1473,319 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
       }
     }
 
-    // Batch-fetch đa cấp (BFS tối đa 5 tầng): kit.bom + kit.bom_line VÀ prep.formula + prep.formula_line
+    // Chuẩn hóa mã SKU thương mại / biến thể để đối chiếu BOM chính xác (VD: "HI-007A" -> "HI-007.A", gỡ "(96 test)", tách hậu tố PCR / Mã phụ)
+    const normSkuCode = (raw: unknown): string =>
+      String(raw ?? "")
+        .trim()
+        .replace(/\s*\([^)]*\)\s*$/g, "")
+        .trim()
+        .toUpperCase()
+        .replace(/^([A-Z]{2,4}-\d{3})([AB])$/, "$1.$2");
+
+    const stripKnownVariantSuffix = (rawCode: string): string => {
+      const c = normSkuCode(rawCode);
+      if (!c) return "";
+      const parsed = parseProductCodeWithAccessory(c);
+      if (parsed.accessorySet && parsed.baseCode) return normSkuCode(parsed.baseCode);
+      const variantStripped = c
+        .replace(/[.-](?:D\.IC|C\.IC|C\.RP|B32|T32|R32|B96|T96|K96|KF6|T48|T6\.2)$/i, "")
+        .replace(/\.(?:IC|RP|C)$/i, "");
+      if (variantStripped !== c && variantStripped.length >= 4) return variantStripped;
+      return c;
+    };
+
+    const isPackagingComp = (compRole?: string | null, compType?: string | null): boolean => {
+      const role = String(compRole || "").toUpperCase();
+      const itType = String(compType || "").toUpperCase();
+      return role === "PACKAGING" || role === "PCR_TUBE_STRIP" || itType === "CONSUMABLE" || itType === "PACKAGING";
+    };
+
+    // 1. Nạp toàn bộ header kit.bom đang hoạt động (chỉ vài trăm dòng) để ánh xạ đầy đủ theo:
+    //    - product_item_id trực tiếp
+    //    - mã song sinh mang đuôi mã phụ (HI-007.A-B32 / HI-007.A.B32)
+    //    - parent_item_code (mã thương mại trên Forecast khi BOM lưu ở mã biến thể con)
+    //    - mã gốc HI-007 -> HI-007.A / HI-007.B theo nhóm mã phụ
+    //    - ưu tiên đúng variant_code / supply_form (hoặc BASE) thay vì chọn ngẫu nhiên phiên bản cuối
+    type BomHeaderEntry = {
+      id: string;
+      org_unit_id: string | null;
+      product_item_id: string;
+      product_code: string;
+      product_kd_code: string;
+      parent_item_code: string;
+      stripped_base_code: string;
+      variant_code: string;
+      supply_form: string;
+      status: string;
+      status_rank: number;
+      bom_version: number;
+      bom_type: string;
+      base_qty: number;
+      base_uom: string;
+      lines: any[];
+    };
+
+    const allBomHeaderRows = (
+      await tx.query(
+        `SELECT b.id, b.org_unit_id, b.product_item_id,
+                b.base_qty::float AS base_qty, b.base_uom,
+                COALESCE(NULLIF(upper(trim(b.variant_code)), ''), 'BASE') AS variant_code,
+                upper(COALESCE(trim(b.supply_form), '')) AS supply_form,
+                upper(COALESCE(trim(b.parent_item_code), '')) AS parent_item_code,
+                b.status, COALESCE(b.bom_version, 1)::int AS bom_version,
+                COALESCE(b.bom_type, 'finished_good') AS bom_type,
+                upper(trim(pi.code)) AS product_code,
+                upper(COALESCE(trim(pi.kd_item_code), '')) AS product_kd_code
+           FROM kit.bom b
+           JOIN master.item pi ON pi.id = b.product_item_id
+          WHERE b.status IN ('EFFECTIVE', 'IN_REVIEW', 'DRAFT')`
+      )
+    ).rows;
+
+    const allBomHeaders: BomHeaderEntry[] = allBomHeaderRows.map((b) => {
+      const baseQty = Number(b.base_qty);
+      const pCode = normSkuCode(b.product_code);
+      return {
+        id: String(b.id),
+        org_unit_id: b.org_unit_id ? String(b.org_unit_id) : null,
+        product_item_id: String(b.product_item_id),
+        product_code: pCode,
+        product_kd_code: normSkuCode(b.product_kd_code),
+        parent_item_code: normSkuCode(b.parent_item_code),
+        stripped_base_code: stripKnownVariantSuffix(b.product_code),
+        variant_code: String(b.variant_code || "BASE"),
+        supply_form: String(b.supply_form || ""),
+        status: String(b.status || "EFFECTIVE"),
+        status_rank: b.status === "EFFECTIVE" ? 0 : b.status === "IN_REVIEW" ? 1 : 2,
+        bom_version: Number(b.bom_version || 1),
+        bom_type: String(b.bom_type || "finished_good"),
+        base_qty: Number.isFinite(baseQty) && baseQty > 0 ? baseQty : 1,
+        base_uom: String(b.base_uom || ""),
+        lines: [],
+      };
+    });
+
+    const bomsById = new Map<string, BomHeaderEntry>();
+    const bomsByProductId = new Map<string, BomHeaderEntry[]>();
+    const bomsByCodeKey = new Map<string, BomHeaderEntry[]>();
+    const pushBomKey = (map: Map<string, BomHeaderEntry[]>, key: string, entry: BomHeaderEntry) => {
+      if (!key) return;
+      const arr = map.get(key);
+      if (arr) {
+        if (!arr.includes(entry)) arr.push(entry);
+      } else {
+        map.set(key, [entry]);
+      }
+    };
+    for (const entry of allBomHeaders) {
+      bomsById.set(entry.id, entry);
+      pushBomKey(bomsByProductId, entry.product_item_id, entry);
+      pushBomKey(bomsByCodeKey, entry.product_code, entry);
+      pushBomKey(bomsByCodeKey, entry.product_kd_code, entry);
+      pushBomKey(bomsByCodeKey, entry.parent_item_code, entry);
+      pushBomKey(bomsByCodeKey, entry.stripped_base_code, entry);
+    }
+
+    // Giải mã quy cách + tìm BOM tối ưu nhất cho từng dòng Forecast
+    type ResolvedLineContext = {
+      accSet: ReturnType<typeof findAccessorySet>;
+      isAliquoted: boolean;
+      targetVariantCode: string;
+      targetSupplyForm: string;
+      baseSku: string;
+      chosenBom: BomHeaderEntry | null;
+    };
+    const lineContexts = new Map<string, ResolvedLineContext>();
+    const neededTopBomIds = new Set<string>();
+    const candidatePrepCodes = new Set<string>();
+
+    for (const ln of orderLines) {
+      const ks = kitSpecOf({
+        supply_form: ln.supply_form,
+        tube_code: ln.tube_code,
+        accessory_set: ln.accessory_set,
+        specification: `${ln.specification ?? ""} ${ln.kd_item_name ?? ""}`,
+        notes: `${ln.line_notes ?? ""}`,
+      });
+      const mappedSpec = kitSpecToFactorySupplyAndTube(ks);
+      const targetSupplyForm = String(mappedSpec.supply_form ?? ln.supply_form ?? "NO_SPLIT_NO_IC").toUpperCase();
+      const targetVariantCode = String(mappedSpec.variant_code ?? "BASE").toUpperCase();
+      const isAliquoted =
+        targetSupplyForm === "SPLIT_NO_IC" || targetSupplyForm === "SPLIT_WITH_IC" || targetSupplyForm === "SPLIT_RP";
+
+      const rawKd = normSkuCode(ln.kd_item_code);
+      const rawIt = normSkuCode(ln.item_code);
+      const parsedAcc = parseProductCodeWithAccessory(rawKd || rawIt, ln.accessory_set || ks.accessorySet);
+      const accSet =
+        (ln.accessory_set ? findAccessorySet(ln.accessory_set) : null) ??
+        (ks.accessorySet ? findAccessorySet(ks.accessorySet) : null) ??
+        parsedAcc.accessorySet;
+      const baseSku = normSkuCode(parsedAcc.baseCode || rawIt || rawKd);
+      const accVariant = accSet?.variant ? accSet.variant.toUpperCase() : "";
+
+      // Tập hợp ứng viên BOM theo thứ tự độ khớp mã
+      const candidateMap = new Map<string, { bom: BomHeaderEntry; matchTier: number }>();
+      const registerCandidates = (list: BomHeaderEntry[] | undefined, tier: number) => {
+        if (!list) return;
+        for (const b of list) {
+          const prev = candidateMap.get(b.id);
+          if (!prev || tier < prev.matchTier) {
+            candidateMap.set(b.id, { bom: b, matchTier: tier });
+          }
+        }
+      };
+
+      // Tier 0: Mã song sinh mang đúng đuôi mã phụ đã chọn (VD: HI-007.A-B32 / HI-007.A.B32)
+      if (accVariant && baseSku) {
+        registerCandidates(bomsByCodeKey.get(`${baseSku}-${accVariant}`), 0);
+        registerCandidates(bomsByCodeKey.get(`${baseSku}.${accVariant}`), 0);
+      }
+      // Tier 1: Khớp trực tiếp product_item_id
+      if (ln.item_id) {
+        registerCandidates(bomsByProductId.get(String(ln.item_id)), 1);
+      }
+      // Tier 2: Khớp mã sản phẩm / parent_item_code / mã biến thể con của cùng baseSku
+      if (rawKd) registerCandidates(bomsByCodeKey.get(rawKd), 2);
+      if (rawIt) registerCandidates(bomsByCodeKey.get(rawIt), 2);
+      if (baseSku) registerCandidates(bomsByCodeKey.get(baseSku), 2);
+
+      // Tier 3: Mã gốc Kit tách chiết máy không ghi .A/.B (VD: HI-007 -> HI-007.A hoặc HI-007.B)
+      if (baseSku && !/\.[AB]$/i.test(baseSku) && isExtractionAccessoryProduct(baseSku)) {
+        const textHint = `${ln.kd_item_name ?? ""} ${ln.specification ?? ""}`.toUpperCase();
+        const preferB =
+          accSet?.group?.endsWith(".B") ||
+          (!accSet && (textHint.includes("KINGFISHER") || /\b96\s*MÁY\b/.test(textHint)));
+        const primaryGroupSku = preferB ? `${baseSku}.B` : `${baseSku}.A`;
+        const secondaryGroupSku = preferB ? `${baseSku}.A` : `${baseSku}.B`;
+        if (accVariant) {
+          registerCandidates(bomsByCodeKey.get(`${primaryGroupSku}-${accVariant}`), 1);
+          registerCandidates(bomsByCodeKey.get(`${primaryGroupSku}.${accVariant}`), 1);
+        }
+        registerCandidates(bomsByCodeKey.get(primaryGroupSku), 3);
+        registerCandidates(bomsByCodeKey.get(secondaryGroupSku), 4);
+      }
+
+      let chosenBom: BomHeaderEntry | null = null;
+      if (candidateMap.size > 0) {
+        const scored = Array.from(candidateMap.values()).sort((a, b) => {
+          // 1. Ưu tiên BOM thuộc đúng phòng ban của đơn (nếu có)
+          const orgA = a.bom.org_unit_id === String(order.org_unit_id) ? 0 : 1;
+          const orgB = b.bom.org_unit_id === String(order.org_unit_id) ? 0 : 1;
+          if (orgA !== orgB) return orgA - orgB;
+          // 2. Ưu tiên trạng thái EFFECTIVE -> IN_REVIEW -> DRAFT
+          if (a.bom.status_rank !== b.bom.status_rank) return a.bom.status_rank - b.bom.status_rank;
+          // 3. Nếu dòng có chọn mã phụ, ưu tiên BOM có đuôi đúng mã phụ đó
+          if (accVariant) {
+            const accMatchA =
+              a.bom.product_code.endsWith(`-${accVariant}`) ||
+              a.bom.product_code.endsWith(`.${accVariant}`) ||
+              a.bom.variant_code === accVariant
+                ? 0
+                : 1;
+            const accMatchB =
+              b.bom.product_code.endsWith(`-${accVariant}`) ||
+              b.bom.product_code.endsWith(`.${accVariant}`) ||
+              b.bom.variant_code === accVariant
+                ? 0
+                : 1;
+            if (accMatchA !== accMatchB) return accMatchA - accMatchB;
+          }
+          // 4. Ưu tiên khớp đúng variant_code / supply_form yêu cầu, sau đó đến BASE
+          const varRank = (x: BomHeaderEntry) => {
+            if (x.variant_code === targetVariantCode) return 0;
+            if (targetSupplyForm && x.supply_form === targetSupplyForm) return 1;
+            if (x.variant_code === "BASE") return 2;
+            return 3;
+          };
+          const vrA = varRank(a.bom);
+          const vrB = varRank(b.bom);
+          if (vrA !== vrB) return vrA - vrB;
+          // 5. Độ khớp mã (Tier 0 -> Tier 4)
+          if (a.matchTier !== b.matchTier) return a.matchTier - b.matchTier;
+          // 6. Phiên bản BOM mới nhất
+          return b.bom.bom_version - a.bom.bom_version;
+        });
+        chosenBom = scored[0].bom;
+        neededTopBomIds.add(chosenBom.id);
+      } else {
+        if (baseSku) candidatePrepCodes.add(baseSku);
+        if (rawKd) candidatePrepCodes.add(rawKd);
+      }
+
+      lineContexts.set(String(ln.id), {
+        accSet,
+        isAliquoted,
+        targetVariantCode,
+        targetSupplyForm,
+        baseSku,
+        chosenBom,
+      });
+    }
+
+    // Chọn BOM con tốt nhất cho một Bán thành phẩm (BTP) theo đúng product_item_id (hoặc exact product_code của BTP)
+    const bomsByExactProductCode = new Map<string, BomHeaderEntry[]>();
+    for (const entry of allBomHeaders) {
+      pushBomKey(bomsByExactProductCode, entry.product_code, entry);
+    }
+    const pickBestChildKitBom = (compItemId: string, compCode?: string): BomHeaderEntry | undefined => {
+      const byId = bomsByProductId.get(compItemId) ?? [];
+      const byExactCode = compCode ? (bomsByExactProductCode.get(normSkuCode(compCode)) ?? []) : [];
+      if (byId.length === 0 && byExactCode.length === 0) return undefined;
+      const list = Array.from(new Set([...byId, ...byExactCode]));
+      list.sort((a, b) => {
+        if (a.status_rank !== b.status_rank) return a.status_rank - b.status_rank;
+        const idMatchA = a.product_item_id === compItemId ? 0 : 1;
+        const idMatchB = b.product_item_id === compItemId ? 0 : 1;
+        if (idMatchA !== idMatchB) return idMatchA - idMatchB;
+        const semiA = a.bom_type === "semi_finished" ? 0 : 1;
+        const semiB = b.bom_type === "semi_finished" ? 0 : 1;
+        if (semiA !== semiB) return semiA - semiB;
+        const baseA = a.variant_code === "BASE" ? 0 : 1;
+        const baseB = b.variant_code === "BASE" ? 0 : 1;
+        if (baseA !== baseB) return baseA - baseB;
+        return b.bom_version - a.bom_version;
+      });
+      return list[0];
+    };
+
+    // Batch-fetch đa cấp (BFS tối đa 5 tầng): kit.bom_line VÀ prep.formula + prep.formula_line
     // để phân rã toàn bộ Bán thành phẩm (BTP) / Dung dịch tự pha xuống tận Nguyên liệu gốc (không N+1 query)
-    const productItemIds = Array.from(
-      new Set(orderLines.map((ln) => ln.item_id).filter((id): id is string => Boolean(id)))
-    );
-    const kitBomByProductId = new Map<string, { id: string; base_qty: number; base_uom: string; lines: any[] }>();
     const prepFormulaByOutputId = new Map<string, { id: string; base_qty: number; base_uom: string; lines: any[] }>();
-    const loadedItemIds = new Set<string>();
-    let frontier = new Set<string>(productItemIds);
+    const prepFormulaByCode = new Map<string, { id: string; base_qty: number; base_uom: string; lines: any[] }>();
+    const loadedBomLineIds = new Set<string>();
+    const checkedPrepItemIds = new Set<string>();
 
-    for (let depth = 0; depth < 5 && frontier.size > 0; depth++) {
-      const batchIds = Array.from(frontier).filter((id) => !loadedItemIds.has(id));
-      frontier = new Set<string>();
-      if (batchIds.length === 0) break;
-      for (const id of batchIds) loadedItemIds.add(id);
+    let bomFrontier = new Set<string>(neededTopBomIds);
+    let itemFrontierForPrep = new Set<string>(
+      orderLines
+        .filter((ln) => !lineContexts.get(String(ln.id))?.chosenBom && ln.item_id)
+        .map((ln) => String(ln.item_id))
+    );
 
-      const latestBoms = (
+    if (candidatePrepCodes.size > 0) {
+      const extraPrepItems = (
         await tx.query(
-          `SELECT DISTINCT ON (product_item_id) id, product_item_id, base_qty::float AS base_qty, base_uom
-             FROM kit.bom
-            WHERE product_item_id = ANY($1::uuid[])
-              AND status IN ('EFFECTIVE', 'IN_REVIEW', 'DRAFT')
-            ORDER BY product_item_id,
-                     CASE status WHEN 'EFFECTIVE' THEN 0 WHEN 'IN_REVIEW' THEN 1 ELSE 2 END,
-                     bom_version DESC`,
-          [batchIds]
+          `SELECT id FROM master.item WHERE upper(code) = ANY($1::text[]) OR upper(COALESCE(kd_item_code, '')) = ANY($1::text[])`,
+          [Array.from(candidatePrepCodes)]
         )
       ).rows;
+      for (const r of extraPrepItems) itemFrontierForPrep.add(String(r.id));
+    }
 
-      if (latestBoms.length > 0) {
-        const bomIds = latestBoms.map((b) => b.id);
-        const bomById = new Map<string, { id: string; product_item_id: string; base_qty: number; base_uom: string; lines: any[] }>();
-        for (const b of latestBoms) {
-          const baseQty = Number(b.base_qty);
-          const entry = {
-            id: String(b.id),
-            product_item_id: String(b.product_item_id),
-            base_qty: Number.isFinite(baseQty) && baseQty > 0 ? baseQty : 1,
-            base_uom: String(b.base_uom || ""),
-            lines: [] as any[],
-          };
-          bomById.set(entry.id, entry);
-          kitBomByProductId.set(entry.product_item_id, entry);
-        }
+    for (let depth = 0; depth < 5 && (bomFrontier.size > 0 || itemFrontierForPrep.size > 0); depth++) {
+      const batchBomIds = Array.from(bomFrontier).filter((id) => !loadedBomLineIds.has(id));
+      bomFrontier = new Set<string>();
+      for (const id of batchBomIds) loadedBomLineIds.add(id);
 
+      const newlySeenCompItems: { id: string; code: string }[] = [];
+
+      if (batchBomIds.length > 0) {
         const allBomLines = (
           await tx.query(
-            `SELECT bl.bom_id, bl.component_item_id, bl.qty_per_base::float AS qty_per_base, bl.uom,
+            `SELECT bl.bom_id, bl.component_item_id,
+                    bl.qty_per_base::float AS qty_per_base,
+                    bl.qty_per_base_aliquoted::float AS qty_per_base_aliquoted,
+                    bl.uom, bl.component_role,
                     COALESCE(bl.scrap_pct, 0)::float AS scrap_pct,
                     COALESCE(bl.is_bundled, false) AS is_bundled,
                     COALESCE(bl.is_stocked, true) AS is_stocked,
@@ -1528,30 +1795,44 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
                JOIN master.item ci ON ci.id = bl.component_item_id
               WHERE bl.bom_id = ANY($1::uuid[])
               ORDER BY bl.bom_id, bl.line_no ASC`,
-            [bomIds]
+            [batchBomIds]
           )
         ).rows;
         for (const r of allBomLines) {
-          const meta = bomById.get(String(r.bom_id));
+          const meta = bomsById.get(String(r.bom_id));
           if (!meta) continue;
           meta.lines.push(r);
-          const cid = String(r.component_item_id);
-          if (cid && !loadedItemIds.has(cid)) frontier.add(cid);
+          newlySeenCompItems.push({ id: String(r.component_item_id), code: String(r.comp_code || "") });
         }
       }
 
-      const missingFromKit = batchIds.filter((id) => !kitBomByProductId.has(id) || (kitBomByProductId.get(id)?.lines.length ?? 0) === 0);
-      if (missingFromKit.length > 0) {
+      for (const comp of newlySeenCompItems) {
+        const childBom = pickBestChildKitBom(comp.id, comp.code);
+        if (childBom) {
+          if (!loadedBomLineIds.has(childBom.id)) bomFrontier.add(childBom.id);
+        } else if (!checkedPrepItemIds.has(comp.id)) {
+          itemFrontierForPrep.add(comp.id);
+        }
+      }
+
+      const prepBatchIds = Array.from(itemFrontierForPrep).filter((id) => !checkedPrepItemIds.has(id));
+      itemFrontierForPrep = new Set<string>();
+      for (const id of prepBatchIds) checkedPrepItemIds.add(id);
+
+      if (prepBatchIds.length > 0) {
         const latestFormulas = (
           await tx.query(
-            `SELECT DISTINCT ON (output_item_id) id, output_item_id, basis_qty::float AS base_qty, basis_uom AS base_uom
-               FROM prep.formula
-              WHERE output_item_id = ANY($1::uuid[])
-                AND status IN ('ACTIVE', 'DRAFT')
-              ORDER BY output_item_id,
-                       CASE status WHEN 'ACTIVE' THEN 0 ELSE 1 END,
-                       version DESC`,
-            [missingFromKit]
+            `SELECT DISTINCT ON (f.output_item_id)
+                    f.id, f.output_item_id, f.basis_qty::float AS base_qty, f.basis_uom AS base_uom,
+                    upper(trim(oi.code)) AS output_code
+               FROM prep.formula f
+               JOIN master.item oi ON oi.id = f.output_item_id
+              WHERE f.output_item_id = ANY($1::uuid[])
+                AND f.status IN ('ACTIVE', 'DRAFT')
+              ORDER BY f.output_item_id,
+                       CASE f.status WHEN 'ACTIVE' THEN 0 ELSE 1 END,
+                       f.version DESC`,
+            [prepBatchIds]
           )
         ).rows;
 
@@ -1569,12 +1850,14 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
             };
             formulaById.set(entry.id, entry);
             prepFormulaByOutputId.set(entry.output_item_id, entry);
+            if (f.output_code) prepFormulaByCode.set(normSkuCode(f.output_code), entry);
           }
 
           const allFormulaLines = (
             await tx.query(
               `SELECT fl.formula_id, fl.ingredient_item_id AS component_item_id,
-                      fl.qty::float AS qty_per_base, fl.uom,
+                      fl.qty::float AS qty_per_base, fl.qty::float AS qty_per_base_aliquoted, fl.uom,
+                      'REAGENT'::text AS component_role,
                       0::float AS scrap_pct, false AS is_bundled, true AS is_stocked,
                       ci.code AS comp_code, ci.name AS comp_name, ci.base_uom AS comp_uom, ci.item_type AS comp_type,
                       COALESCE(ci.is_stocked, true) AS item_is_stocked
@@ -1590,13 +1873,20 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
             if (!meta) continue;
             meta.lines.push(r);
             const cid = String(r.component_item_id);
-            if (cid && !loadedItemIds.has(cid)) frontier.add(cid);
+            const ccode = String(r.comp_code || "");
+            const childBom = pickBestChildKitBom(cid, ccode);
+            if (childBom) {
+              if (!loadedBomLineIds.has(childBom.id)) bomFrontier.add(childBom.id);
+            } else if (!checkedPrepItemIds.has(cid)) {
+              itemFrontierForPrep.add(cid);
+            }
           }
         }
       }
     }
 
-    // Phân rã đệ quy 1 thành phần: nếu là BTP có BOM con hoặc Công thức tự pha thì đi tiếp đến nguyên liệu gốc
+    // Phân rã đệ quy 1 thành phần: luôn kiểm tra BTP có BOM con / Công thức tự pha TRƯỚC (kể cả BTP pha dùng ngay không lưu kho),
+    // chỉ bỏ qua is_stocked = false ở nút lá (nguyên liệu gốc không quản lý tồn/mua).
     const explodeComponentToRoot = (
       comp: {
         component_item_id: string;
@@ -1604,6 +1894,9 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
         comp_name: string;
         comp_uom: string | null;
         comp_type: string | null;
+        component_role?: string | null;
+        is_stocked?: boolean;
+        item_is_stocked?: boolean;
       },
       reqQty: number,
       reqUom: string,
@@ -1614,14 +1907,15 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
       if (!(reqQty > 0)) return;
       const compId = String(comp.component_item_id);
       if (depth < 5 && !visited.has(compId)) {
-        const childKit = kitBomByProductId.get(compId);
-        if (childKit && childKit.lines.length > 0) {
+        const childKit = pickBestChildKitBom(compId, comp.comp_code);
+        if (childKit && childKit.lines.length > 0 && !visited.has(childKit.product_item_id)) {
           const qtyInChildUom = convertQtyBetweenUoms(reqQty, reqUom, childKit.base_uom || reqUom);
           const ratio = qtyInChildUom / Math.max(childKit.base_qty, 1e-9);
           const nextVisited = new Set(visited);
           nextVisited.add(compId);
+          nextVisited.add(childKit.product_item_id);
           for (const cl of childKit.lines) {
-            if (cl.is_bundled || cl.is_stocked === false || cl.item_is_stocked === false) continue;
+            if (cl.is_bundled) continue;
             const scrapFactor = 1 + Math.max(0, Number(cl.scrap_pct || 0)) / 100;
             const childQty = Number(cl.qty_per_base || 0) * ratio * scrapFactor;
             if (childQty <= 0) continue;
@@ -1629,14 +1923,13 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
           }
           return;
         }
-        const childPrep = prepFormulaByOutputId.get(compId);
+        const childPrep = prepFormulaByOutputId.get(compId) ?? prepFormulaByCode.get(normSkuCode(comp.comp_code));
         if (childPrep && childPrep.lines.length > 0) {
           const qtyInChildUom = convertQtyBetweenUoms(reqQty, reqUom, childPrep.base_uom || reqUom);
           const ratio = qtyInChildUom / Math.max(childPrep.base_qty, 1e-9);
           const nextVisited = new Set(visited);
           nextVisited.add(compId);
           for (const fl of childPrep.lines) {
-            if (fl.item_is_stocked === false) continue;
             const childQty = Number(fl.qty_per_base || 0) * ratio;
             if (childQty <= 0) continue;
             explodeComponentToRoot(fl, childQty, fl.uom || fl.comp_uom || "ĐV", prodLabel, nextVisited, depth + 1);
@@ -1645,18 +1938,22 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
         }
       }
 
+      // Chỉ lọc bỏ vật tư không quản lý kho ở nút lá (nguyên liệu cuối cùng)
+      if (comp.is_stocked === false || comp.item_is_stocked === false) return;
+
       // Nút lá (Nguyên liệu gốc): chuẩn hóa về đơn vị gốc của vật tư để cộng gộp & đối chiếu tồn kho chính xác
       const targetUom = comp.comp_uom || reqUom || "ĐV";
       const normalizedQty = convertQtyBetweenUoms(reqQty, reqUom, targetUom);
+      const isPkg = isPackagingComp(comp.component_role, comp.comp_type);
       addRequirement({
         component_item_id: compId,
         component_code: comp.comp_code,
         component_name: comp.comp_name,
         uom: targetUom,
-        source_type: comp.comp_type === "PACKAGING" ? "PACKAGING" : "REAGENT",
+        source_type: isPkg ? "PACKAGING" : "REAGENT",
         product_label: prodLabel,
         required_qty: normalizedQty,
-        est_unit_price: comp.comp_type === "PACKAGING" ? 15000 : 240000,
+        est_unit_price: isPkg ? 15000 : 240000,
       });
     };
 
@@ -1670,18 +1967,17 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
       seedBySku.set(k, arr);
     }
     for (const ln of orderLines) {
-      const sku = String(ln.item_code || ln.kd_item_code || "").trim().toUpperCase();
-      const accSet = ln.accessory_set
-        ? findAccessorySet(ln.accessory_set)
-        : parseProductCodeWithAccessory(ln.kd_item_code, ln.accessory_set).accessorySet;
+      const ctx = lineContexts.get(String(ln.id));
+      const sku = ctx?.baseSku || String(ln.item_code || ln.kd_item_code || "").trim().toUpperCase();
+      const accSet = ctx?.accSet ?? null;
       if (accSet) {
         for (const accItem of accSet.items) lookupCodes.add(accItem.code.toUpperCase());
       }
-      const hasDbBom = Boolean(
-        ln.item_id &&
-          ((kitBomByProductId.get(ln.item_id)?.lines.length ?? 0) > 0 ||
-            (prepFormulaByOutputId.get(ln.item_id)?.lines.length ?? 0) > 0)
-      );
+      const chosenBom = ctx?.chosenBom ?? null;
+      const topPrep =
+        (ln.item_id ? prepFormulaByOutputId.get(String(ln.item_id)) : undefined) ??
+        prepFormulaByCode.get(sku);
+      const hasDbBom = Boolean((chosenBom && chosenBom.lines.length > 0) || (topPrep && topPrep.lines.length > 0));
       if (!hasDbBom) {
         const seeds = seedBySku.get(sku) ?? [];
         for (const s of seeds) lookupCodes.add(s.component_code.toUpperCase());
@@ -1704,13 +2000,26 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
       }
     }
 
+    // Tính hệ số quy đổi đơn vị dòng Forecast sang đơn vị gốc của mã thành phẩm (tránh nhân trùng nếu dòng đã ghi sẵn theo base_uom)
+    const resolveEffectiveKdFactor = (ln: any): number => {
+      const lineUom = String(ln.kd_unit || "").trim().toLowerCase();
+      const baseUom = String(ln.base_uom || "").trim().toLowerCase();
+      const itemKdUom = String(ln.item_kd_unit || "").trim().toLowerCase();
+      const factor = Number(ln.kd_unit_factor);
+      if (lineUom && baseUom && lineUom === baseUom && itemKdUom && itemKdUom !== baseUom) {
+        return 1;
+      }
+      return Number.isFinite(factor) && factor > 0 ? factor : 1;
+    };
+
     for (const ln of orderLines) {
       const lineQty = Math.max(1, Number(ln.qty) - Number(ln.qty_delivered || 0));
-      const sku = String(ln.item_code || ln.kd_item_code || "").trim().toUpperCase();
-      const accSet = ln.accessory_set
-        ? findAccessorySet(ln.accessory_set)
-        : parseProductCodeWithAccessory(ln.kd_item_code, ln.accessory_set).accessorySet;
+      const ctx = lineContexts.get(String(ln.id));
+      const sku = ctx?.baseSku || String(ln.item_code || ln.kd_item_code || "").trim().toUpperCase();
+      const accSet = ctx?.accSet ?? null;
+      const isAliquoted = Boolean(ctx?.isAliquoted);
       const prodLabel = accSet ? `${sku}.${accSet.variant} (×${lineQty})` : `${sku} (×${lineQty})`;
+      const effKdFactor = resolveEffectiveKdFactor(ln);
 
       // 0. Nếu dòng Kit tách chiết máy có chọn Mã phụ (accessory_set), nổ thêm toàn bộ vật tư cấp kèm (đĩa, tube strip, tipcomb...)
       if (accSet) {
@@ -1732,17 +2041,31 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
       }
 
       // 1. Kiểm tra định mức BOM / Công thức pha chế trong DB và phân rã đệ quy xuống Nguyên liệu gốc
-      const topKitBom = ln.item_id ? kitBomByProductId.get(ln.item_id) : undefined;
+      const topKitBom = ctx?.chosenBom ?? null;
       if (topKitBom && topKitBom.lines.length > 0) {
-        const rootVisited = new Set<string>(ln.item_id ? [String(ln.item_id)] : []);
+        const rootVisited = new Set<string>([
+          ...(ln.item_id ? [String(ln.item_id)] : []),
+          topKitBom.product_item_id,
+        ]);
+        const itemBaseUom = String(ln.base_uom || ln.kd_unit || topKitBom.base_uom || "");
+        const qtyInItemBase = lineQty * effKdFactor;
+        const qtyInBomBase = convertQtyBetweenUoms(qtyInItemBase, itemBaseUom, topKitBom.base_uom || itemBaseUom);
+
         for (const b of topKitBom.lines) {
-          // Bỏ qua vật tư dùng kèm theo NVL khác (VD: nước kèm theo Master Mix) hoặc không lưu kho -> không tính dự trù mua NVL
-          if (b.is_bundled || b.is_stocked === false) continue;
+          if (b.is_bundled) continue;
+          // Nếu dòng đã chỉ định Mã phụ cụ thể (VD: B32 -> TSBIA + TCBI32), các mã đĩa/tipcomb tách chiết máy đã được nạp ở Bước 0 -> bỏ qua trong BOM để không cộng trùng hoặc lẫn đĩa của biến thể khác
+          if (accSet && EXTRACTION_ACCESSORY_ITEM_CODES.has(String(b.comp_code || "").trim().toUpperCase())) {
+            continue;
+          }
+          const perBaseQty =
+            isAliquoted && Number(b.qty_per_base_aliquoted) > 0
+              ? Number(b.qty_per_base_aliquoted)
+              : Number(b.qty_per_base);
           const reqQty = kitBomLineRequirement({
-            forecastQty: lineQty,
-            kdUnitFactor: ln.kd_unit_factor,
+            forecastQty: qtyInBomBase,
+            kdUnitFactor: 1,
             bomBaseQty: topKitBom.base_qty,
-            qtyPerBase: b.qty_per_base,
+            qtyPerBase: perBaseQty,
             scrapPct: b.scrap_pct,
           });
           if (reqQty <= 0) continue;
@@ -1751,14 +2074,19 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
         continue;
       }
 
-      const topPrepFormula = ln.item_id ? prepFormulaByOutputId.get(ln.item_id) : undefined;
+      const topPrepFormula =
+        (ln.item_id ? prepFormulaByOutputId.get(String(ln.item_id)) : undefined) ??
+        prepFormulaByCode.get(sku);
       if (topPrepFormula && topPrepFormula.lines.length > 0) {
         const rootVisited = new Set<string>(ln.item_id ? [String(ln.item_id)] : []);
+        const itemBaseUom = String(ln.base_uom || ln.kd_unit || topPrepFormula.base_uom || "");
+        const qtyInItemBase = lineQty * effKdFactor;
+        const qtyInFormulaBase = convertQtyBetweenUoms(qtyInItemBase, itemBaseUom, topPrepFormula.base_uom || itemBaseUom);
+
         for (const f of topPrepFormula.lines) {
-          if (f.item_is_stocked === false) continue;
           const reqQty = kitBomLineRequirement({
-            forecastQty: lineQty,
-            kdUnitFactor: ln.kd_unit_factor,
+            forecastQty: qtyInFormulaBase,
+            kdUnitFactor: 1,
             bomBaseQty: topPrepFormula.base_qty,
             qtyPerBase: f.qty_per_base,
             scrapPct: 0,
@@ -1774,12 +2102,13 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
       if (seedMatches.length > 0) {
         for (const s of seedMatches) {
           const matchedComp = masterByCode.get(s.component_code.toUpperCase());
+          const isPkg = isPackagingComp(null, matchedComp?.item_type);
           addRequirement({
             component_item_id: matchedComp?.id ?? null,
             component_code: matchedComp?.code ?? s.component_code,
             component_name: matchedComp?.name ?? s.component_name,
             uom: matchedComp?.base_uom ?? s.unit ?? "Hộp",
-            source_type: matchedComp?.item_type === "PACKAGING" ? "PACKAGING" : "REAGENT",
+            source_type: isPkg ? "PACKAGING" : "REAGENT",
             product_label: prodLabel,
             required_qty: lineQty * Number(s.quantity_per_kit || 1),
             est_unit_price: 165000,
@@ -1839,6 +2168,7 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
   const openPoByItemId = new Map<string, number>();
 
   if (allComponentItemIds.length > 0) {
+    const todayIso = vnToday();
     const stockRows = (
       await tx.query(
         `SELECT
@@ -1847,12 +2177,14 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
              WHERE ($2::uuid IS NOT NULL AND loc.warehouse_id = $2)
                AND loc.is_quarantine = false
                AND COALESCE(lot.status, 'RELEASED') = 'RELEASED'
+               AND (lot.expiry_date IS NULL OR lot.expiry_date >= $3::date)
                AND (b.qty_on_hand - b.qty_reserved) > 0
            ), 0)::float AS dept_avail,
            COALESCE(sum(b.qty_on_hand - b.qty_reserved) FILTER (
              WHERE wh.code = 'KHO-TONG'
                AND loc.is_quarantine = false
                AND COALESCE(lot.status, 'RELEASED') = 'RELEASED'
+               AND (lot.expiry_date IS NULL OR lot.expiry_date >= $3::date)
                AND (b.qty_on_hand - b.qty_reserved) > 0
            ), 0)::float AS hub_avail
          FROM inv.stock_balance b
@@ -1861,7 +2193,7 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
          LEFT JOIN inv.lot lot ON lot.id = b.lot_id
         WHERE b.item_id = ANY($1::uuid[]) AND b.qty_on_hand > 0
         GROUP BY b.item_id`,
-        [allComponentItemIds, deptWh?.id ?? null]
+        [allComponentItemIds, deptWh?.id ?? null, todayIso]
       )
     ).rows;
     for (const r of stockRows) {
@@ -1874,7 +2206,7 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
            FROM purchase.purchase_request_line prl
            JOIN purchase.purchase_request pr ON pr.id = prl.pr_id
           WHERE prl.item_id = ANY($1::uuid[])
-            AND pr.status IN ('DRAFT', 'SUBMITTED', 'PENDING_BOD', 'APPROVED')
+            AND pr.status IN ('SUBMITTED', 'PENDING_BOD', 'APPROVED')
             AND prl.qty > prl.qty_ordered
           GROUP BY prl.item_id`,
         [allComponentItemIds]
@@ -1888,7 +2220,7 @@ export async function getInternalOrderForecastMrp(tx: Tx, actor: AuthzActor, ord
            FROM purchase.purchase_order_line pol
            JOIN purchase.purchase_order po ON po.id = pol.po_id
           WHERE pol.item_id = ANY($1::uuid[])
-            AND po.status IN ('DRAFT', 'ISSUED', 'PARTIALLY_RECEIVED')
+            AND po.status IN ('ISSUED', 'PARTIALLY_RECEIVED')
             AND pol.qty_ordered > pol.qty_received
           GROUP BY pol.item_id`,
         [allComponentItemIds]
