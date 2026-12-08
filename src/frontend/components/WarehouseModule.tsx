@@ -64,13 +64,14 @@ import { todayVN, toVNDateString, normalizeExcelDateToISO, normalizeExcelRowDate
 import { DateInputVN, formatDayVN, toISODate } from "@/frontend/components/DateInputVN";
 import { printWarehouseSlip, exportWarehouseSlipExcel, txPartnerName } from "@/frontend/components/warehouse/warehouseSlipDocs";
 import { packagingFormOfLot, isPcrKitProduct, PACKAGING_LABEL } from "@/frontend/utils/packagingForm";
+import { appAlert, appConfirm, appPrompt } from "@/frontend/components/AppDialogs";
 
 /**
  * Hỏi lại khi có dòng hàng mà hạn dùng ≤ ngày nhập kho (thường là gõ nhầm ngày sản xuất vào ô hạn dùng).
  * Lô như vậy bị coi là hết hạn: không xuất được cho đơn hàng dù tồn kho vẫn tăng.
  * Trả về false khi người nhập muốn quay lại sửa.
  */
-function confirmInboundExpiries(items: any[], receiptDate: any): boolean {
+async function confirmInboundExpiries(items: any[], receiptDate: any): Promise<boolean> {
   const receiptIso = normalizeExcelDateToISO(receiptDate, "") || todayVN();
   const vn = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
   const bad = (items || [])
@@ -78,7 +79,7 @@ function confirmInboundExpiries(items: any[], receiptDate: any): boolean {
     .filter(({ exp }) => /^\d{4}-\d{2}-\d{2}$/.test(exp) && exp <= receiptIso)
     .map(({ it, exp }) => `• ${String(it.product_code || "").trim()} — lô ${String(it.lot_number || "").trim() || "(trống)"}: hạn dùng ${vn(exp)}`);
   if (bad.length === 0) return true;
-  return window.confirm(
+  return appConfirm(
     `⚠️ ${bad.length} dòng có HẠN DÙNG sớm hơn hoặc bằng NGÀY NHẬP KHO (${vn(receiptIso)}):\n\n${bad.join("\n")}\n\n` +
     `Lô hết hạn sẽ KHÔNG xuất được cho đơn hàng. Kiểm tra lại nhãn: có phải đã nhập nhầm ngày sản xuất vào ô hạn dùng?\n\n` +
     `Bấm "Hủy" để quay lại sửa. Bấm "OK" chỉ khi hạn dùng này là đúng (hàng thật sự đã hết hạn).`
@@ -683,7 +684,7 @@ export const WarehouseModule: React.FC = () => {
         if (found) {
           setTimeout(() => handleOpenEditInboundTx(found), 50);
         } else {
-          alert(`Không tìm thấy phiếu nhập kho ${code}.`);
+          appAlert(`Không tìm thấy phiếu nhập kho ${code}.`);
         }
       })
       .catch(err => console.error("[warehouse] Không tải được phiếu nhập", code, err));
@@ -1189,7 +1190,7 @@ export const WarehouseModule: React.FC = () => {
 
   const handleConfirmLotRecall = async () => {
     if (!traceResult || !recallReason.trim()) {
-      alert("Vui lòng nhập lý do thu hồi Lô!");
+      appAlert("Vui lòng nhập lý do thu hồi Lô!");
       return;
     }
     setIsSubmittingRecall(true);
@@ -1219,14 +1220,14 @@ export const WarehouseModule: React.FC = () => {
       }
     } catch (err) {
       console.error(err);
-      alert("Lỗi kết nối khi kích hoạt thu hồi Lô");
+      appAlert("Lỗi kết nối khi kích hoạt thu hồi Lô");
     } finally {
       setIsSubmittingRecall(false);
     }
   };
 
   const handleReleaseQuarantine = async (lotNumber: string, productCode: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn giải tỏa cách ly cho Lô ${lotNumber} (${productCode})?`)) return;
+    if (!(await appConfirm(`Bạn có chắc chắn muốn giải tỏa cách ly cho Lô ${lotNumber} (${productCode})?`))) return;
     try {
       const res = await fetch("/api/inventory?action=lot_release_quarantine", {
         method: "POST",
@@ -1245,13 +1246,13 @@ export const WarehouseModule: React.FC = () => {
       }
     } catch (err) {
       console.error(err);
-      alert("Lỗi khi giải tỏa cách ly Lô");
+      appAlert("Lỗi khi giải tỏa cách ly Lô");
     }
   };
 
   const handleExportRecallContactSheet = () => {
     if (!traceResult || !traceResult.distributed_customers || traceResult.distributed_customers.length === 0) {
-      alert("Không có danh sách khách hàng để xuất báo cáo!");
+      appAlert("Không có danh sách khách hàng để xuất báo cáo!");
       return;
     }
     try {
@@ -1277,7 +1278,7 @@ export const WarehouseModule: React.FC = () => {
       XLSX.writeFile(wb, `Danh_Sach_Thu_Hoi_Lo_${traceResult.lot_number || "TBR"}_${todayVN()}.xlsx`);
       setActionNotice("✅ Đã xuất thành công Bảng liên hệ thu hồi khách hàng ra file Excel!");
     } catch (e) {
-      alert("Lỗi khi xuất file Excel thu hồi");
+      appAlert("Lỗi khi xuất file Excel thu hồi");
     }
   };
 
@@ -2023,11 +2024,11 @@ export const WarehouseModule: React.FC = () => {
         setActionNotice(`✅ ${data.message || "Đã nạp thành công dữ liệu Excel vào hệ thống!"}`);
         if (Array.isArray(data.warnings) && data.warnings.length > 0) {
           const shown = data.warnings.slice(0, 25).join("\n");
-          alert(`⚠️ Đã nạp xong, có ${data.warnings.length} điểm cần kiểm tra:\n\n${shown}${data.warnings.length > 25 ? `\n... và ${data.warnings.length - 25} điểm khác` : ""}`);
+          appAlert(`⚠️ Đã nạp xong, có ${data.warnings.length} điểm cần kiểm tra:\n\n${shown}${data.warnings.length > 25 ? `\n... và ${data.warnings.length - 25} điểm khác` : ""}`);
         }
         if (Array.isArray(data.initial_credentials) && data.initial_credentials.length > 0) {
           const lines = data.initial_credentials.map((c: any) => `${c.username} (${c.full_name || ""}): ${c.password}`).join("\n");
-          alert(`🔑 Mật khẩu tạm của ${data.initial_credentials.length} tài khoản mới — hãy lưu lại và giao riêng cho từng người (chỉ hiển thị một lần, phải đổi ở lần đăng nhập đầu):\n\n${lines}`);
+          appAlert(`🔑 Mật khẩu tạm của ${data.initial_credentials.length} tài khoản mới — hãy lưu lại và giao riêng cho từng người (chỉ hiển thị một lần, phải đổi ở lần đăng nhập đầu):\n\n${lines}`);
         }
         setPreviewImportRows([]);
         setPreviewContactRows([]);
@@ -2038,11 +2039,11 @@ export const WarehouseModule: React.FC = () => {
         }
         fetchData();
       } else {
-        alert(data.error || "Lỗi khi nạp dữ liệu Excel");
+        appAlert(data.error || "Lỗi khi nạp dữ liệu Excel");
       }
     } catch (err) {
       console.error(err);
-      alert("Lỗi kết nối khi nạp dữ liệu Excel");
+      appAlert("Lỗi kết nối khi nạp dữ liệu Excel");
     } finally {
       setIsImportingExcel(false);
     }
@@ -2056,7 +2057,7 @@ export const WarehouseModule: React.FC = () => {
       file.type === "text/csv";
 
     if (!isExcelOrCsv) {
-      alert("Vui lòng chọn hoặc kéo thả file định dạng Excel (.xlsx, .xls) hoặc .csv!");
+      appAlert("Vui lòng chọn hoặc kéo thả file định dạng Excel (.xlsx, .xls) hoặc .csv!");
       return;
     }
 
@@ -2114,7 +2115,7 @@ export const WarehouseModule: React.FC = () => {
         setActionNotice(`📊 Đã nhận diện [${classification.badge}] từ file ${file.name}: ${rawJson.length} dòng dữ liệu${contactMsg}.`);
       } catch (err) {
         console.error(err);
-        alert("Lỗi khi đọc file Excel!");
+        appAlert("Lỗi khi đọc file Excel!");
       }
     };
     reader.readAsBinaryString(file);
@@ -2201,7 +2202,7 @@ export const WarehouseModule: React.FC = () => {
       XLSX.writeFile(wb, `Bao_Cao_Dinh_Gia_Ton_Kho_TBR_${todayVN()}.xlsx`);
       setActionNotice("✅ Đã xuất báo cáo định giá tồn kho thành công ra file Excel với đầy đủ các chỉ tiêu!");
     } catch (e) {
-      alert("Lỗi khi xuất file Excel báo cáo định giá tồn kho");
+      appAlert("Lỗi khi xuất file Excel báo cáo định giá tồn kho");
     }
   };
 
@@ -2332,7 +2333,7 @@ export const WarehouseModule: React.FC = () => {
 
   const handleRemoveInboundItem = (index: number) => {
     if (inboundForm.items.length <= 1) {
-      alert("Phiếu nhập kho cần có ít nhất 1 mặt hàng.");
+      appAlert("Phiếu nhập kho cần có ít nhất 1 mặt hàng.");
       return;
     }
     setInboundForm((prev: any) => ({
@@ -2550,49 +2551,49 @@ export const WarehouseModule: React.FC = () => {
 
   const handleInboundSubmit = async () => {
     if (!inboundForm.transaction_code?.trim()) {
-      alert("Vui lòng nhập Mã Phiếu Nhập (PNK) (*)");
+      appAlert("Vui lòng nhập Mã Phiếu Nhập (PNK) (*)");
       return;
     }
     if (!inboundForm.date?.trim()) {
-      alert("Vui lòng nhập Ngày Nhập Kho (*)");
+      appAlert("Vui lòng nhập Ngày Nhập Kho (*)");
       return;
     }
     if (!inboundForm.supplier_name?.trim()) {
-      alert("Vui lòng chọn hoặc nhập Tên Nhà Cung Cấp / Nguồn Hàng (*)");
+      appAlert("Vui lòng chọn hoặc nhập Tên Nhà Cung Cấp / Nguồn Hàng (*)");
       return;
     }
     if (!inboundForm.warehouse_name?.trim()) {
-      alert("Vui lòng chọn Kho Tiếp Nhận (*)");
+      appAlert("Vui lòng chọn Kho Tiếp Nhận (*)");
       return;
     }
     if (!inboundForm.performed_by?.trim()) {
-      alert("Vui lòng nhập Thủ Kho / Người Tiếp Nhận (*)");
+      appAlert("Vui lòng nhập Thủ Kho / Người Tiếp Nhận (*)");
       return;
     }
     // Nhập mua hàng: NCC phải có trong danh mục (gõ tự do như "abt" không được ghi nhận làm NCC)
     if (/mua/i.test(String(inboundForm.inbound_type || "")) && !editingInboundTxId) {
       const sup = findDirectorySupplier(inboundForm.supplier_name);
       if (!sup) {
-        alert(`"${inboundForm.supplier_name}" không có trong danh mục Nhà cung cấp.\nHãy chọn NCC trong danh sách (gõ tên / tên viết tắt / mã NCC để tìm), hoặc tạo NCC mới ở phân hệ Cung ứng trước.`);
+        appAlert(`"${inboundForm.supplier_name}" không có trong danh mục Nhà cung cấp.\nHãy chọn NCC trong danh sách (gõ tên / tên viết tắt / mã NCC để tìm), hoặc tạo NCC mới ở phân hệ Cung ứng trước.`);
         setIsInboundSupplierDropdownOpen(true);
         return;
       }
       if (sup.name !== inboundForm.supplier_name) inboundForm.supplier_name = sup.name;
     }
     if (!inboundForm.items || inboundForm.items.length === 0) {
-      alert("Phiếu nhập kho phải có ít nhất 1 mặt hàng");
+      appAlert("Phiếu nhập kho phải có ít nhất 1 mặt hàng");
       return;
     }
     for (let i = 0; i < inboundForm.items.length; i++) {
       const it = inboundForm.items[i];
       if (!it.product_code?.trim() || !it.product_name?.trim()) {
-        alert(`Dòng hàng thứ ${i + 1} bắt buộc phải nhập đầy đủ Mã Hàng & Tên Sản Phẩm (*)`);
+        appAlert(`Dòng hàng thứ ${i + 1} bắt buộc phải nhập đầy đủ Mã Hàng & Tên Sản Phẩm (*)`);
         return;
       }
       const existingCatalogProd = findCatalogProduct(it.product_code);
       if (!existingCatalogProd && !isValidSkuFormat(it.product_code.trim())) {
         const suggested = suggestStandardSku(it.product_code);
-        alert(
+        appAlert(
           `⚠️ Mã hàng mới "${it.product_code.trim()}" ở dòng thứ ${i + 1} không đúng quy tắc đặt mã SKU!\n\n` +
           `• Quy tắc bắt buộc: Không dấu tiếng Việt, không khoảng trắng, chỉ dùng chữ cái (A-Z), số (0-9) và ký tự nối (- _ . / +).\n` +
           `• Gợi ý mã chuẩn: ${suggested}`
@@ -2604,23 +2605,23 @@ export const WarehouseModule: React.FC = () => {
         const catVal = it.category || "Kít Real-time PCR";
         const mfgVal = it.manufacturer ?? "TopSPEC";
         if (!String(catVal).trim()) {
-          alert(`Dòng hàng thứ ${i + 1} (${it.product_name}) bắt buộc phải chọn Nhóm Ngành Hàng (*)`);
+          appAlert(`Dòng hàng thứ ${i + 1} (${it.product_name}) bắt buộc phải chọn Nhóm Ngành Hàng (*)`);
           return;
         }
         if (!String(mfgVal).trim()) {
-          alert(`Dòng hàng thứ ${i + 1} (${it.product_name}) bắt buộc phải nhập Hãng Sản Xuất (Brand) (*)`);
+          appAlert(`Dòng hàng thứ ${i + 1} (${it.product_name}) bắt buộc phải nhập Hãng Sản Xuất (Brand) (*)`);
           return;
         }
       }
       if (!String(it.lot_number || "").trim()) {
-        alert(`Dòng hàng thứ ${i + 1} (${it.product_name}) bắt buộc phải nhập Số Lô (LOT / Batch) (*)`);
+        appAlert(`Dòng hàng thứ ${i + 1} (${it.product_name}) bắt buộc phải nhập Số Lô (LOT / Batch) (*)`);
         return;
       }
       if (!String(it.expiry_date || "").trim()) {
         it.no_expiry = true;
       }
       if (!it.quantity || Number(it.quantity) <= 0) {
-        alert(`Dòng hàng thứ ${i + 1} (${it.product_name}) Số Lượng Nhập (*) phải lớn hơn 0`);
+        appAlert(`Dòng hàng thứ ${i + 1} (${it.product_name}) Số Lượng Nhập (*) phải lớn hơn 0`);
         return;
       }
       const isLineFreeGift = Boolean(
@@ -2628,7 +2629,7 @@ export const WarehouseModule: React.FC = () => {
         /tặng|demo|foc|khuyến mãi|miễn phí|0\s*đ|0\s*đồng/i.test(String(it.item_notes || it.notes || ""))
       );
       if ((!it.unit_price || Number(it.unit_price) <= 0) && !isLineFreeGift) {
-        const okGift = window.confirm(
+        const okGift = await appConfirm(
           `Dòng hàng thứ ${i + 1} (${it.product_name}) đang có Đơn Giá Nhập = 0 VNĐ.\n\n🎁 Xác nhận đây là Hàng tặng / Hàng Demo (0 đồng) từ hãng để tiếp tục lưu phiếu nhập kho?`
         );
         if (!okGift) return;
@@ -2636,7 +2637,7 @@ export const WarehouseModule: React.FC = () => {
         it.unit_price = 0;
       }
       if (!it.storage_condition?.trim()) {
-        alert(`Dòng hàng thứ ${i + 1} (${it.product_name}) bắt buộc phải chọn Điều Kiện Nhiệt Độ Bảo Quản (*)`);
+        appAlert(`Dòng hàng thứ ${i + 1} (${it.product_name}) bắt buộc phải chọn Điều Kiện Nhiệt Độ Bảo Quản (*)`);
         return;
       }
     }
@@ -2649,7 +2650,7 @@ export const WarehouseModule: React.FC = () => {
       const poPrefix = /^PO/i.test(refCodeClean) ? `Nhập kho theo PO ${refCodeClean} • ` : "";
       // Hạn dùng sớm hơn hoặc bằng ngày nhập kho gần như luôn là gõ nhầm (vd. nhập ngày sản xuất vào ô hạn dùng):
       // lô nhập vào sẽ bị coi là hết hạn và không xuất được cho đơn hàng (SO26-TS-1110 / PNK26-KH-1145)
-      if (!confirmInboundExpiries(inboundForm.items, inboundForm.date)) return;
+      if (!(await confirmInboundExpiries(inboundForm.items, inboundForm.date))) return;
       const payload = {
         ...inboundForm,
         id: editingInboundTxId || undefined,
@@ -2753,10 +2754,10 @@ export const WarehouseModule: React.FC = () => {
           return;
         }
         if (poRes.status !== 404) {
-          alert(`Không nhập kho theo PO ${refPo} được: ${poData.error || `Lỗi ${poRes.status}`}`);
+          appAlert(`Không nhập kho theo PO ${refPo} được: ${poData.error || `Lỗi ${poRes.status}`}`);
           return;
         }
-        if (!window.confirm(`Không tìm thấy PO "${refPo}". Vẫn lập phiếu nhập kho thường (không liên kết PO)?`)) return;
+        if (!(await appConfirm(`Không tìm thấy PO "${refPo}". Vẫn lập phiếu nhập kho thường (không liên kết PO)?`))) return;
       }
 
       const endpoint = isEditing ? "/api/inventory?action=update_inbound" : "/api/inventory?action=inbound";
@@ -2786,10 +2787,10 @@ export const WarehouseModule: React.FC = () => {
         setEditingInboundTxId(null);
         fetchData();
       } else {
-        alert(data.error || (isEditing ? "Lỗi khi cập nhật phiếu nhập kho" : "Lỗi khi lập phiếu nhập kho"));
+        appAlert(data.error || (isEditing ? "Lỗi khi cập nhật phiếu nhập kho" : "Lỗi khi lập phiếu nhập kho"));
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ khi lưu phiếu nhập kho");
+      appAlert("Lỗi kết nối máy chủ khi lưu phiếu nhập kho");
     } finally {
       setIsSubmittingInbound(false);
     }
@@ -2854,17 +2855,17 @@ export const WarehouseModule: React.FC = () => {
       (it: any) => String(it?.product_code || "").trim() && Number(it?.quantity) > 0
     );
     if (validItems.length === 0) {
-      alert("Vui lòng chọn ít nhất 1 mã hàng và số lượng xuất lớn hơn 0.");
+      appAlert("Vui lòng chọn ít nhất 1 mã hàng và số lượng xuất lớn hơn 0.");
       return;
     }
     if (String(outboundForm.outbound_purpose || "DELIVERY") !== "DELIVERY" && String(outboundForm.purpose_reason || "").trim().length < 3) {
-      alert("Vui lòng ghi rõ lý do cho phiếu xuất hủy / trả NCC / dùng nội bộ.");
+      appAlert("Vui lòng ghi rõ lý do cho phiếu xuất hủy / trả NCC / dùng nội bộ.");
       return;
     }
     for (const it of validItems) {
       const availLots = getOutboundLotsForProduct(it.product_code);
       if (availLots.length > 0 && !String(it.lot_number || "").trim()) {
-        alert(`Vui lòng chọn Số Lô (LOT) xuất kho cho mã hàng ${it.product_code}!`);
+        appAlert(`Vui lòng chọn Số Lô (LOT) xuất kho cho mã hàng ${it.product_code}!`);
         return;
       }
     }
@@ -2927,11 +2928,11 @@ export const WarehouseModule: React.FC = () => {
           setActionNotice(`Phiếu xuất ${payload.transaction_code} đã được ghi nhận trước đó.`);
           return;
         }
-        alert(data.error || `Lỗi khi lập phiếu xuất kho (mã lỗi ${res.status})`);
+        appAlert(data.error || `Lỗi khi lập phiếu xuất kho (mã lỗi ${res.status})`);
         return;
       }
       if (Array.isArray(data.shortfalls) && data.shortfalls.length > 0) {
-        alert(`Lưu ý: xuất vượt tồn — ${data.shortfalls.join("; ")}`);
+        appAlert(`Lưu ý: xuất vượt tồn — ${data.shortfalls.join("; ")}`);
       }
       outboundCodeRef.current = null;
       notifyActivity({
@@ -2947,7 +2948,7 @@ export const WarehouseModule: React.FC = () => {
       try { window.dispatchEvent(new CustomEvent("inventory_updated")); } catch {}
       fetchData();
     } catch (e) {
-      alert("Lỗi kết nối khi lập phiếu xuất kho. Bấm xác nhận lại để gửi lại cùng phiếu (không bị trừ kho 2 lần).");
+      appAlert("Lỗi kết nối khi lập phiếu xuất kho. Bấm xác nhận lại để gửi lại cùng phiếu (không bị trừ kho 2 lần).");
     } finally {
       setIsSubmittingOutbound(false);
     }
@@ -2991,11 +2992,11 @@ export const WarehouseModule: React.FC = () => {
 
   const handleSaveComponent = async () => {
     if (!componentFormData.parent_product_code?.trim() || !componentFormData.component_code?.trim() || !componentFormData.component_name?.trim()) {
-      alert("Vui lòng điền đầy đủ Mã sản phẩm chính, Mã thành phần con và Tên thành phần!");
+      appAlert("Vui lòng điền đầy đủ Mã sản phẩm chính, Mã thành phần con và Tên thành phần!");
       return;
     }
     if (!componentFormData.storage_condition) {
-      alert("Vui lòng chọn điều kiện nhiệt độ bảo quản của thành phần.");
+      appAlert("Vui lòng chọn điều kiện nhiệt độ bảo quản của thành phần.");
       return;
     }
 
@@ -3012,17 +3013,17 @@ export const WarehouseModule: React.FC = () => {
         setIsComponentModalOpen(false);
         fetchData();
       } else {
-        alert(data.error || "Lỗi khi lưu thành phần");
+        appAlert(data.error || "Lỗi khi lưu thành phần");
       }
     } catch (e: any) {
-      alert("Lỗi kết nối khi lưu thành phần: " + e.message);
+      appAlert("Lỗi kết nối khi lưu thành phần: " + e.message);
     } finally {
       setIsSubmittingComponent(false);
     }
   };
 
   const handleDeleteComponent = async (id: number, name: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa thành phần "${name}" khỏi cấu trúc bộ/kit?`)) return;
+    if (!(await appConfirm(`Bạn có chắc chắn muốn xóa thành phần "${name}" khỏi cấu trúc bộ/kit?`))) return;
     try {
       const res = await fetch("/api/inventory?action=delete_product_component", {
         method: "POST",
@@ -3034,10 +3035,10 @@ export const WarehouseModule: React.FC = () => {
         setActionNotice(`🗑️ Đã xóa thành phần khỏi định mức BOM!`);
         fetchData();
       } else {
-        alert(data.error || "Lỗi khi xóa thành phần");
+        appAlert(data.error || "Lỗi khi xóa thành phần");
       }
     } catch (e: any) {
-      alert("Lỗi kết nối khi xóa: " + e.message);
+      appAlert("Lỗi kết nối khi xóa: " + e.message);
     }
   };
 
@@ -3047,7 +3048,7 @@ export const WarehouseModule: React.FC = () => {
       : productComponents;
 
     if (targetComps.length === 0) {
-      alert("Chưa có dữ liệu thành phần cấu thành để xuất!");
+      appAlert("Chưa có dữ liệu thành phần cấu thành để xuất!");
       return;
     }
 
@@ -3314,7 +3315,7 @@ export const WarehouseModule: React.FC = () => {
       file.type === "text/csv";
 
     if (!isExcelOrCsv) {
-      alert("Vui lòng chọn hoặc kéo thả file định dạng Excel (.xlsx, .xls)!");
+      appAlert("Vui lòng chọn hoặc kéo thả file định dạng Excel (.xlsx, .xls)!");
       return;
     }
 
@@ -3329,7 +3330,7 @@ export const WarehouseModule: React.FC = () => {
         const rawJson: any[] = XLSX.utils.sheet_to_json(ws).map((r: any) => normalizeExcelRowDates(r));
 
         if (!rawJson || rawJson.length === 0) {
-          alert("File Excel không có dữ liệu hàng hóa");
+          appAlert("File Excel không có dữ liệu hàng hóa");
           return;
         }
 
@@ -3552,7 +3553,7 @@ export const WarehouseModule: React.FC = () => {
         setExcelInboundRows(parsed);
       } catch (err) {
         console.error("Excel parse error:", err);
-        alert("Lỗi đọc file Excel. Vui lòng kiểm tra định dạng file.");
+        appAlert("Lỗi đọc file Excel. Vui lòng kiểm tra định dạng file.");
       }
     };
     reader.readAsBinaryString(file);
@@ -3570,7 +3571,7 @@ export const WarehouseModule: React.FC = () => {
   const handleConfirmExcelInbound = async () => {
     const validRows = excelInboundRows.filter((r) => r.isValid);
     if (validRows.length === 0) {
-      alert("Không có dòng dữ liệu hợp lệ để nhập kho");
+      appAlert("Không có dòng dữ liệu hợp lệ để nhập kho");
       return;
     }
     const effectiveSupplier = excelInboundDetails.supplier_name?.trim() || "Tồn kho đầu kỳ";
@@ -3579,7 +3580,7 @@ export const WarehouseModule: React.FC = () => {
     for (let i = 0; i < validRows.length; i++) {
       const r = validRows[i];
       if (!r.product_code?.trim()) {
-        alert(`Dòng Excel thứ ${i + 1} bắt buộc phải có Mã SP (*)`);
+        appAlert(`Dòng Excel thứ ${i + 1} bắt buộc phải có Mã SP (*)`);
         return;
       }
       if (!r.product_name?.trim()) {
@@ -3587,7 +3588,7 @@ export const WarehouseModule: React.FC = () => {
       }
       // Cho phép để trống Số Lô (LOT), Hạn Dùng (EXP), Đơn giá bán / Đơn giá nhập, Nhiệt độ bảo quản khi nhập kho bằng Excel
       if (!r.quantity || Number(r.quantity) <= 0) {
-        alert(`Dòng Excel thứ ${i + 1} (${r.product_code} - ${r.product_name}) Số Lượng (*) phải lớn hơn 0`);
+        appAlert(`Dòng Excel thứ ${i + 1} (${r.product_code} - ${r.product_name}) Số Lượng (*) phải lớn hơn 0`);
         return;
       }
       if (Number(r.unit_price || 0) < 0 || !Number.isFinite(Number(r.unit_price || 0))) {
@@ -3602,7 +3603,7 @@ export const WarehouseModule: React.FC = () => {
         excelInboundCodeRef.current = `PNK-EXCEL-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
       }
       const code = excelInboundCodeRef.current;
-      if (!confirmInboundExpiries(validRows, todayVN())) return;
+      if (!(await confirmInboundExpiries(validRows, todayVN()))) return;
       const payload = {
         transaction_code: code,
         date: todayVN(),
@@ -3654,10 +3655,10 @@ export const WarehouseModule: React.FC = () => {
         setExcelInboundFileName("");
         fetchData();
       } else {
-        alert(data.error || "Lỗi khi nhập kho");
+        appAlert(data.error || "Lỗi khi nhập kho");
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ");
+      appAlert("Lỗi kết nối máy chủ");
     } finally {
       setIsSubmittingExcelInbound(false);
     }
@@ -3666,7 +3667,7 @@ export const WarehouseModule: React.FC = () => {
   // 4. Export Inventory Items to Excel
   const handleExportStockToExcel = () => {
     if (items.length === 0) {
-      alert("Không có dữ liệu tồn kho để xuất");
+      appAlert("Không có dữ liệu tồn kho để xuất");
       return;
     }
     const exportData = enrichedItems.map((i) => ({
@@ -3802,7 +3803,7 @@ export const WarehouseModule: React.FC = () => {
         setEditingStockItem(null);
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ khi lưu thông tin lô & bảo quản");
+      appAlert("Lỗi kết nối máy chủ khi lưu thông tin lô & bảo quản");
     } finally {
       setIsSavingStockEdit(false);
     }
@@ -3812,16 +3813,16 @@ export const WarehouseModule: React.FC = () => {
   const handleConfirmReserve = async () => {
     if (!selectedReserveItem) return;
     if (!reserveFormData.customer_name.trim()) {
-      alert("Vui lòng nhập tên khách hàng dự kiến giữ chỗ");
+      appAlert("Vui lòng nhập tên khách hàng dự kiến giữ chỗ");
       return;
     }
     if (Number(reserveFormData.quantity_reserved) <= 0) {
-      alert("Số lượng giữ chỗ phải lớn hơn 0");
+      appAlert("Số lượng giữ chỗ phải lớn hơn 0");
       return;
     }
     const maxAvailable = selectedReserveItem.quantity_available || 0;
     if (Number(reserveFormData.quantity_reserved) > maxAvailable) {
-      alert(`Số lượng giữ chỗ (${reserveFormData.quantity_reserved}) không được vượt quá tồn khả dụng (${maxAvailable})`);
+      appAlert(`Số lượng giữ chỗ (${reserveFormData.quantity_reserved}) không được vượt quá tồn khả dụng (${maxAvailable})`);
       return;
     }
 
@@ -3848,17 +3849,17 @@ export const WarehouseModule: React.FC = () => {
         setIsReserveModalOpen(false);
         fetchData();
       } else {
-        alert(data.error || "Lỗi khi tạo giữ chỗ");
+        appAlert(data.error || "Lỗi khi tạo giữ chỗ");
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ");
+      appAlert("Lỗi kết nối máy chủ");
     } finally {
       setIsSubmittingReserve(false);
     }
   };
 
   const handleReleaseReservation = async (reservation: any) => {
-    if (!confirm(`Bạn có chắc chắn muốn giải phóng phiếu giữ chỗ #${reservation.id} (${reservation.quantity_reserved} ${reservation.product_code} của ${reservation.sales_rep_name}) về lại tồn khả dụng kho?`)) {
+    if (!(await appConfirm(`Bạn có chắc chắn muốn giải phóng phiếu giữ chỗ #${reservation.id} (${reservation.quantity_reserved} ${reservation.product_code} của ${reservation.sales_rep_name}) về lại tồn khả dụng kho?`))) {
       return;
     }
 
@@ -3879,10 +3880,10 @@ export const WarehouseModule: React.FC = () => {
         setActionNotice(`Đã giải phóng ${reservation.quantity_reserved} SP về tồn khả dụng kho thành công!`);
         fetchData();
       } else {
-        alert(data.error || "Lỗi khi giải phóng");
+        appAlert(data.error || "Lỗi khi giải phóng");
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ");
+      appAlert("Lỗi kết nối máy chủ");
     }
   };
 
@@ -8626,11 +8627,11 @@ export const WarehouseModule: React.FC = () => {
                           String(po.supplier_name || "").toLowerCase().includes(q) ||
                           (po.lines || []).some((l: any) => String(l.product_code || "").toLowerCase().includes(q) || String(l.product_name || "").toLowerCase().includes(q))
                         );
-                        const pickPO = (po: any) => {
+                        const pickPO = async (po: any) => {
                           const sup = findDirectorySupplier(po.supplier_name);
                           const openLines = (po.lines || []).filter((l: any) => l.remaining > 0);
                           const formEmpty = (inboundForm.items || []).every((it: any) => !String(it.product_code || "").trim());
-                          const fillItems = formEmpty || window.confirm(`Thay danh sách hàng hiện tại bằng ${openLines.length} dòng còn chờ nhận của ${po.po_code}?`);
+                          const fillItems = formEmpty || (await appConfirm(`Thay danh sách hàng hiện tại bằng ${openLines.length} dòng còn chờ nhận của ${po.po_code}?`));
                           setInboundForm((prev: any) => ({
                             ...prev,
                             reference_code: po.po_code,

@@ -64,6 +64,7 @@ import {
 import * as XLSX from "xlsx";
 import { formatCurrency, formatDate } from "@/backend/services/utils";
 import { useNotification } from "@/frontend/contexts/NotificationContext";
+import { appAlert, appConfirm, appPrompt } from "@/frontend/components/AppDialogs";
 import { MoneyInput } from "@/frontend/components/MoneyInput";
 import { LineItemLookup } from "@/frontend/components/LineItemLookup";
 import { usePaymentMethods } from "@/frontend/utils/paymentMethods";
@@ -516,11 +517,11 @@ export const ProcurementModule: React.FC = () => {
         body: JSON.stringify({ po_id: invoiceEditPO.id, invoices: invoiceEditRows })
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok || !d.success) { alert(d.error || "Không lưu được hóa đơn"); return; }
+      if (!res.ok || !d.success) { appAlert(d.error || "Không lưu được hóa đơn"); return; }
       setOrders(prev => prev.map(o => (o.id === invoiceEditPO.id ? { ...o, supplier_invoices: d.supplier_invoices } : o)));
       setInvoiceEditPO(null);
     } catch {
-      alert("Lỗi kết nối máy chủ");
+      appAlert("Lỗi kết nối máy chủ");
     }
   };
   const [paymentForm, setPaymentForm] = useState<any>({
@@ -681,7 +682,7 @@ export const ProcurementModule: React.FC = () => {
 
   // Requirement 6 (4e): Cancel an existing PR that has not yet been converted to a PO
   const handleCancelPR = async (pr: any) => {
-    const reason = window.prompt(`Nhập lý do hủy đề xuất mua hàng ${pr.workflow_code || ""}:`, "Thay đổi kế hoạch mua hàng / Hủy đề xuất");
+    const reason = await appPrompt(`Nhập lý do hủy đề xuất mua hàng ${pr.workflow_code || ""}:`, "Thay đổi kế hoạch mua hàng / Hủy đề xuất");
     if (reason === null) return;
     try {
       const res = await fetch("/api/procurement?action=update_pr_status", {
@@ -698,10 +699,10 @@ export const ProcurementModule: React.FC = () => {
         setPurchaseRequests(prev => prev.map(x => x.id === pr.id ? { ...x, status: "CANCELLED" } : x));
         fetchData();
       } else {
-        alert(data.error || "Không thể hủy đề xuất PR");
+        appAlert(data.error || "Không thể hủy đề xuất PR");
       }
     } catch {
-      alert("Lỗi kết nối khi hủy đề xuất PR");
+      appAlert("Lỗi kết nối khi hủy đề xuất PR");
     }
   };
 
@@ -728,7 +729,7 @@ export const ProcurementModule: React.FC = () => {
     // Dòng đã lên PO không xóa được khỏi PR (máy chủ giữ lại khi lưu) — báo rõ thay vì để người dùng xóa rồi thấy nó quay lại
     const target = prForm.items[index];
     if (target?.po_code) {
-      alert(`Mặt hàng ${target.product_code || ""} đã lên đơn mua ${target.po_code}, không xóa khỏi PR được.\n\nNếu dòng này không thuộc PR của bạn, hãy báo Quản trị viên kiểm tra.`);
+      appAlert(`Mặt hàng ${target.product_code || ""} đã lên đơn mua ${target.po_code}, không xóa khỏi PR được.\n\nNếu dòng này không thuộc PR của bạn, hãy báo Quản trị viên kiểm tra.`);
       return;
     }
     setPRForm((prev: any) => ({
@@ -1008,7 +1009,7 @@ export const ProcurementModule: React.FC = () => {
       const rows: any[] = XLSX.utils.sheet_to_json(ws, { defval: "" });
 
       if (rows.length === 0) {
-        alert("File Excel không có dữ liệu!");
+        appAlert("File Excel không có dữ liệu!");
         return;
       }
 
@@ -1022,14 +1023,14 @@ export const ProcurementModule: React.FC = () => {
       });
       const result = await res.json();
       if (res.ok && result.success) {
-        alert(`✅ ${result.message || `Nạp thành công ${rows.length} nhà cung cấp!`}`);
+        appAlert(`✅ ${result.message || `Nạp thành công ${rows.length} nhà cung cấp!`}`);
         fetchData();
       } else {
-        alert(`❌ Lỗi khi nạp: ${result.error || "Không thể nạp dữ liệu"}`);
+        appAlert(`❌ Lỗi khi nạp: ${result.error || "Không thể nạp dữ liệu"}`);
       }
     } catch (err: any) {
       console.error(err);
-      alert(`❌ Lỗi đọc file Excel: ${err?.message || "Vui lòng kiểm tra lại file"}`);
+      appAlert(`❌ Lỗi đọc file Excel: ${err?.message || "Vui lòng kiểm tra lại file"}`);
     } finally {
       setLoading(false);
       if (supplierFileInputRef.current) {
@@ -1150,10 +1151,10 @@ export const ProcurementModule: React.FC = () => {
           )
         );
       } else {
-        alert(data.error || "Lỗi cập nhật trạng thái thanh toán");
+        appAlert(data.error || "Lỗi cập nhật trạng thái thanh toán");
       }
     } catch {
-      alert("Lỗi kết nối khi cập nhật trạng thái thanh toán");
+      appAlert("Lỗi kết nối khi cập nhật trạng thái thanh toán");
     }
   };
 
@@ -1174,7 +1175,7 @@ export const ProcurementModule: React.FC = () => {
       );
       if (zeroPriceItems.length > 0) {
         const missingList = zeroPriceItems.map((it: any) => `• ${it?.product_code || "SP"} - ${cleanItemName(it?.product_name || "")}`).join("\n");
-        const ok = window.confirm(
+        const ok = await appConfirm(
           `PO ${po.po_code} có mặt hàng đơn giá 0 VNĐ:\n${missingList}\n\n🎁 Đây có phải Hàng tặng / Demo (0đ) từ hãng không?\n\n• OK: xác nhận là hàng tặng / demo và chuyển trạng thái.\n• Cancel: quay lại, bấm Sửa PO để nhập đơn giá.`
         );
         if (!ok) return;
@@ -1201,10 +1202,10 @@ export const ProcurementModule: React.FC = () => {
         if (markFreeGift) { fetchData(); }
         setOrders(prev => prev.map(o => o.id === po.id ? { ...o, status: newStatus } : o));
       } else {
-        alert(data.error || "Lỗi cập nhật trạng thái");
+        appAlert(data.error || "Lỗi cập nhật trạng thái");
       }
     } catch (e) {
-      alert("Lỗi cập nhật trạng thái");
+      appAlert("Lỗi cập nhật trạng thái");
     }
   };
 
@@ -1229,10 +1230,10 @@ export const ProcurementModule: React.FC = () => {
         setOrders(prev => prev.map(o => o.id === po.id ? { ...o, expected_delivery_date: tempDeliveryDate } : o));
         setEditingDeliveryDateId(null);
       } else {
-        alert(data.error || "Lỗi cập nhật hạn giao hàng");
+        appAlert(data.error || "Lỗi cập nhật hạn giao hàng");
       }
     } catch (e) {
-      alert("Lỗi cập nhật hạn giao hàng");
+      appAlert("Lỗi cập nhật hạn giao hàng");
     }
   };
 
@@ -1241,7 +1242,7 @@ export const ProcurementModule: React.FC = () => {
     const statusCfg = PO_STATUS_CONFIG[po.status] || { label: po.status };
     const printWindow = window.open("", "_blank", "width=850,height=1100");
     if (!printWindow) {
-      alert("Trình duyệt đang chặn cửa sổ in pop-up. Vui lòng cho phép mở pop-up để in đơn PO.");
+      appAlert("Trình duyệt đang chặn cửa sổ in pop-up. Vui lòng cho phép mở pop-up để in đơn PO.");
       return;
     }
 
@@ -1582,7 +1583,7 @@ export const ProcurementModule: React.FC = () => {
       setSelectedPODetail(null);
       setSelectedPRDetail(matched);
     } else {
-      alert(`Không tìm thấy phiếu đề xuất ${clean} trong danh sách PR hiện tại.`);
+      appAlert(`Không tìm thấy phiếu đề xuất ${clean} trong danh sách PR hiện tại.`);
     }
   };
 
@@ -1601,12 +1602,12 @@ export const ProcurementModule: React.FC = () => {
   // Save PO (H7: single atomic server transaction)
   const handleSavePO = async () => {
     if (!poForm.supplier_name || !poForm.items || poForm.items.length === 0) {
-      alert("Vui lòng chọn Nhà cung cấp và ít nhất 1 sản phẩm");
+      appAlert("Vui lòng chọn Nhà cung cấp và ít nhất 1 sản phẩm");
       return;
     }
     const missingCodeIdx = (poForm.items || []).findIndex((it: any) => !String(it?.product_code || "").trim());
     if (missingCodeIdx !== -1) {
-      alert(`Dòng #${missingCodeIdx + 1} chưa chọn Mã hàng (SKU). Vui lòng chọn mã hàng cho tất cả các dòng.`);
+      appAlert(`Dòng #${missingCodeIdx + 1} chưa chọn Mã hàng (SKU). Vui lòng chọn mã hàng cho tất cả các dòng.`);
       return;
     }
     for (let i = 0; i < (poForm.items || []).length; i++) {
@@ -1616,7 +1617,7 @@ export const ProcurementModule: React.FC = () => {
       );
       if (!existsInCatalog && !isValidSkuFormat(rawCode)) {
         const suggested = suggestStandardSku(rawCode);
-        alert(
+        appAlert(
           `⚠️ Mã hàng mới "${rawCode}" ở dòng #${i + 1} không đúng quy tắc đặt mã SKU!\n\n` +
           `• Quy tắc bắt buộc: Không dấu tiếng Việt, không khoảng trắng, chỉ dùng chữ cái (A-Z), số (0-9) và ký tự nối (- _ . / +).\n` +
           `• Gợi ý mã chuẩn: ${suggested}`
@@ -1642,7 +1643,7 @@ export const ProcurementModule: React.FC = () => {
       );
       if (zeroPriceItems.length > 0) {
         const missingList = zeroPriceItems.map((it: any) => it?.product_code || it?.product_name || "SP").join(", ");
-        const confirmFreeGift = window.confirm(
+        const confirmFreeGift = await appConfirm(
           `Đơn hàng PO có mặt hàng đơn giá 0 VNĐ: ${missingList}\n\n` +
           `🎁 Đây có phải là Hàng tặng / Hàng Demo (0 đồng) từ hãng không?\n\n` +
           `• Bấm OK để xác nhận là Hàng tặng / Demo (0đ) và lưu PO.\n` +
@@ -1689,23 +1690,23 @@ export const ProcurementModule: React.FC = () => {
         setIsPOModalOpen(false);
         fetchData();
         if (data.internal_order?.synced) {
-          alert(
+          appAlert(
             `✅ Đã lưu PO ${data.po_code} và tự động chuyển đến Đơn hàng nội bộ${
               data.internal_order.factory_order_code ? ` (${data.internal_order.factory_order_code})` : ""
             } của ${data.internal_order.department_name || poForm.supplier_name}!`
           );
         }
       } else if (res.status === 409) {
-        alert(`${data.error || "Đơn PO vừa được người khác cập nhật."}
+        appAlert(`${data.error || "Đơn PO vừa được người khác cập nhật."}
 
 Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
         setIsPOModalOpen(false);
         fetchData();
       } else {
-        alert(data.error || "Lỗi lưu đơn PO");
+        appAlert(data.error || "Lỗi lưu đơn PO");
       }
     } catch (e) {
-      alert("Lỗi kết nối khi lưu đơn PO");
+      appAlert("Lỗi kết nối khi lưu đơn PO");
     }
   };
 
@@ -2042,7 +2043,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
       : candidateRows.filter((r) => !r.isAlreadyPo);
 
     if (activeRows.length === 0) {
-      alert("Không có mặt hàng PR nào để xuất Excel.");
+      appAlert("Không có mặt hàng PR nào để xuất Excel.");
       return;
     }
 
@@ -2397,12 +2398,12 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
       .filter(l => l.ordered - l.received > 0);
   };
 
-  const openReceiveModal = (po: any) => {
+  const openReceiveModal = async (po: any) => {
     const items: any[] = Array.isArray(po.items) ? po.items : [];
     const rq = po.received_qty || {};
     const lines: any[] = buildReceiveLinesFromPO(po);
     if (lines.length === 0) {
-      const wantExtra = window.confirm(
+      const wantExtra = await appConfirm(
         `PO ${po.po_code} đã nhập đủ số lượng theo đơn đặt.\n\nBạn có muốn mở phiếu Nhập kho để nhập bổ sung / phát sinh thêm hàng cho PO này không?`
       );
       if (!wantExtra) return;
@@ -2508,28 +2509,28 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
 
   const submitReceive = async () => {
     if (!receiveTarget) return;
-    if (!String(receiveHeader.receipt_date || "").trim()) { alert("Vui lòng nhập Ngày Nhập Kho (*)."); return; }
-    if (!String(receiveHeader.warehouse_name || "").trim()) { alert("Vui lòng chọn Kho Tiếp Nhận (*)."); return; }
-    if (!String(receiveHeader.received_by || "").trim()) { alert("Vui lòng nhập Thủ Kho / Người Tiếp Nhận (*)."); return; }
+    if (!String(receiveHeader.receipt_date || "").trim()) { appAlert("Vui lòng nhập Ngày Nhập Kho (*)."); return; }
+    if (!String(receiveHeader.warehouse_name || "").trim()) { appAlert("Vui lòng chọn Kho Tiếp Nhận (*)."); return; }
+    if (!String(receiveHeader.received_by || "").trim()) { appAlert("Vui lòng nhập Thủ Kho / Người Tiếp Nhận (*)."); return; }
     const lines = receiveLines.filter(l => l.selected !== false && (Number(l.quantity) || 0) > 0);
-    if (lines.length === 0) { alert("Vui lòng tích chọn và nhập số lượng thực nhận (> 0) cho ít nhất 1 mặt hàng về đợt này (*)."); return; }
+    if (lines.length === 0) { appAlert("Vui lòng tích chọn và nhập số lượng thực nhận (> 0) cho ít nhất 1 mặt hàng về đợt này (*)."); return; }
     for (const l of lines) {
-      if (!String(l.product_code || "").trim()) { alert("Vui lòng chọn hoặc nhập Mã hàng (*) cho dòng phát sinh."); return; }
-      if (!String(l.lot_number || "").trim()) { alert(`${l.product_code}: bắt buộc phải nhập Số lô (LOT) / Serial (*).`); return; }
-      if (!l.no_expiry && !String(l.expiry_date || "").trim()) { alert(`${l.product_code} (lô ${l.lot_number}): bắt buộc phải nhập Hạn dùng (EXP) (*), hoặc đánh dấu "Không có HSD".`); return; }
+      if (!String(l.product_code || "").trim()) { appAlert("Vui lòng chọn hoặc nhập Mã hàng (*) cho dòng phát sinh."); return; }
+      if (!String(l.lot_number || "").trim()) { appAlert(`${l.product_code}: bắt buộc phải nhập Số lô (LOT) / Serial (*).`); return; }
+      if (!l.no_expiry && !String(l.expiry_date || "").trim()) { appAlert(`${l.product_code} (lô ${l.lot_number}): bắt buộc phải nhập Hạn dùng (EXP) (*), hoặc đánh dấu "Không có HSD".`); return; }
       const isLineFreeGift = Boolean(
         l.is_free_gift ||
         /tặng|demo|foc|khuyến mãi|miễn phí|0\s*đ|0\s*đồng/i.test(String(l.notes || ""))
       );
       if (!(roundPrice3(l.unit_price) > 0) && !isLineFreeGift) {
-        const okGift = window.confirm(
+        const okGift = await appConfirm(
           `${l.product_code} (lô ${l.lot_number}) đang có Đơn giá nhập = 0 VNĐ.\n\n🎁 Xác nhận đây là Hàng tặng / Hàng Demo (0 đồng) từ hãng để tiếp tục nhập kho?`
         );
         if (!okGift) return;
         l.is_free_gift = true;
         l.unit_price = 0;
       }
-      if (!String(l.storage_condition || "").trim()) { alert(`${l.product_code} (lô ${l.lot_number}): bắt buộc phải chọn Điều kiện bảo quản (*).`); return; }
+      if (!String(l.storage_condition || "").trim()) { appAlert(`${l.product_code} (lô ${l.lot_number}): bắt buộc phải chọn Điều kiện bảo quản (*).`); return; }
     }
     const perLine: Record<number, number> = {};
     for (const l of lines) {
@@ -2547,7 +2548,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
       }
     }
     if (overMessages.length > 0) {
-      const ok = window.confirm(
+      const ok = await appConfirm(
         `⚠️ Số lượng thực nhận vượt số lượng đặt trên PO:\n\n${overMessages.join("\n")}\n\nBạn có xác nhận vẫn nhập kho toàn bộ số lượng thực tế này không?`
       );
       if (!ok) return;
@@ -2567,7 +2568,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
     for (const [sku, sumQty] of allocSumBySku.entries()) {
       const recQty = receivedBySkuCheck.get(sku) || 0;
       if (sumQty > recQty + 1e-6) {
-        alert(`Mã hàng ${sku}: tổng SL phân bổ cho Sale/SO (${sumQty}) đang vượt quá SL thực nhận đợt này (${recQty}). Vui lòng điều chỉnh lại trước khi nhập kho.`);
+        appAlert(`Mã hàng ${sku}: tổng SL phân bổ cho Sale/SO (${sumQty}) đang vượt quá SL thực nhận đợt này (${recQty}). Vui lòng điều chỉnh lại trước khi nhập kho.`);
         return;
       }
     }
@@ -2622,7 +2623,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
         })
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.success) { alert(data.error || "Lỗi khi nhập kho"); return; }
+      if (!res.ok || !data.success) { appAlert(data.error || "Lỗi khi nhập kho"); return; }
       try {
         window.dispatchEvent(new CustomEvent("inventory_updated", { detail: { po_code: receiveTarget.po_code } }));
       } catch (e) {}
@@ -2639,12 +2640,12 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
         ? `\n\nĐã phân bổ giữ hàng ngay cho ${reservedList.length} dòng SO:\n` +
           reservedList.map((r) => `• ${r.order_code} (${r.sales_rep_name}): ${r.product_code} × ${r.qty}`).join("\n")
         : "";
-      alert(`Nhập kho thành công: phiếu ${data.inbound_code}.\n${data.status === "COMPLETED" ? "PO đã nhập kho đủ." : "PO còn hàng chưa về (nhập kho 1 phần)."}${reservedNote}`);
+      appAlert(`Nhập kho thành công: phiếu ${data.inbound_code}.\n${data.status === "COMPLETED" ? "PO đã nhập kho đủ." : "PO còn hàng chưa về (nhập kho 1 phần)."}${reservedNote}`);
       setReceiveTarget(null);
       if (selectedPODetail?.po_code === receiveTarget.po_code) setSelectedPODetail(null);
       fetchData();
     } catch (e) {
-      alert("Lỗi kết nối khi nhập kho");
+      appAlert("Lỗi kết nối khi nhập kho");
     } finally {
       setIsSubmittingReceive(false);
     }
@@ -2666,7 +2667,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
       if (e.key !== "Escape") return;
       if (receiveTarget) { setReceiveTarget(null); return; }
       if (selectedPODetail) { setSelectedPODetail(null); return; }
-      if (isPOModalOpen && confirm("Đóng đơn PO mà không lưu thay đổi?")) setIsPOModalOpen(false);
+      if (isPOModalOpen) void appConfirm("Đóng đơn PO mà không lưu thay đổi?").then((ok) => { if (ok) setIsPOModalOpen(false); });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -2674,7 +2675,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
 
   // Delete PO
   const handleDeletePO = async (po: any) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa đơn PO ${po.po_code}?`)) return;
+    if (!(await appConfirm(`Bạn có chắc chắn muốn xóa đơn PO ${po.po_code}?`))) return;
     try {
       const res = await fetch("/api/procurement?action=delete_order", {
         method: "POST",
@@ -2685,17 +2686,17 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
       if (data.success) {
         fetchData();
       } else {
-        alert(data.error || "Lỗi khi xóa PO");
+        appAlert(data.error || "Lỗi khi xóa PO");
       }
     } catch (e) {
-      alert("Lỗi khi xóa PO");
+      appAlert("Lỗi khi xóa PO");
     }
   };
 
   // Save Supplier
   const handleSaveSupplier = async () => {
     if (!supplierForm.name) {
-      alert("Vui lòng nhập Tên Nhà Cung Cấp");
+      appAlert("Vui lòng nhập Tên Nhà Cung Cấp");
       return;
     }
     try {
@@ -2709,16 +2710,16 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
         setIsSupplierModalOpen(false);
         fetchData();
       } else {
-        alert(data.error || "Lỗi lưu thông tin NCC");
+        appAlert(data.error || "Lỗi lưu thông tin NCC");
       }
     } catch (e) {
-      alert("Lỗi lưu thông tin NCC");
+      appAlert("Lỗi lưu thông tin NCC");
     }
   };
 
   // Delete Supplier
   const handleDeleteSupplier = async (sup: any) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa hồ sơ NCC ${sup.name}?`)) return;
+    if (!(await appConfirm(`Bạn có chắc chắn muốn xóa hồ sơ NCC ${sup.name}?`))) return;
     try {
       const res = await fetch("/api/procurement?action=delete_supplier", {
         method: "POST",
@@ -2729,10 +2730,10 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
       if (data.success) {
         fetchData();
       } else {
-        alert(data.error || "Lỗi xóa NCC");
+        appAlert(data.error || "Lỗi xóa NCC");
       }
     } catch (e) {
-      alert("Lỗi xóa NCC");
+      appAlert("Lỗi xóa NCC");
     }
   };
 
@@ -2768,17 +2769,17 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
       const data = await res.json();
       if (data.success) {
         await fetchData();
-        alert(
+        appAlert(
           `✅ Đã đồng bộ tự động từ Danh mục hàng hóa & Đơn PO!\n` +
           `• Nhà cung cấp / Hãng SX mới thêm: ${data.newSuppliersCreated || 0}\n` +
           `• Mặt hàng liên kết mới vào NCC: ${data.newProductsLinked || 0}\n` +
           `• Mặt hàng cập nhật giá mua: ${data.pricesUpdated || 0}`
         );
       } else {
-        alert(data.error || "Không thể đồng bộ nhà cung cấp từ danh mục hàng hóa");
+        appAlert(data.error || "Không thể đồng bộ nhà cung cấp từ danh mục hàng hóa");
       }
     } catch (e: any) {
-      alert("Lỗi khi đồng bộ nhà cung cấp: " + (e?.message || e));
+      appAlert("Lỗi khi đồng bộ nhà cung cấp: " + (e?.message || e));
     } finally {
       setIsSyncingCatalogSuppliers(false);
     }
@@ -2806,14 +2807,14 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
       });
       const data = await res.json();
       if (data.success) {
-        alert(`✅ Đã tự động thu thập thành công!\n• Mặt hàng mới thu thập: ${data.new_collected}\n• Mặt hàng cập nhật giá theo PO: ${data.price_updated}\n• Tổng số mặt hàng hiện có: ${data.total_items}`);
+        appAlert(`✅ Đã tự động thu thập thành công!\n• Mặt hàng mới thu thập: ${data.new_collected}\n• Mặt hàng cập nhật giá theo PO: ${data.price_updated}\n• Tổng số mặt hàng hiện có: ${data.total_items}`);
         fetchSupplierProducts(selectedSupplierForCatalog.id);
         fetchData();
       } else {
-        alert(data.error || "Không thể thu thập dữ liệu tự động");
+        appAlert(data.error || "Không thể thu thập dữ liệu tự động");
       }
     } catch (e: any) {
-      alert("Lỗi khi gọi tự động thu thập: " + (e?.message || e));
+      appAlert("Lỗi khi gọi tự động thu thập: " + (e?.message || e));
     } finally {
       setIsAutoCollecting(false);
     }
@@ -2849,7 +2850,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
 
   const handleSaveSupplierProduct = async () => {
     if (!productForm.product_code || !productForm.product_name) {
-      alert("Vui lòng nhập đầy đủ Mã hàng và Tên mặt hàng");
+      appAlert("Vui lòng nhập đầy đủ Mã hàng và Tên mặt hàng");
       return;
     }
     const trimmedCode = String(productForm.product_code || "").trim();
@@ -2858,7 +2859,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
     );
     if (!existsInCatalog && !isValidSkuFormat(trimmedCode)) {
       const suggested = suggestStandardSku(trimmedCode);
-      alert(
+      appAlert(
         `⚠️ Mã hàng (SKU) "${trimmedCode}" không đúng quy tắc chuẩn!\n\n` +
         `• Quy tắc bắt buộc: Không dấu tiếng Việt, không khoảng trắng, chỉ dùng chữ cái (A-Z), số (0-9) và ký tự nối (- _ . / +).\n` +
         `• Gợi ý mã chuẩn: ${suggested}`
@@ -2883,10 +2884,10 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
         }
         fetchData();
       } else {
-        alert(data.error || "Lỗi lưu mã hàng");
+        appAlert(data.error || "Lỗi lưu mã hàng");
       }
     } catch (e) {
-      alert("Lỗi lưu mã hàng");
+      appAlert("Lỗi lưu mã hàng");
     }
   };
 
@@ -2902,11 +2903,11 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
   const handleSavePriceAdjustment = async () => {
     const priceNum = parseFloat(String(newPurchasePrice)) || 0;
     if (priceNum <= 0) {
-      alert("Vui lòng nhập đơn giá mua hợp lệ (> 0 VNĐ)");
+      appAlert("Vui lòng nhập đơn giá mua hợp lệ (> 0 VNĐ)");
       return;
     }
     if (!priceAdjustmentReason.trim()) {
-      alert("Vui lòng nhập lý do điều chỉnh giá để lưu vào lịch sử kiểm toán");
+      appAlert("Vui lòng nhập lý do điều chỉnh giá để lưu vào lịch sử kiểm toán");
       return;
     }
     try {
@@ -2931,17 +2932,17 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
         }
         fetchData();
       } else {
-        alert(data.error || "Lỗi điều chỉnh giá");
+        appAlert(data.error || "Lỗi điều chỉnh giá");
       }
     } catch (e) {
-      alert("Lỗi điều chỉnh giá");
+      appAlert("Lỗi điều chỉnh giá");
     } finally {
       setIsSavingPriceAdjustment(false);
     }
   };
 
   const handleDeleteSupplierProduct = async (product: any) => {
-    if (!confirm(`Xóa mã hàng [${product.product_code}] khỏi danh mục NCC ${selectedSupplierForCatalog?.name}?`)) return;
+    if (!(await appConfirm(`Xóa mã hàng [${product.product_code}] khỏi danh mục NCC ${selectedSupplierForCatalog?.name}?`))) return;
     try {
       const res = await fetch("/api/procurement?action=delete_supplier_product", {
         method: "POST",
@@ -2959,10 +2960,10 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
         }
         fetchData();
       } else {
-        alert(data.error || "Lỗi khi xóa mặt hàng");
+        appAlert(data.error || "Lỗi khi xóa mặt hàng");
       }
     } catch (e) {
-      alert("Lỗi khi xóa mặt hàng");
+      appAlert("Lỗi khi xóa mặt hàng");
     }
   };
 
@@ -3006,7 +3007,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
       const ws = wb.Sheets[wsName];
       const rows: any[] = XLSX.utils.sheet_to_json(ws);
       if (!rows || rows.length === 0) {
-        alert("File Excel không có dữ liệu!");
+        appAlert("File Excel không có dữ liệu!");
         return;
       }
       const res = await fetch("/api/procurement?action=import_supplier_products_excel", {
@@ -3020,14 +3021,14 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
       });
       const data = await res.json();
       if (data.success) {
-        alert(`✅ Đã nạp thành công ${data.count} mã hàng vào danh mục NCC ${selectedSupplierForCatalog.name}!`);
+        appAlert(`✅ Đã nạp thành công ${data.count} mã hàng vào danh mục NCC ${selectedSupplierForCatalog.name}!`);
         fetchSupplierProducts(selectedSupplierForCatalog.id);
         fetchData();
       } else {
-        alert(data.error || "Lỗi khi nạp file Excel");
+        appAlert(data.error || "Lỗi khi nạp file Excel");
       }
     } catch (err: any) {
-      alert("Lỗi khi đọc file Excel: " + (err?.message || err));
+      appAlert("Lỗi khi đọc file Excel: " + (err?.message || err));
     } finally {
       if (e.target) e.target.value = "";
     }
@@ -3040,11 +3041,11 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
       ? paymentForm.allocations.reduce((s: number, a: any) => s + (Number(a.amount) || 0), 0)
       : Number(paymentForm.payment_amount) || 0;
     if (amount <= 0) {
-      alert("Số tiền thanh toán phải lớn hơn 0");
+      appAlert("Số tiền thanh toán phải lớn hơn 0");
       return;
     }
     if (!isMulti && amount > (Number(paymentForm.remaining_balance) || 0) + 0.5) {
-      alert("Số tiền thanh toán vượt công nợ còn lại của PO");
+      appAlert("Số tiền thanh toán vượt công nợ còn lại của PO");
       return;
     }
     if (isSubmittingPayment) return;
@@ -3059,16 +3060,16 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
       });
       const data = await res.json();
       if (data.success) {
-        alert(data.duplicate ? "Khoản thanh toán này đã được ghi nhận trước đó (không ghi trùng)." : (data.voucher_code ? `Đã ghi nhận phiếu chi ${data.voucher_code}!` : "Ghi nhận thanh toán thành công!"));
+        appAlert(data.duplicate ? "Khoản thanh toán này đã được ghi nhận trước đó (không ghi trùng)." : (data.voucher_code ? `Đã ghi nhận phiếu chi ${data.voucher_code}!` : "Ghi nhận thanh toán thành công!"));
         setIsPaymentModalOpen(false);
         setSelectedPayPOs([]);
         fetchData();
         fetchPoPayments();
       } else {
-        alert(data.error || "Lỗi ghi nhận thanh toán");
+        appAlert(data.error || "Lỗi ghi nhận thanh toán");
       }
     } catch (e) {
-      alert("Lỗi kết nối khi ghi nhận thanh toán. Bấm lại để gửi lại cùng khoản (không bị ghi trùng).");
+      appAlert("Lỗi kết nối khi ghi nhận thanh toán. Bấm lại để gửi lại cùng khoản (không bị ghi trùng).");
     } finally {
       setIsSubmittingPayment(false);
     }
@@ -3077,11 +3078,11 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
   // Save PR with Structured Multi-Item Support
   const handleSavePR = async () => {
     if (!prForm.title?.trim()) {
-      alert("⚠️ Lỗi tạo PR: Vui lòng nhập Tiêu đề đề xuất mua hàng!");
+      appAlert("⚠️ Lỗi tạo PR: Vui lòng nhập Tiêu đề đề xuất mua hàng!");
       return;
     }
     if (!prForm.items || prForm.items.length === 0) {
-      alert("⚠️ Lỗi tạo PR: Vui lòng bổ sung ít nhất 1 mặt hàng cụ thể cần mua!");
+      appAlert("⚠️ Lỗi tạo PR: Vui lòng bổ sung ít nhất 1 mặt hàng cụ thể cần mua!");
       return;
     }
 
@@ -3092,23 +3093,23 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
       const rawName = String(it.product_name || "").trim();
 
       if (!rawCode || rawCode.toUpperCase() === "TBR-ITEM" || rawCode.toUpperCase() === "MÃ MỚI") {
-        alert(
+        appAlert(
           `⚠️ Không thể tạo PR (Lỗi ở dòng mặt hàng #${i + 1}): Chưa có Mã sản phẩm / Mã sản xuất cụ thể!\n\nVui lòng chọn đúng sản phẩm từ Bảng mã sản xuất (hoặc nhập Mã hàng cụ thể) trước khi lưu đề xuất mua hàng.`
         );
         return;
       }
       if (!rawName) {
-        alert(
+        appAlert(
           `⚠️ Không thể tạo PR (Lỗi ở dòng mặt hàng #${i + 1}): Chưa có Tên sản phẩm cụ thể!\n\nVui lòng chọn sản phẩm từ Bảng mã sản xuất trước khi lưu đề xuất mua hàng.`
         );
         return;
       }
       if (!it.unit?.trim()) {
-        alert(`⚠️ Lỗi ở dòng mặt hàng #${i + 1}: Vui lòng nhập Đơn vị tính (ĐVT)!`);
+        appAlert(`⚠️ Lỗi ở dòng mặt hàng #${i + 1}: Vui lòng nhập Đơn vị tính (ĐVT)!`);
         return;
       }
       if (!it.quantity || Number(it.quantity) <= 0) {
-        alert(`⚠️ Lỗi ở dòng mặt hàng #${i + 1}: Số lượng cần mua phải lớn hơn 0!`);
+        appAlert(`⚠️ Lỗi ở dòng mặt hàng #${i + 1}: Số lượng cần mua phải lớn hơn 0!`);
         return;
       }
 
@@ -3116,14 +3117,14 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
         (p: any) => String(p.code || "").trim().toUpperCase() === rawCode.toUpperCase()
       );
       if (!it.is_custom && !catalogMatch) {
-        alert(
+        appAlert(
           `⚠️ Không thể tạo PR (Lỗi ở dòng mặt hàng #${i + 1}): Mã sản phẩm "${rawCode}" không tồn tại trong Bảng mã sản xuất!\n\nVui lòng chọn đúng sản phẩm có trong Bảng mã sản xuất.`
         );
         return;
       }
       if (!catalogMatch && !isValidSkuFormat(rawCode)) {
         const suggested = suggestStandardSku(rawCode);
-        alert(
+        appAlert(
           `⚠️ Không thể tạo PR (Lỗi ở dòng mặt hàng #${i + 1}): Mã hàng mới "${rawCode}" không đúng quy tắc đặt mã SKU!\n\n` +
           `• Quy tắc bắt buộc: Không dấu tiếng Việt, không khoảng trắng, chỉ dùng chữ cái (A-Z), số (0-9) và ký tự nối (- _ . / +).\n` +
           `• Gợi ý mã chuẩn: ${suggested}`
@@ -3157,14 +3158,14 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
           eventKey: prForm.id ? "pr_updated" : "pr_created",
           link: { tab: "procurement", subTab: "pr" }
         });
-        alert(prForm.id ? `Cập nhật thành công Đề xuất mua hàng ${data.code}!` : `Khởi tạo thành công Đề xuất mua hàng ${data.code}!`);
+        appAlert(prForm.id ? `Cập nhật thành công Đề xuất mua hàng ${data.code}!` : `Khởi tạo thành công Đề xuất mua hàng ${data.code}!`);
         setIsPRModalOpen(false);
         fetchData();
       } else {
-        alert(data.error || "Lỗi tạo đề xuất PR");
+        appAlert(data.error || "Lỗi tạo đề xuất PR");
       }
     } catch (e) {
-      alert("Lỗi kết nối khi gửi đề xuất PR");
+      appAlert("Lỗi kết nối khi gửi đề xuất PR");
     }
   };
 
@@ -3605,7 +3606,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
       (it: any) => it.is_missing_catalog_product || !it.product_code || it.product_code === "TBR-ITEM" || !it.product_name
     );
     if (hasMissingCatalogItem) {
-      alert(
+      appAlert(
         `⚠️ Không thể lập PO: Đề xuất ${pr.workflow_code} ("${pr.title}") hiện chưa có Mã sản phẩm và Tên sản phẩm cụ thể từ Bảng mã sản xuất!\n\nHệ thống sẽ mở cửa sổ Cập nhật PR để bạn chọn đúng sản phẩm cần mua trước khi lập đơn PO.`
       );
       handleEditPR(pr);
@@ -3773,12 +3774,12 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
   // Consolidate Multiple PRs into a Unified PO (Requirement 4 & Requirement 5)
   const handleConsolidatePRsSubmit = async () => {
     if (selectedItemKeysForConsolidate.length === 0) {
-      alert("Vui lòng chọn ít nhất 1 mặt hàng cần gom vào Đơn PO!");
+      appAlert("Vui lòng chọn ít nhất 1 mặt hàng cần gom vào Đơn PO!");
       return;
     }
     const targetSupplier = suppliers.find((s) => String(s.id) === String(consolidateSupplierId)) || suppliers[0];
     if (!targetSupplier) {
-      alert("Vui lòng chọn Nhà cung cấp!");
+      appAlert("Vui lòng chọn Nhà cung cấp!");
       return;
     }
 
@@ -3852,7 +3853,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
 
       const data = await res.json();
       if (res.ok && data.success) {
-        alert(
+        appAlert(
           `Đã gom thành công ${combinedItems.length} mặt hàng (từ ${involvedPRKeys.size} đề xuất PR) vào Đơn PO tổng ${data.po_code}!` +
             (data.internal_order?.synced
               ? `\n\n🏭 Đã tự động chuyển sang Đơn hàng nội bộ${
@@ -3866,10 +3867,10 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
         fetchData();
         setSubTab("orders");
       } else {
-        alert("Lỗi khi gom PR: " + (data.error || "Không rõ nguyên nhân"));
+        appAlert("Lỗi khi gom PR: " + (data.error || "Không rõ nguyên nhân"));
       }
     } catch (err: any) {
-      alert("Lỗi: " + err.message);
+      appAlert("Lỗi: " + err.message);
     } finally {
       setIsSubmittingConsolidate(false);
     }
@@ -3953,7 +3954,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
     const total = dbt.total || parseFloat(order.total_amount) || 0;
     const paid = dbt.paid || parseFloat(order.amount_paid) || 0;
     if (total <= 0) {
-      alert(`Đơn PO ${order.po_code} hiện chưa có đơn giá (Tổng tiền = 0 VNĐ). Vui lòng nhập đơn giá trên PO trước khi ghi nhận chi cọc / thanh toán.`);
+      appAlert(`Đơn PO ${order.po_code} hiện chưa có đơn giá (Tổng tiền = 0 VNĐ). Vui lòng nhập đơn giá trên PO trước khi ghi nhận chi cọc / thanh toán.`);
       handleEditPO(order);
       return;
     }
@@ -3986,7 +3987,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
     if (pos.length === 0) return;
     const supplierSet = new Set(pos.map(po => String(po.supplier_name || "").trim().toLowerCase()));
     if (supplierSet.size > 1) {
-      alert("Chỉ chọn các PO của cùng một nhà cung cấp để chi chung một phiếu.");
+      appAlert("Chỉ chọn các PO của cùng một nhà cung cấp để chi chung một phiếu.");
       return;
     }
     const allocations = pos.map(po => {
@@ -4020,7 +4021,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
   };
 
   const handleVoidPayment = async (pay: any, reopenForEdit: boolean) => {
-    const reason = window.prompt(reopenForEdit ? "Lý do sửa khoản chi (khoản cũ sẽ được hủy, nhập lại khoản đúng):" : "Lý do hủy khoản chi:", "");
+    const reason = await appPrompt(reopenForEdit ? "Lý do sửa khoản chi (khoản cũ sẽ được hủy, nhập lại khoản đúng):" : "Lý do hủy khoản chi:", "");
     if (!reason || !reason.trim()) return;
     try {
       const res = await fetch("/api/procurement?action=void_payment", {
@@ -4029,7 +4030,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
         body: JSON.stringify({ payment_id: pay.id, reason: reason.trim() })
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok || !d.success) { alert(d.error || "Không hủy được khoản chi"); return; }
+      if (!res.ok || !d.success) { appAlert(d.error || "Không hủy được khoản chi"); return; }
       await fetchData();
       await fetchPoPayments();
       setPaymentHistoryPO(null);
@@ -4049,7 +4050,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
         }
       }
     } catch {
-      alert("Lỗi kết nối khi hủy khoản chi");
+      appAlert("Lỗi kết nối khi hủy khoản chi");
     }
   };
 
@@ -6827,7 +6828,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
                                       targetModule: "sales",
                                       type: "warning"
                                     });
-                                    alert(`📢 Đã gửi thông báo đẩy hàng cận date cho bộ phận Kinh doanh:\n• Sản phẩm: [${lot.product_code}] ${lot.product_name}\n• Số lô: ${lot.lot_number || "N/A"} — HSD: ${lot.expiry_date_vn}\n• Tồn lô: ${lot.quantity_on_hand} ${lot.unit || "Hộp"}`);
+                                    appAlert(`📢 Đã gửi thông báo đẩy hàng cận date cho bộ phận Kinh doanh:\n• Sản phẩm: [${lot.product_code}] ${lot.product_name}\n• Số lô: ${lot.lot_number || "N/A"} — HSD: ${lot.expiry_date_vn}\n• Tồn lô: ${lot.quantity_on_hand} ${lot.unit || "Hộp"}`);
                                   }}
                                   className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 cursor-pointer"
                                   title="Gửi thông báo sang phân hệ Kinh doanh để ưu tiên chào bán / xả lô cận date"

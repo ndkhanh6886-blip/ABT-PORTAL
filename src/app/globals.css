@@ -2706,3 +2706,30 @@ html.dark .abt-v2-kpi-cell.is-active {
 .abt-v2-drawer {
   animation: abtV2SlideIn 0.18s ease-out;
 }
+
+/* ==========================================================================
+   APP DIALOGS (components/AppDialogs.tsx) – own classes so the light-mode overrides above
+   (which rewrite text-white / bg-slate-950/*) do not touch them.
+   ========================================================================== */
+/* above every Modal (Modal uses z-index 110 + 2 per open level) */
+.app-dialog-layer { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.app-dialog-backdrop { background-color: rgba(2, 6, 23, 0.5); }
+.app-dialog-ok { color: #ffffff; background-color: #0284c7; }
+html .app-dialog-ok.app-dialog-ok { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
+.app-dialog-ok:hover:not(:disabled) { background-color: #0369a1; }
+.app-dialog-ok.is-danger { background-color: #e11d48; }
+.app-dialog-ok.is-danger:hover:not(:disabled) { background-color: #be123c; }
+.app-notice-stack {
+  position: fixed;
+  z-index: 1001;
+  top: 4rem;
+  left: 0.75rem;
+  right: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+@media (min-width: 640px) {
+  .app-notice-stack { left: auto; width: 24rem; }
+}
