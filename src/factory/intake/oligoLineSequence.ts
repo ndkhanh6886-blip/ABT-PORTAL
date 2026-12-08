@@ -8,11 +8,13 @@ import { linesTotal, loadPriceConfig, orderSequenceLines, type PriceConfig } fro
  * Cần các alias `s` (shipment), `ol` (internal_order_line) và `l` (inv.lot).
  */
 export const OLIGO_LINE_SEQUENCE_SQL = `
-  SELECT q.sequence_id, q.code, q.mfg_date, q.seq_price, q.pricing_type, q.price_percentage,
+  SELECT q.sequence_id, q.code, q.seq_name, q.base_count, q.mfg_date, q.seq_price, q.pricing_type, q.price_percentage,
          q.raw_sequence, q.normalized_sequence, q.scale_code, q.purification, q.format, q.product_type
     FROM (
     SELECT os.id AS sequence_id,
            os.code,
+           os.name AS seq_name,
+           os.base_count::int AS base_count,
            os.price::float AS seq_price,
            oo.pricing_type,
            oo.price_percentage::float AS price_percentage,
@@ -49,6 +51,8 @@ export const OLIGO_LINE_SEQUENCE_SQL = `
 
 function stripInternalOligoFields(line: Record<string, any>) {
   delete line._oligo_seq_id;
+  delete line._oligo_seq_name;
+  delete line._oligo_base_count;
   delete line._oligo_seq_price;
   delete line._oligo_pricing_type;
   delete line._oligo_price_pct;
@@ -57,6 +61,19 @@ function stripInternalOligoFields(line: Record<string, any>) {
   delete line._oligo_purification;
   delete line._oligo_format;
   delete line._oligo_product_type;
+}
+
+function cleanOligoSeqName(rawName: string): string {
+  const raw = String(rawName || "").trim();
+  if (!raw) return "";
+  const bracketed = raw.match(/\(\[([^\]]+)\]/);
+  if (bracketed?.[1]?.trim()) return bracketed[1].trim();
+  return (
+    raw
+      .replace(/\s*\([^()]*Trình\s*tự\s*:[^()]*\)\s*$/i, "")
+      .replace(/\s*\|\s*Trình\s*tự\s*:.*$/i, "")
+      .trim() || raw
+  );
 }
 
 function parseOligoFallbackFromName(itemName: string): {
@@ -100,7 +117,28 @@ export async function enrichOligoShipmentLines<T extends { module_key?: string |
       }
 
       // Phiếu giao hàng Oligo: ĐVT luôn là Ống, SL giao là số ống, đơn giá là đơn giá 1 trình tự
+      const originalItemName = String(ln.item_name || "");
       ln.unit = "Ống";
+
+      // Hiển thị tên trình tự kèm số base thay cho tên mã hàng
+      const rawSeqName = String(ln._oligo_seq_name || "").trim();
+      const cleanedSeqName = rawSeqName ? cleanOligoSeqName(rawSeqName) : "";
+      let baseCount = Number(ln._oligo_base_count ?? 0);
+      const parsedFromItemName = !rawSeqName || !(baseCount > 0) ? parseOligoFallbackFromName(originalItemName) : null;
+      if (!(baseCount > 0)) {
+        const seqCandidate = String(ln._oligo_seq_str || parsedFromItemName?.sequenceStr || "").trim();
+        if (seqCandidate) {
+          baseCount = seqCandidate.replace(/\[[^\]]*\]/g, "").replace(/[^A-Za-z]/g, "").length;
+        }
+      }
+      if (cleanedSeqName) {
+        ln.item_name = baseCount > 0 ? `${cleanedSeqName} (${baseCount} base)` : cleanedSeqName;
+      } else if (baseCount > 0) {
+        const fallbackLabel = cleanOligoSeqName(String(ln.item_name || ""));
+        if (fallbackLabel) {
+          ln.item_name = `${fallbackLabel} (${baseCount} base)`;
+        }
+      }
 
       const seqId = ln._oligo_seq_id as string | null | undefined;
       const seqPrice = Number(ln._oligo_seq_price ?? 0);
@@ -134,7 +172,7 @@ export async function enrichOligoShipmentLines<T extends { module_key?: string |
           });
           computed = linesTotal(priceLines);
         } else {
-          const parsed = parseOligoFallbackFromName(String(ln.item_name || ""));
+          const parsed = parsedFromItemName ?? parseOligoFallbackFromName(originalItemName);
           if (parsed) {
             if (!cfg) cfg = await loadPriceConfig(tx);
             const priceLines = orderSequenceLines({
