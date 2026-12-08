@@ -669,7 +669,7 @@ const CustomerAllocationSearchInput: React.FC<{
                     <div className="absolute z-50 left-0 right-0 top-full mt-1 bg-slate-950 border border-slate-700 rounded-lg shadow-2xl max-h-56 overflow-hidden flex flex-col min-w-[280px]">
                         <div className="px-2.5 py-1.5 bg-slate-900 border-b border-slate-800 text-[10px] text-slate-400 flex items-center justify-between font-mono shrink-0">
                             <span>
-                                👥 Khách hàng ({filteredOptions.length})
+                                Khách hàng ({filteredOptions.length})
                                 {normalizedQuery && !showAll && ` - lọc "${value}"`}
                             </span>
                             {!showAll && normalizedQuery && (
@@ -10261,7 +10261,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             onClick={() => handleInsertOligoSequence(target, false)}
                             className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow cursor-pointer transition-colors"
                         >
-                            <span>🧬 Chèn {combo.items.length} mã &amp; Nhập trình tự tiếp</span>
+                            <span>Chèn {combo.items.length} mã &amp; Nhập trình tự tiếp</span>
                         </button>
                         <button
                             type="button"
@@ -18670,7 +18670,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             <div className={cn("mt-2 rounded-lg border border-slate-800 bg-slate-950/50 text-[11px]", opts?.compact ? "p-1.5" : "p-2")} onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">🚚 Phiếu giao hàng ({activeOrderSlips.length})</span>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">Phiếu giao hàng ({activeOrderSlips.length})</span>
                         {orderRmas.length > 0 && (
                             <button
                                 type="button"
@@ -18681,7 +18681,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 className="text-[10px] font-bold bg-amber-950/80 hover:bg-amber-900 text-amber-300 border border-amber-600/60 px-2 py-0.5 rounded cursor-pointer flex items-center gap-1"
                                 title="Xem danh sách phiếu trả hàng (RMA) của đơn này"
                             >
-                                📋 Phiếu trả hàng ({orderRmas.length})
+                                Phiếu trả hàng ({orderRmas.length})
                             </button>
                         )}
                     </div>
@@ -18770,8 +18770,8 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 </>
                                             );
                                         })()}
-                                        <button type="button" onClick={() => { setSelectedViewDeliverySlip(s); setIsViewDeliverySlipModalOpen(true); }} className="text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 px-1.5 py-0.5 rounded cursor-pointer">👁 Xem</button>
-                                        <button type="button" onClick={() => handleExportDeliverySlipWord(s)} className="text-[10px] font-bold bg-blue-700 hover:bg-blue-600 text-white px-1.5 py-0.5 rounded cursor-pointer" title="Tải file Word (.doc) Phiếu giao hàng này">📝 Word</button>
+                                        <button type="button" onClick={() => { setSelectedViewDeliverySlip(s); setIsViewDeliverySlipModalOpen(true); }} className="text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 px-1.5 py-0.5 rounded cursor-pointer">Xem</button>
+                                        <button type="button" onClick={() => handleExportDeliverySlipWord(s)} className="text-[10px] font-bold bg-blue-700 hover:bg-blue-600 text-white px-1.5 py-0.5 rounded cursor-pointer" title="Tải file Word (.doc) Phiếu giao hàng này">Word</button>
                                         {step === "PENDING_DELIVERY" && (
                                             <button
                                                 type="button"
@@ -18779,7 +18779,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 className="text-[10px] font-bold bg-sky-700 hover:bg-sky-600 text-white px-1.5 py-0.5 rounded cursor-pointer"
                                                 title="Bước 2: Kho xác nhận hàng đã xuất ra khỏi kho & đi giao"
                                             >
-                                                🚚 B2: Kho xác nhận Đã giao
+                                                B2: Kho xác nhận Đã giao
                                             </button>
                                         )}
                                         {(step === "PENDING_DELIVERY" || step === "WAREHOUSE_DELIVERED") && canConfirm && (
@@ -18789,11 +18789,11 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 className="text-[10px] font-bold bg-emerald-700 hover:bg-emerald-600 text-white px-1.5 py-0.5 rounded cursor-pointer"
                                                 title="Bước 3: NVKD xác nhận khách hàng đã nhận đủ hàng"
                                             >
-                                                ✅ B3: NVKD xác nhận Đã nhận
+                                                B3: NVKD xác nhận Đã nhận
                                             </button>
                                         )}
                                         {step !== "CANCELLED" && canEditDeliverySlip(s) && (
-                                            <button type="button" onClick={() => handleEditDeliverySlip(s)} className="text-[10px] font-bold bg-sky-800 hover:bg-sky-700 text-white px-1.5 py-0.5 rounded cursor-pointer" title="Sửa thông tin / điều chỉnh trạng thái phiếu">✏️ Sửa</button>
+                                            <button type="button" onClick={() => handleEditDeliverySlip(s)} className="text-[10px] font-bold bg-sky-800 hover:bg-sky-700 text-white px-1.5 py-0.5 rounded cursor-pointer" title="Sửa thông tin / điều chỉnh trạng thái phiếu">Sửa</button>
                                         )}
                                         {step !== "CANCELLED" && (
                                             <button
@@ -18806,7 +18806,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             </button>
                                         )}
                                         {(step === "PENDING_DELIVERY" || step === "WAREHOUSE_DELIVERED") && canEditDeliverySlip(s) && (
-                                            <button type="button" onClick={() => handleCancelDeliverySlip(s)} className="text-[10px] font-bold bg-rose-800 hover:bg-rose-700 text-white px-1.5 py-0.5 rounded cursor-pointer">🗑 Hủy</button>
+                                            <button type="button" onClick={() => handleCancelDeliverySlip(s)} className="text-[10px] font-bold bg-rose-800 hover:bg-rose-700 text-white px-1.5 py-0.5 rounded cursor-pointer">Hủy</button>
                                         )}
                                     </div>
                                 </div>
@@ -20983,7 +20983,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                 <div className='flex items-center gap-1'>
                                                                     {appReq.testReportFile && (
                                                                         <span className='text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/25 text-emerald-200 border border-emerald-400/60 animate-pulse'>
-                                                                            📑 Có báo cáo
+                                                                            Có báo cáo
                                                                         </span>
                                                                     )}
                                                                     <button
@@ -21165,7 +21165,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     {allowedPersonnelForWeeklyPlans.length > 1 && (
                                         <div className="flex items-center gap-1.5 bg-slate-900 border border-slate-800 px-2.5 py-1.5 rounded-lg">
                                             <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                                👤 Nhân sự:
+                                                Nhân sự:
                                             </label>
                                             <select
                                                 value={selectedAssigneeFilter}
@@ -21293,7 +21293,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                                 <div className="flex items-center gap-2 flex-wrap">
                                                     <span className="text-xs font-bold text-indigo-300 font-mono uppercase tracking-wider">
-                                                        📋 TIẾN ĐỘ KẾ HOẠCH TUẦN {selectedWeek} ({allowedPersonnelForWeeklyPlans.length} NHÂN SỰ)
+                                                        TIẾN ĐỘ KẾ HOẠCH TUẦN {selectedWeek} ({allowedPersonnelForWeeklyPlans.length} NHÂN SỰ)
                                                     </span>
                                                     <div className="flex items-center gap-1.5 text-[10px] font-mono">
                                                         {pendingReps.length > 0 ? (
@@ -21316,7 +21316,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                                                 <div className="flex items-center gap-2">
                                                     <span className="text-[10px] text-slate-400 italic hidden md:inline">
-                                                        💡 Nhân sự vẫn bổ sung lịch trình linh hoạt khi đã duyệt.
+                                                        Nhân sự vẫn bổ sung lịch trình linh hoạt khi đã duyệt.
                                                     </span>
                                                     <button
                                                         type="button"
@@ -21362,14 +21362,14 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                     onClick={() => handleOpenReviewModal(app, "approve")}
                                                                                     className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold py-1 rounded transition-colors cursor-pointer"
                                                                                 >
-                                                                                    ✅ Duyệt
+                                                                                    Duyệt
                                                                                 </button>
                                                                                 <button
                                                                                     type="button"
                                                                                     onClick={() => handleOpenReviewModal(app, "reject")}
                                                                                     className="flex-1 bg-rose-950/60 hover:bg-rose-900 border border-rose-800 text-rose-300 text-[10px] font-bold py-1 rounded transition-colors cursor-pointer"
                                                                                 >
-                                                                                    ❌ Yêu cầu sửa
+                                                                                    Yêu cầu sửa
                                                                                 </button>
                                                                             </>
                                                                         ) : (
@@ -21514,7 +21514,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     </p>
                                                 )}
                                                 <p className="text-[10px] text-slate-400 italic">
-                                                    💡 Hệ thống vẫn cho phép bấm <strong>"+ Thêm lịch trình"</strong> để bổ sung hoặc điều chỉnh công việc bất cứ lúc nào trong suốt tuần.
+                                                    Hệ thống vẫn cho phép bấm <strong>"+ Thêm lịch trình"</strong> để bổ sung hoặc điều chỉnh công việc bất cứ lúc nào trong suốt tuần.
                                                 </p>
                                             </div>
                                         </div>
@@ -21876,7 +21876,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     onClick={() => setSelectedWeek(currentWeek)}
                                     className="text-[11px] font-bold text-amber-400 hover:text-amber-300 bg-amber-950/40 hover:bg-amber-950/70 border border-amber-800/60 px-2.5 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1"
                                 >
-                                    ⚡ Về tuần hiện tại (Tuần {currentWeek})
+                                    Về tuần hiện tại (Tuần {currentWeek})
                                 </button>
                             )}
 
@@ -22230,7 +22230,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 <div className="mt-3 pt-3 border-t border-slate-800/80 space-y-2.5 text-xs text-slate-200 animate-fadeIn">
                                                     <div>
                                                         <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400 font-mono block mb-1">
-                                                            📝 NỘI DUNG HOẠT ĐỘNG CHI TIẾT:
+                                                            NỘI DUNG HOẠT ĐỘNG CHI TIẾT:
                                                         </span>
                                                         <p className="whitespace-pre-wrap pl-3 border-l-2 border-indigo-500 text-slate-200 leading-relaxed bg-slate-950/50 p-2.5 rounded-r-lg border border-slate-800/60 font-sans">
                                                             {log.content}
@@ -22359,8 +22359,8 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     className="w-full bg-slate-900 border border-slate-800 rounded-md px-2 py-1 text-xs text-white outline-none font-semibold focus:ring-1 focus:ring-indigo-500 cursor-pointer"
                                 >
                                     <option value="all">-- Tất cả nhóm khách hàng --</option>
-                                    <option value="END_USER">🏥 Khách lẻ / Bệnh viện (End-User)</option>
-                                    <option value="DEALER">🏢 Đại lý / Công ty thương mại (Dealer)</option>
+                                    <option value="END_USER">Khách lẻ / Bệnh viện (End-User)</option>
+                                    <option value="DEALER">Đại lý / Công ty thương mại (Dealer)</option>
                                     <option value="VIP">⭐ Khách hàng VIP / Chiến lược</option>
                                 </select>
                             </div>
@@ -22386,7 +22386,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             className="text-[11px] text-indigo-400 hover:text-indigo-300 font-bold underline cursor-pointer"
                                             title="Tạo mới hoặc quản lý danh sách phân nhóm ngành hàng"
                                         >
-                                            ⚙️ Quản lý
+                                            Quản lý
                                         </button>
                                     </div>
                                 </div>
@@ -22406,7 +22406,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     })}
                                     {customers.filter(c => (!c.industry && !c.classification) || (!industryGroups.some(g => g.name === c.industry) && !industryGroups.some(g => g.name === c.classification))).length > 0 && (
                                         <option value="__unassigned__">
-                                            ❓ Chưa phân nhóm ({customers.filter(c => (!c.industry && !c.classification) || (!industryGroups.some(g => g.name === c.industry) && !industryGroups.some(g => g.name === c.classification))).length})
+                                            Chưa phân nhóm ({customers.filter(c => (!c.industry && !c.classification) || (!industryGroups.some(g => g.name === c.industry) && !industryGroups.some(g => g.name === c.classification))).length})
                                         </option>
                                     )}
                                 </select>
@@ -22488,7 +22488,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             >
                                 <option value="all">-- Tất cả NVKD ({customers.length} đối tác) --</option>
                                 {!isWarehouseStaff && !isCrossDepartmentViewer && (
-                                    <option value="my">👤 Khách hàng của tôi ({loggedInStaff?.full_name || "Cán bộ kinh doanh"})</option>
+                                    <option value="my">Khách hàng của tôi ({loggedInStaff?.full_name || "Cán bộ kinh doanh"})</option>
                                 )}
                                 {salesPersonnel.map(p => (
                                     <option key={p.employee_id} value={p.employee_id}>
@@ -22529,7 +22529,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     : "bg-amber-950/40 text-amber-300 hover:bg-amber-900/40 border border-amber-800/40"
                                             )}
                                         >
-                                            <span>🔥 Có đơn chờ giao / xử lý</span>
+                                            <span>Có đơn chờ giao / xử lý</span>
                                             <span className="bg-amber-900/80 px-1 rounded text-[11px] font-mono">{pendingCount}</span>
                                         </button>
                                         <button
@@ -22544,7 +22544,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             title="Lọc các khách hàng có đơn hàng đã giao nhưng kế toán chưa xuất hoặc chưa đính kèm hóa đơn VAT"
                                         >
                                             <Receipt className="w-3 h-3 text-purple-600 dark:text-purple-400" />
-                                            <span>📑 Đã giao - Chờ xuất HĐ</span>
+                                            <span>Đã giao - Chờ xuất HĐ</span>
                                             <span className="bg-purple-200 dark:bg-purple-900/80 text-purple-900 dark:text-purple-100 px-1 rounded text-[11px] font-mono font-bold">{deliveredPendingInvoiceCount}</span>
                                         </button>
                                     </>
@@ -22870,7 +22870,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                 className="flex items-center gap-1 border border-slate-800 hover:border-teal-700 text-teal-300 hover:text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
                                                                 title="Cấp / cấp lại mã truy cập Cổng khách hàng (Mã KH + Mã truy cập)"
                                                             >
-                                                                🔑 Mã cổng KH
+                                                                Mã cổng KH
                                                             </button>
                                                             <button
                                                                 onClick={() => openEditCustomerModal(selectedCustomer)}
@@ -24162,7 +24162,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                         : "bg-slate-900/70 text-slate-400 border-slate-800 hover:bg-slate-800"
                                             )}
                                         >
-                                            <span>⏳ Chờ duyệt ({quoteApprovalStats.pendingCount})</span>
+                                            <span>Chờ duyệt ({quoteApprovalStats.pendingCount})</span>
                                         </button>
                                         <button
                                             type="button"
@@ -24174,7 +24174,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     : "bg-pink-950/30 text-pink-300 border-pink-800/50 hover:bg-pink-900/40"
                                             )}
                                         >
-                                            🎁 Có hàng 0đ / Tặng ({quoteApprovalStats.zeroPriceCount})
+                                            Có hàng 0đ / Tặng ({quoteApprovalStats.zeroPriceCount})
                                         </button>
                                         <button
                                             type="button"
@@ -24186,7 +24186,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     : "bg-emerald-950/30 text-emerald-300 border-emerald-800/50 hover:bg-emerald-900/40"
                                             )}
                                         >
-                                            ✅ Đã duyệt ({quoteApprovalStats.approvedCount})
+                                            Đã duyệt ({quoteApprovalStats.approvedCount})
                                         </button>
                                     </div>
                                 </div>
@@ -24266,12 +24266,12 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     onChange={(e) => setFilterQuoteApprovalStatus(e.target.value as any)}
                                     className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-orange-300 font-bold outline-none focus:border-orange-500 cursor-pointer"
                                 >
-                                    <option value="all">🛡️ Trạng thái duyệt: Tất cả ({quoteApprovalStats.total})</option>
-                                    <option value="pending_approval">⏳ Chờ duyệt giá 0đ / BGĐ ({quoteApprovalStats.pendingCount})</option>
-                                    <option value="zero_price">🎁 Có hàng 0đ / Hàng tặng ({quoteApprovalStats.zeroPriceCount})</option>
-                                    <option value="approved">✅ Đã duyệt ({quoteApprovalStats.approvedCount})</option>
-                                    <option value="draft">📝 Bản nháp ({quoteApprovalStats.draftCount})</option>
-                                    <option value="sent">📤 Đã gửi khách ({quoteApprovalStats.sentCount})</option>
+                                    <option value="all">Trạng thái duyệt: Tất cả ({quoteApprovalStats.total})</option>
+                                    <option value="pending_approval">Chờ duyệt giá 0đ / BGĐ ({quoteApprovalStats.pendingCount})</option>
+                                    <option value="zero_price">Có hàng 0đ / Hàng tặng ({quoteApprovalStats.zeroPriceCount})</option>
+                                    <option value="approved">Đã duyệt ({quoteApprovalStats.approvedCount})</option>
+                                    <option value="draft">Bản nháp ({quoteApprovalStats.draftCount})</option>
+                                    <option value="sent">Đã gửi khách ({quoteApprovalStats.sentCount})</option>
                                 </select>
                             </div>
                             <div>
@@ -24280,10 +24280,10 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     onChange={(e) => setFilterQuoteDateMode(e.target.value as any)}
                                     className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-indigo-300 font-bold outline-none focus:border-indigo-500 cursor-pointer"
                                 >
-                                    <option value="all">📅 Thời gian: Tất cả</option>
-                                    <option value="day">📅 Lọc theo ngày cụ thể</option>
-                                    <option value="month">🗓️ Lọc theo tháng</option>
-                                    <option value="range">⏳ Khoảng thời gian (Từ ngày - Đến ngày)</option>
+                                    <option value="all">Thời gian: Tất cả</option>
+                                    <option value="day">Lọc theo ngày cụ thể</option>
+                                    <option value="month">Lọc theo tháng</option>
+                                    <option value="range">Khoảng thời gian (Từ ngày - Đến ngày)</option>
                                 </select>
                             </div>
                         </div>
@@ -24373,7 +24373,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             className="bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors shadow-sm"
                                             title="Xuất thông tin danh mục các báo giá đã chọn ra file Excel"
                                         >
-                                            📊 Xuất Danh Mục ({selectedQuoteIdsForExport.length})
+                                            Xuất Danh Mục ({selectedQuoteIdsForExport.length})
                                         </button>
                                         <button
                                             type="button"
@@ -24381,7 +24381,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             className="bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors shadow-sm"
                                             title="Xuất chi tiết toàn bộ hàng hóa của các báo giá đã chọn ra file Excel"
                                         >
-                                            📦 Xuất Hàng Hóa ({selectedQuoteIdsForExport.length})
+                                            Xuất Hàng Hóa ({selectedQuoteIdsForExport.length})
                                         </button>
                                         <button
                                             type="button"
@@ -24562,14 +24562,14 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                                                         {quoteHasZeroPrice && !quotePendingBGD && (
                                                             <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-pink-950/80 text-pink-300 border border-pink-700/60 whitespace-nowrap" title="Báo giá có mặt hàng 0đ / hàng tặng đã được phê duyệt">
-                                                                🎁 Đã duyệt 0đ
+                                                                Đã duyệt 0đ
                                                             </span>
                                                         )}
 
                                                         {quotePendingBGD && (
                                                             <>
                                                                 <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-950 text-orange-300 border border-orange-700 whitespace-nowrap animate-pulse">
-                                                                    ⏳ Chờ duyệt giá 0đ
+                                                                    Chờ duyệt giá 0đ
                                                                 </span>
                                                                 {(canApproveQuotations || canApproveZeroPriceOrders) && (
                                                                     <>
@@ -24605,7 +24605,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                             className="text-[10px] bg-orange-900/90 hover:bg-orange-800 border border-orange-500/70 text-orange-100 px-2.5 py-1 rounded font-bold cursor-pointer transition-colors whitespace-nowrap shadow-sm"
                                                                             title="Phê duyệt báo giá có mặt hàng 0đ / hàng tặng"
                                                                         >
-                                                                            ✅ Duyệt Báo Giá 0đ
+                                                                            Duyệt Báo Giá 0đ
                                                                         </button>
                                                                         <button
                                                                             type="button"
@@ -24642,7 +24642,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     className="text-[10px] bg-indigo-900/80 hover:bg-indigo-800 border border-indigo-600/60 text-indigo-200 px-2 py-1 rounded font-bold cursor-pointer transition-colors whitespace-nowrap shadow-sm"
                                                                     title="Chỉnh sửa lại thông tin báo giá trước khi gửi"
                                                                 >
-                                                                    ✏️ Sửa
+                                                                    Sửa
                                                                 </button>
                                                                 <button
                                                                     type="button"
@@ -24650,7 +24650,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     className="text-[10px] bg-rose-950/80 hover:bg-rose-900 border border-rose-800/60 text-rose-300 px-2 py-1 rounded font-bold cursor-pointer transition-colors whitespace-nowrap shadow-sm"
                                                                     title="Xóa báo giá nháp này"
                                                                 >
-                                                                    🗑️ Xóa
+                                                                    Xóa
                                                                 </button>
                                                                 <button
                                                                     type="button"
@@ -24754,7 +24754,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                 className="text-[10px] bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400/50 px-2.5 py-1 rounded font-bold cursor-pointer transition-all whitespace-nowrap flex items-center gap-1 shadow-sm hover:scale-[1.02]"
                                                                 title="Tạo đơn đặt hàng (SO) trực tiếp từ báo giá này (không qua hợp đồng)"
                                                             >
-                                                                ⚡ Tạo SO
+                                                                Tạo SO
                                                             </button>
                                                         )}
                                                     </div>
@@ -25339,7 +25339,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             className="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors shadow-sm"
                                             title="Xuất thông tin danh mục các hợp đồng đã chọn ra file Excel"
                                         >
-                                            📊 Xuất Danh Mục ({selectedContractIdsForExport.length})
+                                            Xuất Danh Mục ({selectedContractIdsForExport.length})
                                         </button>
                                         <button
                                             type="button"
@@ -25347,7 +25347,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             className="bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors shadow-sm"
                                             title="Xuất chi tiết toàn bộ hàng hóa của các hợp đồng đã chọn ra file Excel"
                                         >
-                                            📦 Xuất Hàng Hóa ({selectedContractIdsForExport.length})
+                                            Xuất Hàng Hóa ({selectedContractIdsForExport.length})
                                         </button>
                                         <button
                                             type="button"
@@ -25473,7 +25473,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                                                         {isPrincipleContract ? (
                                                             <div className="inline-flex items-center gap-1.5 bg-amber-500/15 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full text-[11px] font-mono whitespace-nowrap shadow-sm">
-                                                                <span className="font-bold">📜 HĐ Nguyên Tắc</span>
+                                                                <span className="font-bold">HĐ Nguyên Tắc</span>
                                                                 <span className="text-amber-500/60">•</span>
                                                                 <span className="font-bold text-amber-400">Đã gọi: {progressPercent}%</span>
                                                                 <div className="w-10 bg-slate-800 rounded-full h-1.5 overflow-hidden hidden sm:inline-block">
@@ -25489,7 +25489,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                             </div>
                                                         ) : (
                                                             <span className="text-[11px] font-bold px-2 py-0.5 rounded-full uppercase font-mono whitespace-nowrap bg-sky-500/15 text-sky-400 border border-sky-500/40 flex items-center gap-1">
-                                                                📑 HĐ Kinh Tế
+                                                                HĐ Kinh Tế
                                                             </span>
                                                         )}
 
@@ -25609,7 +25609,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     className="text-[10px] bg-indigo-900/80 hover:bg-indigo-800 border border-indigo-600/60 text-indigo-200 px-2 py-1 rounded font-bold cursor-pointer transition-colors whitespace-nowrap shadow-sm"
                                                                     title="Chỉnh sửa lại nội dung hợp đồng"
                                                                 >
-                                                                    ✏️ Sửa
+                                                                    Sửa
                                                                 </button>
                                                                 <button
                                                                     type="button"
@@ -25655,7 +25655,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                             className="text-[10px] bg-rose-950/80 hover:bg-rose-900 border border-rose-600/60 text-rose-200 px-2 py-1 rounded font-bold cursor-pointer transition-colors whitespace-nowrap shadow-sm"
                                                             title="Xóa hợp đồng này"
                                                         >
-                                                            🗑️ Xóa
+                                                            Xóa
                                                         </button>
                                                     </div>
                                                 </div>
@@ -26013,7 +26013,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     onClick={() => handleCreateSalesOrderFromRequests(selectedFactoryOrdersForCombine)}
                                     className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2 rounded-lg transition-all shadow-md shadow-emerald-950/30 cursor-pointer"
                                 >
-                                    <span>📦 Tạo Đơn Gộp ({selectedFactoryOrdersForCombine.length})</span>
+                                    <span>Tạo Đơn Gộp ({selectedFactoryOrdersForCombine.length})</span>
                                 </button>
                             )}
                         </div>
@@ -26270,7 +26270,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     : "bg-slate-900 text-slate-400 border-slate-800 hover:bg-slate-800"
                                         )}
                                     >
-                                        ⏳ Chờ duyệt ({orderApprovalStats.pendingAnyCount})
+                                        Chờ duyệt ({orderApprovalStats.pendingAnyCount})
                                     </button>
                                     <button
                                         type="button"
@@ -26284,7 +26284,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     : "bg-slate-900 text-slate-400 border-slate-800 hover:bg-slate-800"
                                         )}
                                     >
-                                        🎁 Chờ duyệt giá 0đ ({orderApprovalStats.pendingZeroPriceCount})
+                                        Chờ duyệt giá 0đ ({orderApprovalStats.pendingZeroPriceCount})
                                     </button>
                                     <button
                                         type="button"
@@ -26310,7 +26310,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 : "bg-pink-950/30 text-pink-300 border-pink-800/50 hover:bg-pink-900/40"
                                         )}
                                     >
-                                        🎉 Có hàng 0đ/Tặng ({orderApprovalStats.hasZeroOrGiftCount})
+                                        Có hàng 0đ/Tặng ({orderApprovalStats.hasZeroOrGiftCount})
                                     </button>
                                     <button
                                         type="button"
@@ -26322,7 +26322,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 : "bg-emerald-950/30 text-emerald-300 border-emerald-800/50 hover:bg-emerald-900/40"
                                         )}
                                     >
-                                        ✅ Đã duyệt ({orderApprovalStats.approvedCount})
+                                        Đã duyệt ({orderApprovalStats.approvedCount})
                                     </button>
                                     <button
                                         type="button"
@@ -26352,7 +26352,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         )}
                                         title="Lọc các đơn hàng chưa giao hoàn tất và đã trễ hạn so với ngày giao dự kiến"
                                     >
-                                        🚨 Trễ hạn giao ({orderApprovalStats.overdueDeliveryCount})
+                                        Trễ hạn giao ({orderApprovalStats.overdueDeliveryCount})
                                     </button>
                                     <button
                                         type="button"
@@ -26367,7 +26367,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         )}
                                         title="Lọc các đơn hàng SO Stock (đặt hàng lưu kho / dự trữ nội bộ)"
                                     >
-                                        📦 SO Stock ({orderApprovalStats.stockOrderCount})
+                                        SO Stock ({orderApprovalStats.stockOrderCount})
                                     </button>
                                 </div>
                                 <div className="flex items-center gap-2.5 flex-wrap">
@@ -26409,7 +26409,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         onChange={(e) => setFilterOrderRep(e.target.value)}
                                         className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-indigo-500 font-medium cursor-pointer"
                                     >
-                                        <option value="all">👤 Nhân viên Sale: Tất cả</option>
+                                        <option value="all">Nhân viên Sale: Tất cả</option>
                                         {salesPersonnel.map(p => (
                                             <option key={p.employee_id} value={p.employee_id}>
                                                 👤 {p.full_name} ({p.employee_id})
@@ -26423,7 +26423,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         onChange={(e) => setFilterOrderCustomer(e.target.value)}
                                         className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-indigo-500 font-medium cursor-pointer"
                                     >
-                                        <option value="all">🏢 Khách hàng: Tất cả</option>
+                                        <option value="all">Khách hàng: Tất cả</option>
                                         {Array.from(new Set(factoryOrders.map(o => (o.customerName || "").trim()).filter(Boolean)))
                                             .sort((a, b) => a.localeCompare(b, "vi"))
                                             .map(custName => (
@@ -26439,19 +26439,19 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         onChange={(e) => setFilterOrderApprovalStatus(e.target.value as any)}
                                         className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-orange-300 font-bold outline-none focus:border-orange-500 cursor-pointer"
                                     >
-                                        <option value="all">🛡️ Trạng thái duyệt & giao: Tất cả ({orderApprovalStats.total})</option>
-                                        <option value="undelivered">📦 Chưa giao ({orderApprovalStats.undeliveredCount})</option>
-                                        <option value="partially_delivered">🚚 Giao 1 phần / Đang giao ({orderApprovalStats.partiallyDeliveredCount})</option>
-                                        <option value="delivered">✅ Đã giao hoàn tất ({orderApprovalStats.deliveredCount})</option>
+                                        <option value="all">Trạng thái duyệt & giao: Tất cả ({orderApprovalStats.total})</option>
+                                        <option value="undelivered">Chưa giao ({orderApprovalStats.undeliveredCount})</option>
+                                        <option value="partially_delivered">Giao 1 phần / Đang giao ({orderApprovalStats.partiallyDeliveredCount})</option>
+                                        <option value="delivered">Đã giao hoàn tất ({orderApprovalStats.deliveredCount})</option>
                                         <option value="ready_to_deliver">🟢 Đủ hàng / Sẵn sàng giao ({orderApprovalStats.readyToDeliverCount})</option>
-                                        <option value="overdue_delivery">🚨 Trễ hạn giao so với dự kiến ({orderApprovalStats.overdueDeliveryCount})</option>
-                                        <option value="stock_order">📦 Đơn hàng SO Stock ({orderApprovalStats.stockOrderCount})</option>
-                                        <option value="pending_any">⏳ Chờ duyệt: Tất cả ({orderApprovalStats.pendingAnyCount})</option>
-                                        <option value="pending_zero_price">🎁 Chờ duyệt giá 0đ / Hàng tặng ({orderApprovalStats.pendingZeroPriceCount})</option>
+                                        <option value="overdue_delivery">Trễ hạn giao so với dự kiến ({orderApprovalStats.overdueDeliveryCount})</option>
+                                        <option value="stock_order">Đơn hàng SO Stock ({orderApprovalStats.stockOrderCount})</option>
+                                        <option value="pending_any">Chờ duyệt: Tất cả ({orderApprovalStats.pendingAnyCount})</option>
+                                        <option value="pending_zero_price">Chờ duyệt giá 0đ / Hàng tặng ({orderApprovalStats.pendingZeroPriceCount})</option>
                                         <option value="pending_credit">🔒 Chờ Kế toán duyệt công nợ ({orderApprovalStats.pendingCreditCount})</option>
-                                        <option value="zero_price">🎉 Đơn có hàng 0đ / Hàng tặng ({orderApprovalStats.hasZeroOrGiftCount})</option>
-                                        <option value="approved">✅ Đã duyệt đủ điều kiện ({orderApprovalStats.approvedCount})</option>
-                                        <option value="rejected">❌ Đã từ chối / Đã hủy ({orderApprovalStats.rejectedCount})</option>
+                                        <option value="zero_price">Đơn có hàng 0đ / Hàng tặng ({orderApprovalStats.hasZeroOrGiftCount})</option>
+                                        <option value="approved">Đã duyệt đủ điều kiện ({orderApprovalStats.approvedCount})</option>
+                                        <option value="rejected">Đã từ chối / Đã hủy ({orderApprovalStats.rejectedCount})</option>
                                     </select>
                                 </div>
                                 <div>
@@ -26460,10 +26460,10 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         onChange={(e) => setFilterOrderDateMode(e.target.value as any)}
                                         className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-indigo-300 font-bold outline-none focus:border-indigo-500 cursor-pointer"
                                     >
-                                        <option value="all">📅 Ngày đặt hàng: Tất cả</option>
-                                        <option value="day">📅 Lọc theo ngày cụ thể</option>
-                                        <option value="month">🗓️ Lọc theo tháng</option>
-                                        <option value="range">⏳ Khoảng thời gian (Từ ngày - Đến ngày)</option>
+                                        <option value="all">Ngày đặt hàng: Tất cả</option>
+                                        <option value="day">Lọc theo ngày cụ thể</option>
+                                        <option value="month">Lọc theo tháng</option>
+                                        <option value="range">Khoảng thời gian (Từ ngày - Đến ngày)</option>
                                     </select>
                                 </div>
                             </div>
@@ -26532,7 +26532,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         className="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors shadow-sm"
                                         title="Gộp các yêu cầu đã chọn thành 1 đơn đặt hàng NCC / Đối tác"
                                     >
-                                        📦 Tạo Đơn Gộp ({selectedFactoryOrdersForCombine.length})
+                                        Tạo Đơn Gộp ({selectedFactoryOrdersForCombine.length})
                                     </button>
                                     {isManagerOrAdmin && (
                                         <button
@@ -26730,7 +26730,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                         {normalizeStockCustomerDisplay(req.customerName)}
                                                                                     </span>
                                                                                     <span className="text-[10px] px-2 py-0.5 rounded font-mono font-bold bg-cyan-950/90 text-cyan-300 border border-cyan-500/50 shadow-sm">
-                                                                                        🏢 Lưu kho nội bộ / Gối đầu
+                                                                                        Lưu kho nội bộ / Gối đầu
                                                                                     </span>
                                                                                 </div>
                                                                             ) : (
@@ -26808,12 +26808,12 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                         )}
                                                                                         {overdueDeliveryDays > 0 && (
                                                                                             <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-950/90 text-rose-300 border border-rose-500/50">
-                                                                                                🚨 Trễ {overdueDeliveryDays} ngày
+                                                                                                Trễ {overdueDeliveryDays} ngày
                                                                                             </span>
                                                                                         )}
                                                                                         {isDueToday && (
                                                                                             <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-950/90 text-amber-300 border border-amber-500/50">
-                                                                                                ⏰ Hạn hôm nay
+                                                                                                Hạn hôm nay
                                                                                             </span>
                                                                                         )}
                                                                                     </div>
@@ -26868,7 +26868,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                         <span>{req.id}</span>
                                                                         {isStockOrder && (
                                                                             <span className="text-[11px] px-1.5 py-0.5 rounded font-mono font-bold bg-cyan-950/90 text-cyan-300 border border-cyan-500/60 shadow-sm shrink-0">
-                                                                                📦 STOCK GỐI ĐẦU
+                                                                                STOCK GỐI ĐẦU
                                                                             </span>
                                                                         )}
                                                                     </div>
@@ -26888,11 +26888,11 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                 </span>
                                                                             ) : hasMfg ? (
                                                                                 <span className="text-[11px] px-1.5 py-0.5 rounded font-mono font-bold bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-200 border border-purple-300 dark:border-purple-400/50 shadow-sm">
-                                                                                    🏷️ Phân Phối Hãng
+                                                                                    Phân Phối Hãng
                                                                                 </span>
                                                                             ) : (
                                                                                 <span className="text-[11px] px-1.5 py-0.5 rounded font-mono font-bold bg-cyan-950/80 text-cyan-200 border border-cyan-500/50">
-                                                                                    🛒 Mua ngoài
+                                                                                    Mua ngoài
                                                                                 </span>
                                                                             )}
                                                                         </div>
@@ -26957,7 +26957,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                         const full = lineNotes.map((x: any) => `${x.code}: ${x.note}`).join("\n");
                                                                         return (
                                                                             <div className="text-[10px] text-amber-100/90 text-left border-t border-slate-800/60 pt-0.5 mt-0.5 w-full" title={full}>
-                                                                                <span className="text-amber-300 font-semibold">📌 Ghi chú dòng:</span>{" "}
+                                                                                <span className="text-amber-300 font-semibold">Ghi chú dòng:</span>{" "}
                                                                                 <span className="line-clamp-2">
                                                                                     {lineNotes.slice(0, 6).map((x: any) => x.note).join(" · ")}
                                                                                     {lineNotes.length > 6 ? ` · +${lineNotes.length - 6}` : ""}
@@ -26990,7 +26990,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                             className="text-[10px] font-bold px-2.5 py-1 rounded bg-rose-900/90 text-rose-100 border border-rose-400 inline-flex items-center gap-1 shadow-md font-mono cursor-help"
                                                                             title={req.creditBlockReason || "Khách hàng vượt hạn mức công nợ hoặc có đơn quá hạn, chờ Kế toán duyệt mở khóa"}
                                                                         >
-                                                                            🚫 Khóa nợ: Chờ KT duyệt
+                                                                            Khóa nợ: Chờ KT duyệt
                                                                         </span>
                                                                     )}
 
@@ -27000,7 +27000,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                             className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-950/90 text-amber-200 border border-amber-500/60 inline-flex items-center gap-1 shadow-sm font-mono cursor-help"
                                                                             title={req.priceApprovalNotes || "Đơn hàng có mặt hàng 0đ hoặc quà tặng khuyến mãi, chờ Ban Giám Đốc duyệt"}
                                                                         >
-                                                                            ⏳ Chờ BGĐ duyệt giá 0đ
+                                                                            Chờ BGĐ duyệt giá 0đ
                                                                         </span>
                                                                     )}
 
@@ -27049,7 +27049,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                 <div className="space-y-1.5">
                                                                                     {/* Tình trạng nhập kho gối đầu */}
                                                                                     <div className="flex items-center gap-1.5 flex-wrap">
-                                                                                        <span className="text-cyan-300 font-bold shrink-0">🏢 Lưu kho:</span>
+                                                                                        <span className="text-cyan-300 font-bold shrink-0">Lưu kho:</span>
                                                                                         {isStockCompleted ? (
                                                                                             <span className="text-teal-300 font-bold bg-teal-950/80 px-2 py-0.5 rounded border border-teal-500/40 text-[11px] flex items-center gap-1 shadow-sm">
                                                                                                 <CheckCircle2 className="w-3 h-3 text-teal-400" />
@@ -27067,11 +27067,11 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                             </span>
                                                                                         ) : (req.prCode || stockAnalysis.hasPR) ? (
                                                                                             <span className="text-amber-300 font-bold bg-amber-950/80 px-2 py-0.5 rounded border border-amber-500/40 text-[11px] flex items-center gap-1 shadow-sm">
-                                                                                                <span>⏳ Đã gửi PR: <strong className="text-amber-200">{resolvedPrCode || "Chờ gom PO"}</strong></span>
+                                                                                                <span>Đã gửi PR: <strong className="text-amber-200">{resolvedPrCode || "Chờ gom PO"}</strong></span>
                                                                                             </span>
                                                                                         ) : (
                                                                                             <span className="text-cyan-300 font-bold bg-cyan-950/80 px-2 py-0.5 rounded border border-cyan-500/40 text-[11px] flex items-center gap-1 shadow-sm">
-                                                                                                <span>🛒 Dự trù kho — Chờ gửi PR</span>
+                                                                                                <span>Dự trù kho — Chờ gửi PR</span>
                                                                                             </span>
                                                                                         )}
                                                                                     </div>
@@ -27104,7 +27104,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                 <>
                                                                                     {/* 1. Tình trạng cung ứng / Tồn kho */}
                                                                                     <div className="flex items-center gap-1.5 flex-wrap">
-                                                                                        <span className="text-cyan-300 font-bold shrink-0">🏢 Cung ứng:</span>
+                                                                                        <span className="text-cyan-300 font-bold shrink-0">Cung ứng:</span>
                                                                                         {stockAnalysis.isFullyDelivered ? (
                                                                                             <span className="text-teal-300 font-bold bg-teal-950/80 px-2 py-0.5 rounded border border-teal-500/40 text-[11px] flex items-center gap-1 shadow-sm">
                                                                                                 <CheckCircle2 className="w-3 h-3 text-teal-400" />
@@ -27113,7 +27113,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                         ) : stockAnalysis.isPartiallyDelivered ? (
                                                                                             <span className="text-sky-300 font-bold bg-sky-950/80 px-2 py-0.5 rounded border border-sky-500/40 text-[11px] flex items-center gap-1 shadow-sm">
                                                                                                 <Truck className="w-3 h-3 text-sky-400" />
-                                                                                                📦 Đã giao một phần
+                                                                                                Đã giao một phần
                                                                                             </span>
                                                                                         ) : stockAnalysis.isReadyAll ? (
                                                                                             <span className="text-emerald-300 font-bold bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-500/40 text-[11px] flex items-center gap-1 shadow-sm">
@@ -27142,7 +27142,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                                     className="w-fit text-amber-300 hover:text-amber-100 font-bold bg-amber-950/60 hover:bg-amber-900/70 px-1.5 py-0.5 rounded border border-amber-500/30 text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
                                                                                                     title="Bấm để xem lại hoặc cập nhật Đề xuất mua hàng (PR) đã gửi Cung Ứng"
                                                                                                 >
-                                                                                                    <span>📋 PR: <strong className="text-amber-200">{resolvedPrCode}</strong></span>
+                                                                                                    <span>PR: <strong className="text-amber-200">{resolvedPrCode}</strong></span>
                                                                                                 </button>
                                                                                             )}
                                                                                             {linkedPOs.length > 0 && (
@@ -27197,7 +27197,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                                     title="Kho đang có sẵn một số mặt hàng! Bấm để xuất giao trước đợt 1 cho khách, các món thiếu sẽ giao đợt sau"
                                                                                                 >
                                                                                                     <Truck className="w-3 h-3 text-white" />
-                                                                                                    <span>📦 Giao trước 1 phần</span>
+                                                                                                    <span>Giao trước 1 phần</span>
                                                                                                 </button>
                                                                                             )}
 
@@ -27243,7 +27243,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                             className="bg-rose-900/90 hover:bg-rose-800 text-rose-100 border border-rose-400 text-[10px] px-2.5 py-1 rounded font-bold cursor-pointer transition-colors flex items-center gap-1 shadow-sm"
                                                                             title="Kế toán xác nhận ngoại lệ & duyệt mở khóa công nợ đơn hàng"
                                                                         >
-                                                                            🔓 Kế toán duyệt nợ
+                                                                            Kế toán duyệt nợ
                                                                         </button>
                                                                     )}
 
@@ -27415,7 +27415,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                             className="bg-cyan-600 hover:bg-cyan-500 text-white text-[10px] px-2.5 py-1 rounded-md font-bold cursor-pointer transition-colors shadow-sm flex items-center gap-1 border border-cyan-400"
                                                                                             title="Gửi Đề xuất mua hàng (PR) sang phòng Cung Ứng để bắt đầu đặt hàng lưu kho"
                                                                                         >
-                                                                                            <span>🛒 Gửi PR mua NCC</span>
+                                                                                            <span>Gửi PR mua NCC</span>
                                                                                         </button>
                                                                                     )
                                                                                 ) : (
@@ -27436,7 +27436,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                         title="Xác nhận hàng NCC/Hãng đã về kho và kiểm tra xong"
                                                                                     >
                                                                                         <PackageCheck className="w-3 h-3 text-emerald-400" />
-                                                                                        <span>📥 Xác nhận nhập kho</span>
+                                                                                        <span>Xác nhận nhập kho</span>
                                                                                     </button>
                                                                                 )}
 
@@ -27472,7 +27472,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                                     ? "Hàng đã có sẵn trong kho — bấm nếu đơn có yêu cầu đặc thù cần lập PR đặt mua riêng (và nhường tồn kho cho đơn khác)"
                                                                                                     : "Lập đề xuất mua hàng (PR) gửi phòng Cung Ứng"}
                                                                                             >
-                                                                                                <span>🛒 Tạo PR</span>
+                                                                                                <span>Tạo PR</span>
                                                                                             </button>
                                                                                         </div>
                                                                                     ) : procureStatus === "ORDERED" && !isGoodsInWarehouse ? (
@@ -27912,7 +27912,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     )}
                                     title="Bấm để lọc nhóm Kit PCR, qPCR, Tách chiết & Sinh học phân tử"
                                 >
-                                    <span className="text-[10px] text-indigo-400 uppercase tracking-wider font-bold block">🧬 Kit PCR & Tách chiết</span>
+                                    <span className="text-[10px] text-indigo-400 uppercase tracking-wider font-bold block">Kit PCR & Tách chiết</span>
                                     <div className="text-lg font-bold font-mono text-indigo-300 mt-1">
                                         {commercialCategoryStats.groupCounts.PCR_EXTRACT} loại
                                     </div>
@@ -27930,7 +27930,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     )}
                                     title="Bấm để lọc nhóm Thiết bị phòng Lab (Thiết bị cơ bản, chuyên sâu, thiết bị TM...)"
                                 >
-                                    <span className="text-[10px] text-purple-400 uppercase tracking-wider font-bold block">🏢 Thiết bị phòng Lab</span>
+                                    <span className="text-[10px] text-purple-400 uppercase tracking-wider font-bold block">Thiết bị phòng Lab</span>
                                     <div className="text-lg font-bold font-mono text-purple-300 mt-1">
                                         {commercialCategoryStats.groupCounts.EQUIPMENT} máy
                                     </div>
@@ -27948,7 +27948,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     )}
                                     title="Bấm để lọc nhóm Hóa chất, Sinh phẩm, Enzyme, Môi trường & Thuốc nhuộm"
                                 >
-                                    <span className="text-[10px] text-emerald-400 uppercase tracking-wider font-bold block">🧪 Hóa chất & Sinh phẩm</span>
+                                    <span className="text-[10px] text-emerald-400 uppercase tracking-wider font-bold block">Hóa chất & Sinh phẩm</span>
                                     <div className="text-lg font-bold font-mono text-emerald-300 mt-1">
                                         {commercialCategoryStats.groupCounts.CHEMICAL} loại
                                     </div>
@@ -27966,7 +27966,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     )}
                                     title="Bấm để lọc nhóm Vật tư tiêu hao, Dụng cụ, Chuyển đổi số & Dịch vụ"
                                 >
-                                    <span className="text-[10px] text-cyan-400 uppercase tracking-wider font-bold block">📦 Tiêu hao & Phần mềm</span>
+                                    <span className="text-[10px] text-cyan-400 uppercase tracking-wider font-bold block">Tiêu hao & Phần mềm</span>
                                     <div className="text-lg font-bold font-mono text-cyan-300 mt-1">
                                         {commercialCategoryStats.groupCounts.CONSUMABLE_OTHER} mục
                                     </div>
@@ -27982,7 +27982,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     title="Bấm để sang Tab Quản Lý Kho quản lý giữ chỗ theo số Lô và số lượng thực tế"
                                 >
                                     <div className="flex items-center justify-between">
-                                        <span className="text-[10px] text-indigo-400 uppercase tracking-wider font-bold block">📦 Giữ chỗ theo Lô</span>
+                                        <span className="text-[10px] text-indigo-400 uppercase tracking-wider font-bold block">Giữ chỗ theo Lô</span>
                                         <span className="text-[11px] bg-indigo-900/80 text-indigo-200 px-1.5 py-0.2 rounded font-mono font-bold">Tại Kho</span>
                                     </div>
                                     <div className="text-lg font-bold font-mono text-indigo-300 mt-1">
@@ -28031,10 +28031,10 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         >
                                             <option value="all">-- Tất cả Ngành hàng ({commercialProducts.length}) --</option>
                                             <optgroup label="📊 1. Nhóm thống kê tổng hợp (Cấp 1)">
-                                                <option value="GROUP:PCR_EXTRACT">🧬 Nhóm Kit PCR &amp; Tách chiết ({commercialCategoryStats.groupCounts.PCR_EXTRACT})</option>
-                                                <option value="GROUP:EQUIPMENT">🏢 Nhóm Thiết bị phòng Lab ({commercialCategoryStats.groupCounts.EQUIPMENT})</option>
-                                                <option value="GROUP:CHEMICAL">🧪 Nhóm Hóa chất &amp; Sinh phẩm ({commercialCategoryStats.groupCounts.CHEMICAL})</option>
-                                                <option value="GROUP:CONSUMABLE_OTHER">📦 Nhóm Tiêu hao, Dụng cụ &amp; Phần mềm ({commercialCategoryStats.groupCounts.CONSUMABLE_OTHER})</option>
+                                                <option value="GROUP:PCR_EXTRACT">Nhóm Kit PCR &amp; Tách chiết ({commercialCategoryStats.groupCounts.PCR_EXTRACT})</option>
+                                                <option value="GROUP:EQUIPMENT">Nhóm Thiết bị phòng Lab ({commercialCategoryStats.groupCounts.EQUIPMENT})</option>
+                                                <option value="GROUP:CHEMICAL">Nhóm Hóa chất &amp; Sinh phẩm ({commercialCategoryStats.groupCounts.CHEMICAL})</option>
+                                                <option value="GROUP:CONSUMABLE_OTHER">Nhóm Tiêu hao, Dụng cụ &amp; Phần mềm ({commercialCategoryStats.groupCounts.CONSUMABLE_OTHER})</option>
                                             </optgroup>
                                             <optgroup label="🏷️ 2. Nhóm sản phẩm Doanh thu (20 phân loại chuẩn)">
                                                 {commercialCategoryStats.revenueGroups20.map(({ name, count }) => (
@@ -28088,7 +28088,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-amber-300 font-semibold focus:outline-none focus:border-amber-500"
                                         >
                                             <option value="all">-- Tất cả Cấu hình SP --</option>
-                                            <option value="has_components">📦 Có Phụ kiện / BOM cấu thành ({commercialProducts.filter(p => getProductComponentsList(p).length > 0).length})</option>
+                                            <option value="has_components">Có Phụ kiện / BOM cấu thành ({commercialProducts.filter(p => getProductComponentsList(p).length > 0).length})</option>
                                             <option value="single">Đơn lẻ (Không có phụ kiện)</option>
                                         </select>
                                     </div>
@@ -28099,9 +28099,9 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-cyan-300 font-semibold focus:outline-none focus:border-cyan-500"
                                         >
                                             <option value="all">-- Tất cả ĐK Bảo quản --</option>
-                                            <option value="freeze">❄️ Lạnh âm sâu (-20°C / -80°C)</option>
-                                            <option value="cool">💧 Lạnh mát (2-8°C)</option>
-                                            <option value="room">📦 Nhiệt độ phòng (15-25°C)</option>
+                                            <option value="freeze">Lạnh âm sâu (-20°C / -80°C)</option>
+                                            <option value="cool">Lạnh mát (2-8°C)</option>
+                                            <option value="room">Nhiệt độ phòng (15-25°C)</option>
                                             <option value="multi">⚠️ Đa nhiệt độ bảo quản</option>
                                         </select>
                                     </div>
@@ -28215,7 +28215,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                             {/* Cụm Quy cách · ĐVT · Hãng SX · HSD · Bảo quản thẳng hàng ngay sau Tên sản phẩm */}
                                                                             <span className="text-slate-700 hidden sm:inline">|</span>
                                                                             <span className="text-[11px] text-slate-300 font-semibold whitespace-nowrap">
-                                                                                📦 Quy cách: <strong className="text-white">{p.specification || p.unit || "—"}</strong>
+                                                                                Quy cách: <strong className="text-white">{p.specification || p.unit || "—"}</strong>
                                                                             </span>
                                                                             <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 font-mono text-slate-200 font-bold text-[10px] whitespace-nowrap">
                                                                                 ĐVT: {p.unit || "Cái"}
@@ -28229,12 +28229,12 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                             {grp === "EQUIPMENT" ? (
                                                                                 (p.warranty || displayShelfLife) ? (
                                                                                     <span className="px-2 py-0.5 rounded bg-indigo-950/60 border border-indigo-700/50 text-indigo-300 text-[10px] font-semibold whitespace-nowrap">
-                                                                                        🛡️ BH: {p.warranty || displayShelfLife}
+                                                                                        BH: {p.warranty || displayShelfLife}
                                                                                     </span>
                                                                                 ) : null
                                                                             ) : (displayShelfLife || p.warranty) ? (
                                                                                 <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10px] font-semibold whitespace-nowrap">
-                                                                                    ⏳ HSD: {displayShelfLife || p.warranty}
+                                                                                    HSD: {displayShelfLife || p.warranty}
                                                                                 </span>
                                                                             ) : null}
                                                                             {isMultiTemp ? (
@@ -28264,7 +28264,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                                                                             {isSvc && (!p.price || Number(p.price) === 0) ? (
                                                                                 <span className="px-2 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-bold whitespace-nowrap">
-                                                                                    🛠️ Giá theo phát sinh
+                                                                                    Giá theo phát sinh
                                                                                 </span>
                                                                             ) : null}
                                                                         </div>
@@ -28329,7 +28329,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     <div className="flex flex-wrap items-center gap-1.5">
                                                                         {displayPurification && (
                                                                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30 whitespace-nowrap">
-                                                                                🧬 Tinh sạch: {displayPurification}
+                                                                                Tinh sạch: {displayPurification}
                                                                             </span>
                                                                         )}
                                                                         {hasComps && (
@@ -28387,7 +28387,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     />
                                                                     {(p as any).previousCostPrice > 0 && Number((p as any).previousCostPrice) !== Number(p.costPrice) && (
                                                                         <span className="block text-[10px] text-sky-400 font-medium text-right mt-0.5" title="Giá vốn đã tự động cập nhật theo lô nhập kho mới nhất">
-                                                                            🔄 Cũ: {Number((p as any).previousCostPrice).toLocaleString("vi-VN", { maximumFractionDigits: 0 })}đ
+                                                                            Cũ: {Number((p as any).previousCostPrice).toLocaleString("vi-VN", { maximumFractionDigits: 0 })}đ
                                                                         </span>
                                                                     )}
                                                                 </td>
@@ -29035,9 +29035,9 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                             <div className="font-bold text-slate-200 text-xs">{ord.customer_name}</div>
                                                             {/* Ngày giao + NVKD trên một dòng (trước đây chen trong cột mã SO làm cột đó hẹp, xuống nhiều dòng) */}
                                                             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-slate-400 mt-0.5">
-                                                                <span>📅 Giao ngày: <span className="text-slate-300 font-semibold font-mono">{ord.deliveredAt ? formatVNDate(ord.deliveredAt) : "—"}</span></span>
+                                                                <span>Giao ngày: <span className="text-slate-300 font-semibold font-mono">{ord.deliveredAt ? formatVNDate(ord.deliveredAt) : "—"}</span></span>
                                                                 {ord.sales_rep_name && (
-                                                                    <span className="text-indigo-300/80">👤 NVKD: {ord.sales_rep_name}</span>
+                                                                    <span className="text-indigo-300/80">NVKD: {ord.sales_rep_name}</span>
                                                                 )}
                                                             </div>
                                                             {ord.customer_tax_code && (
@@ -29350,7 +29350,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                 className="px-2 py-1 rounded-md text-[10px] font-bold bg-emerald-700 hover:bg-emerald-600 text-white cursor-pointer"
                                                                                 title="Kế toán ghi nhận khách hàng đã thanh toán (công nợ giảm theo số tiền thu)"
                                                                             >
-                                                                                💰 Thu tiền
+                                                                                Thu tiền
                                                                             </button>
                                                                         )}
                                                                     </div>
@@ -29597,7 +29597,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 </div>
                                 {(ord.invoice_notes || ord.invoiceNotes || ord.rawOrder?.invoice_notes || ord.rawOrder?.invoiceNotes) && (
                                     <div className="pt-1.5 border-t border-slate-800 text-sky-200 bg-sky-950/50 px-2.5 py-1.5 rounded-lg border border-sky-700/40">
-                                        <strong className="text-sky-300">🧾 Ghi chú xuất hóa đơn từ Kinh doanh (dành cho Kế toán):</strong>{" "}
+                                        <strong className="text-sky-300">Ghi chú xuất hóa đơn từ Kinh doanh (dành cho Kế toán):</strong>{" "}
                                         <span>{ord.invoice_notes || ord.invoiceNotes || ord.rawOrder?.invoice_notes || ord.rawOrder?.invoiceNotes}</span>
                                     </div>
                                 )}
@@ -29733,11 +29733,11 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                 <td className="p-2.5 text-center">
                                                                     {d.saleNeedsInvoice ? (
                                                                         <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-700/50 inline-flex items-center gap-1">
-                                                                            ✅ Xuất HĐ
+                                                                            Xuất HĐ
                                                                         </span>
                                                                     ) : (
                                                                         <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-950 text-amber-300 border border-amber-700/50 inline-flex items-center gap-1" title="NVKD chỉ định không xuất HĐ đỏ">
-                                                                            ❌ Bỏ HĐ
+                                                                            Bỏ HĐ
                                                                         </span>
                                                                     )}
                                                                 </td>
@@ -29927,21 +29927,21 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 }}
                                 className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white outline-none font-semibold focus:border-indigo-500"
                             >
-                                <optgroup label="📊 Nhóm ngành hàng chính (Phân loại Cấp 1)">
-                                    <option value="PCR Kit">🧬 PCR Kit (Gồm cả PCR)</option>
-                                    <option value="Kit Tách chiết">🧪 Kit Tách chiết</option>
-                                    <option value="Kit Xét nghiệm">🧫 Kit Xét nghiệm (Vi sinh / Môi trường)</option>
-                                    <option value="Hóa chất & Sinh phẩm">🧪 Hóa chất &amp; Sinh phẩm</option>
-                                    <option value="Giải pháp tự pha">⚗️ Giải pháp tự pha (PIP / POP / AMP)</option>
-                                    <option value="Oligo">🧬 Oligo (Primer / Probe / Gene)</option>
-                                    <option value="Vật tư tiêu hao">📦 Vật tư tiêu hao</option>
-                                    <option value="Thiết bị Phòng Lab">🏢 Thiết bị Phòng Lab</option>
-                                    <option value="Thiết bị cơ bản">🏢 Thiết bị cơ bản (Tủ ATSH, Tủ PCR, Tiệt trùng...)</option>
-                                    <option value="Thiết bị chuyên sâu">🔬 Thiết bị chuyên sâu (Máy Tách chiết, Máy phết...)</option>
-                                    <option value="Thiết bị TM">🛒 Thiết bị TM (Sản phẩm mua lại)</option>
-                                    <option value="Dụng cụ">🔧 Dụng cụ &amp; Linh kiện thí nghiệm</option>
-                                    <option value="Chuyển đổi số">💻 Chuyển đổi số (Scanner, Phần mềm...)</option>
-                                    <option value="Dịch vụ">🛠️ Dịch vụ &amp; Bảo trì</option>
+                                <optgroup label="Nhóm ngành hàng chính (Phân loại Cấp 1)">
+                                    <option value="PCR Kit">PCR Kit (Gồm cả PCR)</option>
+                                    <option value="Kit Tách chiết">Kit Tách chiết</option>
+                                    <option value="Kit Xét nghiệm">Kit Xét nghiệm (Vi sinh / Môi trường)</option>
+                                    <option value="Hóa chất & Sinh phẩm">Hóa chất &amp; Sinh phẩm</option>
+                                    <option value="Giải pháp tự pha">Giải pháp tự pha (PIP / POP / AMP)</option>
+                                    <option value="Oligo">Oligo (Primer / Probe / Gene)</option>
+                                    <option value="Vật tư tiêu hao">Vật tư tiêu hao</option>
+                                    <option value="Thiết bị Phòng Lab">Thiết bị Phòng Lab</option>
+                                    <option value="Thiết bị cơ bản">Thiết bị cơ bản (Tủ ATSH, Tủ PCR, Tiệt trùng...)</option>
+                                    <option value="Thiết bị chuyên sâu">Thiết bị chuyên sâu (Máy Tách chiết, Máy phết...)</option>
+                                    <option value="Thiết bị TM">Thiết bị TM (Sản phẩm mua lại)</option>
+                                    <option value="Dụng cụ">Dụng cụ &amp; Linh kiện thí nghiệm</option>
+                                    <option value="Chuyển đổi số">Chuyển đổi số (Scanner, Phần mềm...)</option>
+                                    <option value="Dịch vụ">Dịch vụ &amp; Bảo trì</option>
                                     <option value="Khác">Khác</option>
                                 </optgroup>
                             </select>
@@ -29987,7 +29987,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     commSubCategory !== "PCR" &&
                                     commSubCategory !== "PCR Kit" &&
                                     !ABT_REVENUE_PRODUCT_GROUPS_20.some(g => g.name === commSubCategory) && (
-                                        <optgroup label="📂 Nhóm con khác">
+                                        <optgroup label="Nhóm con khác">
                                             <option value={commSubCategory}>{commSubCategory}</option>
                                         </optgroup>
                                     )}
@@ -30025,7 +30025,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         {unitPresets.map((u) => (
                                             <option key={u} value={u}>{u}</option>
                                         ))}
-                                        <option value="__CUSTOM_UNIT__">✍️ Nhập ĐVT khác...</option>
+                                        <option value="__CUSTOM_UNIT__">Nhập ĐVT khác...</option>
                                     </select>
                                 );
                             })()}
@@ -30060,7 +30060,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             {(() => {
                                 const specGroups: Array<{ label: string; items: string[] }> = [
                                     {
-                                        label: "🧬 Kit / Xét nghiệm",
+                                        label: "Kit / Xét nghiệm",
                                         items: [
                                             "10 Test", "25 Test", "50 Test", "96 Test", "100 Test", "200 Test", "500 Test",
                                             "48 Phản ứng", "96 Phản ứng", "100 Phản ứng",
@@ -30068,7 +30068,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         ]
                                     },
                                     {
-                                        label: "🧪 Hóa chất / Dung dịch / Vật tư",
+                                        label: "Hóa chất / Dung dịch / Vật tư",
                                         items: [
                                             "100 µL/ống", "500 µL/ống", "1 mL/ống", "10 mL/chai", "50 mL/chai",
                                             "100 mL/chai", "500 mL/chai", "1 L/chai", "96 giếng/đĩa",
@@ -30076,7 +30076,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         ]
                                     },
                                     {
-                                        label: "⚙️ Thiết bị / Dụng cụ",
+                                        label: "Thiết bị / Dụng cụ",
                                         items: ["1 máy/bộ", "1 bộ/hộp", "1 cái/hộp"]
                                     }
                                 ];
@@ -30106,7 +30106,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 ))}
                                             </optgroup>
                                         ))}
-                                        <option value="__CUSTOM_SPEC__">✍️ Nhập quy cách / model khác...</option>
+                                        <option value="__CUSTOM_SPEC__">Nhập quy cách / model khác...</option>
                                     </select>
                                 );
                             })()}
@@ -30134,7 +30134,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     className="px-2 py-0.5 rounded bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/40 text-[10px] font-bold cursor-pointer"
                                     title="Tính tự động theo cơ chế Kit/Sinh phẩm: Dealer 1 chiết khấu 50%, Dealer 2 chiết khấu 25%"
                                 >
-                                    ⚡ Tính nhanh: Dealer 1 (-50%) | Dealer 2 (-25%)
+                                    Tính nhanh: Dealer 1 (-50%) | Dealer 2 (-25%)
                                 </button>
                                 <button
                                     type="button"
@@ -30150,7 +30150,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     className="px-2 py-0.5 rounded bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-[10px] font-bold cursor-pointer"
                                     title="Tính tự động theo cơ chế Thiết bị thương mại: Dealer 1 (-15%), Dealer 2 (-20%)"
                                 >
-                                    ⚡ Thiết bị TM (-15% / -20%)
+                                    Thiết bị TM (-15% / -20%)
                                 </button>
                             </div>
                         </div>
@@ -30277,7 +30277,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         {storagePresets.map((opt) => (
                                             <option key={opt} value={opt}>{opt}</option>
                                         ))}
-                                        <option value="__CUSTOM_STORAGE__">✍️ Nhập điều kiện khác...</option>
+                                        <option value="__CUSTOM_STORAGE__">Nhập điều kiện khác...</option>
                                     </select>
                                 );
                             })()}
@@ -30306,7 +30306,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     className="rounded text-indigo-600 focus:ring-0 w-4 h-4 cursor-pointer"
                                 />
                                 <span className="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
-                                    <span>⚙️ Đây là Thiết bị / Hệ thống máy móc</span>
+                                    <span>Đây là Thiết bị / Hệ thống máy móc</span>
                                     <span className="text-[10px] text-emerald-400 font-normal">(Quản lý cấu hình BOM & Hình ảnh cho Báo giá chuẩn)</span>
                                 </span>
                             </label>
@@ -30350,7 +30350,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-indigo-500 focus:outline-none font-mono"
                                             />
                                             <label className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 rounded-lg cursor-pointer border border-slate-700 shrink-0 flex items-center gap-1 transition-colors">
-                                                <span>📷 Tải ảnh máy</span>
+                                                <span>Tải ảnh máy</span>
                                                 <input
                                                     type="file"
                                                     accept="image/*"
@@ -30592,7 +30592,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     <div className="bg-blue-950/30 p-3.5 rounded-xl border border-blue-700/50 space-y-3">
                         <div className="flex items-center justify-between flex-wrap gap-2">
                             <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-300 font-mono">
-                                🏷️ THÔNG TIN BẢNG GIÁ PHIÊN BẢN ({catalogVersionState.currentVersion}), PHÁP LÝ (ĐKLH / CFS) &amp; NHẬT KÝ
+                                THÔNG TIN BẢNG GIÁ PHIÊN BẢN ({catalogVersionState.currentVersion}), PHÁP LÝ (ĐKLH / CFS) &amp; NHẬT KÝ
                             </span>
                             <span className="text-[10px] text-slate-400">
                                 Đồng bộ tự động vào Sheet tương ứng &amp; Sheet &ldquo;Cập nhật 2026&rdquo;
@@ -30685,7 +30685,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                         <div>
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">
-                                📝 Lý do điều chỉnh (Tự động ghi vào Nhật ký phiên bản {catalogVersionState.currentVersion})
+                                Lý do điều chỉnh (Tự động ghi vào Nhật ký phiên bản {catalogVersionState.currentVersion})
                             </label>
                             <FastInput
                                 type="text"
@@ -30834,7 +30834,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             {person.full_name}{person.department ? ` — ${person.department}` : ""}{person.isCurrentUser ? " (Đang đăng nhập)" : ""}
                                         </option>
                                     ))}
-                                    <option value="__CUSTOM__">✏️ Nhập tên người lập khác...</option>
+                                    <option value="__CUSTOM__">Nhập tên người lập khác...</option>
                                 </select>
                                 {isCustomQuoteCreator && (
                                     <FastInput
@@ -30894,7 +30894,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div>
                                     <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                                        👤 Người liên hệ của khách hàng
+                                        Người liên hệ của khách hàng
                                     </label>
                                     <select
                                         value={quoteContactName}
@@ -30939,7 +30939,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-950/40 p-3 rounded-lg border border-slate-850">
                         <div>
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-indigo-300 mb-1">
-                                📞 Số điện thoại NVKD (In lên báo giá)
+                                Số điện thoại NVKD (In lên báo giá)
                             </label>
                             <FastInput
                                 type="text"
@@ -30951,7 +30951,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                         </div>
                         <div>
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-indigo-300 mb-1">
-                                ✉️ Email NVKD (In lên báo giá)
+                                Email NVKD (In lên báo giá)
                             </label>
                             <FastInput
                                 type="email"
@@ -30976,7 +30976,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                         <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-100 dark:bg-slate-900/80 p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
                             <div className="flex items-center gap-2 flex-wrap">
                                 <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mr-1 flex items-center gap-1">
-                                    ⚡ Gán nhanh VAT:
+                                    Gán nhanh VAT:
                                 </span>
                                 {[
                                     { label: "5%", rate: 5 },
@@ -30997,7 +30997,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             </div>
                             <div className="flex items-center gap-1.5 flex-wrap">
                                 <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mr-1 flex items-center gap-1">
-                                    🏷️ Gán nhanh % CK (trước VAT):
+                                    Gán nhanh % CK (trước VAT):
                                 </span>
                                 {[0, 5, 8, 10, 15, 20].map(disc => (
                                     <button
@@ -31075,7 +31075,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                             <div className="fixed inset-0 z-40" onClick={() => setOpenQuoteProductDropdownIndex(null)} />
                                                             <div className="absolute z-50 left-0 w-[920px] max-w-[95vw] mt-1.5 max-h-[420px] overflow-y-auto bg-slate-900/98 backdrop-blur-md border-2 border-indigo-500/60 rounded-xl shadow-2xl divide-y divide-slate-800/80 scrollbar-thin">
                                                                 <div className="sticky top-0 z-10 p-2.5 bg-slate-850/98 text-[11px] text-slate-200 font-bold px-3 flex items-center justify-between border-b border-slate-700 shadow-sm backdrop-blur">
-                                                                    <span className="flex items-center gap-1.5 text-amber-300">📦 DANH MỤC HÀNG HÓA & SINH PHẨM</span>
+                                                                    <span className="flex items-center gap-1.5 text-amber-300">DANH MỤC HÀNG HÓA & SINH PHẨM</span>
                                                                     <span className="text-[10px] text-indigo-300 font-normal">Click chọn sản phẩm để đưa vào báo giá</span>
                                                                 </div>
                                                                 {(() => {
@@ -31197,7 +31197,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                                 {custSpecialPrice !== null && (
                                                                                                     <div className="flex items-center justify-end gap-1 mt-0.5">
                                                                                                         <span className="text-[11px] font-bold text-amber-300 bg-amber-950/80 border border-amber-600/50 px-1.5 py-0.5 rounded">
-                                                                                                            🏷️ Giá riêng KH
+                                                                                                            Giá riêng KH
                                                                                                         </span>
                                                                                                         {stdTierPrice > 0 && stdTierPrice !== custSpecialPrice && (
                                                                                                             <span className="text-[10px] text-slate-500 line-through font-mono">
@@ -31362,7 +31362,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     {oligoRole === "PRIMARY" ? "Mã chính" : "Phối hợp"}
                                                                 </span>
                                                             )}
-                                                            <span className="text-[11px] font-bold text-emerald-300 whitespace-nowrap">🏷️ Tên trình tự:</span>
+                                                            <span className="text-[11px] font-bold text-emerald-300 whitespace-nowrap">Tên trình tự:</span>
                                                             <input
                                                                 type="text"
                                                                 value={String((item as any).oligoSeqLabel || "")}
@@ -31373,7 +31373,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                 placeholder="VD: Pm0762-F"
                                                                 className="w-36 bg-slate-950 border border-emerald-700/60 rounded px-2 py-1 text-xs font-mono text-emerald-200 placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
                                                             />
-                                                            <span className="text-[11px] font-bold text-violet-300 whitespace-nowrap">🧬 Trình tự 5&apos;→3&apos;:</span>
+                                                            <span className="text-[11px] font-bold text-violet-300 whitespace-nowrap">Trình tự 5&apos;→3&apos;:</span>
                                                         </div>
                                                         <textarea
                                                             rows={1}
@@ -31403,7 +31403,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     <div className="flex flex-wrap items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-800/80 text-xs">
                                                         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
                                                             <span className="text-slate-400 font-sans font-bold flex items-center gap-1">
-                                                                📊 Tồn kho khả dụng:
+                                                                Tồn kho khả dụng:
                                                             </span>
                                                             <span className={`px-2 py-0.5 rounded font-bold border flex items-center gap-1.5 ${
                                                                 isFullyInStock 
@@ -31431,7 +31431,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                             </span>
 
                                                             <span className="px-1.5 py-0.5 rounded bg-slate-950 text-slate-300 border border-slate-800 text-[10px]" title="Tổng số lượng thực tế kiểm đếm tại kho 13B">
-                                                                📦 Thực tế kho: <strong className="text-white">{stockIntel.onHand}</strong>
+                                                                Thực tế kho: <strong className="text-white">{stockIntel.onHand}</strong>
                                                             </span>
                                                             {stockIntel.reserved > 0 && (
                                                                 <span className="px-1.5 py-0.5 rounded bg-slate-950 text-amber-300 border border-slate-800 text-[10px]" title="Số lượng đã được cam kết/giữ chỗ cho các đơn hàng bán khác">
@@ -31440,14 +31440,14 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                             )}
                                                             {stockIntel.incomingQty > 0 && (
                                                                 <span className="px-1.5 py-0.5 rounded bg-sky-950/80 text-sky-300 border border-sky-500/40 text-[10px]" title="Số lượng đang đặt mua NCC / PO trên đường về">
-                                                                    🚚 PO Đang về: <strong className="text-white">{stockIntel.incomingQty}</strong>
+                                                                    PO Đang về: <strong className="text-white">{stockIntel.incomingQty}</strong>
                                                                 </span>
                                                             )}
                                                         </div>
 
                                                         {/* Quick Note Action Buttons */}
                                                         <div className="flex items-center gap-1.5 text-[10px]">
-                                                            <span className="text-slate-400 font-sans mr-0.5">⚡ Gán ghi chú khách:</span>
+                                                            <span className="text-slate-400 font-sans mr-0.5">Gán ghi chú khách:</span>
                                                             <button
                                                                 type="button"
                                                                 onClick={() => updateQuoteItemAt(index, { notes: "Hàng có sẵn, giao ngay" })}
@@ -31564,7 +31564,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                             className="w-3.5 h-3.5 rounded accent-pink-500 cursor-pointer"
                                                         />
                                                         <span className="text-[11px] font-bold text-pink-300">
-                                                            🎁 Hàng tặng (0đ)
+                                                            Hàng tặng (0đ)
                                                         </span>
                                                     </label>
                                                     {configList.length > 0 && (
@@ -31600,7 +31600,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 <div className="mt-3 p-3 bg-slate-950/80 border border-indigo-700/50 rounded-xl space-y-3">
                                                     <div className="flex items-center justify-between pb-1.5 border-b border-indigo-900/40">
                                                         <div className="text-xs font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
-                                                            <span>📋 Bảng cấu hình chi tiết & Phụ kiện đi kèm ({thisProd?.name || item.productCode})</span>
+                                                            <span>Bảng cấu hình chi tiết & Phụ kiện đi kèm ({thisProd?.name || item.productCode})</span>
                                                         </div>
                                                         <span className="text-[11px] text-slate-400 italic">
                                                             * Tự động in vào báo giá bản in & xuất file Excel
@@ -32088,7 +32088,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     <div className="bg-indigo-950/40 p-3.5 rounded-xl border border-indigo-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
                         <div className="space-y-1">
                             <p className="text-xs text-indigo-200 font-bold flex items-center gap-1.5">
-                                <span>👥 Danh sách nhân sự được tự động đồng bộ từ hệ thống</span>
+                                <span>Danh sách nhân sự được tự động đồng bộ từ hệ thống</span>
                             </p>
                             <p className="text-[11px] text-slate-300 leading-relaxed">
                                 Khi có nhân sự mới thuộc phòng <strong>Kinh Doanh</strong> hoặc <strong>Ban Giám Đốc</strong> được tạo trên hệ thống quản lý nhân sự, danh sách sẽ tự động cập nhật tại đây.
@@ -32191,25 +32191,25 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                         👑 Admin Manager
                                                     </option>
                                                     <option value="Sales Admin" className="bg-slate-900 text-slate-100 py-1.5">
-                                                        ⚡ Sales Admin
+                                                        Sales Admin
                                                     </option>
                                                     <option value="Trưởng phòng Kinh doanh" className="bg-slate-900 text-slate-100 py-1.5">
-                                                        🎯 Trưởng phòng Kinh doanh
+                                                        Trưởng phòng Kinh doanh
                                                     </option>
                                                     <option value="PM (Quản lý sản phẩm)" className="bg-slate-900 text-slate-100 py-1.5">
-                                                        🔬 PM (Quản lý sản phẩm)
+                                                        PM (Quản lý sản phẩm)
                                                     </option>
                                                     <option value="Phó giám đốc Kinh doanh" className="bg-slate-900 text-slate-100 py-1.5">
-                                                        🏛️ Phó giám đốc Kinh doanh
+                                                        Phó giám đốc Kinh doanh
                                                     </option>
                                                     <option value="Giám đốc" className="bg-slate-900 text-slate-100 py-1.5">
-                                                        💎 Giám đốc
+                                                        Giám đốc
                                                     </option>
                                                     <option value="Nhân viên kinh doanh" className="bg-slate-900 text-slate-100 py-1.5">
-                                                        👤 Nhân viên kinh doanh
+                                                        Nhân viên kinh doanh
                                                     </option>
                                                     <option value="System Admin" className="bg-slate-900 text-slate-100 py-1.5">
-                                                        🛠️ System Admin
+                                                        System Admin
                                                     </option>
                                                 </select>
                                             </td>
@@ -32379,7 +32379,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     {!selectedQuoteForContract && (
                         <div className="bg-slate-900/60 border border-slate-800 p-3.5 rounded-xl space-y-2.5">
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                                <span>📜 HÌNH THỨC & LOẠI HỢP ĐỒNG *</span>
+                                <span>HÌNH THỨC & LOẠI HỢP ĐỒNG *</span>
                             </label>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <button
@@ -32399,7 +32399,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 >
                                     <div className="flex items-center justify-between">
                                         <span className="font-bold text-xs text-emerald-300 flex items-center gap-1.5">
-                                            <span>📜 Hợp Đồng Nguyên Tắc (Khung)</span>
+                                            <span>Hợp Đồng Nguyên Tắc (Khung)</span>
                                         </span>
                                         {contractType === "PRINCIPLE" && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
                                     </div>
@@ -32425,7 +32425,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 >
                                     <div className="flex items-center justify-between">
                                         <span className="font-bold text-xs text-indigo-300 flex items-center gap-1.5">
-                                            <span>📑 Hợp Đồng Kinh Tế (Trọn gói)</span>
+                                            <span>Hợp Đồng Kinh Tế (Trọn gói)</span>
                                         </span>
                                         {contractType === "STANDARD" && <CheckCircle2 className="w-4 h-4 text-indigo-400 shrink-0" />}
                                     </div>
@@ -32441,7 +32441,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     {isDirectContractMode && (
                         <div className="bg-indigo-950/20 border border-indigo-500/20 p-4 rounded-xl space-y-2">
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-indigo-400">
-                                🔗 LIÊN KẾT BÁO GIÁ CÓ SẴN (TÙY CHỌN)
+                                LIÊN KẾT BÁO GIÁ CÓ SẴN (TÙY CHỌN)
                             </label>
                             <select
                                 value={contractQuoteId}
@@ -32603,7 +32603,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     <div className="fixed inset-0 z-40" onClick={() => setOpenContractProductDropdownIndex(null)} />
                                                     <div className="absolute z-50 left-0 w-[620px] max-w-[85vw] mt-1.5 max-h-80 overflow-y-auto bg-slate-950/98 backdrop-blur-md border-2 border-indigo-500/50 rounded-xl shadow-2xl divide-y divide-slate-800/80 scrollbar-thin">
                                                         <div className="p-2 bg-slate-900 text-[11px] text-slate-300 font-bold px-3 flex items-center justify-between border-b border-slate-800">
-                                                            <span>📦 DANH MỤC SẢN PHẨM HỢP ĐỒNG</span>
+                                                            <span>DANH MỤC SẢN PHẨM HỢP ĐỒNG</span>
                                                             <span className="text-[10px] text-indigo-400 font-normal">Click chọn sản phẩm</span>
                                                         </div>
                                                         {(() => {
@@ -32669,7 +32669,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                         </div>
                                                                         {getCustomerSpecialPrice(directContractCustomerId, p.code, (p as any).parent_code || (p as any).parent_item_code) !== null && (
                                                                             <div className="text-[11px] font-bold text-amber-300 bg-amber-950/80 border border-amber-600/50 px-1.5 py-0.5 rounded inline-block mt-0.5">
-                                                                                🏷️ Giá riêng KH
+                                                                                Giá riêng KH
                                                                             </div>
                                                                         )}
                                                                         <div className="text-[10px] text-slate-400">/{p.unit || "Hộp"}</div>
@@ -32754,7 +32754,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                         {/* THÔNG TIN BÊN BÁN (BÊN A) */}
                         <div className="space-y-3 p-3 bg-slate-950/20 border border-slate-850 rounded-xl">
                             <h4 className="text-xs font-bold text-indigo-400 uppercase tracking-wider border-b border-slate-800 pb-1.5 font-mono">
-                                🏢 Bên Bán (BÊN A) - Tự điền từ Cấu hình công ty
+                                Bên Bán (BÊN A) - Tự điền từ Cấu hình công ty
                             </h4>
                             <div>
                                 <label className="block text-[11px] font-bold uppercase text-slate-400 mb-0.5">Tên doanh nghiệp *</label>
@@ -32880,7 +32880,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                         {/* THÔNG TIN BÊN MUA (BÊN B) */}
                         <div className="space-y-3 p-3 bg-slate-950/20 border border-slate-855 rounded-xl">
                             <h4 className="text-xs font-bold text-amber-500 uppercase tracking-wider border-b border-slate-800 pb-1.5 font-mono">
-                                🤝 Bên Mua (BÊN B) - Tải động từ CRM
+                                Bên Mua (BÊN B) - Tải động từ CRM
                             </h4>
                             <div>
                                 <label className="block text-[11px] font-bold uppercase text-slate-400 mb-0.5">Tên khách hàng / Đơn vị *</label>
@@ -33009,7 +33009,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     {/* Terms are managed via the standard Contract Template (Cấu hình mẫu hợp đồng) */}
                     <div className="bg-slate-900/40 border border-slate-800/80 rounded-xl p-3 flex items-center justify-between gap-3 text-xs">
                         <div className="text-slate-400 text-[11px] leading-relaxed">
-                            💡 Các điều khoản giao hàng, thanh toán và điều khoản chung (Điều 6) sẽ tự động áp dụng theo <span className="text-white font-semibold">Mẫu Hợp Đồng Chuẩn</span> đã lưu.
+                            Các điều khoản giao hàng, thanh toán và điều khoản chung (Điều 6) sẽ tự động áp dụng theo <span className="text-white font-semibold">Mẫu Hợp Đồng Chuẩn</span> đã lưu.
                         </div>
                         <button
                             type="button"
@@ -33022,7 +33022,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             }}
                             className="shrink-0 text-[11px] font-bold text-indigo-400 hover:text-indigo-300 underline cursor-pointer"
                         >
-                            ⚙️ Chỉnh sửa mẫu hợp đồng
+                            Chỉnh sửa mẫu hợp đồng
                         </button>
                     </div>
 
@@ -33130,7 +33130,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
                             <div>
                                 <label className="block text-[10px] font-bold uppercase tracking-wider text-amber-300/80 mb-1">
-                                    🏢 Khách hàng nhận đợt đặt hàng này *
+                                    Khách hàng nhận đợt đặt hàng này *
                                 </label>
                                 <select
                                     value={principleCallOffCustomerName}
@@ -33165,7 +33165,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                             <div>
                                 <label className="block text-[10px] font-bold uppercase tracking-wider text-amber-300/80 mb-1">
-                                    📝 Ghi chú đợt đặt hàng (Call-off Notes)
+                                    Ghi chú đợt đặt hàng (Call-off Notes)
                                 </label>
                                 <FastInput
                                     type="text"
@@ -33391,7 +33391,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             : "text-slate-400 hover:text-slate-200"
                                     )}
                                 >
-                                    <span>🛒 Đơn Bán Cho Khách Hàng (Commercial SO)</span>
+                                    <span>Đơn Bán Cho Khách Hàng (Commercial SO)</span>
                                 </button>
                                 <button
                                     type="button"
@@ -33412,13 +33412,13 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             : "text-slate-400 hover:text-slate-200"
                                     )}
                                 >
-                                    <span>📦 Đơn Lưu Kho / Gối Đầu (SO Stock)</span>
+                                    <span>Đơn Lưu Kho / Gối Đầu (SO Stock)</span>
                                 </button>
                             </div>
                         </div>
                         {isStockOrder && (
                             <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-cyan-950/90 text-cyan-300 border border-cyan-500/60 flex items-center gap-1 w-fit shadow-sm">
-                                🏢 ĐƠN NỘI BỘ - LƯU KHO DỰ PHÒNG
+                                ĐƠN NỘI BỘ - LƯU KHO DỰ PHÒNG
                             </span>
                         )}
                     </div>
@@ -33740,7 +33740,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             <FastInput
                                                 autoFocus
                                                 type="text"
-                                                placeholder="🔍 Tìm hợp đồng..."
+                                                placeholder="Tìm hợp đồng..."
                                                 value={contractSearchQuery}
                                                 onChange={e => setContractSearchQuery(e.target.value)}
                                                 className="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-white outline-none"
@@ -33840,7 +33840,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         <FastInput
                                             autoFocus
                                             type="text"
-                                            placeholder="🔍 Tìm báo giá..."
+                                            placeholder="Tìm báo giá..."
                                             value={quoteSearchQuery}
                                             onChange={e => setQuoteSearchQuery(e.target.value)}
                                             className="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-white outline-none"
@@ -33955,7 +33955,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                 <span className="font-bold text-amber-300">{q.id}</span>
                                                                 {qIsPending && (
                                                                     <span className="text-[11px] bg-orange-950 text-orange-300 border border-orange-700/60 px-1 py-0.2 rounded font-bold">
-                                                                        ⏳ Chờ duyệt BGĐ
+                                                                        Chờ duyệt BGĐ
                                                                     </span>
                                                                 )}
                                                                 {qIsLocked && (
@@ -34018,9 +34018,9 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 onChange={(e) => setFactoryOrderFulfillmentSource(e.target.value as any)}
                                 className="w-full bg-slate-950 border border-indigo-700/60 rounded-lg px-3 py-2 text-xs text-indigo-300 font-bold focus:border-indigo-400 focus:outline-none"
                             >
-                                <option value="AUTO">⚡ Tự động (Kiểm tra kho &amp; phân luồng linh hoạt)</option>
-                                <option value="STOCK">📦 Giao hàng từ kho (Hàng có sẵn - Xuất kho ngay)</option>
-                                <option value="PROCURE">🛒 Mua ngoài (Hàng không có sẵn - Lập PR Cung ứng)</option>
+                                <option value="AUTO">Tự động (Kiểm tra kho &amp; phân luồng linh hoạt)</option>
+                                <option value="STOCK">Giao hàng từ kho (Hàng có sẵn - Xuất kho ngay)</option>
+                                <option value="PROCURE">Mua ngoài (Hàng không có sẵn - Lập PR Cung ứng)</option>
                             </select>
                         </div>
                     </div>
@@ -34145,7 +34145,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                             <strong className="text-white font-mono break-all">{p.code}</strong>
                                                                             {p.badge === "THƯƠNG MẠI" && (
                                                                                 <span className="text-[11px] px-1.5 py-0.5 rounded font-mono font-bold bg-cyan-950/70 text-cyan-100 border border-cyan-500/40 shrink-0">
-                                                                                    🛒 Mua ngoài
+                                                                                    Mua ngoài
                                                                                 </span>
                                                                             )}
                                                                         </div>
@@ -34157,7 +34157,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                     <span className="text-[11px] text-emerald-400 font-mono font-bold flex items-center gap-1">
                                                                                         {sp !== null && (
                                                                                             <span className="text-[11px] px-1 py-0.2 rounded bg-amber-950/90 text-amber-300 border border-amber-600/50 font-sans">
-                                                                                                🏷️ Giá riêng KH
+                                                                                                Giá riêng KH
                                                                                             </span>
                                                                                         )}
                                                                                         <span>{displayPr.toLocaleString('vi-VN', { maximumFractionDigits: 0 })} đ</span>
@@ -34211,7 +34211,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                         className="w-3.5 h-3.5 rounded accent-pink-500 cursor-pointer"
                                                     />
                                                     <span className={cn("text-[10px] font-bold font-mono", Boolean((item as any).isGift || (item as any).is_gift) ? "text-pink-300" : "text-slate-400")}>
-                                                        🎁 Tặng
+                                                        Tặng
                                                     </span>
                                                 </label>
                                             )}
@@ -34291,7 +34291,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     </div>
                                     {!isStockOrder && item.productCode && !Boolean((item as any).isGift || (item as any).is_gift) && !(Number(uPrice) > 0) && (
                                         <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-rose-950/60 border border-rose-500/50 text-[11px] text-rose-200">
-                                            <span>⚠️ Chưa nhập đơn giá (&gt; 0đ). Nếu là quà tặng 0 đồng, bắt buộc phải tích vào nút <strong>🎁 Tặng</strong> mới lưu được SO.</span>
+                                            <span>⚠️ Chưa nhập đơn giá (&gt; 0đ). Nếu là quà tặng 0 đồng, bắt buộc phải tích vào nút <strong>Tặng</strong> mới lưu được SO.</span>
                                             <button
                                                 type="button"
                                                 onClick={() => {
@@ -34304,7 +34304,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 }}
                                                 className="px-2 py-0.5 rounded bg-pink-600 hover:bg-pink-500 text-white text-[10px] font-bold shrink-0 cursor-pointer"
                                             >
-                                                🎁 Tích Quà Tặng 0đ
+                                                Tích Quà Tặng 0đ
                                             </button>
                                         </div>
                                     )}
@@ -34324,7 +34324,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                             {oligoRole === "PRIMARY" ? "Mã chính" : "Phối hợp"}
                                                         </span>
                                                     )}
-                                                    <span className="text-[11px] font-bold text-emerald-300 whitespace-nowrap">🏷️ Tên trình tự:</span>
+                                                    <span className="text-[11px] font-bold text-emerald-300 whitespace-nowrap">Tên trình tự:</span>
                                                     <input
                                                         type="text"
                                                         value={String((item as any).oligoSeqLabel || "")}
@@ -34335,7 +34335,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                         placeholder="VD: Pm0762-F"
                                                         className="w-36 bg-slate-950 border border-emerald-700/60 rounded px-2 py-1 text-xs font-mono text-emerald-200 placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
                                                     />
-                                                    <span className="text-[11px] font-bold text-violet-300 whitespace-nowrap">🧬 Trình tự 5'→3' *</span>
+                                                    <span className="text-[11px] font-bold text-violet-300 whitespace-nowrap">Trình tự 5'→3' *</span>
                                                 </div>
                                                 <textarea
                                                     rows={1}
@@ -34378,10 +34378,10 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         {item.productCode ? (
                                             <div className="flex flex-wrap items-center gap-1.5 font-mono">
                                                 <span className="text-slate-400 font-sans font-bold flex items-center gap-1">
-                                                    📊 Tồn kho:
+                                                    Tồn kho:
                                                 </span>
                                                 <span className="px-1.5 py-0.5 rounded bg-slate-950 text-slate-300 border border-slate-800">
-                                                    📦 Thực tế: <strong className="text-white">{stockIntel.onHand}</strong>
+                                                    Thực tế: <strong className="text-white">{stockIntel.onHand}</strong>
                                                 </span>
                                                 <span className="px-1.5 py-0.5 rounded bg-slate-950 text-slate-300 border border-slate-800">
                                                     🔒 Giữ chỗ: <strong className="text-amber-300">{stockIntel.reserved}</strong>
@@ -34391,7 +34391,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 </span>
                                                 {stockIntel.incomingQty > 0 ? (
                                                     <span className="px-1.5 py-0.5 rounded bg-sky-950/80 text-sky-300 border border-sky-500/40">
-                                                        🚚 PO Đang về: <strong>{stockIntel.incomingQty}</strong>
+                                                        PO Đang về: <strong>{stockIntel.incomingQty}</strong>
                                                     </span>
                                                 ) : null}
                                                 {isExtractionAccessoryProduct(item.productCode) && (() => {
@@ -34471,7 +34471,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             </div>
                                         ) : (
                                             <div className="text-slate-500 italic flex items-center gap-1">
-                                                <span>🔍 Vui lòng chọn sản phẩm để tra cứu tồn kho khả dụng (ATP)...</span>
+                                                <span>Vui lòng chọn sản phẩm để tra cứu tồn kho khả dụng (ATP)...</span>
                                             </div>
                                         )}
 
@@ -34487,7 +34487,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     onClick={() => setExpandedAllocIndex(isAllocOpen ? null : index)}
                                                     className="px-2.5 py-1 rounded-md text-[10px] font-bold transition-all flex items-center gap-1 cursor-pointer bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-200 border border-cyan-500/40"
                                                 >
-                                                    <span>👥 Phân bổ dự kiến ({allocList.length})</span>
+                                                    <span>Phân bổ dự kiến ({allocList.length})</span>
                                                     <span>{isAllocOpen ? "▲" : "▼"}</span>
                                                 </button>
                                             </div>
@@ -34499,7 +34499,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         <div className="p-3 bg-slate-950/90 rounded-lg border border-cyan-800/40 space-y-2.5 mt-1.5 animate-in fade-in duration-150">
                                             <div className="flex items-center justify-between flex-wrap gap-2">
                                                 <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1 font-mono">
-                                                    <span>👥 Dự kiến phân bổ cho Khách hàng / Dự án:</span>
+                                                    <span>Dự kiến phân bổ cho Khách hàng / Dự án:</span>
                                                 </span>
                                                 <span className="text-[10px] text-slate-400 font-mono">
                                                     {allocatedSum === Number(item.quantity) ? (
@@ -34611,7 +34611,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                         }}
                                                         className="text-[10px] bg-cyan-900/60 hover:bg-cyan-800 text-cyan-200 px-2 py-0.5 rounded font-mono font-bold cursor-pointer"
                                                     >
-                                                        ⚡ Đồng bộ SL đặt = {allocatedSum}
+                                                        Đồng bộ SL đặt = {allocatedSum}
                                                     </button>
                                                 )}
                                             </div>
@@ -34669,10 +34669,10 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         onChange={(e) => setShippingMethod(e.target.value)}
                                         className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-medium"
                                     >
-                                        <option value="Xe lạnh chuyên dụng ABT (-20°C đến 8°C)">🚛 Xe lạnh chuyên dụng ABT (-20°C đến 8°C)</option>
-                                        <option value="Grab / Ahamove Express (Nội thành)">🛵 Grab / Ahamove Express (Nội thành hỏa tốc)</option>
-                                        <option value="Chành xe liên tỉnh (Hàng khô/bảo ôn)">🚚 Chành xe liên tỉnh (Hàng khô / Thùng xốp đá gel)</option>
-                                        <option value="NVKD trực tiếp giao & bàn giao">👤 NVKD trực tiếp giao & bàn giao</option>
+                                        <option value="Xe lạnh chuyên dụng ABT (-20°C đến 8°C)">Xe lạnh chuyên dụng ABT (-20°C đến 8°C)</option>
+                                        <option value="Grab / Ahamove Express (Nội thành)">Grab / Ahamove Express (Nội thành hỏa tốc)</option>
+                                        <option value="Chành xe liên tỉnh (Hàng khô/bảo ôn)">Chành xe liên tỉnh (Hàng khô / Thùng xốp đá gel)</option>
+                                        <option value="NVKD trực tiếp giao & bàn giao">NVKD trực tiếp giao & bàn giao</option>
                                     </select>
                                 </div>
                                 <div>
@@ -34774,7 +34774,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                             <div className="pt-2 border-t border-slate-800/80">
                                 <label className="block text-[10px] font-bold uppercase text-sky-300 mb-1">
-                                    🧾 Ghi chú xuất hóa đơn (dành cho Kế toán)
+                                    Ghi chú xuất hóa đơn (dành cho Kế toán)
                                 </label>
                                 <FastInput
                                     type="text"
@@ -34796,7 +34796,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             return (
                                 <div className="flex justify-between items-center bg-slate-900/90 border border-slate-800 rounded-xl p-3 px-4 mt-2 shadow-inner">
                                     <div className="flex items-center gap-2 text-xs font-bold text-slate-300 uppercase tracking-wider">
-                                        <span>💰 Tổng giá trị đơn đặt hàng:</span>
+                                        <span>Tổng giá trị đơn đặt hàng:</span>
                                     </div>
                                     <span className="text-base font-mono font-bold text-emerald-400">
                                         {totalAmount.toLocaleString('vi-VN', { maximumFractionDigits: 0 })} đ
@@ -34886,7 +34886,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 <div>
                                     <div className="flex items-center gap-2 mb-1">
                                         <span className="text-xs font-bold text-white font-mono">
-                                            📦 ĐÃ CHỌN {selectedReqs.length} YÊU CẦU ĐẶT HÀNG
+                                            ĐÃ CHỌN {selectedReqs.length} YÊU CẦU ĐẶT HÀNG
                                         </span>
                                         <span className="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800/60 px-2 py-0.5 rounded-full font-mono font-bold">
                                             {combinedItems.length} mặt hàng tổng cộng
@@ -34940,7 +34940,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                             <th className="p-2.5 min-w-[160px]">Tên Mặt Hàng Đặt Hãng</th>
                                                             <th className="p-2.5 w-20 text-right">Tổng SL</th>
                                                             <th className="p-2.5 w-24">Nguồn Đơn</th>
-                                                            <th className="p-2.5 min-w-[220px]">📝 Ghi Chú Riêng Cho Mã Hàng Này</th>
+                                                            <th className="p-2.5 min-w-[220px]">Ghi Chú Riêng Cho Mã Hàng Này</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody className="divide-y divide-slate-850 text-slate-300">
@@ -34984,7 +34984,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
                                                 <div className="space-y-1 md:col-span-1">
                                                     <label className="text-xs font-bold text-purple-200 flex items-center justify-between">
-                                                        <span>📅 Ngày Hãng hẹn giao</span>
+                                                        <span>Ngày Hãng hẹn giao</span>
                                                         <span className="text-[10px] text-slate-400 font-normal font-sans">(Tùy chọn)</span>
                                                     </label>
                                                     <DateInputVN
@@ -34995,7 +34995,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 </div>
                                                 <div className="space-y-1 md:col-span-2">
                                                     <label className="text-xs font-bold text-purple-200 flex items-center justify-between">
-                                                        <span>📝 Ghi chú chung gửi Hãng / NCC</span>
+                                                        <span>Ghi chú chung gửi Hãng / NCC</span>
                                                         <span className="text-[10px] text-slate-400 font-normal font-sans">(Tùy chọn)</span>
                                                     </label>
                                                     <FastInput
@@ -35047,7 +35047,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                             <th className="p-2.5 min-w-[160px]">Tên Mặt Hàng / Nhà Cung Cấp</th>
                                                             <th className="p-2.5 w-20 text-right">Tổng SL</th>
                                                             <th className="p-2.5 w-24">Nguồn Đơn</th>
-                                                            <th className="p-2.5 min-w-[220px]">📝 Ghi Chú Riêng Cho Mã Hàng Này</th>
+                                                            <th className="p-2.5 min-w-[220px]">Ghi Chú Riêng Cho Mã Hàng Này</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody className="divide-y divide-slate-850 text-slate-300">
@@ -35091,7 +35091,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
                                                 <div className="space-y-1 md:col-span-1">
                                                     <label className="text-xs font-bold text-cyan-200 flex items-center justify-between">
-                                                        <span>📅 Ngày NCC hẹn giao</span>
+                                                        <span>Ngày NCC hẹn giao</span>
                                                         <span className="text-[10px] text-slate-400 font-normal font-sans">(Tùy chọn)</span>
                                                     </label>
                                                     <DateInputVN
@@ -35102,7 +35102,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 </div>
                                                 <div className="space-y-1 md:col-span-2">
                                                     <label className="text-xs font-bold text-cyan-200 flex items-center justify-between">
-                                                        <span>📝 Ghi chú chung gửi Nhà cung cấp / Cung ứng</span>
+                                                        <span>Ghi chú chung gửi Nhà cung cấp / Cung ứng</span>
                                                         <span className="text-[10px] text-slate-400 font-normal font-sans">(Tùy chọn)</span>
                                                     </label>
                                                     <FastInput
@@ -35182,13 +35182,13 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     </span>
                                 </div>
                                 <div className="flex flex-wrap items-center justify-between text-[11px] text-slate-300 gap-2">
-                                    <span>✍️ Người lập PR: <strong className="text-emerald-300">{prCreatorName}</strong></span>
-                                    <span>👤 NVKD đơn hàng: <strong className="text-white">{singleMfgTargetOrder.salesRepName || "—"}</strong></span>
+                                    <span>Người lập PR: <strong className="text-emerald-300">{prCreatorName}</strong></span>
+                                    <span>NVKD đơn hàng: <strong className="text-white">{singleMfgTargetOrder.salesRepName || "—"}</strong></span>
                                     {singleMfgTargetOrder.requestedDeliveryDate && (
-                                        <span>📅 Giao mong muốn: <strong className="text-amber-300 font-mono">{formatVNDate(singleMfgTargetOrder.requestedDeliveryDate, singleMfgTargetOrder.requestedDeliveryDate)}</strong></span>
+                                        <span>Giao mong muốn: <strong className="text-amber-300 font-mono">{formatVNDate(singleMfgTargetOrder.requestedDeliveryDate, singleMfgTargetOrder.requestedDeliveryDate)}</strong></span>
                                     )}
                                     {singleMfgTargetOrder.linkedSalesOrderId && (
-                                        <span>🔗 Đơn bán: <strong className="text-indigo-400 font-mono">{singleMfgTargetOrder.linkedSalesOrderId}</strong></span>
+                                        <span>Đơn bán: <strong className="text-indigo-400 font-mono">{singleMfgTargetOrder.linkedSalesOrderId}</strong></span>
                                     )}
                                 </div>
                             </div>
@@ -35206,7 +35206,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 onClick={() => setSingleMfgExcludedKeys({})}
                                                 className="px-2 py-0.5 rounded bg-purple-900/70 hover:bg-purple-800 border border-purple-500/50 text-[10px] font-bold text-purple-200 cursor-pointer"
                                             >
-                                                🔄 Khôi phục {excludedCount} mã đã bỏ
+                                                Khôi phục {excludedCount} mã đã bỏ
                                             </button>
                                         )}
                                         <span className="text-[10px] text-purple-300/90 italic">
@@ -35224,7 +35224,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 <th className="p-2.5 min-w-[160px]">Tên Mặt Hàng Đặt Hãng</th>
                                                 <th className="p-2.5 w-20 text-center">Nguồn</th>
                                                 <th className="p-2.5 w-16 text-right">SL</th>
-                                                <th className="p-2.5 min-w-[200px]">📝 Ghi Chú Riêng Cho Mã Hàng Này</th>
+                                                <th className="p-2.5 min-w-[200px]">Ghi Chú Riêng Cho Mã Hàng Này</th>
                                                 <th className="p-2.5 w-20 text-center">Thao tác</th>
                                             </tr>
                                         </thead>
@@ -35253,7 +35253,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                         </td>
                                                         <td className="p-2.5 text-center">
                                                             <span className="text-[11px] px-1.5 py-0.5 rounded font-mono font-bold bg-purple-950/70 text-purple-100 border border-purple-400/40">
-                                                                🏷️ Phân Phối Hãng
+                                                                Phân Phối Hãng
                                                             </span>
                                                         </td>
                                                         <td className="p-2.5 text-right font-mono font-bold text-amber-300 text-sm">
@@ -35290,7 +35290,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
                                 <div className="space-y-1.5 md:col-span-1">
                                     <label className="text-xs font-bold text-purple-200 flex items-center justify-between">
-                                        <span>📅 Ngày hẹn hoàn thành</span>
+                                        <span>Ngày hẹn hoàn thành</span>
                                         <span className="text-[10px] text-slate-400 font-normal font-sans">(Tùy chọn)</span>
                                     </label>
                                     <DateInputVN
@@ -35303,12 +35303,12 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         className="w-full bg-slate-950 border border-purple-500/40 rounded-lg px-2.5 py-2 text-xs text-amber-300 font-mono font-bold focus:border-purple-400 focus:outline-none"
                                     />
                                     <span className="text-[10px] text-slate-500 block leading-tight">
-                                        💡 Có thể để trống và bổ sung sau khi đối tác/Hãng phản hồi.
+                                        Có thể để trống và bổ sung sau khi đối tác/Hãng phản hồi.
                                     </span>
                                 </div>
                                 <div className="space-y-1.5 md:col-span-2">
                                     <label className="text-xs font-bold text-purple-200 flex items-center justify-between">
-                                        <span>📝 Ghi chú chung gửi Hãng / NCC</span>
+                                        <span>Ghi chú chung gửi Hãng / NCC</span>
                                         <span className="text-[10px] text-slate-400 font-normal font-sans">(Tùy chọn)</span>
                                     </label>
                                     <FastTextarea
@@ -35335,7 +35335,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     onClick={(e) => handleConfirmSingleMfgOrder(e)}
                                     className="bg-purple-600 hover:bg-purple-500 text-white px-5 py-2 rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-purple-950/50 cursor-pointer active:scale-95 transition-all"
                                 >
-                                    <span>📦 Gửi Đề Xuất Mua Hàng (PR) Sang Cung Ứng</span>
+                                    <span>Gửi Đề Xuất Mua Hàng (PR) Sang Cung Ứng</span>
                                 </button>
                             </div>
                         </form>
@@ -35381,7 +35381,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 <span>{checkIsPureStock(ord) ? "Đơn vị lưu kho nội bộ" : "Khách hàng đặt hàng"}</span>
                                                 {checkIsPureStock(ord) && (
                                                     <span className="text-[11px] px-2 py-0.5 rounded font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                                                        📦 ĐƠN SO STOCK (GỐI ĐẦU / LƯU KHO DỰ PHÒNG)
+                                                        ĐƠN SO STOCK (GỐI ĐẦU / LƯU KHO DỰ PHÒNG)
                                                     </span>
                                                 )}
                                             </div>
@@ -35406,19 +35406,19 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-300">
                                                     {delivAddr && (
                                                         <span className="flex items-start gap-1">
-                                                            <span className="text-emerald-400 shrink-0">📍 Giao hàng:</span>
+                                                            <span className="text-emerald-400 shrink-0">Giao hàng:</span>
                                                             <span className="text-slate-100 font-medium">{delivAddr}</span>
                                                         </span>
                                                     )}
                                                     {contactPerson && (
                                                         <span>
-                                                            <span className="text-slate-400">👤 Liên hệ:</span>{" "}
+                                                            <span className="text-slate-400">Liên hệ:</span>{" "}
                                                             <strong className="text-slate-100">{contactPerson}</strong>
                                                         </span>
                                                     )}
                                                     {contactPhone && (
                                                         <span>
-                                                            <span className="text-slate-400">📞 SĐT:</span>{" "}
+                                                            <span className="text-slate-400">SĐT:</span>{" "}
                                                             <strong className="text-sky-300 font-mono">{contactPhone}</strong>
                                                         </span>
                                                     )}
@@ -35995,7 +35995,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 <div className="bg-emerald-950/30 border border-emerald-700/50 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                                     <div className="flex flex-wrap items-center gap-2">
                                         <span className="font-bold text-emerald-300">
-                                            🧾 Bảng Kê Xuất Hóa Đơn GTGT (SO {soOrderCode}):
+                                            Bảng Kê Xuất Hóa Đơn GTGT (SO {soOrderCode}):
                                         </span>
                                         <span className="text-slate-300">
                                             Trước VAT: <b className="font-mono text-white">{soSubtotal.toLocaleString("vi-VN")} đ</b>
@@ -36013,14 +36013,14 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             onClick={printSoInvoiceSchedule}
                                             className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition-colors shadow-sm cursor-pointer"
                                         >
-                                            🖨️ In Bảng Kê Xuất Hóa Đơn VAT (A4)
+                                            In Bảng Kê Xuất Hóa Đơn VAT (A4)
                                         </button>
                                         <button
                                             type="button"
                                             onClick={exportSoInvoiceCsv}
                                             className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-emerald-500/60 text-emerald-200 text-[11px] font-bold transition-colors cursor-pointer"
                                         >
-                                            📥 Xuất Excel Bảng Kê (.csv)
+                                            Xuất Excel Bảng Kê (.csv)
                                         </button>
                                     </div>
                                 </div>
@@ -36095,11 +36095,11 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     <td className="py-2.5 px-3 text-center">
                                                         {it?.sourceType === "COMMERCIAL" ? (
                                                             <span className="text-[11px] px-2 py-0.5 rounded-full font-mono font-bold bg-cyan-950 text-cyan-200 border border-cyan-500/50 inline-block shadow-sm">
-                                                                🛒 Mua ngoài
+                                                                Mua ngoài
                                                             </span>
                                                         ) : (
                                                             <span className="text-[11px] px-2 py-0.5 rounded-full font-mono font-bold bg-purple-950 text-purple-200 border border-purple-400/50 inline-block shadow-sm">
-                                                                🏷️ Phân Phối Hãng
+                                                                Phân Phối Hãng
                                                             </span>
                                                         )}
                                                     </td>
@@ -36143,19 +36143,19 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                         </span>
                                                                     ) : itemStat.lineStatus === "INCOMING" ? (
                                                                         <span className="text-[11px] px-1.5 py-0.5 rounded font-mono font-bold bg-sky-950 text-sky-300 border border-sky-500/50">
-                                                                            🚚 Hàng sắp về (PO: {itemStat.incomingQty} sp)
+                                                                            Hàng sắp về (PO: {itemStat.incomingQty} sp)
                                                                         </span>
                                                                     ) : orderHasPR ? (
                                                                         <span className="text-[11px] px-1.5 py-0.5 rounded font-mono font-bold bg-amber-950 text-amber-300 border border-amber-500/50 shadow-sm">
-                                                                            ⏳ Đã tạo PR: <strong className="text-amber-200">{activePrCode || "Chờ PO"}</strong> ({itemStat.orderQty || 1} sp)
+                                                                            Đã tạo PR: <strong className="text-amber-200">{activePrCode || "Chờ PO"}</strong> ({itemStat.orderQty || 1} sp)
                                                                         </span>
                                                                     ) : vIsStock ? (
                                                                         <span className="text-[11px] px-1.5 py-0.5 rounded font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/50">
-                                                                            🛒 Cần tạo PR mua hàng ({itemStat.orderQty || 1} sp)
+                                                                            Cần tạo PR mua hàng ({itemStat.orderQty || 1} sp)
                                                                         </span>
                                                                     ) : (itemStat.isServiceItem || isServiceProduct({ code: itCode, name: it?.productName || it?.name || "", category: it?.category || "" })) ? (
                                                                         <span className="text-[11px] px-1.5 py-0.5 rounded font-mono font-bold bg-indigo-950 text-indigo-300 border border-indigo-500/50">
-                                                                            🛠️ Dịch vụ kỹ thuật / Sửa chữa (Phát sinh theo thực tế – Không tính tồn kho)
+                                                                            Dịch vụ kỹ thuật / Sửa chữa (Phát sinh theo thực tế – Không tính tồn kho)
                                                                         </span>
                                                                     ) : itemStat.lineStatus === "IN_STOCK" ? (
                                                                         <span className="text-[11px] px-1.5 py-0.5 rounded font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/50" title="Tồn khả dụng = Thực tế trong kho (trừ lô hết hạn/cách ly) − Giữ chỗ của các đơn lập trước">
@@ -36225,13 +36225,13 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     <div className="mt-1.5 p-1.5 rounded-lg bg-indigo-950/80 border border-indigo-700/60 flex flex-wrap items-center gap-2 text-[10px]">
                                                                         <span className="font-mono font-bold text-indigo-300 flex items-center gap-1">
                                                                             <Layers className="w-3 h-3 text-indigo-400" />
-                                                                            🔗 PO: {linkedPO.po_code}
+                                                                            PO: {linkedPO.po_code}
                                                                         </span>
                                                                         <span className="text-slate-300">
                                                                             NCC: <strong title={linkedPO.supplier_name || ""}>{poSupplierLabel(linkedPO) || "Nhà cung cấp"}</strong>
                                                                         </span>
                                                                         <span className="text-amber-300 font-mono">
-                                                                            📅 Hẹn: {linkedPO.expected_delivery_date ? formatVNDate(linkedPO.expected_delivery_date) : "Sắp về"}
+                                                                            Hẹn: {linkedPO.expected_delivery_date ? formatVNDate(linkedPO.expected_delivery_date) : "Sắp về"}
                                                                         </span>
                                                                         <span className="px-1.5 py-0.2 rounded font-mono font-bold bg-slate-900 text-emerald-400 border border-slate-700 text-[11px]">
                                                                             ● {linkedPO.status}
@@ -36247,7 +36247,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     <div className="mt-1.5 p-1.5 rounded-lg bg-amber-950/70 border border-amber-700/60 flex flex-wrap items-center gap-2 text-[10px]">
                                                                         <span className="font-mono font-bold text-amber-300 flex items-center gap-1">
                                                                             <Layers className="w-3 h-3 text-amber-400" />
-                                                                            ⏳ Đề xuất PR: <strong className="text-white">{activePrCode || "Đang xử lý"}</strong>
+                                                                            Đề xuất PR: <strong className="text-white">{activePrCode || "Đang xử lý"}</strong>
                                                                         </span>
                                                                         <span className="text-slate-300">
                                                                             Phòng Cung Ứng đang tổng hợp PO đặt Hãng/NCC
@@ -36283,7 +36283,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     className="mt-1.5 text-[9.5px] flex items-center gap-1.5 font-mono cursor-help group/source py-1 px-2 rounded-lg bg-slate-900/90 border border-slate-750 hover:border-indigo-500/80 hover:bg-slate-850 transition-all w-fit shadow-xs select-none"
                                                                     title={tooltipInfo}
                                                                 >
-                                                                    <span className="text-slate-400">🏭 Nguồn:</span>
+                                                                    <span className="text-slate-400">Nguồn:</span>
                                                                     <span className="text-slate-200 font-bold">{whName}</span>
                                                                     <span className="text-slate-600 font-bold">•</span>
                                                                     {isEnough ? (
@@ -36303,7 +36303,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                         </span>
                                                                     )}
                                                                     <span className="text-[11px] text-indigo-400 font-sans font-semibold ml-0.5 bg-indigo-950/80 px-1 py-0.2 rounded border border-indigo-800/60" title={tooltipInfo}>
-                                                                        🔍 Rê chuột xem tồn
+                                                                        Rê chuột xem tồn
                                                                     </span>
                                                                 </div>
                                                             );
@@ -36508,7 +36508,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-md shadow-cyan-950/60 border border-cyan-400"
                                                     title="Gửi Đề xuất mua hàng (PR) sang phòng Cung Ứng để bắt đầu đặt hàng lưu kho"
                                                 >
-                                                    <span>🛒 Gửi PR Mua Hàng NCC</span>
+                                                    <span>Gửi PR Mua Hàng NCC</span>
                                                 </button>
                                             ) : null;
                                         }
@@ -36550,7 +36550,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                         className="px-3.5 py-2 bg-cyan-800 hover:bg-cyan-700 text-white rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-md border border-cyan-400"
                                                         title="Đơn có yêu cầu đặc thù cần đặt mua riêng và nhường tồn kho sẵn có cho các đơn khác"
                                                     >
-                                                        <span>🛒 Tạo PR Mua Riêng</span>
+                                                        <span>Tạo PR Mua Riêng</span>
                                                     </button>
                                                 )}
                                             </div>
@@ -36581,7 +36581,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     className="px-3.5 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-md border border-purple-400"
                                                     title="Lập đề xuất mua hàng (PR) các món còn thiếu (cả hàng Phân phối hãng và Mua ngoài) gửi Cung ứng"
                                                 >
-                                                    <span>🛒 Tạo PR các món còn thiếu</span>
+                                                    <span>Tạo PR các món còn thiếu</span>
                                                 </button>
                                             </div>
                                         );
@@ -36597,7 +36597,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-md shadow-purple-950/60 border border-purple-400"
                                                 title="Kho chưa có hàng sẵn, bấm để lập đề xuất mua hàng (PR) gửi Cung ứng (Cung ứng chọn NCC / đặt Hãng)"
                                             >
-                                                <span>🛒 Tạo PR (Kho Chưa Đủ Hàng)</span>
+                                                <span>Tạo PR (Kho Chưa Đủ Hàng)</span>
                                             </button>
                                         );
                                     }
@@ -36844,8 +36844,8 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     const ST: Record<string, { label: string; cls: string }> = {
                         PENDING: { label: "Chờ duyệt", cls: "bg-amber-950 text-amber-300 border-amber-700/60" },
                         PENDING_APPROVAL: { label: "Chờ duyệt", cls: "bg-amber-950 text-amber-300 border-amber-700/60" },
-                        APPROVED: { label: "✅ Đã duyệt & Đã nhập lại kho", cls: "bg-emerald-950 text-emerald-300 border-emerald-700/60" },
-                        COMPLETED: { label: "✅ Đã duyệt & Đã nhập lại kho", cls: "bg-emerald-950 text-emerald-300 border-emerald-700/60" },
+                        APPROVED: { label: "Đã duyệt & Đã nhập lại kho", cls: "bg-emerald-950 text-emerald-300 border-emerald-700/60" },
+                        COMPLETED: { label: "Đã duyệt & Đã nhập lại kho", cls: "bg-emerald-950 text-emerald-300 border-emerald-700/60" },
                         REJECTED: { label: "Đã hủy / Từ chối", cls: "bg-rose-950 text-rose-300 border-rose-700/60" }
                     };
                     const fmt = (n: number) => new Intl.NumberFormat("vi-VN").format(Math.round(Number(n) || 0));
@@ -36910,14 +36910,14 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                         onClick={() => handleApproveRma(r.id, r.restock_action || "RESTOCK")}
                                                         className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer shadow-sm transition-all flex items-center gap-1"
                                                     >
-                                                        <span>✅ Duyệt & Nhập Lại Kho</span>
+                                                        <span>Duyệt & Nhập Lại Kho</span>
                                                     </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => handleRejectRma(r.id)}
                                                         className="px-2.5 py-1.5 rounded-lg bg-rose-900/80 hover:bg-rose-800 border border-rose-700/60 text-rose-200 font-bold cursor-pointer transition-all flex items-center gap-1"
                                                     >
-                                                        <span>🗑️ Hủy phiếu trả</span>
+                                                        <span>Hủy phiếu trả</span>
                                                     </button>
                                                 </div>
                                             )}
@@ -36987,10 +36987,10 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     </span>
                                 </div>
                                 <div className="flex flex-wrap items-center justify-between text-[11px] text-slate-300 gap-2">
-                                    <span>✍️ Người lập PR: <strong className="text-emerald-300">{prCreatorName}</strong></span>
-                                    <span>👤 NVKD đơn hàng: <strong className="text-white">{singleProcureTargetOrder.salesRepName || "—"}</strong></span>
+                                    <span>Người lập PR: <strong className="text-emerald-300">{prCreatorName}</strong></span>
+                                    <span>NVKD đơn hàng: <strong className="text-white">{singleProcureTargetOrder.salesRepName || "—"}</strong></span>
                                     {singleProcureTargetOrder.requestedDeliveryDate && (
-                                        <span>📅 Giao cho khách (SO): <strong className="text-amber-300 font-mono">{formatVNDate(singleProcureTargetOrder.requestedDeliveryDate, singleProcureTargetOrder.requestedDeliveryDate)}</strong></span>
+                                        <span>Giao cho khách (SO): <strong className="text-amber-300 font-mono">{formatVNDate(singleProcureTargetOrder.requestedDeliveryDate, singleProcureTargetOrder.requestedDeliveryDate)}</strong></span>
                                     )}
                                 </div>
                             </div>
@@ -37008,7 +37008,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 onClick={() => setSingleProcureExcludedKeys({})}
                                                 className="px-2 py-0.5 rounded bg-cyan-900/70 hover:bg-cyan-800 border border-cyan-500/50 text-[10px] font-bold text-cyan-200 cursor-pointer"
                                             >
-                                                🔄 Khôi phục {excludedCount} mã đã bỏ
+                                                Khôi phục {excludedCount} mã đã bỏ
                                             </button>
                                         )}
                                         <span className="text-[10px] text-amber-300/90 italic">
@@ -37028,7 +37028,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                 {hasAnyAvailableWarehouseStock && (
                                                     <div className="px-3 py-2 bg-amber-950/30 border-b border-amber-500/30 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                                                         <span className="text-amber-200 font-medium">
-                                                            📦 Kho đang có sẵn hàng cho đơn này. Chọn phương án đặt mua PR:
+                                                            Kho đang có sẵn hàng cho đơn này. Chọn phương án đặt mua PR:
                                                         </span>
                                                         <div className="flex flex-wrap items-center gap-1.5">
                                                             <button
@@ -37048,7 +37048,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                 className="px-2.5 py-1 rounded bg-cyan-800 hover:bg-cyan-700 border border-cyan-400/60 text-white font-bold text-[10px] cursor-pointer transition-colors shadow-sm"
                                                                 title="Đặt mua riêng 100% số lượng đơn này để nhường toàn bộ hàng sẵn có trong kho cho các đơn SO khác giao trước"
                                                             >
-                                                                🛒 Mua riêng 100% đơn ({totalFullOrderRemaining} SP) — Nhường tồn kho cho đơn khác
+                                                                Mua riêng 100% đơn ({totalFullOrderRemaining} SP) — Nhường tồn kho cho đơn khác
                                                             </button>
                                                             {totalDeficitOnly > 0 && (
                                                                 <button
@@ -37067,7 +37067,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-[10px] cursor-pointer transition-colors"
                                                                     title="Giữ lại hàng sẵn có trong kho cho đơn này và chỉ lập PR mua phần còn thiếu"
                                                                 >
-                                                                    📦 Trừ tồn kho sẵn có — Chỉ mua phần thiếu ({totalDeficitOnly} SP)
+                                                                    Trừ tồn kho sẵn có — Chỉ mua phần thiếu ({totalDeficitOnly} SP)
                                                                 </button>
                                                             )}
                                                         </div>
@@ -37087,7 +37087,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                         <th className="p-2.5 w-20 text-center" title="Tồn kho − Chờ giao đơn trước">Tồn Khả Dụng</th>
                                                         <th className="p-2.5 w-16 text-center">Sắp Về</th>
                                                         <th className="p-2.5 w-24 text-center">SL Cần Mua (PR)</th>
-                                                        <th className="p-2.5 min-w-[160px]">📝 Ghi Chú Yêu Cầu Kỹ Thuật</th>
+                                                        <th className="p-2.5 min-w-[160px]">Ghi Chú Yêu Cầu Kỹ Thuật</th>
                                                         <th className="p-2.5 w-20 text-center">Thao tác</th>
                                                     </tr>
                                                 </thead>
@@ -37125,11 +37125,11 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     </div>
                                                                     {it?.sourceType && it.sourceType !== "COMMERCIAL" ? (
                                                                         <span className="inline-block mt-0.5 text-[9px] px-1.5 py-0.5 rounded font-bold bg-purple-950/70 text-purple-200 border border-purple-400/40" title="Mã do Hãng sản xuất (phân phối hãng): Cung ứng đặt về từ Hãng khi lập PO">
-                                                                            🏷️ Phân phối hãng — Cung ứng đặt Hãng
+                                                                            Phân phối hãng — Cung ứng đặt Hãng
                                                                         </span>
                                                                     ) : (
                                                                         <span className="inline-block mt-0.5 text-[9px] px-1.5 py-0.5 rounded font-bold bg-cyan-950/70 text-cyan-200 border border-cyan-500/40" title="Mã mua ngoài: Cung ứng chọn Nhà cung cấp khi lập PO">
-                                                                            🛒 Mua ngoài — Cung ứng chọn NCC
+                                                                            Mua ngoài — Cung ứng chọn NCC
                                                                         </span>
                                                                     )}
                                                                     {(isOligoLikeItem(it) || itemSequence(it) || (it as any)?.oligoSeqLabel) && (() => {
@@ -37147,7 +37147,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                     type="text"
                                                                                     value={seqVal}
                                                                                     onChange={(e) => setSingleProcureItemSequences(prev => ({ ...prev, [lineKey]: e.target.value }))}
-                                                                                    placeholder="🧬 Nhập trình tự 5'→3' (bắt buộc để Cung ứng đặt NCC)"
+                                                                                    placeholder="Nhập trình tự 5'→3' (bắt buộc để Cung ứng đặt NCC)"
                                                                                     title={seqVal || "Chưa có trình tự"}
                                                                                     className={`w-full min-w-[220px] bg-slate-900 rounded px-2 py-1 text-[11px] font-mono text-violet-100 placeholder-rose-400/80 focus:outline-none border ${seqVal.trim() ? "border-violet-600/60 focus:border-violet-400" : "border-rose-500/70 focus:border-rose-400"}`}
                                                                                 />
@@ -37243,7 +37243,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             {/* Notes for Procurement */}
                             <div className="pt-1">
                                 <label className="text-xs font-bold text-cyan-200 flex items-center justify-between mb-1.5">
-                                    <span>📝 Ghi chú & Yêu cầu gửi phòng Cung Ứng</span>
+                                    <span>Ghi chú & Yêu cầu gửi phòng Cung Ứng</span>
                                     <span className="text-[10px] text-slate-400 font-normal font-sans">(Tùy chọn)</span>
                                 </label>
                                 <FastTextarea
@@ -37268,7 +37268,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     type="submit"
                                     className="bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white px-5 py-2 rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-amber-950/50 cursor-pointer transition-all"
                                 >
-                                    <span>📝 Gửi Đề Xuất Mua Hàng (PR) Sang Cung Ứng</span>
+                                    <span>Gửi Đề Xuất Mua Hàng (PR) Sang Cung Ứng</span>
                                 </button>
                             </div>
                         </form>
@@ -37317,7 +37317,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 if (!orderNote && lineNotes.length === 0) return null;
                                 return (
                                     <div className="rounded-lg border border-amber-500/60 bg-amber-950/40 p-2.5 space-y-1.5">
-                                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">📝 Ghi chú của NVKD trên SO — Kho đọc trước khi lập phiếu</div>
+                                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Ghi chú của NVKD trên SO — Kho đọc trước khi lập phiếu</div>
                                         {orderNote && (
                                             <div className="text-xs text-amber-100 whitespace-pre-line"><span className="font-bold text-amber-300">Ghi chú đơn:</span> {orderNote}</div>
                                         )}
@@ -37335,7 +37335,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-1">
                                 <div>
                                     <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                                        📅 Ngày giao hàng *
+                                        Ngày giao hàng *
                                     </label>
                                     <DateInputVN
                                         required
@@ -37346,7 +37346,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 </div>
                                 <div>
                                     <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                                        📍 Địa điểm xuất hàng *
+                                        Địa điểm xuất hàng *
                                     </label>
                                     <FastInput
                                         type="text"
@@ -37359,7 +37359,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 </div>
                                 <div>
                                     <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                                        🚚 Người giao hàng
+                                        Người giao hàng
                                     </label>
                                     <FastInput
                                         type="text"
@@ -37371,7 +37371,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 </div>
                                 <div>
                                     <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                                        ✍️ Người lập phiếu
+                                        Người lập phiếu
                                     </label>
                                     <FastInput
                                         type="text"
@@ -37401,7 +37401,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                             <div>
                                                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                                                    👥 Chọn từ danh bạ KH
+                                                    Chọn từ danh bạ KH
                                                 </label>
                                                 <select
                                                     value={
@@ -37431,7 +37431,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     {ct.name} {ct.position ? `(${ct.position})` : ""} {ct.phone ? `- ${ct.phone}` : ""} {ct.is_primary ? "★ Chính" : ""}
                                                                 </option>
                                                             ))}
-                                                            <option value="__CUSTOM__">✍️ Người nhận khác / Tự nhập</option>
+                                                            <option value="__CUSTOM__">Người nhận khác / Tự nhập</option>
                                                         </>
                                                     ) : (
                                                         <option value="__CUSTOM__">Chưa có danh bạ - Nhập tay bên cạnh</option>
@@ -37440,7 +37440,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             </div>
                                             <div>
                                                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                                                    ✍️ Họ tên người nhận hàng *
+                                                    Họ tên người nhận hàng *
                                                 </label>
                                                 <FastInput
                                                     type="text"
@@ -37453,7 +37453,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             </div>
                                             <div>
                                                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                                                    📞 SĐT / Bộ phận người nhận
+                                                    SĐT / Bộ phận người nhận
                                                 </label>
                                                 <FastInput
                                                     type="text"
@@ -37504,7 +37504,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                         </div>
                     ) : (
                         <div className="text-[11px] bg-amber-950/30 border border-amber-700/40 text-amber-200 rounded-lg px-3 py-2">
-                            ✏️ Đang sửa phiếu <b className="font-mono">{editingDeliverySlip.id}</b> (trạng thái Chờ giao). Tồn kho sẽ được điều chỉnh theo phần chênh lệch số lượng.
+                            Đang sửa phiếu <b className="font-mono">{editingDeliverySlip.id}</b> (trạng thái Chờ giao). Tồn kho sẽ được điều chỉnh theo phần chênh lệch số lượng.
                         </div>
                     )}
 
@@ -37512,7 +37512,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     <div>
                         <div className="flex items-center justify-between mb-1.5">
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-indigo-400 font-mono">
-                                📦 DANH MỤC HÀNG HÓA & SỐ LÔ (LOT NO) BÀN GIAO *
+                                DANH MỤC HÀNG HÓA & SỐ LÔ (LOT NO) BÀN GIAO *
                             </label>
                             <span className="text-[10px] text-slate-500 italic">Kiểm tra và điền chính xác số Lot & Hạn dùng của sản phẩm xuất giao</span>
                         </div>
@@ -37623,8 +37623,8 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                         <span className="font-mono font-black text-sm text-amber-300 bg-amber-950/70 border border-amber-600/70 px-2 py-0.5 rounded tracking-wide">{item.productCode}</span>
                                                         <span className="font-semibold text-slate-200 text-xs">{item.productName}</span>
                                                         {item.specification && <span className="text-[10px] text-slate-400">{item.specification}</span>}
-                                                        {!isActuallyExtraLot && isTwoFormKit(item.productCode) && hasKitSpec(requiredSpec) && <span className="text-[10px] font-bold text-fuchsia-300 bg-fuchsia-950/60 border border-fuchsia-700/60 rounded px-1.5 py-0.5" title="Quy cách khách yêu cầu trên SO: chỉ chọn được lô đúng quy cách (theo số lô)">🎯 SO yêu cầu: {kitSpecLabel(requiredSpec)}</span>}
-                                                        {!isActuallyExtraLot && (item as any).soNote && <span className="basis-full text-[10px] text-sky-300 bg-sky-950/50 border border-sky-800/60 rounded px-1.5 py-0.5" title="Ghi chú của mặt hàng trên SO">📝 Ghi chú SO: {(item as any).soNote}</span>}
+                                                        {!isActuallyExtraLot && isTwoFormKit(item.productCode) && hasKitSpec(requiredSpec) && <span className="text-[10px] font-bold text-fuchsia-300 bg-fuchsia-950/60 border border-fuchsia-700/60 rounded px-1.5 py-0.5" title="Quy cách khách yêu cầu trên SO: chỉ chọn được lô đúng quy cách (theo số lô)">SO yêu cầu: {kitSpecLabel(requiredSpec)}</span>}
+                                                        {!isActuallyExtraLot && (item as any).soNote && <span className="basis-full text-[10px] text-sky-300 bg-sky-950/50 border border-sky-800/60 rounded px-1.5 py-0.5" title="Ghi chú của mặt hàng trên SO">Ghi chú SO: {(item as any).soNote}</span>}
                                                         {item.storageCondition && <span className="text-[10px] text-cyan-400">🌡 {item.storageCondition}</span>}
                                                         {(() => {
                                                             const comps = getKitComponentsForCode(item.productCode);
@@ -37632,7 +37632,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                             if (isTwoFormKit(item.productCode) && packagingFormOfLot(item.lotNo) === "PREALIQUOT") {
                                                                 return (
                                                                     <div className="basis-full mt-1 px-2 py-1 rounded-md bg-sky-950/50 border border-sky-800/60 text-[10px] text-sky-300">
-                                                                        📦 Lô {item.lotNo}: <strong>{PACKAGING_LABEL.PREALIQUOT}</strong> (.C) — không kèm phụ kiện
+                                                                        Lô {item.lotNo}: <strong>{PACKAGING_LABEL.PREALIQUOT}</strong> (.C) — không kèm phụ kiện
                                                                     </div>
                                                                 );
                                                             }
@@ -37640,7 +37640,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                             const mainStorage = item.storageCondition || getStorageConditionForProduct(item.productCode);
                                                             return (
                                                                 <div className="basis-full mt-1 px-2 py-1.5 rounded-md bg-slate-950/70 border border-slate-700/70 space-y-0.5">
-                                                                    <div className="text-[10px] font-bold text-slate-300">📦 Bộ gồm {comps.length} thành phần (đóng gói & bảo quản theo từng thành phần):</div>
+                                                                    <div className="text-[10px] font-bold text-slate-300">Bộ gồm {comps.length} thành phần (đóng gói & bảo quản theo từng thành phần):</div>
                                                                     {comps.map((c: any, ci: number) => {
                                                                         const per = Number(c.quantity_per_kit) || 1;
                                                                         const differs = c.storage_condition && storageKey(c.storage_condition) !== storageKey(mainStorage);
@@ -37667,7 +37667,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                     ? "bg-emerald-950/80 text-emerald-300 border-emerald-700/60"
                                                                     : "bg-amber-950/80 text-amber-300 border-amber-700/60"
                                                             )}>
-                                                                📦 Đang tách {sameCodeCount} lô trong cùng khung • Tổng SL xuất: {sumSameCodeQty}/{item.remainingQty ?? item.orderedQty ?? "-"} {item.unit || "Bộ"}
+                                                                Đang tách {sameCodeCount} lô trong cùng khung • Tổng SL xuất: {sumSameCodeQty}/{item.remainingQty ?? item.orderedQty ?? "-"} {item.unit || "Bộ"}
                                                             </span>
                                                         )}
                                                         {item.remainingQty !== undefined && sumSameCodeQty > Number(item.remainingQty) && (
@@ -37907,7 +37907,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                 <div className="fixed inset-0 z-40" onClick={() => setOpenDeliveryLotDropdownIndex(null)} />
                                                                 <div className="absolute z-50 left-0 sm:right-0 w-[420px] max-w-[85vw] mt-1.5 max-h-80 overflow-y-auto bg-slate-950/98 backdrop-blur-md border-2 border-amber-500/60 rounded-xl shadow-2xl divide-y divide-slate-800/80 scrollbar-thin">
                                                                     <div className="p-2 bg-slate-900 text-[10px] text-slate-300 font-bold px-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-10">
-                                                                        <span className="text-amber-300">📦 DANH SÁCH LÔ TRONG KHO & SL KHẢ DỤNG</span>
+                                                                        <span className="text-amber-300">DANH SÁCH LÔ TRONG KHO & SL KHẢ DỤNG</span>
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => setOpenDeliveryLotDropdownIndex(null)}
@@ -37958,7 +37958,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                                 {filteredProductLots.length > 0 ? (
                                                                                     <div>
                                                                                         <div className="px-3 py-1.5 bg-emerald-950/40 text-[10px] font-bold text-emerald-300 flex items-center justify-between">
-                                                                                            <span>🎯 Lô tồn kho của {item.productCode} ({filteredProductLots.length} lô)</span>
+                                                                                            <span>Lô tồn kho của {item.productCode} ({filteredProductLots.length} lô)</span>
                                                                                             <span className="text-[11px] font-normal text-emerald-400/80">Ưu tiên FEFO</span>
                                                                                         </div>
                                                                                         <div className="divide-y divide-slate-800/60">
@@ -38172,7 +38172,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                     <div>
                         <label className="block text-[10px] font-bold uppercase tracking-wider text-indigo-400 mb-2">
-                            🚚 Trạng thái phiếu giao hàng (Quy trình 3 bước) *
+                            Trạng thái phiếu giao hàng (Quy trình 3 bước) *
                         </label>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                             {[
@@ -38273,7 +38273,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         className="bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 px-3.5 py-2 rounded-lg font-bold text-xs cursor-pointer transition-colors"
                                         title="Lưu tạm các lô đang tách và đóng cửa sổ (khi mở lại đơn này sẽ tự động khôi phục)"
                                     >
-                                        💾 Lưu tạm & Đóng
+                                        Lưu tạm & Đóng
                                     </button>
                                 </>
                             )}
@@ -38409,8 +38409,8 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     className="text-xs font-semibold border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-800 cursor-pointer"
                                     title="Khổ giấy khi in"
                                 >
-                                    <option value="portrait">📄 Khổ dọc (A4)</option>
-                                    <option value="landscape">📄 Khổ ngang (A4)</option>
+                                    <option value="portrait">Khổ dọc (A4)</option>
+                                    <option value="landscape">Khổ ngang (A4)</option>
                                 </select>
                             </div>
                             <div className="flex items-center gap-2 flex-wrap">
@@ -38479,7 +38479,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             <div className="grid grid-cols-2 gap-4 bg-slate-50 p-3.5 rounded-lg border border-slate-200 text-[11px]">
                                 <div className="space-y-1">
                                     <div className="font-bold text-slate-900 text-xs uppercase border-b border-slate-200 pb-0.5 mb-1 text-indigo-900">
-                                        🏢 ĐƠN VỊ NHẬN HÀNG (KHÁCH HÀNG):
+                                        ĐƠN VỊ NHẬN HÀNG (KHÁCH HÀNG):
                                     </div>
                                     <p><strong>Tên khách hàng:</strong> <span className="font-bold">{selectedViewDeliverySlip.customerName}</span></p>
                                     <p><strong>Địa chỉ nhận:</strong> {selectedViewDeliverySlip.customerAddress || "Tại cơ sở khách hàng"}</p>
@@ -38487,7 +38487,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 </div>
                                 <div className="space-y-1">
                                     <div className="font-bold text-slate-900 text-xs uppercase border-b border-slate-200 pb-0.5 mb-1 text-indigo-900">
-                                        🚚 ĐƠN VỊ XUẤT GIAO HÀNG:
+                                        ĐƠN VỊ XUẤT GIAO HÀNG:
                                     </div>
                                     <p><strong>Địa điểm xuất:</strong> {selectedViewDeliverySlip.dispatchLocation || selectedViewDeliverySlip.dispatcherLocation || "Kho Biolab"}</p>
                                     <p><strong>Người giao hàng:</strong> ........................................</p>
@@ -38692,7 +38692,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     return (
                                         <>
                                             {vs.batchNumber && <span className="text-[10px] bg-indigo-100 text-indigo-800 border border-indigo-300 px-2 py-0.5 rounded-full font-bold">Đợt {vs.batchNumber}</span>}
-                                            {step === "PENDING_DELIVERY" && <span className="text-[10px] bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full font-bold">⏳ B1: Chờ giao (Chưa ra khỏi kho)</span>}
+                                            {step === "PENDING_DELIVERY" && <span className="text-[10px] bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full font-bold">B1: Chờ giao (Chưa ra khỏi kho)</span>}
                                             {step === "WAREHOUSE_DELIVERED" && <span className="text-[10px] bg-sky-100 text-sky-800 border border-sky-300 px-2 py-0.5 rounded-full font-bold">🚚 B2: Đã giao hàng (Kho đã giao{vs.shippedBy ? `: ${vs.shippedBy}` : ""})</span>}
                                             {step === "CANCELLED" && <span className="text-[10px] bg-slate-200 text-slate-700 border border-slate-300 px-2 py-0.5 rounded-full font-bold">✖ Đã hủy{vs.cancelReason ? ` - ${vs.cancelReason}` : ""}{vs.cancelledBy ? ` (${vs.cancelledBy})` : ""}</span>}
                                             {step === "DELIVERED" && (
@@ -38797,7 +38797,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     className="bg-sky-600 hover:bg-sky-500 text-white px-3 py-2 rounded-lg font-bold text-xs flex items-center gap-1.5 shadow cursor-pointer transition-colors"
                                                     title="Sửa số lượng / số lô / trạng thái phiếu (tồn kho điều chỉnh theo chênh lệch)"
                                                 >
-                                                    ✏️ Sửa phiếu
+                                                    Sửa phiếu
                                                 </button>
                                             )}
                                             <button
@@ -38819,7 +38819,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     className="bg-rose-600 hover:bg-rose-500 text-white px-3 py-2 rounded-lg font-bold text-xs flex items-center gap-1.5 shadow cursor-pointer transition-colors"
                                                     title="Hủy phiếu và nhập lại kho"
                                                 >
-                                                    🗑 Hủy phiếu
+                                                    Hủy phiếu
                                                 </button>
                                             )}
                                             {step === "PENDING_DELIVERY" && (
@@ -38829,7 +38829,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     className="bg-sky-700 hover:bg-sky-600 text-white px-3.5 py-2 rounded-lg font-bold text-xs flex items-center gap-1.5 shadow cursor-pointer transition-colors"
                                                     title="Bước 2: Kho xác nhận hàng đã xuất kho & bàn giao đi giao"
                                                 >
-                                                    🚚 Kho xác nhận Đã giao
+                                                    Kho xác nhận Đã giao
                                                 </button>
                                             )}
                                             {step !== "DELIVERED" && canConfirmDeliveryForOrder({ order_id: vs.orderId, raw_code: vs.orderCode }) && (
@@ -38945,7 +38945,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 .filter((s: any) => getSlipStatus(s, ordObj) !== "CANCELLED");
                             if (slips.length === 0) return (
                                 <div className="px-3 py-2 rounded-lg bg-purple-950/40 border border-purple-700/50 text-purple-200 text-xs">
-                                    💜 Đơn SO này chưa lập Phiếu giao hàng — khoản thu này sẽ được ghi nhận là <strong>Khách đặt cọc / Thanh toán trước</strong> trên đơn SO.
+                                    Đơn SO này chưa lập Phiếu giao hàng — khoản thu này sẽ được ghi nhận là <strong>Khách đặt cọc / Thanh toán trước</strong> trên đơn SO.
                                 </div>
                             );
                             const fmt = (n: number) => new Intl.NumberFormat("vi-VN").format(Math.round(n || 0));
@@ -39496,7 +39496,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     return (
                                         <div className="col-span-full pb-1">
                                             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                                                👥 Chọn nhanh từ danh bạ liên hệ khách hàng
+                                                Chọn nhanh từ danh bạ liên hệ khách hàng
                                             </label>
                                             <select
                                                 value={contacts.some(c => c.name === confirmDeliveryReceiverName) ? confirmDeliveryReceiverName : ""}
@@ -39582,7 +39582,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     {/* 1. Nút Chụp Ảnh Bằng Camera */}
                                     <label className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-md transition-all">
                                         <Camera className="w-3.5 h-3.5" />
-                                        <span>📷 Chụp Ảnh Ngay</span>
+                                        <span>Chụp Ảnh Ngay</span>
                                         <input
                                             type="file"
                                             accept="image/*"
@@ -39595,7 +39595,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     {/* 2. Nút Tải Ảnh Từ Thư Viện / Tệp */}
                                     <label className="bg-slate-800 hover:bg-slate-700 text-teal-200 border border-teal-700/50 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm transition-all">
                                         <Upload className="w-3.5 h-3.5" />
-                                        <span>📁 Tải Ảnh / PDF</span>
+                                        <span>Tải Ảnh / PDF</span>
                                         <input
                                             type="file"
                                             multiple
@@ -39661,10 +39661,10 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                     onChange={(e) => handleChangePodImageLabel(img.id, e.target.value)}
                                                     className="w-full bg-slate-950 text-[10px] text-teal-300 font-bold rounded px-1.5 py-0.5 border border-slate-700 outline-none"
                                                 >
-                                                    <option value="Biên bản ký nhận">📝 Biên bản ký nhận</option>
-                                                    <option value="Ảnh kiện hàng tại Lab">📦 Kiện hàng tại Lab</option>
-                                                    <option value="Ảnh nghiệm thu thiết bị">🔬 Nghiệm thu thiết bị</option>
-                                                    <option value="Khác">📄 Chứng từ khác</option>
+                                                    <option value="Biên bản ký nhận">Biên bản ký nhận</option>
+                                                    <option value="Ảnh kiện hàng tại Lab">Kiện hàng tại Lab</option>
+                                                    <option value="Ảnh nghiệm thu thiết bị">Nghiệm thu thiết bị</option>
+                                                    <option value="Khác">Chứng từ khác</option>
                                                 </select>
                                                 <div className="flex items-center justify-between text-[11px] text-slate-400">
                                                     <span className="truncate max-w-[90px]">{img.name}</span>
@@ -40255,7 +40255,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                         <div className="border-t border-slate-800 pt-3 mt-3 space-y-3">
                             <h4 className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider font-mono">
-                                📝 ĐIỀU KHOẢN BÁO GIÁ MẶC ĐỊNH
+                                ĐIỀU KHOẢN BÁO GIÁ MẶC ĐỊNH
                             </h4>
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
@@ -40306,7 +40306,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                         <div className="border-t border-slate-800 pt-3 mt-3 space-y-4">
                             <div className="flex items-center justify-between">
                                 <h4 className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider font-mono">
-                                    📝 CẤU HÌNH MẪU HỢP ĐỒNG MẶC ĐỊNH (ĐIỀU 2 ĐẾN ĐIỀU 6)
+                                    CẤU HÌNH MẪU HỢP ĐỒNG MẶC ĐỊNH (ĐIỀU 2 ĐẾN ĐIỀU 6)
                                 </h4>
                                 <button
                                     type="button"
@@ -40320,7 +40320,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     }}
                                     className="text-[11px] text-indigo-400 hover:text-indigo-300 font-bold underline cursor-pointer"
                                 >
-                                    🔄 Khôi phục tất cả về Mẫu Chuẩn
+                                    Khôi phục tất cả về Mẫu Chuẩn
                                 </button>
                             </div>
 
@@ -40990,7 +40990,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 <div className="bg-emerald-950/25 border border-emerald-800/80 p-4 rounded-xl space-y-2.5">
                                     <div className="flex justify-between items-center">
                                         <span className="text-[11px] font-bold text-emerald-400 font-mono tracking-wider uppercase flex items-center gap-1.5">
-                                            🎉 HIỆU QUẢ CHUYỂN ĐỔI ĐƠN HÀNG THÀNH CÔNG
+                                            HIỆU QUẢ CHUYỂN ĐỔI ĐƠN HÀNG THÀNH CÔNG
                                         </span>
                                         <span className="text-xs font-bold text-white">
                                             Doanh thu mang lại: <span className="text-emerald-400 font-mono font-bold text-sm ml-1">{new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(totalConvertedValue)}đ</span>
@@ -41051,7 +41051,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             <div className="bg-slate-900/60 p-4 rounded-xl border border-indigo-950/80 space-y-2.5 shadow-sm">
                                 <div className="flex items-center justify-between flex-wrap gap-2">
                                     <h4 className="text-xs font-bold text-indigo-400 font-mono uppercase tracking-wider flex items-center gap-1.5">
-                                        ⚡ BƯỚC {plan.currentStepIndex + 1}: {currentStepName.toUpperCase()}
+                                        BƯỚC {plan.currentStepIndex + 1}: {currentStepName.toUpperCase()}
                                     </h4>
                                     {plan.status === "Approved" && (
                                         <span className="text-[11px] text-slate-400 italic">
@@ -41145,7 +41145,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             : "bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-800"
                                     )}
                                 >
-                                    <span>📋 Chi Tiết Nội Dung Kế Hoạch</span>
+                                    <span>Chi Tiết Nội Dung Kế Hoạch</span>
                                 </button>
                                 <button
                                     type="button"
@@ -41157,7 +41157,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             : "bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-800"
                                     )}
                                 >
-                                    <span>📝 Nhật Ký Tiến Độ & Báo Cáo</span>
+                                    <span>Nhật Ký Tiến Độ & Báo Cáo</span>
                                     <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-300 font-mono">
                                         {(plan.stageReports || []).length}
                                     </span>
@@ -41172,7 +41172,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             : "bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-800"
                                     )}
                                 >
-                                    <span>📎 Tài Liệu Đính Kèm</span>
+                                    <span>Tài Liệu Đính Kèm</span>
                                     <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-300 font-mono">
                                         {activeAttachments.length}
                                     </span>
@@ -41186,7 +41186,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     )}
                                     title="Hiển thị toàn bộ thông tin trên cùng 1 trang"
                                 >
-                                    <span>📑 Xem Tất Cả</span>
+                                    <span>Xem Tất Cả</span>
                                 </button>
                             </div>
 
@@ -41198,7 +41198,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         {/* Card 1: Mục tiêu & Thông tin chung */}
                                         <div className="bg-slate-900/60 p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-3.5 shadow-sm">
                                             <h4 className="text-xs font-bold text-indigo-400 font-mono uppercase tracking-wider flex items-center gap-1.5">
-                                                🎯 MỤC TIÊU & PHẠM VI KẾ HOẠCH
+                                                MỤC TIÊU & PHẠM VI KẾ HOẠCH
                                             </h4>
 
                                             {plan.objectives && (
@@ -41239,7 +41239,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         {/* Card 2: Tiêu chí đánh giá thành công & KPI */}
                                         <div className="bg-slate-900/60 p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-3.5 shadow-sm">
                                             <h4 className="text-xs font-bold text-indigo-400 font-mono uppercase tracking-wider flex items-center gap-1.5">
-                                                🏆 TIÊU CHÍ ĐÁNH GIÁ THÀNH CÔNG & KPI
+                                                TIÊU CHÍ ĐÁNH GIÁ THÀNH CÔNG & KPI
                                             </h4>
 
                                             {/* Tiêu chí đánh giá */}
@@ -41288,7 +41288,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         {(plan.approachStrategy || plan.competitors || plan.infoSources || plan.researchMethods) && (
                                             <div className="bg-slate-900/60 p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-3 shadow-sm">
                                                 <h4 className="text-xs font-bold text-indigo-400 font-mono uppercase tracking-wider flex items-center gap-1.5">
-                                                    🧭 CHIẾN LƯỢC & NGHIÊN CỨU THỊ TRƯỜNG
+                                                    CHIẾN LƯỢC & NGHIÊN CỨU THỊ TRƯỜNG
                                                 </h4>
                                                 <div className="space-y-2 text-xs">
                                                     {plan.approachStrategy && (
@@ -41326,7 +41326,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         <div className="bg-slate-900/60 p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-3.5 shadow-sm">
                                             <div className="flex justify-between items-center">
                                                 <h4 className="text-xs font-bold text-indigo-400 font-mono uppercase tracking-wider flex items-center gap-1.5">
-                                                    🏢 KHÁCH HÀNG MỤC TIÊU
+                                                    KHÁCH HÀNG MỤC TIÊU
                                                 </h4>
                                                 <span className="text-[10px] text-slate-400 font-mono font-bold px-2 py-0.5 rounded-full bg-slate-800">
                                                     {(plan.customersList || []).length} đơn vị
@@ -41373,7 +41373,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         <div className="bg-slate-900/60 p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-3.5 shadow-sm">
                                             <div className="flex justify-between items-center">
                                                 <h4 className="text-xs font-bold text-indigo-400 font-mono uppercase tracking-wider flex items-center gap-1.5">
-                                                    📝 CÁC HOẠT ĐỘNG DỰ KIẾN
+                                                    CÁC HOẠT ĐỘNG DỰ KIẾN
                                                 </h4>
                                                 <span className="text-[10px] text-slate-400 font-mono font-bold px-2 py-0.5 rounded-full bg-slate-800">
                                                     {(plan.activitiesList || []).length} hoạt động
@@ -41398,7 +41398,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                 )}
                                                                 {act.expectedResult && (
                                                                     <div className="text-[10px] text-emerald-400 pl-5 flex items-center gap-1 font-medium">
-                                                                        <span>🎯 Kỳ vọng:</span>
+                                                                        <span>Kỳ vọng:</span>
                                                                         <span>{act.expectedResult}</span>
                                                                     </div>
                                                                 )}
@@ -41418,7 +41418,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         {/* Card 3: Nhân sự phối hợp & nhiệm vụ */}
                                         <div className="bg-slate-900/60 p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-3.5 shadow-sm">
                                             <h4 className="text-xs font-bold text-indigo-400 font-mono uppercase tracking-wider flex items-center gap-1.5">
-                                                👥 NHÂN SỰ PHỐI HỢP & NHIỆM VỤ
+                                                NHÂN SỰ PHỐI HỢP & NHIỆM VỤ
                                             </h4>
 
                                             {plan.coordinators && plan.coordinators.length > 0 ? (
@@ -41450,7 +41450,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     <div className="bg-slate-900/60 p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-4 shadow-sm">
                                         <div className="flex justify-between items-center">
                                             <h4 className="text-xs font-bold text-slate-200 font-mono uppercase tracking-wider flex items-center gap-1.5">
-                                                📋 NHẬT KÝ BÁO CÁO TIẾN ĐỘ THEO TỪNG GIAI ĐOẠN
+                                                NHẬT KÝ BÁO CÁO TIẾN ĐỘ THEO TỪNG GIAI ĐOẠN
                                             </h4>
                                             <span className="text-[10px] text-slate-400 font-mono font-bold px-2 py-0.5 rounded-full bg-slate-800">
                                                 {(plan.stageReports || []).length} báo cáo
@@ -41512,7 +41512,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     {plan.currentStepIndex === steps.length - 1 && (
                                         <div className="bg-slate-900/60 p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-3 shadow-sm">
                                             <h4 className="text-xs font-bold text-emerald-400 font-mono uppercase tracking-wider flex items-center gap-1.5">
-                                                🏁 BÁO CÁO TỔNG KẾT KẾ HOẠCH
+                                                BÁO CÁO TỔNG KẾT KẾ HOẠCH
                                             </h4>
                                             
                                             {plan.finalSummary ? (
@@ -41551,7 +41551,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 <div className="bg-slate-900/60 p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-4 shadow-sm">
                                     <div className="flex justify-between items-center">
                                         <h4 className="text-xs font-bold text-slate-200 font-mono uppercase tracking-wider flex items-center gap-1.5">
-                                            📎 TÀI LIỆU & BIÊN BẢN ĐÍNH KÈM (BƯỚC NÀY)
+                                            TÀI LIỆU & BIÊN BẢN ĐÍNH KÈM (BƯỚC NÀY)
                                         </h4>
                                         <span className="text-[10px] text-slate-400 font-mono font-bold px-2 py-0.5 rounded-full bg-slate-800">
                                             {activeAttachments.length} tệp
@@ -41617,7 +41617,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                         {/* Cột trái: Thông tin cơ bản */}
                         <div className="lg:col-span-4 space-y-3.5 pr-0 lg:pr-4 lg:border-r lg:border-slate-800">
                             <h4 className="font-bold text-white text-xs uppercase tracking-wider border-b border-slate-800 pb-2 flex items-center gap-1.5">
-                                📋 Thông tin cơ bản
+                                Thông tin cơ bản
                             </h4>
                             
                             <div>
@@ -41955,7 +41955,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 <div className="space-y-3 max-h-[440px] overflow-y-auto pr-1 custom-scrollbar">
                                     <div>
                                         <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1">
-                                            🎯 Mục tiêu công việc
+                                            Mục tiêu công việc
                                         </label>
                                         <FastTextarea
                                             value={taskObjective}
@@ -41967,7 +41967,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                                     <div>
                                         <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1">
-                                            🛠️ Phương pháp / Cách thức thực hiện
+                                            Phương pháp / Cách thức thực hiện
                                         </label>
                                         <FastTextarea
                                             value={taskMethodology}
@@ -41979,7 +41979,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                                     <div>
                                         <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1">
-                                            📊 Kết quả thu được
+                                            Kết quả thu được
                                         </label>
                                         <FastTextarea
                                             value={taskResults}
@@ -41992,7 +41992,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     {taskStatus === "Done" && (
                                         <div>
                                             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1">
-                                                🎯 Đánh giá hiệu quả công việc
+                                                Đánh giá hiệu quả công việc
                                             </label>
                                             <select
                                                 value={taskOutcome}
@@ -42008,7 +42008,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                                     <div>
                                         <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1">
-                                            💡 Kết luận / Khuyến nghị
+                                            Kết luận / Khuyến nghị
                                         </label>
                                         <FastTextarea
                                             value={taskConclusion}
@@ -42020,7 +42020,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                                     <div>
                                         <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1">
-                                            📎 Đính kèm hình ảnh, file kết quả
+                                            Đính kèm hình ảnh, file kết quả
                                         </label>
                                         <div className="flex flex-col gap-2 p-3 bg-slate-950/40 border border-slate-800 rounded-lg">
                                             <input
@@ -42297,7 +42297,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         : "bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200"
                                 )}
                             >
-                                <span className="text-xs">📋 Việc được giao</span>
+                                <span className="text-xs">Việc được giao</span>
                                 <span className="text-[11px] text-slate-500 mt-0.5">Tab Nhiệm vụ</span>
                             </button>
 
@@ -42316,7 +42316,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         : "bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200"
                                 )}
                             >
-                                <span className="text-xs">🎯 KH chuyên đề</span>
+                                <span className="text-xs">KH chuyên đề</span>
                                 <span className="text-[11px] text-slate-500 mt-0.5">Chuyên đề tham gia</span>
                             </button>
 
@@ -42337,7 +42337,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                         : "bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200"
                                 )}
                             >
-                                <span className="text-xs">✍️ Việc tự nhập</span>
+                                <span className="text-xs">Việc tự nhập</span>
                                 <span className="text-[11px] text-slate-500 mt-0.5">Công việc phát sinh</span>
                             </button>
                         </div>
@@ -42671,7 +42671,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     {/* SECTION 1: THÔNG TIN KHÁCH HÀNG / ĐƠN VỊ */}
                     <div className="space-y-4">
                         <div className="text-[10px] font-bold text-indigo-400 font-mono tracking-wider uppercase border-b border-slate-900 pb-1">
-                            🏢 THÔNG TIN KHÁCH HÀNG / ĐƠN VỊ
+                            THÔNG TIN KHÁCH HÀNG / ĐƠN VỊ
                         </div>
                         
                         <div className="grid grid-cols-2 gap-4">
@@ -42804,7 +42804,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                             </div>
                             <div>
                                 <label className="block text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1">
-                                    🚚 Địa chỉ giao/nhận hàng (Ưu tiên trên Phiếu giao)
+                                    Địa chỉ giao/nhận hàng (Ưu tiên trên Phiếu giao)
                                 </label>
                                 <FastInput
                                     type="text"
@@ -42909,7 +42909,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     {/* SECTION 2: NGƯỜI ĐẠI DIỆN LIÊN HỆ */}
                     <div className="space-y-4 pt-4 border-t border-slate-850">
                         <div className="text-[10px] font-bold text-indigo-400 font-mono tracking-wider uppercase border-b border-slate-900 pb-1">
-                            👤 THÔNG TIN NGƯỜI ĐẠI DIỆN LIÊN HỆ
+                            THÔNG TIN NGƯỜI ĐẠI DIỆN LIÊN HỆ
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">
@@ -42981,7 +42981,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                     <div className="space-y-4 pt-4 border-t border-slate-850">
                         <div className="flex items-center justify-between border-b border-slate-900 pb-1">
                             <span className="text-[10px] font-bold text-amber-400 font-mono tracking-wider uppercase">
-                                💳 QUẢN TRỊ HẠN MỨC CÔNG NỢ & BẢNG GIÁ RIÊNG
+                                QUẢN TRỊ HẠN MỨC CÔNG NỢ & BẢNG GIÁ RIÊNG
                             </span>
                             <span className="text-[11px] px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-600/40 font-mono font-bold">
                                 Stage 1 • Chốt chặn ERP
@@ -42998,8 +42998,8 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     onChange={(e) => setCustCustomerType(e.target.value)}
                                     className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs outline-none text-white font-semibold"
                                 >
-                                    <option value="END_USER">🏥 Khách sử dụng cuối (End-User)</option>
-                                    <option value="DEALER">🤝 Đại lý / Phân phối (Dealer)</option>
+                                    <option value="END_USER">Khách sử dụng cuối (End-User)</option>
+                                    <option value="DEALER">Đại lý / Phân phối (Dealer)</option>
                                     <option value="VIP">⭐ Khách hàng VIP / Dự án lớn</option>
                                 </select>
                             </div>
@@ -43045,7 +43045,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                         <div className="bg-slate-950/70 border border-slate-850 rounded-xl p-3 space-y-2">
                             <div className="flex items-center justify-between">
                                 <span className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">
-                                    🏷️ Bảng giá riêng cho khách hàng này (Ưu tiên áp dụng trước giá chuẩn)
+                                    Bảng giá riêng cho khách hàng này (Ưu tiên áp dụng trước giá chuẩn)
                                 </span>
                                 <span className="text-[11px] text-slate-400 font-mono">
                                     {custSpecialPriceList.length} mặt hàng đặc biệt
@@ -43543,7 +43543,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                         {grp.description || "Không có mô tả chi tiết"}
                                                     </p>
                                                     <span className="text-[10px] text-slate-400 font-medium">
-                                                        📊 Đang áp dụng cho <strong className="text-slate-200">{custCount}</strong> khách hàng
+                                                        Đang áp dụng cho <strong className="text-slate-200">{custCount}</strong> khách hàng
                                                     </span>
                                                 </div>
                                             </div>
@@ -43790,7 +43790,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     : "text-slate-400 hover:text-white"
                             )}
                         >
-                            📦 Hàng Thương Mại (Mua NCC Ngoài)
+                            Hàng Thương Mại (Mua NCC Ngoài)
                         </button>
                         <button
                             type="button"
@@ -43808,7 +43808,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     : "text-slate-400 hover:text-white"
                             )}
                         >
-                            📦 Hàng Hãng Phân Phối (Chính Hãng)
+                            Hàng Hãng Phân Phối (Chính Hãng)
                         </button>
                     </div>
 
@@ -44842,14 +44842,14 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 onChange={(e: any) => setAppReqType(e.target.value)}
                                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-purple-500 font-semibold"
                             >
-                                <option value="ACCEPTANCE_TRAINING">🎓 Nghiệm thu / Đào tạo sản phẩm</option>
-                                <option value="LAB_SETUP">🏛️ Tư vấn Setup lab & Quy trình</option>
+                                <option value="ACCEPTANCE_TRAINING">Nghiệm thu / Đào tạo sản phẩm</option>
+                                <option value="LAB_SETUP">Tư vấn Setup lab & Quy trình</option>
                                 <option value="COMPLAINT_HANDLING">⚠️ Tiếp nhận khiếu nại & Xử lý sự cố</option>
-                                <option value="MAINTENANCE_REPAIR">🛠️ Bảo trì / Sửa chữa thiết bị</option>
-                                <option value="DEMO">🔬 Demo sản phẩm cho khách hàng</option>
-                                <option value="VALIDATION">🧪 Chạy thử nghiệm mẫu (Validation)</option>
-                                <option value="PROTOCOL">📑 Viết tài liệu kỹ thuật / Protocol theo yêu cầu</option>
-                                <option value="OTHER">💡 Loại hình phối hợp khác</option>
+                                <option value="MAINTENANCE_REPAIR">Bảo trì / Sửa chữa thiết bị</option>
+                                <option value="DEMO">Demo sản phẩm cho khách hàng</option>
+                                <option value="VALIDATION">Chạy thử nghiệm mẫu (Validation)</option>
+                                <option value="PROTOCOL">Viết tài liệu kỹ thuật / Protocol theo yêu cầu</option>
+                                <option value="OTHER">Loại hình phối hợp khác</option>
                             </select>
                         </div>
 
@@ -44933,7 +44933,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             <>
                                                 {mfgItems.length > 0 && (
                                                     <div className="text-[11px] font-bold uppercase tracking-wider text-purple-400 px-2.5 py-1 bg-purple-950/40 rounded-lg">
-                                                        📦 Sản phẩm Hãng Phân Phối ({mfgItems.length})
+                                                        Sản phẩm Hãng Phân Phối ({mfgItems.length})
                                                     </div>
                                                 )}
                                                 {mfgItems.map(p => (
@@ -44962,7 +44962,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
 
                                                 {commItems.length > 0 && (
                                                     <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-400 px-2.5 py-1 bg-indigo-950/40 rounded-lg mt-2">
-                                                        🛒 Hàng hóa Thương mại ({commItems.length})
+                                                        Hàng hóa Thương mại ({commItems.length})
                                                     </div>
                                                 )}
                                                 {commItems.map(p => (
@@ -45016,7 +45016,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 <option value="Low">Thấp (Low)</option>
                                 <option value="Medium">Trung bình (Medium)</option>
                                 <option value="High">Cao (High)</option>
-                                <option value="Urgent">🔥 Khẩn cấp (Urgent)</option>
+                                <option value="Urgent">Khẩn cấp (Urgent)</option>
                             </select>
                         </div>
                     </div>
@@ -45178,7 +45178,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                 </div>
                             ) : (
                                 <div className="text-xs text-slate-500 italic p-3 bg-slate-950/40 rounded-xl border border-slate-850">
-                                    ⏳ Kỹ sư Application đang tiến hành thử nghiệm. Kết luận và file Báo cáo kỹ thuật (Technical Report) sẽ tự động hiển thị tại đây ngay khi hoàn tất.
+                                    Kỹ sư Application đang tiến hành thử nghiệm. Kết luận và file Báo cáo kỹ thuật (Technical Report) sẽ tự động hiển thị tại đây ngay khi hoàn tất.
                                 </div>
                             )}
 
@@ -45364,7 +45364,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                         {/* Breakdown by Sales Rep Strip */}
                         <div className="p-3 bg-slate-950/60 border border-slate-850 rounded-xl space-y-2">
                             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block font-mono">
-                                👥 LƯỢNG HÀNG ĐANG GIỮ CHỖ THEO TỪNG NHÂN VIÊN SALES:
+                                LƯỢNG HÀNG ĐANG GIỮ CHỖ THEO TỪNG NHÂN VIÊN SALES:
                             </span>
                             <div className="flex flex-wrap gap-2">
                                 {salesPersonnel.map(p => {
@@ -45429,7 +45429,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     title="Chuyển đến Tab Quản Lý Kho để chọn đúng Số Lô (LOT) và Hạn dùng (EXP) để cài đặt giữ chỗ"
                                 >
                                     <Package className="w-3.5 h-3.5" />
-                                    📦 Cài Đặt Giữ Chỗ Theo Lô (Tại Tab Quản Lý Kho)
+                                    Cài Đặt Giữ Chỗ Theo Lô (Tại Tab Quản Lý Kho)
                                 </button>
                                 <button
                                     onClick={fetchReservations}
