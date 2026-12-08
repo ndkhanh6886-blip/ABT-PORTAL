@@ -68,7 +68,10 @@ export const EXTRACTION_ACCESSORY_GROUPS: AccessoryGroup[] = [
   {
     code: "HI.B",
     label: "HI (nhóm .B)",
-    products: ["HI-002", "HI-002.B", "HI-003", "HI-003.B", "HI-007", "HI-007.B", "HI-812", "HI-812.B", "HI-612", "HI-612.B", "HI-612.NB"],
+    products: [
+      "HI-002", "HI-002.B", "HI-003", "HI-003.B", "HI-007", "HI-007.B",
+      "HI-812", "HI-812.B", "HI-812.C", "HI-612", "HI-612.B", "HI-612.C", "HI-612.NB",
+    ],
     sets: [
       { variant: "KF", items: pairs("DPK", "SPKF", "TCKF96") },
       { variant: "B96", items: pairs("DPA", "TCBI96") },
@@ -83,7 +86,8 @@ export const EXTRACTION_ACCESSORY_GROUPS: AccessoryGroup[] = [
     code: "HM.A",
     label: "HM (nhóm .A)",
     products: [
-      "HM-001.A", "HM-002.A", "HM-003.A", "HM-004.A", "HM-005.A", "HM-006.A", "HM-007.A", "HM-007", "HM-008.A", "HM-008",
+      "HM-001", "HM-001.A", "HM-002", "HM-002.A", "HM-003", "HM-003.A", "HM-004", "HM-004.A",
+      "HM-005", "HM-005.A", "HM-006", "HM-006.A", "HM-007.A", "HM-007", "HM-008.A", "HM-008",
     ],
     sets: [
       { variant: "B32", items: pairs("DPA", "TCBI32") },
@@ -98,7 +102,9 @@ export const EXTRACTION_ACCESSORY_GROUPS: AccessoryGroup[] = [
     code: "HM.B",
     label: "HM (nhóm .B)",
     products: [
-      "HM-001.B", "HM-002.B", "HM-003.B", "HM-004.B", "HM-005.B", "HM-006.B", "HM-007.B", "HM-007", "HM-008.B", "HM-008",
+      "HM-001", "HM-001.B", "HM-001.C", "HM-002", "HM-002.B", "HM-003", "HM-003.B",
+      "HM-004", "HM-004.B", "HM-004.C", "HM-005", "HM-005.B", "HM-005.C",
+      "HM-006", "HM-006.B", "HM-006.C", "HM-007.B", "HM-007", "HM-008.B", "HM-008",
     ],
     sets: [
       { variant: "K96", items: pairs("DPK", "SPKF", "TCKF96") },
@@ -167,13 +173,17 @@ export function accessorySetLabel(set: AccessorySet): string {
  * Tra cứu mã phụ hợp lệ cho một mã chính theo khóa đầy đủ ("HI.A:B32") hoặc mã ngắn ("B32", "KF", "T6.2"...).
  */
 export function resolveAccessorySetForProduct(code: any, rawAccessory: any): AccessorySet | null {
-  const acc = norm(rawAccessory);
-  if (!acc) return null;
+  const accRaw = norm(rawAccessory)
+    .replace(/^\((.+)\)$/, "$1")
+    .replace(/^(?:MÃ\s*PHỤ|MA[-_\s]*PHU)[:\s-]*/i, "")
+    .trim();
+  if (!accRaw) return null;
+  const accNormalized = accRaw === "T6-2" || accRaw === "T6/2" || accRaw === "T6_2" ? "T6.2" : accRaw;
   const allowed = accessorySetsForProduct(code);
   if (allowed.length === 0) return null;
   return (
-    allowed.find((s) => s.key === acc) ??
-    allowed.find((s) => s.variant.toUpperCase() === acc) ??
+    allowed.find((s) => s.key === accNormalized) ??
+    allowed.find((s) => s.variant.toUpperCase() === accNormalized) ??
     null
   );
 }
@@ -201,8 +211,8 @@ export function parseProductCodeWithAccessory(
   for (const prod of ALL_PRODUCT_CODES_DESC) {
     if (c.length > prod.length + 1 && c.startsWith(prod)) {
       const sep = c[prod.length];
-      if (sep === "." || sep === "-" || sep === ":" || sep === "/" || sep === "_" || sep === " ") {
-        const suffix = c.slice(prod.length + 1).trim();
+      if (sep === "." || sep === "-" || sep === ":" || sep === "/" || sep === "_" || sep === " " || sep === "(") {
+        const suffix = (sep === "(" ? c.slice(prod.length) : c.slice(prod.length + 1)).trim();
         const set = resolveAccessorySetForProduct(prod, suffix);
         if (set) {
           return { baseCode: prod, accessorySet: set };

@@ -2492,17 +2492,27 @@ function OrderMrpForecastSection({
   );
 }
 
+const CLIENT_DEFINITE_KIT_SKU_RE =
+  /^(?:(?:SQ[A-Z]?|MQ[A-Z]?|SPS|LAK|MIC|HI|HM|HE|HK|EXS|EXM|AES|ADS|LBC|LBCR|CT|BCT|DD|MT|RC|AEP|HC|QMP|MB|PC|ACW|ATC|ADP|ART|AHQT|AMR|ASM|AVT|AMP|PIP|POP|PPP|ASFV|PEDV|KIT)[-_.]?\d|(?:DM|NLD|PLD|PL0)\d|OL-001\b)/i;
+
 function classifyClientItemDomain(code: string, name: string, catalogDomain?: string): "KIT" | "OLIGO" | "DEVICE" {
+  const c = code.trim().toUpperCase();
+  // Mã thuộc danh mục Phòng Sản xuất Kit (VD: LBC-013 Centrifuge Kit, PIP-* Primer Pack, POP-* Probe Pack, OL-001 OligoX Kit, Kit tách máy...)
+  // tuyệt đối không để từ khóa "Máy" / "Centrifuge" / "Primer" / "Probe" đẩy nhầm sang Thiết bị hoặc Oligo
+  if (CLIENT_DEFINITE_KIT_SKU_RE.test(c)) {
+    return "KIT";
+  }
   if (catalogDomain === "KIT" || catalogDomain === "OLIGO" || catalogDomain === "DEVICE") {
     return catalogDomain;
   }
-  const c = code.trim().toUpperCase();
   const t = `${code} ${name}`.toUpperCase();
   if (
     c.startsWith("OLG-") ||
     c.startsWith("OLI-") ||
     c.startsWith("PRI-") ||
     c.startsWith("PRB-") ||
+    /-(?:PRIMER|MGB|BHQ)\./i.test(c) ||
+    /^(?:NH2|INOSINE|BIOTIN|PHOS|THIOL|LINEARDNA|CIRCLEDNA|PLASMID)\b/i.test(c) ||
     t.includes("OLIGO") ||
     t.includes("PRIMER") ||
     t.includes("PROBE")
@@ -2515,6 +2525,7 @@ function classifyClientItemDomain(code: string, name: string, catalogDomain?: st
     c.startsWith("MBC-") ||
     c.startsWith("EQ-") ||
     c.startsWith("DEV-") ||
+    /^(?:EZ\d|STERI|PCR[\s-]W|PCR-V|BSC-|AF-\d|RDB-|IMS-|ICP-|IPS-|DPIS|ISA2-|PGS-|LCM-|FQS-|POC-)/i.test(c) ||
     t.includes("MÁY") ||
     t.includes("THIẾT BỊ")
   ) {

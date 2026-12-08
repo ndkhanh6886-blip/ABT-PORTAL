@@ -4,7 +4,7 @@ import { closeFactoryPool, getFactoryPool, withTransaction } from "../../core/db
 import { makeItem, makeSite, stockedLot } from "../../inv/__tests__/fixtures";
 import { addBomLine, createBom, updateBomHeader } from "../../kit/bomRouting";
 import { kitBomLineRequirement } from "../forecastMrpCalc";
-import { getInternalOrderForecastMrp } from "../orderDispatchOps";
+import { classifyKdItemDomain, getInternalOrderForecastMrp } from "../orderDispatchOps";
 import "../../modules";
 
 afterAll(closeFactoryPool);
@@ -196,5 +196,165 @@ describe("getInternalOrderForecastMrp — Forecast KIT", () => {
     const trisLine = mrp.components.find((c) => c.component_item_id === tris.id)!;
     expect(trisLine).toBeTruthy();
     expect(trisLine.gross_required_qty).toBeCloseTo(10, 4);
+  });
+
+  it("phân loại đúng mã Kit chứa từ khóa Centrifuge / Primer / Probe / OligoX và nổ đủ BOM đa biến thể + vật tư cấp kèm (LK, TSBIA)", async () => {
+    expect(classifyKdItemDomain("LBC-013", "ABT® Cervical Cytology Centrifuge I Kit", "Kit test", "25 test/hộp")).toBe("KIT");
+    expect(classifyKdItemDomain("PIP-01", "ABT® WSSV Primer Pack", "Giải pháp tự pha", "")).toBe("KIT");
+    expect(classifyKdItemDomain("POP-01", "ABT® WSSV Probe Pack", "Giải pháp tự pha", "")).toBe("KIT");
+    expect(classifyKdItemDomain("OL-001", "OligoX® ASFV Premix qPCR Kit", "Giải pháp tự pha", "")).toBe("KIT");
+    expect(classifyKdItemDomain("PRI-02.50", "Standard Primer 15-34 base", "Oligo", "")).toBe("OLIGO");
+    expect(classifyKdItemDomain("IMS-24", "Máy nhuộm lam kính tự động", "Thiết bị", "")).toBe("DEVICE");
+
+    const site = await makeSite();
+    const pool = getFactoryPool();
+    await pool.query("UPDATE core.org_unit SET module_key = NULL WHERE module_key IN ('KIT', 'DEVICE')");
+    await pool.query("UPDATE core.org_unit SET module_key = 'KIT' WHERE id = $1", [site.dept]);
+    const devDept = (
+      await pool.query(
+        "INSERT INTO core.org_unit (code, name, unit_type, module_key, status) VALUES ($1, 'Phòng Thiết bị test', 'DEPARTMENT', 'DEVICE', 'ACTIVE') RETURNING id",
+        [`DEV-FC-${Date.now().toString(36).slice(-4).toUpperCase()}`]
+      )
+    ).rows[0].id;
+
+    const user = await createUser("Trưởng SX Kit multi-variant");
+    await grant(user, ["intake.order.view", "kit.view", "kit.bom.manage"], site.dept);
+    const sfx = Date.now().toString(36).slice(-4).toUpperCase();
+
+    // 1. HI-002.A có 2 BOM biến thể đang hiệu lực (-B dùng DPA và -B32 dùng 32 TSBIA), Forecast không chỉ định lẻ mã phụ
+    const hi002a = await makeItem(site, { code: "HI-002.A", name: "TopPURE Maga Serum DNA Kit", item_type: "FINISHED_KIT", base_uom: "Hộp" }).catch(
+      async () => (await pool.query("SELECT * FROM master.item WHERE upper(code) = 'HI-002.A' LIMIT 1")).rows[0]
+    );
+    const hi002aB = await makeItem(site, { code: "HI-002.A-B", name: "TopPURE Maga Serum DNA Kit (B)", item_type: "FINISHED_KIT", base_uom: "Hộp" }).catch(
+      async () => (await pool.query("SELECT * FROM master.item WHERE upper(code) = 'HI-002.A-B' LIMIT 1")).rows[0]
+    );
+    const hi002aB32 = await makeItem(site, { code: "HI-002.A-B32", name: "TopPURE Maga Serum DNA Kit (B32)", item_type: "FINISHED_KIT", base_uom: "Hộp" }).catch(
+      async () => (await pool.query("SELECT * FROM master.item WHERE upper(code) = 'HI-002.A-B32' LIMIT 1")).rows[0]
+    );
+    await pool.query("UPDATE kit.bom SET status = 'OBSOLETE' WHERE product_item_id IN ($1, $2, $3)", [hi002a.id, hi002aB.id, hi002aB32.id]);
+
+    const box32 = await makeItem(site, { code: `HGT32-MV-${sfx}`, name: "Hộp giấy 32", item_type: "CONSUMABLE", base_uom: "cái" });
+    const dpa = await makeItem(site, { code: "DPA", name: "Deep Plate 96 ABT", item_type: "CONSUMABLE", base_uom: "pcs" }).catch(
+      async () => (await pool.query("SELECT * FROM master.item WHERE upper(code) = 'DPA' LIMIT 1")).rows[0]
+    );
+    const tsbia = await makeItem(site, { code: "TSBIA", name: "Tube strip Bioer 6", item_type: "CONSUMABLE", base_uom: "pcs" }).catch(
+      async () => (await pool.query("SELECT * FROM master.item WHERE upper(code) = 'TSBIA' LIMIT 1")).rows[0]
+    );
+
+    // 2. LK (Lam kính) đánh dấu is_stocked=false / is_bundled=true trong BOM LBC-013 (bị tách nhầm sang -DEVICE) & DD-103 (khớp cho LBC-012)
+    const lk = await makeItem(site, { code: `LK-${sfx}`, name: "Lam kính", item_type: "CONSUMABLE", base_uom: "cái" });
+    const dd103 = await makeItem(site, { code: "DD-103", name: "ABT Cervical Cytology Kit", item_type: "FINISHED_KIT", base_uom: "Hộp" }).catch(
+      async () => (await pool.query("SELECT * FROM master.item WHERE upper(code) = 'DD-103' LIMIT 1")).rows[0]
+    );
+    const lbc012 = await makeItem(site, { code: "LBC-012", name: "ABT Cervical Cytology Kit (LBC)", item_type: "FINISHED_KIT", base_uom: "Hộp" }).catch(
+      async () => (await pool.query("SELECT * FROM master.item WHERE upper(code) = 'LBC-012' LIMIT 1")).rows[0]
+    );
+    const lbc013 = await makeItem(site, { code: "LBC-013", name: "ABT Cervical Cytology Centrifuge I Kit", item_type: "DEVICE", base_uom: "Hộp" }).catch(
+      async () => (await pool.query("SELECT * FROM master.item WHERE upper(code) = 'LBC-013' LIMIT 1")).rows[0]
+    );
+    await pool.query("UPDATE kit.bom SET status = 'OBSOLETE' WHERE product_item_id IN ($1, $2, $3)", [dd103.id, lbc012.id, lbc013.id]);
+
+    await withTransaction(async (tx) => {
+      const bomB = await createBom(tx, user, {
+        org_unit_id: site.dept,
+        product_item_id: hi002aB.id,
+        parent_item_code: "HI-002.A",
+        name: "BOM HI-002.A-B",
+        bom_type: "finished_good",
+        bom_category: "Tách chiết / Khác",
+        qc_retention_qty: 0,
+      });
+      await addBomLine(tx, user, { bom_id: bomB.id, component_item_id: box32.id, qty_per_base: 1, uom: "cái", box_no: 1, component_role: "PACKAGING" });
+      await addBomLine(tx, user, { bom_id: bomB.id, component_item_id: dpa.id, qty_per_base: 2, uom: dpa.base_uom, box_no: 1, component_role: "PACKAGING" });
+
+      const bomB32 = await createBom(tx, user, {
+        org_unit_id: site.dept,
+        product_item_id: hi002aB32.id,
+        parent_item_code: "HI-002.A",
+        name: "BOM HI-002.A-B32",
+        bom_type: "finished_good",
+        bom_category: "Tách chiết / Khác",
+        qc_retention_qty: 0,
+      });
+      await addBomLine(tx, user, { bom_id: bomB32.id, component_item_id: box32.id, qty_per_base: 1, uom: "cái", box_no: 1, component_role: "PACKAGING" });
+      await addBomLine(tx, user, {
+        bom_id: bomB32.id,
+        component_item_id: tsbia.id,
+        qty_per_base: 32,
+        uom: tsbia.base_uom,
+        box_no: 1,
+        component_role: "PACKAGING",
+        is_stocked: false,
+      });
+
+      const bomDd103 = await createBom(tx, user, {
+        org_unit_id: site.dept,
+        product_item_id: dd103.id,
+        name: "BOM DD-103",
+        bom_type: "finished_good",
+        bom_category: "Tách chiết / Khác",
+        qc_retention_qty: 0,
+      });
+      await addBomLine(tx, user, { bom_id: bomDd103.id, component_item_id: lk.id, qty_per_base: 25, uom: "cái", box_no: 1, component_role: "PACKAGING", is_bundled: true });
+
+      const bomLbc013 = await createBom(tx, user, {
+        org_unit_id: site.dept,
+        product_item_id: lbc013.id,
+        name: "BOM LBC-013",
+        bom_type: "finished_good",
+        bom_category: "Tách chiết / Khác",
+        qc_retention_qty: 0,
+      });
+      await addBomLine(tx, user, { bom_id: bomLbc013.id, component_item_id: lk.id, qty_per_base: 25, uom: "cái", box_no: 1, component_role: "PACKAGING", is_stocked: false });
+    });
+
+    const baseFcCode = `FC-MV-${sfx}`;
+    const kitFcOrder = (
+      await pool.query(
+        `INSERT INTO intake.internal_order (code, kd_po_id, kd_po_code, org_unit_id, ship_mode, notes)
+         VALUES ($1, 0, $2, $3, 'TO_KD', '[FORECAST QUÝ] multi-variant') RETURNING id`,
+        [`DNB-K-${sfx}`, `${baseFcCode}-KIT`, site.dept]
+      )
+    ).rows[0];
+    const devFcOrder = (
+      await pool.query(
+        `INSERT INTO intake.internal_order (code, kd_po_id, kd_po_code, org_unit_id, ship_mode, notes)
+         VALUES ($1, 0, $2, $3, 'TO_KD', '[FORECAST QUÝ] device sibling') RETURNING id`,
+        [`DNB-D-${sfx}`, `${baseFcCode}-DEVICE`, devDept]
+      )
+    ).rows[0];
+
+    await pool.query(
+      `INSERT INTO intake.internal_order_line (order_id, line_no, kd_line_index, kd_item_code, kd_item_name, kd_unit, item_id, qty)
+       VALUES ($1, 1, 0, 'HI-002.A', 'TopPURE Maga Serum DNA Kit', 'Hộp', $2, 20),
+              ($1, 2, 1, 'LBC-012', 'ABT Cervical Cytology Kit', 'Hộp', $3, 10)`,
+      [kitFcOrder.id, hi002a.id, lbc012.id]
+    );
+    // Giả lập dòng LBC-013 từng bị tách nhầm sang phiếu -DEVICE trước đó
+    await pool.query(
+      `INSERT INTO intake.internal_order_line (order_id, line_no, kd_line_index, kd_item_code, kd_item_name, kd_unit, item_id, qty)
+       VALUES ($1, 1, 0, 'LBC-013', 'ABT Cervical Cytology Centrifuge I Kit', 'Hộp', $2, 4)`,
+      [devFcOrder.id, lbc013.id]
+    );
+
+    const mrp = await withTransaction((tx) => getInternalOrderForecastMrp(tx, user, kitFcOrder.id));
+    expect(mrp.products_without_bom).toHaveLength(0);
+    expect(mrp.product_line_count).toBe(3);
+
+    // Hộp giấy dùng chung cho cả 2 biến thể: 20 * 0.5 * 1 + 20 * 0.5 * 1 = đúng 20 cái (không nhân đôi)
+    const boxComp = mrp.components.find((c) => c.component_code === box32.code)!;
+    expect(boxComp.gross_required_qty).toBeCloseTo(20, 4);
+
+    // Cả DPA lẫn TSBIA đều được nổ từ HI-002.A (mỗi biến thể 50% = 10 bộ -> 20 DPA và 320 TSBIA)
+    const tsbiaComp = mrp.components.find((c) => c.component_code.toUpperCase() === "TSBIA")!;
+    expect(tsbiaComp).toBeTruthy();
+    expect(tsbiaComp.used_by_products).toContain("HI-002.A (×20)");
+    expect(tsbiaComp.gross_required_qty).toBeCloseTo(10 * 32, 4);
+
+    // Lam kính (LK) nổ đủ từ cả LBC-012 (qua BOM tương đương DD-103: 10×25=250) và LBC-013 (thu hồi từ -DEVICE: 4×25=100) = 350 cái
+    const lkComp = mrp.components.find((c) => c.component_code === lk.code)!;
+    expect(lkComp).toBeTruthy();
+    expect(lkComp.used_by_products).toEqual(expect.arrayContaining(["LBC-012 (×10)", "LBC-013 (×4)"]));
+    expect(lkComp.gross_required_qty).toBeCloseTo(350, 4);
   });
 });

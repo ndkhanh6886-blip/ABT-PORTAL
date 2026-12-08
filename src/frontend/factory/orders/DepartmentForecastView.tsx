@@ -225,6 +225,14 @@ export function DepartmentForecastView({
   const noBomCodes = useMemo(() => new Set(productsWithoutBom.map((p) => p.product_code.toUpperCase())), [productsWithoutBom]);
   const shortageCount = mrpQuery.data?.shortage_count ?? 0;
 
+  // Nếu MRP vừa tự động thu hồi thêm dòng sản phẩm Kit bị phân luồng nhầm từ phiếu Forecast -DEVICE / -OLIGO cùng đợt, nạp lại chi tiết dòng SP
+  React.useEffect(() => {
+    const mrpLineCount = mrpQuery.data?.product_line_count;
+    if (typeof mrpLineCount === "number" && detailQuery.data && mrpLineCount !== (detailQuery.data.lines?.length ?? 0)) {
+      detailQuery.refetch();
+    }
+  }, [mrpQuery.data?.product_line_count, detailQuery.data?.lines?.length]);
+
   /** Nổ BOM toàn bộ: bỏ lọc từng mã, tính lại và cuộn tới Bảng 2 (tổng hợp NVL của tất cả mã SP trong Forecast). */
   const explodeAll = () => {
     setMrpProductFilter(null);
@@ -299,13 +307,25 @@ export function DepartmentForecastView({
 
       // Sheet 2: Danh mục Sản phẩm trong phiếu Forecast
       const spAoA: any[][] = [
-        ["STT", "Mã SP", "Tên Sản phẩm", "ĐVT", "SL Forecast", "Đặt thực tế qua PO", "Còn lại so với Forecast", "Tiến độ (%)", "Ghi chú gửi P.SX"],
+        [
+          "STT",
+          "Mã SP",
+          "Tên Sản phẩm",
+          "ĐVT",
+          "SL Forecast",
+          "Trạng thái Định mức BOM",
+          "Đặt thực tế qua PO",
+          "Còn lại so với Forecast",
+          "Tiến độ (%)",
+          "Ghi chú gửi P.SX",
+        ],
       ];
       lines.forEach((l, idx) => {
         const sku = String(l.item_code || l.kd_item_code || "").trim().toUpperCase();
         const accSet = l.accessory_set ? findAccessorySet(l.accessory_set) : null;
         const displayCode = accSet ? `${sku}.${accSet.variant}` : sku;
         const fcQty = Number(l.qty) || 0;
+        const isMissingBom = noBomCodes.has(displayCode.toUpperCase()) || noBomCodes.has(sku);
         const actual = actualQtyBySku.get(sku) ?? { qty: 0, poCodes: [] };
         const remain = Math.max(0, Math.round((fcQty - actual.qty) * 1e4) / 1e4);
         const pct = fcQty > 0 ? Math.min(100, Math.round((actual.qty / fcQty) * 100)) : 0;
@@ -315,6 +335,7 @@ export function DepartmentForecastView({
           l.kd_item_name || "",
           l.kd_unit || l.base_uom || "",
           fcQty,
+          isMissingBom ? "Chưa có BOM" : "Đã nổ BOM",
           actual.qty,
           remain,
           pct,
@@ -328,12 +349,32 @@ export function DepartmentForecastView({
         { wch: 38 },
         { wch: 10 },
         { wch: 14 },
+        { wch: 18 },
         { wch: 16 },
         { wch: 18 },
         { wch: 12 },
         { wch: 28 },
       ];
       XLSX.utils.book_append_sheet(wb, wsSp, "Danh_Muc_SP_Forecast");
+
+      // Sheet 3 (nếu có): Danh sách Mã SP trong Forecast chưa có định mức BOM trong hệ thống
+      if (productsWithoutBom.length > 0) {
+        const missingAoA: any[][] = [
+          ["STT", "Dòng Forecast", "Mã SP chưa có BOM", "Tên Sản phẩm", "ĐVT", "SL Forecast", "Nguyên nhân"],
+          ...productsWithoutBom.map((p, idx) => [
+            idx + 1,
+            p.line_no,
+            p.product_code || "",
+            p.product_name || "",
+            p.unit || "",
+            Number(p.qty) || 0,
+            p.reason === "NO_ITEM" ? "Chưa có mã trong Danh mục vật tư" : "Chưa khai báo công thức BOM",
+          ]),
+        ];
+        const wsMissing = XLSX.utils.aoa_to_sheet(missingAoA);
+        wsMissing["!cols"] = [{ wch: 5 }, { wch: 14 }, { wch: 20 }, { wch: 40 }, { wch: 10 }, { wch: 14 }, { wch: 32 }];
+        XLSX.utils.book_append_sheet(wb, wsMissing, "SP_Chua_Co_BOM");
+      }
 
       const dateTag = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
       const safeCode = String(activeForecast.kd_po_code || activeForecast.code || "Forecast").replace(/[^A-Za-z0-9_-]/g, "_");

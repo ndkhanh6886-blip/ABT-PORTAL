@@ -4074,7 +4074,7 @@ export async function computeMultiLevelBomRollup(
 
         const prepLines = (
           await tx.query(
-            `SELECT fl.line_no, fl.ingredient_item_id AS component_item_id,
+            `SELECT fl.line_no, fl.item_id AS component_item_id,
                     fl.qty::float AS qty_per_base, fl.qty::float AS qty_per_base_aliquoted,
                     0::float AS scrap_pct, fl.uom,
                     'REAGENT'::text AS component_role, true AS is_stocked,
@@ -4082,7 +4082,7 @@ export async function computeMultiLevelBomRollup(
                     it.item_type, it.base_uom AS component_base_uom,
                     coalesce(it.is_stocked, true) AS item_is_stocked
                FROM prep.formula_line fl
-               JOIN master.item it ON it.id = fl.ingredient_item_id
+               JOIN master.item it ON it.id = fl.item_id
               WHERE fl.formula_id = $1
               ORDER BY fl.line_no ASC`,
             [childPrepFormula.id]
