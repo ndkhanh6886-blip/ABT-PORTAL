@@ -5209,36 +5209,39 @@ export const UnifiedWorkspace: React.FC = () => {
     if (!t) return false;
     if (!targetDept || targetDept === "all") return true;
 
-    // 0. Nếu targetDept là một Ban / Nhóm chức năng hoặc Tổ hợp phòng ban (VD: BAN ISO, BAN ĐÀO TẠO)
+    // 0. Nếu targetDept là một Ban / Nhóm chức năng hoặc Tổ hợp phòng ban (VD: BAN ISO, BAN ĐÀO TẠO, PHÒNG KẾ TOÁN...)
     const matchedGroup = (functionalGroups || []).find(
       (g) => g.id.toLowerCase() === String(targetDept).toLowerCase()
     );
     if (matchedGroup) {
-      if (String(t.department || "").toLowerCase() === matchedGroup.id.toLowerCase()) return true;
+      const grpIdLower = matchedGroup.id.toLowerCase();
+      const grpNameLower = String(matchedGroup.name || "").trim().toLowerCase();
+      const taskDeptLower = String(t.department || "").trim().toLowerCase();
+      if (taskDeptLower === grpIdLower || (grpNameLower && taskDeptLower === grpNameLower)) return true;
       if (
         Array.isArray(t.involvedDepts) &&
-        t.involvedDepts.some((d: string) => String(d || "").toLowerCase() === matchedGroup.id.toLowerCase())
+        t.involvedDepts.some((d: string) => {
+          const dl = String(d || "").trim().toLowerCase();
+          return dl === grpIdLower || (grpNameLower && dl === grpNameLower);
+        })
       ) {
         return true;
       }
-      const explicitMembers = [matchedGroup.lead, ...(matchedGroup.members || [])].filter(Boolean);
-      if (explicitMembers.length > 0 && explicitMembers.some((m) => taskHasAssignee(t.assignee_name, m))) {
-        return true;
-      }
-      // Nếu người dùng lọc theo Tổ hợp phòng ban và nhóm chưa giới hạn thành viên riêng, hiển thị công việc của các phòng ban trong tổ hợp
-      if (
-        explicitMembers.length === 0 &&
-        Array.isArray(matchedGroup.combinedDepts) &&
-        matchedGroup.combinedDepts.length > 0
-      ) {
-        if (matchedGroup.combinedDepts.some((gd) => isSameWorkspaceDept(t.department, gd))) return true;
+      const combinedDepts = Array.isArray(matchedGroup.combinedDepts) ? matchedGroup.combinedDepts.filter(Boolean) : [];
+      if (combinedDepts.length > 0) {
+        if (combinedDepts.some((gd) => isSameWorkspaceDept(t.department, gd))) return true;
         if (
           Array.isArray(t.involvedDepts) &&
-          t.involvedDepts.some((d: string) => matchedGroup.combinedDepts.some((gd) => isSameWorkspaceDept(d, gd)))
+          t.involvedDepts.some((d: string) => combinedDepts.some((gd) => isSameWorkspaceDept(d, gd)))
         ) {
           return true;
         }
       }
+      const explicitMembers = [matchedGroup.lead, ...(matchedGroup.members || [])].filter(Boolean);
+      if (combinedDepts.length === 0 && explicitMembers.length > 0 && explicitMembers.some((m) => taskHasAssignee(t.assignee_name, m))) {
+        return true;
+      }
+      return false;
     }
 
     // 1. Công việc thuộc trực tiếp phòng ban targetDept hoặc nằm trong mảng involvedDepts (liên phòng / Factory bridge)
@@ -5251,7 +5254,7 @@ export const UnifiedWorkspace: React.FC = () => {
 
     // 2. Công việc giao cho hoặc khởi tạo bởi chính người dùng đang đăng nhập (khi lọc đúng phòng ban của mình)
     const myNumericId = Number((user as any)?.id) || 0;
-    if (isSameWorkspaceDept(targetDept, userDept)) {
+    if (userDept && userDept !== "all" && isSameWorkspaceDept(targetDept, userDept)) {
       if (
         (myNumericId > 0 && Array.isArray(t.assigneeUserIds) && t.assigneeUserIds.includes(myNumericId)) ||
         taskHasAssignee(t.assignee_name, currentStaffName) ||
@@ -5262,7 +5265,7 @@ export const UnifiedWorkspace: React.FC = () => {
     }
 
     // 3. Công việc giao cho hoặc khởi tạo bởi nhân sự thuộc phòng ban đang lọc
-    if (isSameWorkspaceDept(targetDept, filterDept)) {
+    if (filterDept && filterDept !== "all" && isSameWorkspaceDept(targetDept, filterDept)) {
       const hasDeptMember = departmentStaffList.some((p: any) => {
         const pName = p.full_name || p;
         const pUid = resolveUserIdForStaffName(pName);
