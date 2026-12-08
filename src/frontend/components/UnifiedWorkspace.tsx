@@ -2177,7 +2177,7 @@ const MultiDepartmentDropdownSelect: React.FC<MultiDepartmentDropdownSelectProps
           {canQuickCreate && (
             <div className="p-2 bg-amber-50/90 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800 flex items-center justify-between gap-2">
               <span className="text-[11px] text-amber-900 dark:text-amber-200 font-semibold truncate">
-                🏛️ Tạo thêm Ban / Nhóm chức năng mới: <strong>"{trimmedSearch}"</strong>
+                Tạo thêm Ban / Nhóm chức năng mới: <strong>"{trimmedSearch}"</strong>
               </span>
               <button
                 type="button"
@@ -2238,7 +2238,7 @@ const MultiDepartmentDropdownSelect: React.FC<MultiDepartmentDropdownSelectProps
                 }}
                 className="text-[10px] font-extrabold text-amber-700 dark:text-amber-300 hover:underline cursor-pointer"
               >
-                ⚙️ Cấu hình Ban / Tổ hợp phòng →
+                Cấu hình Ban / Tổ hợp phòng →
               </button>
             </div>
           )}
@@ -2627,7 +2627,7 @@ const MultiPersonnelWithLeadSelect: React.FC<MultiPersonnelWithLeadSelectProps> 
 
           {!membersOnly && (
             <div className="px-2.5 py-1 bg-amber-50/70 dark:bg-amber-950/30 border-b border-amber-200/60 dark:border-amber-900/50 text-[10px] text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2 flex-wrap">
-              <span>💡 Tích chọn nhiều người • Bấm <strong>⭐ Chính</strong> để chỉ định người chịu trách nhiệm chính</span>
+              <span>Tích chọn nhiều người • Bấm <strong>⭐ Chính</strong> để chỉ định người chịu trách nhiệm chính</span>
               {groupPriorityStaffNames.length > 0 && (
                 <button
                   type="button"
@@ -2635,7 +2635,7 @@ const MultiPersonnelWithLeadSelect: React.FC<MultiPersonnelWithLeadSelectProps> 
                   className="px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-[10px] cursor-pointer shrink-0"
                   title="Tự động điền Trưởng ban làm người chịu trách nhiệm chính và toàn bộ thành viên trong Ban cùng tham gia"
                 >
-                  ⚡ Chọn cả nhóm ({groupPriorityStaffNames.length} TV)
+                  Chọn cả nhóm ({groupPriorityStaffNames.length} TV)
                 </button>
               )}
             </div>
@@ -2652,7 +2652,7 @@ const MultiPersonnelWithLeadSelect: React.FC<MultiPersonnelWithLeadSelectProps> 
                     onClick={() => setShowAllCompany(true)}
                     className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 font-bold text-[10px] cursor-pointer"
                   >
-                    🌐 Mở rộng tìm trong toàn công ty ({fullCompanyStaff.length} người)
+                    Mở rộng tìm trong toàn công ty ({fullCompanyStaff.length} người)
                   </button>
                 )}
               </div>
@@ -2686,7 +2686,7 @@ const MultiPersonnelWithLeadSelect: React.FC<MultiPersonnelWithLeadSelectProps> 
                           <span className="truncate text-xs">{cleanName}</span>
                           {isGroupMember && matchedFunctionalGroups[0] && (
                             <span className="text-[11px] font-extrabold px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300">
-                              🏛️ TV {matchedFunctionalGroups[0].id}
+                              TV {matchedFunctionalGroups[0].id}
                             </span>
                           )}
                           {p.employee_code && (
@@ -2955,15 +2955,15 @@ export const renderWorkflowResultSummary = (summary: any) => {
             </span>
             {isFullPO ? (
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                ✅ Đã hoàn tất lên PO ({poItems.length}/{totalItems} mã)
+                Đã hoàn tất lên PO ({poItems.length}/{totalItems} mã)
               </span>
             ) : isPartialPO ? (
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
-                ⚡ Đã lên PO 1 phần ({poItems.length}/{totalItems} mã)
+                Đã lên PO 1 phần ({poItems.length}/{totalItems} mã)
               </span>
             ) : (
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-300 dark:border-slate-700">
-                ⏳ Chờ xử lý PO ({totalItems} mã)
+                Chờ xử lý PO ({totalItems} mã)
               </span>
             )}
 
@@ -3011,7 +3011,7 @@ export const renderWorkflowResultSummary = (summary: any) => {
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
-                      ⏳ Chưa tạo PO
+                      Chưa tạo PO
                     </span>
                   )}
                 </div>
@@ -12002,35 +12002,35 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
       case "DECISION":
         return {
           prefix: "QĐ",
-          label: "📜 Quyết định Ban Giám Đốc",
+          label: "Quyết định Ban Giám Đốc",
           shortLabel: "📜 QUYẾT ĐỊNH",
           badgeClass: "bg-rose-100 dark:bg-rose-950/90 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-800"
         };
       case "POLICY":
         return {
           prefix: "QC",
-          label: "📘 Quy chế / Quy trình (SOP)",
+          label: "Quy chế / Quy trình (SOP)",
           shortLabel: "📘 QUY CHẾ / SOP",
           badgeClass: "bg-indigo-100 dark:bg-indigo-950/90 text-indigo-800 dark:text-indigo-200 border border-indigo-300 dark:border-indigo-800"
         };
       case "SALES_POLICY":
         return {
           prefix: "CS",
-          label: "💼 Chính sách Kinh doanh & Thưởng",
+          label: "Chính sách Kinh doanh & Thưởng",
           shortLabel: "💼 CHÍNH SÁCH KD",
           badgeClass: "bg-emerald-100 dark:bg-emerald-950/90 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800"
         };
       case "RECOGNITION":
         return {
           prefix: "KT",
-          label: "🏆 Khen thưởng & Bổ nhiệm Nhân sự",
+          label: "Khen thưởng & Bổ nhiệm Nhân sự",
           shortLabel: "🏆 VINH DANH / NHÂN SỰ",
           badgeClass: "bg-amber-100 dark:bg-amber-950/90 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800"
         };
       default:
         return {
           prefix: "TB",
-          label: "📢 Thông báo Hành chính / Nội bộ",
+          label: "Thông báo Hành chính / Nội bộ",
           shortLabel: "📢 THÔNG BÁO",
           badgeClass: "bg-blue-100 dark:bg-blue-950/90 text-blue-800 dark:text-blue-200 border border-blue-300 dark:border-blue-800"
         };
@@ -13026,7 +13026,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
           <div className="mt-3 pt-3 border-t border-rose-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs bg-rose-50/70 dark:bg-rose-950/30 px-3 py-2 rounded-xl border border-rose-200/80 dark:border-rose-900/60">
             <div className="flex items-center gap-2 min-w-0">
               <span className="px-2 py-0.5 rounded-md bg-rose-600 text-white font-extrabold text-[10px] shrink-0">
-                📜 VĂN BẢN CẦN XÁC NHẬN ({unacknowledgedAnnouncementsForMe.length})
+                VĂN BẢN CẦN XÁC NHẬN ({unacknowledgedAnnouncementsForMe.length})
               </span>
               <span className="font-bold text-rose-950 dark:text-rose-200 truncate">
                 [{unacknowledgedAnnouncementsForMe[0].docCode}] {unacknowledgedAnnouncementsForMe[0].title}
@@ -13041,7 +13041,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 onClick={() => handleAcknowledgeAnnouncement(unacknowledgedAnnouncementsForMe[0])}
                 className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] cursor-pointer"
               >
-                ✍️ Xác nhận đã đọc ngay
+                Xác nhận đã đọc ngay
               </button>
               <button
                 type="button"
@@ -13807,7 +13807,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-xs cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>📝 Lập Đề Xuất / Tờ Trình</span>
+                <span>Lập Đề Xuất / Tờ Trình</span>
               </button>
             </div>
           )}
@@ -13966,28 +13966,28 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             }[] = [
               {
                 id: "ALL",
-                label: "📋 Tất cả theo phạm vi",
+                label: "Tất cả theo phạm vi",
                 count: mergedWorkspaceTasks.length,
                 activeClass: "bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white",
                 inactiveClass: "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-50",
               },
               {
                 id: "ASSIGNED_TO_ME",
-                label: "📥 Việc giao cho tôi",
+                label: "Việc giao cho tôi",
                 count: assignedToMeCount,
                 activeClass: "bg-indigo-600 text-white border-indigo-600",
                 inactiveClass: "bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-200 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100",
               },
               {
                 id: "CREATED_BY_ME",
-                label: "📤 Việc do tôi tạo / giao đi",
+                label: "Việc do tôi tạo / giao đi",
                 count: createdByMeCount,
                 activeClass: "bg-emerald-600 text-white border-emerald-600",
                 inactiveClass: "bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100",
               },
               {
                 id: "FOLLOWING",
-                label: "👁️ Đang theo dõi (CC)",
+                label: "Đang theo dõi (CC)",
                 count: followingCount,
                 activeClass: "bg-sky-600 text-white border-sky-600",
                 inactiveClass: "bg-sky-50/70 dark:bg-sky-950/40 text-sky-800 dark:text-sky-200 border-sky-200 dark:border-sky-800 hover:bg-sky-100",
@@ -14001,7 +14001,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               },
               {
                 id: "OVERDUE",
-                label: "🚨 Đang trễ hạn",
+                label: "Đang trễ hạn",
                 count: overdueCount,
                 activeClass: "bg-rose-600 text-white border-rose-600 ring-2 ring-rose-500/30",
                 inactiveClass:
@@ -14016,7 +14016,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-slate-900/80">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-[11px] font-extrabold text-indigo-900 dark:text-indigo-200 mr-1">
-                      👤 Góc nhìn cá nhân:
+                      Góc nhìn cá nhân:
                     </span>
                     {personalPills.map((p) => {
                       const isActive = myTaskScopeFilter === p.id;
@@ -14076,7 +14076,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       </span>
                       <div className="min-w-0">
                         <span className="font-black uppercase tracking-wide text-rose-700 dark:text-rose-300">
-                          🚨 Cảnh báo tiến độ: Có {overdueCount} công việc đang trễ hạn hoàn thành!
+                          Cảnh báo tiến độ: Có {overdueCount} công việc đang trễ hạn hoàn thành!
                         </span>
                         <span className="ml-2 text-[11px] font-semibold text-rose-800/90 dark:text-rose-200/90">
                           ({overdueScopedTasks
@@ -14115,13 +14115,13 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 : (effectiveSelectedDept === "all" || taskInvolvesDept(t, effectiveSelectedDept))
             );
             const srcOptions = [
-              { id: "all" as const, label: "🏢 Tất cả nguồn", count: deptScopedAll.length },
-              { id: "portal" as const, label: "📋 Việc điều hành chung", count: deptScopedAll.filter((t: any) => !t.isHubItem).length },
-              { id: "RD" as const, label: "🧬 R&D (ELN / WBS / Chuyển giao)", count: deptScopedAll.filter((t: any) => t.hubDomainGroup === "RD").length },
-              { id: "KIT_OLIGO" as const, label: "🧪 SX Kit & Oligo", count: deptScopedAll.filter((t: any) => t.hubDomainGroup === "KIT_OLIGO").length },
-              { id: "DEVICE" as const, label: "⚙️ KTCN – Thiết bị", count: deptScopedAll.filter((t: any) => t.hubDomainGroup === "DEVICE").length },
-              { id: "QA_WH_PUR" as const, label: "🛡️ QA/QC · Kho · Cung ứng KT", count: deptScopedAll.filter((t: any) => t.hubDomainGroup === "QA_WH_PUR").length },
-              { id: "APP_LEGAL" as const, label: "🔬 Application & Pháp Chế", count: deptScopedAll.filter((t: any) => t.hubDomainGroup === "APP_LEGAL").length },
+              { id: "all" as const, label: "Tất cả nguồn", count: deptScopedAll.length },
+              { id: "portal" as const, label: "Việc điều hành chung", count: deptScopedAll.filter((t: any) => !t.isHubItem).length },
+              { id: "RD" as const, label: "R&D (ELN / WBS / Chuyển giao)", count: deptScopedAll.filter((t: any) => t.hubDomainGroup === "RD").length },
+              { id: "KIT_OLIGO" as const, label: "SX Kit & Oligo", count: deptScopedAll.filter((t: any) => t.hubDomainGroup === "KIT_OLIGO").length },
+              { id: "DEVICE" as const, label: "KTCN – Thiết bị", count: deptScopedAll.filter((t: any) => t.hubDomainGroup === "DEVICE").length },
+              { id: "QA_WH_PUR" as const, label: "QA/QC · Kho · Cung ứng KT", count: deptScopedAll.filter((t: any) => t.hubDomainGroup === "QA_WH_PUR").length },
+              { id: "APP_LEGAL" as const, label: "Application & Pháp Chế", count: deptScopedAll.filter((t: any) => t.hubDomainGroup === "APP_LEGAL").length },
             ].filter((o) => o.id === "all" || o.count > 0 || taskSourceFilter === o.id);
             if (srcOptions.length <= 2) return null;
             return (
@@ -14422,7 +14422,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       { id: "TODAY" as const, label: "Hôm nay", count: doneTodayList.length },
                       { id: "7D" as const, label: "7 ngày qua", count: done7dList.length },
                       { id: "30D" as const, label: "30 ngày", count: done30dList.length },
-                      { id: "ALL" as const, label: "📦 Tất cả", count: doneAll.length },
+                      { id: "ALL" as const, label: "Tất cả", count: doneAll.length },
                     ]).map(( tab ) => {
                       const active = doneTimeRange === tab.id;
                       return (
@@ -14477,7 +14477,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           }}
                           className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold hover:bg-emerald-100 cursor-pointer"
                         >
-                          📦 Xem {archivedDoneCount} công việc đã hoàn tất trong lịch sử
+                          Xem {archivedDoneCount} công việc đã hoàn tất trong lịch sử
                         </button>
                       )}
                     </div>
@@ -14516,7 +14516,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     )}
                     {archivedDoneCount > 0 && doneTimeRange !== "ALL" && (
                       <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-[10px]">
-                        <span>📦 Đã cất <b>{archivedDoneCount}</b> việc cũ vào lưu trữ</span>
+                        <span>Đã cất <b>{archivedDoneCount}</b> việc cũ vào lưu trữ</span>
                         <button
                           type="button"
                           onClick={() => {
@@ -14569,12 +14569,12 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           <span className="font-mono font-bold text-[11px] text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.2 rounded">{t.task_code}</span>
                           {dlAlert.isOverdue && (
                             <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-rose-600 text-white animate-pulse">
-                              🚨 TRỄ HẠN {dlAlert.daysLate} NGÀY
+                              TRỄ HẠN {dlAlert.daysLate} NGÀY
                             </span>
                           )}
                           {dlAlert.isDueToday && (
                             <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500 text-white">
-                              ⏰ HẠN HÔM NAY
+                              HẠN HÔM NAY
                             </span>
                           )}
                           <span className="font-bold text-slate-900 dark:text-white">{t.title}</span>
@@ -14612,7 +14612,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           {(() => {
                             const cleaned = cleanWorkspaceAssignee(t.assignee_name);
                             if (!cleaned) {
-                              return <span className="text-amber-600 dark:text-amber-400 font-bold">⏳ Chờ phân công</span>;
+                              return <span className="text-amber-600 dark:text-amber-400 font-bold">Chờ phân công</span>;
                             }
                             const parts = cleaned.split(/[,;\n]+/).map((s: string) => s.trim()).filter(Boolean);
                             if (parts.length <= 1) return cleaned;
@@ -14630,12 +14630,12 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         </div>
                         {parseTaskFollowersList(t.followers).length > 0 && (
                           <div className="text-[10px] text-sky-600 dark:text-sky-400 font-medium mt-0.5">
-                            👁️ Theo dõi: {parseTaskFollowersList(t.followers).join(", ")}
+                            Theo dõi: {parseTaskFollowersList(t.followers).join(", ")}
                           </div>
                         )}
                         {t.created_by_name && (
                           <div className="text-[10px] text-slate-500 dark:text-slate-400 font-normal mt-0.5">
-                            ✍️ Giao bởi: {t.created_by_name}
+                            Giao bởi: {t.created_by_name}
                           </div>
                         )}
                       </td>
@@ -14666,7 +14666,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                     .map((c) => `• ${c.oldVN} → ${c.newVN} (${c.author}${c.time ? ` lúc ${c.time}` : ""})`)
                                     .join("\n")}`}
                                 >
-                                  🔄 Đã đổi hạn: {lastChange.oldVN} → {lastChange.newVN}
+                                  Đã đổi hạn: {lastChange.oldVN} → {lastChange.newVN}
                                 </div>
                               );
                             })()}
@@ -14693,7 +14693,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                 onClick={() => openScheduleForHubItem(t)}
                                 className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] hover:bg-indigo-100 cursor-pointer"
                               >
-                                📅 Lên lịch
+                                Lên lịch
                               </button>
                             )}
                             <button
@@ -14709,7 +14709,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             onClick={() => openEditTask(t)}
                             className="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-bold text-[11px] hover:bg-sky-100 cursor-pointer"
                           >
-                            👁️ Chỉ theo dõi (Xem)
+                            Chỉ theo dõi (Xem)
                           </button>
                         ) : (
                           <button
@@ -14758,7 +14758,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     onClick={() => setQuickLaunchOpen((v) => !v)}
                     className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/70 dark:border-indigo-800/70 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 cursor-pointer"
                   >
-                    ⚡ Chọn quy trình để phát lệnh ({all.length}) <ChevronDown className="w-3.5 h-3.5" />
+                    Chọn quy trình để phát lệnh ({all.length}) <ChevronDown className="w-3.5 h-3.5" />
                   </button>
                   {quickLaunchOpen && (
                     <>
@@ -14797,7 +14797,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                   title="Chỉnh sửa mẫu quy trình & thời gian SLA"
                                   className="px-2 py-1 rounded-lg text-[11px] font-bold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 cursor-pointer shrink-0"
                                 >
-                                  ✏️ Sửa
+                                  Sửa
                                 </button>
                               </div>
                             );
@@ -14850,7 +14850,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       className="px-1.5 py-0.5 rounded text-[10px] font-bold text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900 border border-indigo-200/70 dark:border-indigo-800 cursor-pointer"
                       title="Chỉnh sửa mẫu quy trình & thời gian SLA"
                     >
-                      ✏️ Sửa
+                      Sửa
                     </button>
                     {canManageTemplates && isCustom && typeof wf.id === "number" && (
                       <button
@@ -14881,7 +14881,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             {stepsCount} bước
                           </span>
                           <span className="px-1.5 py-0.2 rounded text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/50">
-                            ⏱ SLA: {slaDays} ngày
+                            SLA: {slaDays} ngày
                           </span>
                           {parseTaskFollowersList(wf.default_followers ?? wf.defaultFollowers).length > 0 && (
                             <span
@@ -14905,7 +14905,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       className="py-1.5 px-2.5 rounded-lg text-xs font-bold border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
                       title="Chỉnh sửa các bước & thời gian SLA của quy trình này"
                     >
-                      ✏️ Sửa &amp; SLA
+                      Sửa &amp; SLA
                     </button>
                     <button
                       type="button"
@@ -15053,7 +15053,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     <option value="all">Mọi phiếu</option>
                     <option value="requested">Tôi yêu cầu</option>
                     <option value="assigned">Tôi phụ trách</option>
-                    <option value="following">👁️ Tôi theo dõi (CC)</option>
+                    <option value="following">Tôi theo dõi (CC)</option>
                   </select>
                   <select
                     value={wfPriorityFilter}
@@ -15137,7 +15137,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         title="Phát thông báo Chuông + Tin nhắn Chat nội bộ + Ghi nhật ký đôn đốc cho toàn bộ các phiếu đang trễ hoặc sắp đến hạn"
                       >
                         <Bell className="w-3.5 h-3.5" />
-                        <span>🔔 Nhắc việc tất cả ({wfCounts.OVERDUE + wfCounts.DUE_SOON})</span>
+                        <span>Nhắc việc tất cả ({wfCounts.OVERDUE + wfCounts.DUE_SOON})</span>
                       </button>
                     )}
                     {(wfStatusFilter === "OVERDUE" || wfStatusFilter === "DUE_SOON") && (
@@ -15314,7 +15314,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                         <div className="flex items-center gap-1.5 text-xs flex-wrap">
                           <span className="font-bold text-slate-700 dark:text-slate-300">
-                            👉 Đầu mối ({currentStepDept}):
+                            Đầu mối ({currentStepDept}):
                           </span>
                           {currentAssignee ? (
                             <span className="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-200 dark:border-indigo-800">
@@ -15322,7 +15322,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             </span>
                           ) : (
                             <span className="px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-bold border border-amber-200 dark:border-amber-800">
-                              ⏳ Chờ {currentStepDept} phân công
+                              Chờ {currentStepDept} phân công
                             </span>
                           )}
                           {wf.status !== "COMPLETED" && canAssignThisWf && (
@@ -15358,7 +15358,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           )}
                           {lastRemindedAt && (
                             <span className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold">
-                              🔔 Đã nhắc {lastRemindedAt.slice(11, 16)} ({lastRemindedAt.slice(8, 10)}/{lastRemindedAt.slice(5, 7)})
+                              Đã nhắc {lastRemindedAt.slice(11, 16)} ({lastRemindedAt.slice(8, 10)}/{lastRemindedAt.slice(5, 7)})
                             </span>
                           )}
                         </div>
@@ -15649,7 +15649,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                         </span>
                                         {isWorkflowAutoProposeTechDirectorStep(st) ? (
                                           <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-200 border border-purple-300 dark:border-purple-700">
-                                            🚀 Tự động Đề xuất PGĐ KT
+                                            Tự động Đề xuất PGĐ KT
                                           </span>
                                         ) : isWorkflowApprovalGateStep(st) && (
                                           <span className="text-[11px] font-extrabold px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
@@ -15687,7 +15687,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                         className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-100 hover:bg-purple-200 dark:bg-purple-950/80 dark:hover:bg-purple-900 text-purple-900 dark:text-purple-200 border border-purple-300 dark:border-purple-700 text-[10px] font-extrabold cursor-pointer"
                                         title="Nhấn để mở Tờ trình / Đề xuất đã tự động khởi tạo cho PGĐ Kỹ thuật"
                                       >
-                                        <span>📄 Xem Đề xuất [{st.auto_proposal_code}]</span>
+                                        <span>Xem Đề xuất [{st.auto_proposal_code}]</span>
                                       </button>
                                     )}
 
@@ -15766,7 +15766,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                 className="px-2 py-0.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/60 dark:hover:bg-emerald-800 text-emerald-800 dark:text-emerald-200 text-[11px] font-bold shrink-0 transition-colors"
                                 title="Chỉnh sửa hoặc đính kèm thêm hồ sơ"
                               >
-                                ✏️ Sửa / Đính Kèm
+                                Sửa / Đính Kèm
                               </button>
                             </div>
 
@@ -15922,7 +15922,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               </button>
                             )}
                             {!ev.isHubWeeklyPlan && isMeeting && (
-                              <button type="button" onClick={() => handleRemindMeetingNow(ev)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-white cursor-pointer">🔔 Nhắc họp</button>
+                              <button type="button" onClick={() => handleRemindMeetingNow(ev)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-white cursor-pointer">Nhắc họp</button>
                             )}
                             <button type="button" onClick={() => setViewingScheduleEvent(null)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer">Đóng</button>
                           </div>
@@ -15944,7 +15944,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         : "text-slate-600 dark:text-slate-300 hover:text-indigo-600"
                     }`}
                   >
-                    📅 Xem 1 Tuần
+                    Xem 1 Tuần
                   </button>
                   <button
                     type="button"
@@ -15956,7 +15956,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     }`}
                     title="Mở rộng xem lịch nguyên 1 tháng (4 tuần liên tiếp) để chủ động sắp xếp kế hoạch công tác & lịch họp"
                   >
-                    🗓️ Xem Nguyên Tháng (4 Tuần)
+                    Xem Nguyên Tháng (4 Tuần)
                   </button>
                 </div>
                 <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
@@ -16003,7 +16003,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                   }`}
                 >
-                  📑 Hiển thị cả 2 bảng độc lập
+                  Hiển thị cả 2 bảng độc lập
                 </button>
                 <button
                   type="button"
@@ -16014,7 +16014,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                   }`}
                 >
-                  📅 Chỉ xem Lịch Công Tác &amp; Lịch Họp
+                  Chỉ xem Lịch Công Tác &amp; Lịch Họp
                 </button>
                 <button
                   type="button"
@@ -16025,7 +16025,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                   }`}
                 >
-                  🏢 Chỉ xem Lịch Sử Dụng Tài Nguyên ({companyResources.length})
+                  Chỉ xem Lịch Sử Dụng Tài Nguyên ({companyResources.length})
                 </button>
               </div>
             </div>
@@ -16043,7 +16043,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   >
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-extrabold flex items-center gap-1">
-                        <span>🏢 BẢNG 1: LỊCH SỬ DỤNG PHÒNG HỌP &amp; TÀI NGUYÊN CÔNG TY</span>
+                        <span>BẢNG 1: LỊCH SỬ DỤNG PHÒNG HỌP &amp; TÀI NGUYÊN CÔNG TY</span>
                       </span>
                       <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
                         Tuần {viewedWeek.weekNo} ({viewedWeek.days[0].label} – {viewedWeek.days[5].label})
@@ -16162,10 +16162,10 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             }}
                             className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold"
                           >
-                            <option value="MEETING_ROOM">🏢 Phòng họp / Phòng hội thảo</option>
-                            <option value="DEMO_EQUIPMENT">🧬 Máy Demo / Thiết bị kỹ thuật lưu động</option>
-                            <option value="VEHICLE">🚐 Xe công ty / Phương tiện</option>
-                            <option value="SHARED_ASSET">📽️ Thiết bị dùng chung khác</option>
+                            <option value="MEETING_ROOM">Phòng họp / Phòng hội thảo</option>
+                            <option value="DEMO_EQUIPMENT">Máy Demo / Thiết bị kỹ thuật lưu động</option>
+                            <option value="VEHICLE">Xe công ty / Phương tiện</option>
+                            <option value="SHARED_ASSET">Thiết bị dùng chung khác</option>
                           </select>
                         </div>
                         <div className="md:col-span-3">
@@ -16260,7 +16260,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           onChange={(e) => setNewResourceForm({ ...newResourceForm, requiresApproval: e.target.checked })}
                           className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                         />
-                        <span>🛡️ Yêu cầu Quản lý / Admin phê duyệt trước khi sử dụng (Áp dụng cho Xe công ty, Tài xế...)</span>
+                        <span>Yêu cầu Quản lý / Admin phê duyệt trước khi sử dụng (Áp dụng cho Xe công ty, Tài xế...)</span>
                       </label>
                     </div>
                   )}
@@ -16397,7 +16397,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                           }`}
                                           title="Tài nguyên yêu cầu phê duyệt"
                                         >
-                                          🛡️ Duyệt
+                                          Duyệt
                                         </span>
                                       )}
                                       {pendingCnt > 0 && (
@@ -16424,7 +16424,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                 </h4>
                                 {activeNeedsApproval ? (
                                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                                    🛡️ Có bước phê duyệt
+                                    Có bước phê duyệt
                                   </span>
                                 ) : (
                                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
@@ -16448,7 +16448,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                 className="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
                               >
                                 <option value="ALL">Trạng thái: Tất cả</option>
-                                <option value="PENDING">⏳ Chờ duyệt</option>
+                                <option value="PENDING">Chờ duyệt</option>
                                 <option value="APPROVED">✓ Đã duyệt</option>
                                 <option value="REJECTED">✕ Đã từ chối</option>
                               </select>
@@ -16780,7 +16780,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 >
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-extrabold">
-                      📅 BẢNG 2: LỊCH CÔNG TÁC &amp; LỊCH HỌP {plannerTimeSpan === "month" ? "NGUYÊN THÁNG (4 TUẦN)" : weekOffset === 0 ? "TUẦN NÀY" : weekOffset === 1 ? "TUẦN SAU" : weekOffset === -1 ? "TUẦN TRƯỚC" : ""} (ĐỘC LẬP)
+                      BẢNG 2: LỊCH CÔNG TÁC &amp; LỊCH HỌP {plannerTimeSpan === "month" ? "NGUYÊN THÁNG (4 TUẦN)" : weekOffset === 0 ? "TUẦN NÀY" : weekOffset === 1 ? "TUẦN SAU" : weekOffset === -1 ? "TUẦN TRƯỚC" : ""} (ĐỘC LẬP)
                     </span>
                     <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
                       {plannerTimeSpan === "month"
@@ -16804,7 +16804,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     title="Bật/tắt lớp kế hoạch tự động từ các phòng ban Khối Kỹ thuật"
                   >
                     <span>{showTechWeeklyPlans ? "✓" : "○"}</span>
-                    <span>🏭 Lịch tự động Khối Kỹ thuật ({filteredHubWeeklyPlans.length})</span>
+                    <span>Lịch tự động Khối Kỹ thuật ({filteredHubWeeklyPlans.length})</span>
                   </button>
                   <button
                     type="button"
@@ -16874,7 +16874,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         onClick={() => setIsMeetingBannerCollapsed((v) => !v)}
                       >
                         <span className="px-2 py-0.5 rounded-lg bg-rose-600 text-white text-[11px] font-extrabold">
-                          🎥 LỊCH HỌP TUẦN NÀY ({weekMeetings.length})
+                          LỊCH HỌP TUẦN NÀY ({weekMeetings.length})
                         </span>
                         <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                           Theo dõi thành viên tham dự, gửi tin nhắn thông báo họp &amp; nhắc lịch họp 1 chạm
@@ -16979,7 +16979,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                 <>
                                   {mtg.meetingAgenda && (
                                     <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2">
-                                      📝 Nội dung: {mtg.meetingAgenda}
+                                      Nội dung: {mtg.meetingAgenda}
                                     </p>
                                   )}
                                   {mtg.meetingLink && (
@@ -17001,7 +17001,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               )}
                               <div className="flex items-center gap-1 flex-wrap pt-0.5">
                                 <span className="text-[10px] font-bold text-slate-500">
-                                  👥 Thành viên tham dự ({allAttendees.length}):
+                                  Thành viên tham dự ({allAttendees.length}):
                                 </span>
                                 {allAttendees.slice(0, 6).map((mem: string, mIdx: number) => (
                                   <span
@@ -17083,41 +17083,41 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             className="w-full appearance-none pl-7 pr-7 py-1 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-700 hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer transition-all truncate"
                           >
                             <option value="all" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                              🏢 Toàn công ty (Tất cả các Khối)
+                              Toàn công ty (Tất cả các Khối)
                             </option>
-                            <optgroup label="⚡ Theo Khối (Toàn Khối)" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                              <option value="BLOCK_COMMERCIAL">🏢 Toàn Khối Kinh Doanh &amp; Văn Phòng (11 phòng)</option>
-                              <option value="BLOCK_TECHNICAL">🏭 Toàn Khối Kỹ Thuật – Nhà Máy (8 phòng)</option>
-                              <option value="BLOCK_EXECUTIVE">🏛️ Khối Ban Lãnh Đạo (BOD)</option>
+                            <optgroup label="Theo Khối (Toàn Khối)" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                              <option value="BLOCK_COMMERCIAL">Toàn Khối Kinh Doanh &amp; Văn Phòng (11 phòng)</option>
+                              <option value="BLOCK_TECHNICAL">Toàn Khối Kỹ Thuật – Nhà Máy (8 phòng)</option>
+                              <option value="BLOCK_EXECUTIVE">Khối Ban Lãnh Đạo (BOD)</option>
                             </optgroup>
-                            <optgroup label="🏢 Khối Kinh Doanh & Văn Phòng" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                              <option value="Kinh Doanh">💼 Kinh Doanh (Sales)</option>
-                              <option value="Sales Admin">📋 Sales Admin</option>
-                              <option value="Application">🔬 Application (Kỹ Thuật &amp; Ứng Dụng KD)</option>
-                              <option value="IT">💻 Phòng IT (Công nghệ thông tin &amp; Phần mềm)</option>
-                              <option value="Kho & Vận Hành">📦 Kho Kinh Doanh &amp; Vận Hành (Thương Mại)</option>
-                              <option value="Cung Ứng">🛒 Cung Ứng Kinh Doanh (Mua Hàng TM &amp; XNK)</option>
-                              <option value="PM">🎯 Quản Lý Sản Phẩm (PM)</option>
-                              <option value="Marketing">📢 Marketing &amp; Tiếp Thị</option>
-                              <option value="Kế Toán">💰 Kế Toán - Tài Chính</option>
-                              <option value="Pháp Chế">⚖️ Pháp Chế &amp; Tuân Thủ</option>
-                              <option value="Hành Chính Nhân Sự">👥 Hành Chính – Nhân Sự (HR)</option>
+                            <optgroup label="Khối Kinh Doanh & Văn Phòng" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                              <option value="Kinh Doanh">Kinh Doanh (Sales)</option>
+                              <option value="Sales Admin">Sales Admin</option>
+                              <option value="Application">Application (Kỹ Thuật &amp; Ứng Dụng KD)</option>
+                              <option value="IT">Phòng IT (Công nghệ thông tin &amp; Phần mềm)</option>
+                              <option value="Kho & Vận Hành">Kho Kinh Doanh &amp; Vận Hành (Thương Mại)</option>
+                              <option value="Cung Ứng">Cung Ứng Kinh Doanh (Mua Hàng TM &amp; XNK)</option>
+                              <option value="PM">Quản Lý Sản Phẩm (PM)</option>
+                              <option value="Marketing">Marketing &amp; Tiếp Thị</option>
+                              <option value="Kế Toán">Kế Toán - Tài Chính</option>
+                              <option value="Pháp Chế">Pháp Chế &amp; Tuân Thủ</option>
+                              <option value="Hành Chính Nhân Sự">Hành Chính – Nhân Sự (HR)</option>
                             </optgroup>
-                            <optgroup label="🏭 Khối Kỹ Thuật – Nhà Máy" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                              <option value="Đơn Nội Bộ">📑 Điều Phối Đơn Nội Bộ (KD ↔ Nhà Máy)</option>
-                              <option value="Nghiên Cứu R&D">🧬 Nghiên Cứu &amp; Phát Triển (R&amp;D)</option>
-                              <option value="Sản Xuất Kit">🧪 Sản Xuất Kit Sinh Học Phân Tử</option>
-                              <option value="Tổng Hợp Oligo">🧬 Tổng Hợp &amp; Tinh Sạch Oligo</option>
-                              <option value="Kỹ Thuật – Thiết Bị">⚙️ Kỹ Thuật – Công Nghệ Thiết Bị</option>
-                              <option value="QA/QC">🛡️ Đảm Bảo &amp; Kiểm Soát Chất Lượng (QA/QC)</option>
-                              <option value="Kho Nhà Máy">🏭 Kho Nhà Máy (Vật Tư, Hóa Chất &amp; TP SX)</option>
-                              <option value="Cung Ứng Kỹ Thuật">🧪 Cung Ứng Kỹ Thuật (Mua Sắm NVL Nhà Máy)</option>
+                            <optgroup label="Khối Kỹ Thuật – Nhà Máy" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                              <option value="Đơn Nội Bộ">Điều Phối Đơn Nội Bộ (KD ↔ Nhà Máy)</option>
+                              <option value="Nghiên Cứu R&D">Nghiên Cứu &amp; Phát Triển (R&amp;D)</option>
+                              <option value="Sản Xuất Kit">Sản Xuất Kit Sinh Học Phân Tử</option>
+                              <option value="Tổng Hợp Oligo">Tổng Hợp &amp; Tinh Sạch Oligo</option>
+                              <option value="Kỹ Thuật – Thiết Bị">Kỹ Thuật – Công Nghệ Thiết Bị</option>
+                              <option value="QA/QC">Đảm Bảo &amp; Kiểm Soát Chất Lượng (QA/QC)</option>
+                              <option value="Kho Nhà Máy">Kho Nhà Máy (Vật Tư, Hóa Chất &amp; TP SX)</option>
+                              <option value="Cung Ứng Kỹ Thuật">Cung Ứng Kỹ Thuật (Mua Sắm NVL Nhà Máy)</option>
                             </optgroup>
-                            <optgroup label="🏛️ Ban Lãnh Đạo" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                              <option value="Ban Giám Đốc">🏛️ Ban Giám Đốc (BOD)</option>
+                            <optgroup label="Ban Lãnh Đạo" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                              <option value="Ban Giám Đốc">Ban Giám Đốc (BOD)</option>
                             </optgroup>
                             {accessibleFunctionalGroups.length > 0 && (
-                              <optgroup label="🏛️ Ban / Nhóm Chức Năng" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                              <optgroup label="Ban / Nhóm Chức Năng" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
                                 {accessibleFunctionalGroups.map((fg) => (
                                   <option key={fg.id} value={fg.id}>
                                     {fg.icon || "🏛️"} {fg.name || fg.id}
@@ -17142,7 +17142,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                 : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                             }`}
                           >
-                            👤 Chỉ lịch của tôi ({currentStaffName})
+                            Chỉ lịch của tôi ({currentStaffName})
                           </button>
                           <button
                             type="button"
@@ -17153,7 +17153,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                 : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                             }`}
                           >
-                            👥 Lịch cả phòng {effectiveSelectedDept !== "all" ? effectiveSelectedDept : ""} ({departmentStaffList.length})
+                            Lịch cả phòng {effectiveSelectedDept !== "all" ? effectiveSelectedDept : ""} ({departmentStaffList.length})
                           </button>
                         </div>
                       )}
@@ -17177,7 +17177,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     {plannerTimeSpan === "month" && (
                       <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-indigo-50/90 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-xs font-extrabold text-indigo-800 dark:text-indigo-200">
                         <span>
-                          🗓️ Tuần {wkObj.weekNo}/{wkObj.year} ({wkObj.days[0].label} – {wkObj.days[5].label})
+                          Tuần {wkObj.weekNo}/{wkObj.year} ({wkObj.days[0].label} – {wkObj.days[5].label})
                           {wkObj.offset === 0 ? " • Tuần hiện tại" : wkObj.offset === 1 ? " • Tuần sau" : ` • +${wkIdx} tuần`}
                         </span>
                         <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">
@@ -17274,17 +17274,17 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                   <div className="flex items-center gap-1 flex-wrap">
                                     {isMeeting && (
                                       <span className="px-1.5 py-0.2 rounded bg-rose-600 text-white text-[11px] font-extrabold uppercase">
-                                        🎥 HỌP
+                                        HỌP
                                       </span>
                                     )}
                                     {isResourceEvt && (
                                       <span className="px-1.5 py-0.2 rounded bg-emerald-600 text-white text-[11px] font-extrabold uppercase">
-                                        🏢 TÀI NGUYÊN
+                                        TÀI NGUYÊN
                                       </span>
                                     )}
                                     {isBusinessTrip && (
                                       <span className="px-1.5 py-0.2 rounded bg-teal-600 text-white text-[11px] font-extrabold uppercase">
-                                        ✈️ CÔNG TÁC ĐÃ DUYỆT
+                                        CÔNG TÁC ĐÃ DUYỆT
                                       </span>
                                     )}
                                     {isHubPlan && (
@@ -17341,7 +17341,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                 <div className="font-semibold leading-tight line-clamp-2" title={ev.title}>{ev.title}</div>
                                 {canSeeEvDetail && isHubPlan && ev.sourceLabel && (
                                   <div className="text-[11px] opacity-75 mt-0.5 font-semibold">
-                                    🔗 Nguồn: {ev.sourceLabel}
+                                    Nguồn: {ev.sourceLabel}
                                   </div>
                                 )}
                                 {canSeeEvDetail && ev.meetingAgenda && (
@@ -17615,7 +17615,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                               {Array.isArray(fg.combinedDepts) && fg.combinedDepts.length > 0 && (
                                 <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-bold">
-                                  🏢 Tổ hợp ({fg.combinedDepts.length} phòng): {fg.combinedDepts.join(" + ")}
+                                  Tổ hợp ({fg.combinedDepts.length} phòng): {fg.combinedDepts.join(" + ")}
                                 </span>
                               )}
                               {fg.lead && (
@@ -17625,7 +17625,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               )}
                               {allMembers.length > 0 ? (
                                 <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-medium">
-                                  👥 Thành viên ({allMembers.length}): {allMembers.join(", ")}
+                                  Thành viên ({allMembers.length}): {allMembers.join(", ")}
                                 </span>
                               ) : (
                                 <span className="text-slate-400 italic text-[11px]">
@@ -17657,7 +17657,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                 className="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] cursor-pointer shadow-2xs"
                                 title={`Tạo công việc mới và giao cho ${fg.id}`}
                               >
-                                ⚡ Giao việc nhóm
+                                Giao việc nhóm
                               </button>
                               <button
                                 type="button"
@@ -17665,7 +17665,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                 className="px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-[11px] cursor-pointer shadow-2xs"
                                 title={`Tạo dự án nhiều giai đoạn cho ${fg.id}`}
                               >
-                                🚀 Tạo dự án nhóm
+                                Tạo dự án nhóm
                               </button>
                               <button
                                 type="button"
@@ -17673,7 +17673,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                 className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[11px] cursor-pointer"
                                 title={`Mở bảng Công việc của ${fg.name}`}
                               >
-                                🔍 Việc nhóm
+                                Việc nhóm
                               </button>
                               <button
                                 type="button"
@@ -17681,7 +17681,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                 className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[11px] cursor-pointer"
                                 title={`Mở danh sách Dự án của ${fg.name}`}
                               >
-                                📁 Dự án nhóm
+                                Dự án nhóm
                               </button>
                             </div>
 
@@ -17821,7 +17821,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     {/* Thanh quản lý thành viên nhóm (Thêm / Xóa trực tiếp) */}
                     <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-xs">
                       <span className="font-bold text-slate-600 dark:text-slate-300 mr-1">
-                        👥 Thành viên nhóm ({fgMembersList.length}):
+                        Thành viên nhóm ({fgMembersList.length}):
                       </span>
                       {fgMembersList.map((member) => {
                         const isLead = Boolean(fg.lead && sameStaffName(fg.lead, member));
@@ -17873,7 +17873,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200"
                           }`}
                         >
-                          📋 Công việc ({fgAllTasks.filter((t) => t.status !== "DONE").length} đang mở / {fgAllTasks.length})
+                          Công việc ({fgAllTasks.filter((t) => t.status !== "DONE").length} đang mở / {fgAllTasks.length})
                         </button>
                         <button
                           type="button"
@@ -17884,7 +17884,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200"
                           }`}
                         >
-                          📁 Dự án ({fgProjects.length})
+                          Dự án ({fgProjects.length})
                         </button>
                       </div>
                       {fg.lead && (
@@ -17924,11 +17924,11 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           <div className="flex flex-wrap items-center gap-1.5">
                             {(
                               [
-                                { id: "OPEN", label: "⏳ Đang mở (Cần làm & Đang làm)" },
-                                { id: "TODO", label: "📌 Kế hoạch / Cần làm" },
-                                { id: "IN_PROGRESS", label: "⚡ Đang thực hiện" },
-                                { id: "DONE", label: "✅ Đã hoàn tất" },
-                                { id: "ALL", label: "📋 Tất cả" },
+                                { id: "OPEN", label: "Đang mở (Cần làm & Đang làm)" },
+                                { id: "TODO", label: "Kế hoạch / Cần làm" },
+                                { id: "IN_PROGRESS", label: "Đang thực hiện" },
+                                { id: "DONE", label: "Đã hoàn tất" },
+                                { id: "ALL", label: "Tất cả" },
                               ] as const
                             ).map((st) => (
                               <button
@@ -17949,7 +17949,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             type="text"
                             value={viewingFgSearch}
                             onChange={(e) => setViewingFgSearch(e.target.value)}
-                            placeholder="🔍 Tìm mã việc, tiêu đề, người nhận, người giao..."
+                            placeholder="Tìm mã việc, tiêu đề, người nhận, người giao..."
                             className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 w-72 text-xs"
                           />
                         </div>
@@ -18003,7 +18003,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                         </div>
                                         {followers.length > 0 && (
                                           <div className="text-[10px] text-sky-600 dark:text-sky-400">
-                                            👁️ Theo dõi: {followers.join(", ")}
+                                            Theo dõi: {followers.join(", ")}
                                           </div>
                                         )}
                                       </td>
@@ -18091,11 +18091,11 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                       onClick={() => openEditThematicModal(prj)}
                                       className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
                                     >
-                                      ✏️ Chi tiết / Sửa
+                                      Chi tiết / Sửa
                                     </button>
                                   </div>
                                   <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-400">
-                                    <span>👤 Chủ trì: <b>{prj.lead || "—"}</b></span>
+                                    <span>Chủ trì: <b>{prj.lead || "—"}</b></span>
                                     {prj.startDate && <span>📅 {formatDayVN(prj.startDate)} → {formatDayVN(prj.endDate || prj.startDate)}</span>}
                                     <span>📊 {doneStages}/{stages.length} giai đoạn ({pct}%)</span>
                                   </div>
@@ -18124,7 +18124,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-                    <span>🚀 Dự Án &amp; Nhóm Công Việc Liên Phòng Ban</span>
+                    <span>Dự Án &amp; Nhóm Công Việc Liên Phòng Ban</span>
                     <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-purple-100 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
                       {filteredLabProjects.length} Dự Án ({formatWorkspaceScopeLabel(selectedDept)})
                     </span>
@@ -18537,7 +18537,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             {/* EXPANDED MODE: Full Collaborators & Detailed Stage Cards */}
                             {Array.isArray(prj.collaborators) && prj.collaborators.length > 0 && (
                               <div className="mt-2 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/40 px-2.5 py-1.5 rounded-xl border border-slate-100 dark:border-slate-800/60">
-                                👥 Thành viên tham gia ({prj.collaborators.length}): <span className="font-medium text-slate-700 dark:text-slate-300">{prj.collaborators.join(", ")}</span>
+                                Thành viên tham gia ({prj.collaborators.length}): <span className="font-medium text-slate-700 dark:text-slate-300">{prj.collaborators.join(", ")}</span>
                               </div>
                             )}
 
@@ -18610,7 +18610,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                                 </span>
                                                 {stg.due && (
                                                   <span className="px-1.5 py-0.2 rounded text-[11px] font-mono font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                                                    📅 Hạn: {/^\d{4}-\d{2}-\d{2}$/.test(String(stg.due)) ? String(stg.due).split("-").reverse().join("/") : stg.due}
+                                                    Hạn: {/^\d{4}-\d{2}-\d{2}$/.test(String(stg.due)) ? String(stg.due).split("-").reverse().join("/") : stg.due}
                                                   </span>
                                                 )}
                                                 {(Array.isArray(stg.depts) && stg.depts.length > 0 ? stg.depts : (stg.dept ? [stg.dept] : [])).map((dName: string) => (
@@ -18802,7 +18802,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                                             <strong>Kết quả:</strong> {subResultText}
                                                           </>
                                                         ) : (
-                                                          <span>📎 Có {subAtts.length} tài liệu đính kèm</span>
+                                                          <span>Có {subAtts.length} tài liệu đính kèm</span>
                                                         )}
                                                       </span>
                                                       {subAtts.length > 0 && (
@@ -19284,32 +19284,32 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       { id: "all", label: "Tất cả nguồn", count: dailyPlanItems.length },
                       {
                         id: "tasks",
-                        label: "📋 Tab Bảng Công Việc",
+                        label: "Tab Bảng Công Việc",
                         count: dailyPlanItems.filter(it => getDailyItemOriginMeta(it).originTab === "tasks").length
                       },
                       {
                         id: "workflows",
-                        label: "🔄 Tab Quy Trình Phối Hợp",
+                        label: "Tab Quy Trình Phối Hợp",
                         count: dailyPlanItems.filter(it => getDailyItemOriginMeta(it).originTab === "workflows").length
                       },
                       {
                         id: "hub_technical",
-                        label: "🏭 Phân hệ Kỹ thuật / App",
+                        label: "Phân hệ Kỹ thuật / App",
                         count: dailyPlanItems.filter(it => getDailyItemOriginMeta(it).originTab === "hub_technical").length
                       },
                       {
                         id: "planner_schedule",
-                        label: "📅 Tab Lịch & Kế Hoạch (Lịch tuần)",
+                        label: "Tab Lịch & Kế Hoạch (Lịch tuần)",
                         count: dailyPlanItems.filter(it => getDailyItemOriginMeta(it).originTab === "planner_schedule").length
                       },
                       {
                         id: "planner_thematic",
-                        label: "🎯 Tab Lịch & Kế Hoạch (Chuyên đề)",
+                        label: "Tab Lịch & Kế Hoạch (Chuyên đề)",
                         count: dailyPlanItems.filter(it => getDailyItemOriginMeta(it).originTab === "planner_thematic").length
                       },
                       {
                         id: "extra",
-                        label: "⚡ Phát sinh tại Nhật ký",
+                        label: "Phát sinh tại Nhật ký",
                         count: dailyPlanItems.filter(it => getDailyItemOriginMeta(it).originTab === "extra").length
                       }
                     ]
@@ -19375,7 +19375,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                         </span>
                                         <div className="space-y-0.5 flex-1">
                                           <div className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                                            📌 Nội dung công việc
+                                            Nội dung công việc
                                           </div>
                                           <div className="font-black text-sm sm:text-[15px] text-slate-950 dark:text-white leading-snug">
                                             {item.title}
@@ -19446,7 +19446,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
                               }`}
                             >
-                              ⏳ Một phần
+                              Một phần
                             </button>
                             <button
                               type="button"
@@ -19517,9 +19517,9 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               onChange={(e) => updateDailyPlanItem(item.id, "proportionality", e.target.value)}
                               className="px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold"
                             >
-                              <option value="optimal">🌟 Vượt trội (Nhanh &amp; Tốt)</option>
-                              <option value="balanced">⚖️ Tương xứng (Đạt chuẩn)</option>
-                              <option value="suboptimal">⏳ Cần tối ưu (Tốn nhiều giờ)</option>
+                              <option value="optimal">Vượt trội (Nhanh &amp; Tốt)</option>
+                              <option value="balanced">Tương xứng (Đạt chuẩn)</option>
+                              <option value="suboptimal">Cần tối ưu (Tốn nhiều giờ)</option>
                               <option value="poor">⚠️ Chưa tương xứng</option>
                             </select>
                           </div>
@@ -19593,9 +19593,9 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         onChange={(e) => setDailyProportionalityScore(e.target.value)}
                         className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-bold text-slate-900 dark:text-white"
                       >
-                        <option value="Tối ưu & Vượt trội">🌟 Tối ưu &amp; Vượt trội</option>
-                        <option value="Tương xứng & Đạt chuẩn">⚖️ Tương xứng &amp; Đạt chuẩn</option>
-                        <option value="Cần tối ưu thời gian">⏳ Cần tối ưu thời gian</option>
+                        <option value="Tối ưu & Vượt trội">Tối ưu &amp; Vượt trội</option>
+                        <option value="Tương xứng & Đạt chuẩn">Tương xứng &amp; Đạt chuẩn</option>
+                        <option value="Cần tối ưu thời gian">Cần tối ưu thời gian</option>
                         <option value="Chưa tương xứng">⚠️ Chưa tương xứng</option>
                       </select>
                     </div>
@@ -19666,7 +19666,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         }`}
                         title="Chỉ xem nhật ký thuộc tuần đang chọn"
                       >
-                        📅 Tuần {viewedWeek.weekNo}
+                        Tuần {viewedWeek.weekNo}
                       </button>
                       <button
                         type="button"
@@ -19678,7 +19678,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         }`}
                         title="Chỉ xem nhật ký của đúng ngày đang chọn"
                       >
-                        📌 Ngày {selectedDailyDayObj.label}
+                        Ngày {selectedDailyDayObj.label}
                       </button>
                       <button
                         type="button"
@@ -19690,7 +19690,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         }`}
                         title="Xem toàn bộ lịch sử nhật ký các tuần"
                       >
-                        🗂️ Tất cả
+                        Tất cả
                       </button>
                     </div>
                     {(rolePerspective === "director" || rolePerspective === "manager") && (
@@ -20230,7 +20230,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
               <div className="p-3.5 bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/60 dark:border-indigo-900/40 rounded-xl space-y-2">
                 <div className="flex items-center justify-between text-xs font-bold text-indigo-900 dark:text-indigo-200">
-                  <span>⚡ Tốc Độ Luân Chuyển Quy Trình Liên Phòng</span>
+                  <span>Tốc Độ Luân Chuyển Quy Trình Liên Phòng</span>
                   <span className="text-indigo-600 dark:text-indigo-400 font-mono">
                     {analyticsData.totalWf > 0 ? `SLA: ${analyticsData.wfSlaRate}%` : "Chưa có dữ liệu"}
                   </span>
@@ -20352,7 +20352,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
               {/* Daily Submission by Department */}
               <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 rounded-xl space-y-2">
-                <span className="font-bold text-slate-700 dark:text-slate-300 block">📊 Tỷ Lệ Nhân Sự Nộp Báo Cáo Daily</span>
+                <span className="font-bold text-slate-700 dark:text-slate-300 block">Tỷ Lệ Nhân Sự Nộp Báo Cáo Daily</span>
                 <div className="space-y-1.5 pt-1">
                   {analyticsData.deptScorecards.map((ds) => (
                     <div key={ds.dept} className="flex justify-between text-[11px]">
@@ -20367,7 +20367,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
 
               {/* Real Difficulties extracted from Daily */}
               <div className="p-3.5 bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200/80 dark:border-rose-900/40 rounded-xl space-y-2">
-                <span className="font-bold text-rose-800 dark:text-rose-300 block">🛑 Khó Khăn Đã Ghi Nhận (Từ Daily)</span>
+                <span className="font-bold text-rose-800 dark:text-rose-300 block">Khó Khăn Đã Ghi Nhận (Từ Daily)</span>
                 {analyticsData.realIssues.length > 0 ? (
                   <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed max-h-36 overflow-y-auto">
                     {analyticsData.realIssues.map((it, idx) => (
@@ -20385,7 +20385,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
 
               {/* Real Next Day Plans extracted from Daily */}
               <div className="p-3.5 bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/40 rounded-xl space-y-2">
-                <span className="font-bold text-emerald-800 dark:text-emerald-300 block">🎯 Mức Độ Sẵn Sàng Kế Hoạch Ngày Mai</span>
+                <span className="font-bold text-emerald-800 dark:text-emerald-300 block">Mức Độ Sẵn Sàng Kế Hoạch Ngày Mai</span>
                 {analyticsData.realNextDayPlans.length > 0 ? (
                   <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed max-h-36 overflow-y-auto">
                     {analyticsData.realNextDayPlans.map((it, idx) => (
@@ -20780,10 +20780,10 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 {[
                   { id: "all", label: `📋 Tất cả (${announcements.length})` },
                   { id: "DECISION", label: `📜 Quyết định BGĐ (${decisionCount})` },
-                  { id: "ANNOUNCEMENT", label: "📢 Thông báo nội bộ" },
-                  { id: "POLICY", label: "📘 Quy chế / SOP" },
-                  { id: "SALES_POLICY", label: "💼 Chính sách KD & Thưởng" },
-                  { id: "RECOGNITION", label: "🏆 Vinh danh & Nhân sự" },
+                  { id: "ANNOUNCEMENT", label: "Thông báo nội bộ" },
+                  { id: "POLICY", label: "Quy chế / SOP" },
+                  { id: "SALES_POLICY", label: "Chính sách KD & Thưởng" },
+                  { id: "RECOGNITION", label: "Vinh danh & Nhân sự" },
                   {
                     id: "PENDING_APPROVAL",
                     label: `🛡️ Chờ duyệt ban hành (${pendingApprovalAnnouncements.length})`
@@ -20826,7 +20826,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   }`}
                   title="Thiết lập Người phê duyệt mặc định cho từng loại Thông báo, Quyết định, Quy chế / Tài liệu SOP"
                 >
-                  ⚙️ Cài đặt Người duyệt mặc định
+                  Cài đặt Người duyệt mặc định
                 </button>
 
                 <button
@@ -20874,7 +20874,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h4 className="font-extrabold text-indigo-950 dark:text-indigo-200 text-sm">
-                      ⚙️ Cấu hình Người Phê Duyệt Mặc Định khi Tải lên Thông báo, Quyết định &amp; Tài liệu / Quy chế SOP
+                      Cấu hình Người Phê Duyệt Mặc Định khi Tải lên Thông báo, Quyết định &amp; Tài liệu / Quy chế SOP
                     </h4>
                     <p className="text-[11px] text-slate-600 dark:text-slate-400">
                       Khi nhân sự tạo văn bản mới, hệ thống tự động điền sẵn Người phê duyệt mặc định theo loại văn bản bên dưới (người tạo vẫn có thể đổi người duyệt khác ngay trên biểu mẫu tạo).
@@ -20902,18 +20902,18 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     className="w-4 h-4 rounded accent-indigo-600"
                   />
                   <span className="font-bold text-slate-800 dark:text-slate-100">
-                    🛡️ Bắt buộc qua bước Trình phê duyệt khi Cán bộ / Nhân viên (không phải Ban Giám Đốc) tải Thông báo, Quyết định, Tài liệu SOP lên
+                    Bắt buộc qua bước Trình phê duyệt khi Cán bộ / Nhân viên (không phải Ban Giám Đốc) tải Thông báo, Quyết định, Tài liệu SOP lên
                   </span>
                 </label>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                   {(
                     [
-                      { key: "DECISION", label: "📜 Quyết định BGĐ (QĐ)" },
-                      { key: "ANNOUNCEMENT", label: "📢 Thông báo nội bộ (TB)" },
-                      { key: "POLICY", label: "📘 Quy chế / Tài liệu SOP (QC)" },
-                      { key: "SALES_POLICY", label: "💼 Chính sách KD & Thưởng (CS)" },
-                      { key: "RECOGNITION", label: "🏆 Vinh danh & Nhân sự (KT)" },
+                      { key: "DECISION", label: "Quyết định BGĐ (QĐ)" },
+                      { key: "ANNOUNCEMENT", label: "Thông báo nội bộ (TB)" },
+                      { key: "POLICY", label: "Quy chế / Tài liệu SOP (QC)" },
+                      { key: "SALES_POLICY", label: "Chính sách KD & Thưởng (CS)" },
+                      { key: "RECOGNITION", label: "Vinh danh & Nhân sự (KT)" },
                     ] as const
                   ).map((item) => (
                     <div
@@ -20939,7 +20939,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold text-[11px] text-slate-900 dark:text-white"
                       >
                         <option value="__DIRECTOR__">👑 Ban Giám Đốc (Mặc định)</option>
-                        <option value="__DEPT_HEAD__">👔 Trưởng bộ phận của người trình</option>
+                        <option value="__DEPT_HEAD__">Trưởng bộ phận của người trình</option>
                         <optgroup label="Chọn đích danh Ban Giám Đốc / Quản lý">
                           {managementStaffCatalog.map((m) => (
                             <option key={m.name} value={m.name}>
@@ -21015,17 +21015,17 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           <div className="flex items-center gap-2 flex-wrap">
                             {ann.approvalStatus === "PENDING_APPROVAL" && (
                               <span className="px-2.5 py-0.5 rounded-md bg-amber-500 text-white text-[10px] font-extrabold shadow-2xs">
-                                ⏳ CHỜ PHÊ DUYỆT BAN HÀNH (Người duyệt: {ann.approverName || ann.issuerName})
+                                CHỜ PHÊ DUYỆT BAN HÀNH (Người duyệt: {ann.approverName || ann.issuerName})
                               </span>
                             )}
                             {ann.approvalStatus === "REJECTED" && (
                               <span className="px-2.5 py-0.5 rounded-md bg-rose-700 text-white text-[10px] font-extrabold">
-                                ❌ YÊU CẦU CHỈNH SỬA ({ann.rejectedBy || "Người duyệt"})
+                                YÊU CẦU CHỈNH SỬA ({ann.rejectedBy || "Người duyệt"})
                               </span>
                             )}
                             {ann.pinned && (
                               <span className="px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/90 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-[10px] font-extrabold">
-                                📌 GHIM TIÊU ĐIỂM
+                                GHIM TIÊU ĐIỂM
                               </span>
                             )}
                             <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-extrabold ${meta.badgeClass}`}>
@@ -21036,7 +21036,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             </span>
                             {ann.priority === "URGENT" && (
                               <span className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-extrabold">
-                                🚨 KHẨN CẤP / BẮT BUỘC
+                                KHẨN CẤP / BẮT BUỘC
                               </span>
                             )}
                             {ann.priority === "IMPORTANT" && (
@@ -21078,7 +21078,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[11px] text-slate-500">
                             {ann.createdBy && !sameStaffName(ann.createdBy, ann.issuerName) && (
                               <span>
-                                📤 Người tải lên / Trình duyệt: <strong className="text-slate-800 dark:text-slate-200">{ann.createdBy}</strong> ({ann.createdByDept || "ABT"})
+                                Người tải lên / Trình duyệt: <strong className="text-slate-800 dark:text-slate-200">{ann.createdBy}</strong> ({ann.createdByDept || "ABT"})
                               </span>
                             )}
                             <span>
@@ -21091,10 +21091,10 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               </span>
                             )}
                             <span>
-                              📅 Ngày ban hành: <strong className="text-slate-700 dark:text-slate-300">{formatDayVN(ann.issueDate)}</strong>
+                              Ngày ban hành: <strong className="text-slate-700 dark:text-slate-300">{formatDayVN(ann.issueDate)}</strong>
                             </span>
                             <span>
-                              ⚡ Hiệu lực từ: <strong className="text-emerald-700 dark:text-emerald-400">{formatDayVN(ann.effectiveDate)}</strong>
+                              Hiệu lực từ: <strong className="text-emerald-700 dark:text-emerald-400">{formatDayVN(ann.effectiveDate)}</strong>
                             </span>
                             {Array.isArray(ann.attachments) && ann.attachments.length > 0 && (
                               <span className="text-indigo-600 dark:text-indigo-400 font-bold flex items-center gap-1">
@@ -21115,7 +21115,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             <div className="space-y-1.5">
                               <div className="flex items-center justify-between text-[11px]">
                                 <span className="font-bold text-slate-700 dark:text-slate-300">
-                                  📊 Xác nhận đã đọc:
+                                  Xác nhận đã đọc:
                                 </span>
                                 <span className="font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
                                   {ackedList.length}/{targets.length} NS ({ackPercent}%)
@@ -21129,7 +21129,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               </div>
                               {unreadList.length > 0 ? (
                                 <p className="text-[10px] text-amber-700 dark:text-amber-400 truncate">
-                                  ⏳ Còn {unreadList.length} người chưa xác nhận: {unreadList.slice(0, 3).map((u) => u.name).join(", ")}
+                                  Còn {unreadList.length} người chưa xác nhận: {unreadList.slice(0, 3).map((u) => u.name).join(", ")}
                                   {unreadList.length > 3 ? "..." : ""}
                                 </p>
                               ) : (
@@ -21148,21 +21148,21 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                   onClick={() => handleApproveAnnouncement(ann)}
                                   className="flex-1 py-1.5 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] shadow-xs cursor-pointer"
                                 >
-                                  ✅ Duyệt &amp; Ban hành
+                                  Duyệt &amp; Ban hành
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleRejectAnnouncement(ann)}
                                   className="py-1.5 px-2.5 rounded-lg bg-rose-100 dark:bg-rose-950/70 hover:bg-rose-200 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800 font-bold text-[11px] cursor-pointer"
                                 >
-                                  ❌ Yêu cầu sửa
+                                  Yêu cầu sửa
                                 </button>
                               </div>
                             )}
                             {isAnnouncementApproved(ann) && ann.requireAck !== false && iAmTargeted && (
                               iHaveAcked ? (
                                 <span className="w-full py-1.5 px-2.5 rounded-lg bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 font-bold text-[11px] text-center">
-                                  ✅ Bạn đã xác nhận đọc văn bản này
+                                  Bạn đã xác nhận đọc văn bản này
                                 </span>
                               ) : (
                                 <button
@@ -21170,7 +21170,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                   onClick={() => handleAcknowledgeAnnouncement(ann)}
                                   className="w-full py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-[11px] shadow-xs cursor-pointer transition-colors"
                                 >
-                                  ✍️ Xác nhận: Tôi đã đọc &amp; Nắm rõ
+                                  Xác nhận: Tôi đã đọc &amp; Nắm rõ
                                 </button>
                               )
                             )}
@@ -21207,7 +21207,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               onClick={() => handleCreateTaskFromAnnouncement(ann)}
                               className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
                             >
-                              ⚡ Giao việc từ văn bản
+                              Giao việc từ văn bản
                             </button>
                             <div className="flex items-center gap-2">
                               <button
@@ -21264,7 +21264,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               <Eye className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
               <div>
                 <div className="font-extrabold uppercase">
-                  👁️ Chế độ Người theo dõi (Chỉ theo dõi tiến độ — Không có chức năng duyệt / đổi trạng thái)
+                  Chế độ Người theo dõi (Chỉ theo dõi tiến độ — Không có chức năng duyệt / đổi trạng thái)
                 </div>
                 <p className="text-[11px] text-sky-800 dark:text-sky-300 mt-0.5">
                   Bạn đang xem công việc với vai trò <strong>Người theo dõi</strong>. Bạn được xem toàn bộ nội dung, kết quả, tài liệu đính kèm và gửi ý kiến trao đổi ở mục Thảo luận bên dưới, nhưng không thay đổi trạng thái hoặc nội dung gốc của công việc.
@@ -21323,7 +21323,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white font-semibold"
               >
                 {accessibleFunctionalGroups.length > 0 && (
-                  <optgroup label="🏛️ Ban / Nhóm Chức Năng & Tổ Hợp Phòng Ban">
+                  <optgroup label="Ban / Nhóm Chức Năng & Tổ Hợp Phòng Ban">
                     {accessibleFunctionalGroups.map((fg) => (
                       <option key={fg.id} value={fg.id}>
                         {fg.icon || "🏛️"} {fg.name || fg.id}
@@ -21332,7 +21332,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     ))}
                   </optgroup>
                 )}
-                <optgroup label="🏢 Khối Kinh Doanh & Văn Phòng">
+                <optgroup label="Khối Kinh Doanh & Văn Phòng">
                   <option value="Kinh Doanh">Kinh Doanh (Sales)</option>
                   <option value="Sales Admin">Sales Admin</option>
                   <option value="Application">Application (Lab Ứng Dụng KD)</option>
@@ -21345,7 +21345,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   <option value="Pháp Chế">Pháp Chế &amp; Tuân Thủ</option>
                   <option value="Hành Chính Nhân Sự">Hành Chính – Nhân Sự (HR)</option>
                 </optgroup>
-                <optgroup label="🏭 Khối Kỹ Thuật – Nhà Máy">
+                <optgroup label="Khối Kỹ Thuật – Nhà Máy">
                   <option value="Đơn Nội Bộ">Điều Phối Đơn Nội Bộ (KD ↔ Nhà Máy)</option>
                   <option value="Nghiên Cứu R&D">Nghiên Cứu &amp; Phát Triển (R&amp;D)</option>
                   <option value="Sản Xuất Kit">Sản Xuất Kit Sinh Học Phân Tử</option>
@@ -21355,7 +21355,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   <option value="Kho Nhà Máy">Kho Nhà Máy (Vật Tư, Hóa Chất &amp; Thành Phẩm SX)</option>
                   <option value="Cung Ứng Kỹ Thuật">Cung Ứng Kỹ Thuật (Mua Sắm NVL/Hóa Chất Nhà Máy)</option>
                 </optgroup>
-                <optgroup label="🏛️ Ban Lãnh Đạo">
+                <optgroup label="Ban Lãnh Đạo">
                   <option value="Ban Giám Đốc">Ban Giám Đốc (BOD)</option>
                 </optgroup>
                 {taskForm.department &&
@@ -21423,7 +21423,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       onClick={() => setTaskForm({ ...taskForm, assignee_name: fgMembers.join(", ") })}
                       className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-[10px] cursor-pointer"
                     >
-                      ⚡ Giao cho cả nhóm ({fgMembers.length} TV)
+                      Giao cho cả nhóm ({fgMembers.length} TV)
                     </button>
                   )}
                   <button
@@ -21431,7 +21431,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     onClick={() => openFunctionalGroupModal(activeFg)}
                     className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 font-bold text-[10px] hover:bg-amber-100 cursor-pointer"
                   >
-                    ✏️ Cấu hình thành viên nhóm
+                    Cấu hình thành viên nhóm
                   </button>
                 </div>
               </div>
@@ -21640,7 +21640,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   <div className="mt-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 text-[10px] text-indigo-800 dark:text-indigo-200 space-y-0.5">
                     {pendingChange && (
                       <div className="font-bold text-amber-700 dark:text-amber-300">
-                        ⚡ Sắp đổi hạn: {formatDayVN(origIso)} → {formatDayVN(curIso)} (Bấm Lưu để ghi nhận)
+                        Sắp đổi hạn: {formatDayVN(origIso)} → {formatDayVN(curIso)} (Bấm Lưu để ghi nhận)
                       </div>
                     )}
                     {dlChanges.slice(-2).reverse().map((c, idx) => (
@@ -21750,7 +21750,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-[11px] shadow-2xs transition-colors"
                     title="Dán trực tiếp hình ảnh vừa copy / chụp màn hình vào công việc (hoặc nhấn Ctrl+V)"
                   >
-                    <span>📋 Dán ảnh (Ctrl+V)</span>
+                    <span>Dán ảnh (Ctrl+V)</span>
                   </button>
                   <label className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shadow-2xs transition-colors">
                     <UploadCloud className="w-3.5 h-3.5" />
@@ -21899,7 +21899,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   </div>
                   {wf && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                      🔗 Đồng bộ phiếu {wf.workflow_code}
+                      Đồng bộ phiếu {wf.workflow_code}
                     </span>
                   )}
                 </div>
@@ -21930,7 +21930,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                 </span>
                               ) : (
                                 <span className="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold text-[11px]">
-                                  💬 TRAO ĐỔI
+                                  TRAO ĐỔI
                                 </span>
                               )}
                               <strong className={isDir ? "text-amber-900 dark:text-amber-200" : "text-indigo-700 dark:text-indigo-300"}>
@@ -21989,7 +21989,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   />
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <span className="text-[10px] text-slate-400">
-                      💡 Nhấn <b>Enter</b> để gửi ngay (hoặc tự động lưu kèm khi bấm <b>Lưu Cập Nhật</b>)
+                      Nhấn <b>Enter</b> để gửi ngay (hoặc tự động lưu kèm khi bấm <b>Lưu Cập Nhật</b>)
                     </span>
                     <div className="flex items-center gap-1.5">
                       {taskForm.status === "DONE" && (
@@ -22000,7 +22000,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                           className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold disabled:opacity-40 cursor-pointer shadow-2xs transition-colors flex items-center gap-1"
                           title="Gửi chỉ đạo và tự động chuyển trạng thái công việc từ Đã hoàn tất về Đang làm để nhân sự thực hiện tiếp"
                         >
-                          <span>⚡ Gửi &amp; Giao Làm Tiếp</span>
+                          <span>Gửi &amp; Giao Làm Tiếp</span>
                         </button>
                       )}
                       <button
@@ -22022,7 +22022,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
           {taskForm.id && Array.isArray((taskForm as any).logs) && (taskForm as any).logs.some((l: any) => l?.type === "change") && (
             <details open className="rounded-xl border border-indigo-200 dark:border-indigo-800/80 bg-slate-50/70 dark:bg-slate-900/60 p-3 text-[11px]">
               <summary className="cursor-pointer font-extrabold text-indigo-800 dark:text-indigo-300">
-                🕒 Lịch sử thay đổi thời hạn &amp; thông tin công việc ({(taskForm as any).logs.filter((l: any) => l?.type === "change").length})
+                Lịch sử thay đổi thời hạn &amp; thông tin công việc ({(taskForm as any).logs.filter((l: any) => l?.type === "change").length})
               </summary>
               <ul className="mt-2 space-y-1.5 max-h-40 overflow-y-auto divide-y divide-slate-200/60 dark:divide-slate-800">
                 {(taskForm as any).logs.filter((l: any) => l?.type === "change").slice().reverse().map((l: any, i: number) => (
@@ -22158,7 +22158,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     className="px-3.5 py-2 rounded-xl font-bold border border-emerald-300 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 cursor-pointer"
                     title="Nhân bản nhanh công việc định kỳ này sang tháng kế tiếp (tự động dời hạn chót +1 tháng)"
                   >
-                    🔄 Tạo cho tháng sau (+1 tháng)
+                    Tạo cho tháng sau (+1 tháng)
                   </button>
                   <button
                     type="button"
@@ -22225,7 +22225,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     onChange={(e) => setWfForm({ ...wfForm, status: e.target.value } as any)}
                     className="w-full px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold cursor-pointer"
                   >
-                    <option value="PENDING">⏳ Chờ tiếp nhận (PENDING)</option>
+                    <option value="PENDING">Chờ tiếp nhận (PENDING)</option>
                     <option value="ACCEPTED">🔵 Đã tiếp nhận (ACCEPTED)</option>
                     <option value="IN_PROGRESS">🟡 Đang triển khai (IN_PROGRESS)</option>
                     <option value="REVIEW">🟣 Đã có kết quả / Chờ nghiệm thu (REVIEW)</option>
@@ -22310,7 +22310,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 flex items-center gap-1 cursor-pointer"
                     title="Mở cửa sổ chỉnh sửa chi tiết mẫu quy trình & thời gian SLA đang chọn"
                   >
-                    <span>✏️ Chỉnh sửa mẫu quy trình &amp; SLA</span>
+                    <span>Chỉnh sửa mẫu quy trình &amp; SLA</span>
                   </button>
                   <button
                     type="button"
@@ -22499,7 +22499,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       Các bước thực hiện theo quy trình (Stage-Gate Pipeline):
                     </span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
-                      ⏱ Tổng thời gian SLA:{" "}
+                      Tổng thời gian SLA:{" "}
                       {(wfForm.steps || []).reduce((sum: number, s: any) => sum + (Number(s.sla_hours) || 24), 0)} giờ (~
                       {Math.max(
                         1,
@@ -22532,9 +22532,9 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 cursor-pointer"
                       title="Cài đặt bỏ qua ngày nghỉ cuối tuần khi tính hạn SLA từng bước và hạn chót hoàn tất"
                     >
-                      <option value="SKIP_SAT_SUN">🗓️ Bỏ qua Thứ 7 &amp; CN (Làm T2–T6)</option>
-                      <option value="SKIP_SUN">🗓️ Bỏ qua Chủ nhật (Làm T2–T7)</option>
-                      <option value="CALENDAR_24_7">⏱️ Tính cả cuối tuần (24/7)</option>
+                      <option value="SKIP_SAT_SUN">Bỏ qua Thứ 7 &amp; CN (Làm T2–T6)</option>
+                      <option value="SKIP_SUN">Bỏ qua Chủ nhật (Làm T2–T7)</option>
+                      <option value="CALENDAR_24_7">Tính cả cuối tuần (24/7)</option>
                     </select>
                   </div>
                   <span className="text-[11px] text-slate-400 block">
@@ -22550,7 +22550,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   title="Lưu cấu hình các bước và thời gian SLA hiện tại vào Mẫu quy trình chuẩn"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>💾 Lưu lại vào Mẫu quy trình</span>
+                  <span>Lưu lại vào Mẫu quy trình</span>
                 </button>
                 <button
                   type="button"
@@ -22774,9 +22774,9 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             }`}
                             title="Chọn loại bước: Bước thực thi, Cổng phê duyệt xen kẽ, hoặc Tự động tạo Đề xuất cho PGĐ Kỹ thuật ngay khi bước trước được phê duyệt"
                           >
-                            <option value="EXECUTION">⚡ Bước Thực thi</option>
-                            <option value="APPROVAL_GATE">🛡️ Bước Đề xuất / Duyệt</option>
-                            <option value="AUTO_PROPOSE_TECH_DIRECTOR">🚀 Tự động gửi Đề xuất cho người duyệt (khi bước trước xong)</option>
+                            <option value="EXECUTION">Bước Thực thi</option>
+                            <option value="APPROVAL_GATE">Bước Đề xuất / Duyệt</option>
+                            <option value="AUTO_PROPOSE_TECH_DIRECTOR">Tự động gửi Đề xuất cho người duyệt (khi bước trước xong)</option>
                           </select>
                         </div>
                         <input
@@ -22792,7 +22792,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         {isWorkflowAutoProposeTechDirectorStep(step) && (
                           <div className="p-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-purple-50/70 dark:bg-purple-950/40 space-y-1.5">
                             <div className="text-[10px] font-extrabold text-purple-900 dark:text-purple-200">
-                              🚀 Cài đặt Tự động tạo &amp; gửi Đề xuất khi bước trước hoàn tất:
+                              Cài đặt Tự động tạo &amp; gửi Đề xuất khi bước trước hoàn tất:
                             </div>
                             <select
                               value={step.proposal_template_code || "TTr"}
@@ -22808,15 +22808,15 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               className="w-full px-2 py-1 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-slate-900 text-purple-900 dark:text-purple-200 text-[10px] font-bold cursor-pointer"
                               title="Chọn biểu mẫu Đề xuất / Tờ trình sẽ tự động tạo khi chuyển sang bước này"
                             >
-                              <option value="TTr">🏛️ Mẫu TTr — Tờ trình Chủ trương / Kỹ thuật / Ban Giám Đốc</option>
-                              <option value="DXKNM">🏭 Mẫu DXKNM — Đề xuất Xuất Kho Nhà Máy (TP / NVL / Mẫu thử)</option>
-                              <option value="DXDM">🧪 Mẫu DXDM — Đề xuất Xuất Kho Kinh Doanh (Mẫu thử / Demo)</option>
-                              <option value="DXMS-KT">🧬 Mẫu DXMS-KT — Đề xuất Cung Ứng Kỹ Thuật (Mua NVL / Hóa chất SX)</option>
-                              <option value="DXMS-KD">🛒 Mẫu DXMS-KD — Đề xuất Cung Ứng Kinh Doanh (Mua hàng TM / VPP)</option>
-                              <option value="DXCK">🏷️ Mẫu DXCK — Đề xuất Giá bán đặc biệt / Chiết khấu / Hàng tặng</option>
-                              <option value="DNTT">💳 Mẫu DNTT — Đề nghị Thanh toán</option>
-                              <option value="DNTU">💵 Mẫu DNTU — Đề nghị Tạm ứng</option>
-                              <option value="QT">🧾 Mẫu QTHU — Đề nghị Quyết toán</option>
+                              <option value="TTr">Mẫu TTr — Tờ trình Chủ trương / Kỹ thuật / Ban Giám Đốc</option>
+                              <option value="DXKNM">Mẫu DXKNM — Đề xuất Xuất Kho Nhà Máy (TP / NVL / Mẫu thử)</option>
+                              <option value="DXDM">Mẫu DXDM — Đề xuất Xuất Kho Kinh Doanh (Mẫu thử / Demo)</option>
+                              <option value="DXMS-KT">Mẫu DXMS-KT — Đề xuất Cung Ứng Kỹ Thuật (Mua NVL / Hóa chất SX)</option>
+                              <option value="DXMS-KD">Mẫu DXMS-KD — Đề xuất Cung Ứng Kinh Doanh (Mua hàng TM / VPP)</option>
+                              <option value="DXCK">Mẫu DXCK — Đề xuất Giá bán đặc biệt / Chiết khấu / Hàng tặng</option>
+                              <option value="DNTT">Mẫu DNTT — Đề nghị Thanh toán</option>
+                              <option value="DNTU">Mẫu DNTU — Đề nghị Tạm ứng</option>
+                              <option value="QT">Mẫu QTHU — Đề nghị Quyết toán</option>
                             </select>
                             <select
                               value={step.auto_proposal_approver || step.tech_director_name || ""}
@@ -22834,7 +22834,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               title="Chọn người sẽ nhận và phê duyệt Đề xuất tự động này"
                             >
                               <option value="">
-                                👤 Người nhận &amp; duyệt Đề xuất: Mặc định ({defaultTechDirectorName || "Theo người phụ trách bước"})
+                                Người nhận &amp; duyệt Đề xuất: Mặc định ({defaultTechDirectorName || "Theo người phụ trách bước"})
                               </option>
                               {(personnelList || [])
                                 .filter((p: any) => p.full_name)
@@ -22856,12 +22856,12 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             className="w-full px-2 py-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 text-[10px] font-bold cursor-pointer"
                             title="Chọn biểu mẫu Tờ trình / Đề xuất gắn với bước phê duyệt này (hoặc duyệt trực tiếp trên bước)"
                           >
-                            <option value="">🛡️ Duyệt trực tiếp ngay trên bước quy trình</option>
-                            <option value="TTR">📝 Gắn mẫu TTR — Tờ trình Xin ý kiến / Duyệt BGĐ</option>
-                            <option value="DXM">🛒 Gắn mẫu DXM — Đề xuất Mua sắm Vật tư / Thiết bị</option>
-                            <option value="DNTT">💳 Gắn mẫu DNTT — Đề nghị Thanh toán</option>
-                            <option value="DNTU">💵 Gắn mẫu DNTU — Đề nghị Tạm ứng</option>
-                            <option value="QT">🧾 Gắn mẫu QT — Đề nghị Quyết toán</option>
+                            <option value="">Duyệt trực tiếp ngay trên bước quy trình</option>
+                            <option value="TTR">Gắn mẫu TTR — Tờ trình Xin ý kiến / Duyệt BGĐ</option>
+                            <option value="DXM">Gắn mẫu DXM — Đề xuất Mua sắm Vật tư / Thiết bị</option>
+                            <option value="DNTT">Gắn mẫu DNTT — Đề nghị Thanh toán</option>
+                            <option value="DNTU">Gắn mẫu DNTU — Đề nghị Tạm ứng</option>
+                            <option value="QT">Gắn mẫu QT — Đề nghị Quyết toán</option>
                           </select>
                         )}
                         <input
@@ -22871,7 +22871,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             const val = e.target.value;
                             updateStepAt((cur) => ({ ...cur, deliverables: val }));
                           }}
-                          placeholder="📋 Yêu cầu đầu ra (VD: Biên bản nghiệm thu, tờ trình đã duyệt...)"
+                          placeholder="Yêu cầu đầu ra (VD: Biên bản nghiệm thu, tờ trình đã duyệt...)"
                           className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 text-[11px]"
                         />
                         {Boolean((wfForm as any).id) && (
@@ -22885,9 +22885,9 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               className="px-2 py-1 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50/60 dark:bg-indigo-950/50 text-[10px] font-bold text-indigo-800 dark:text-indigo-200 cursor-pointer"
                               title="Trạng thái của bước này"
                             >
-                              <option value="PENDING">⏳ Chờ thực hiện</option>
+                              <option value="PENDING">Chờ thực hiện</option>
                               <option value="IN_PROGRESS">🔵 Đang xử lý</option>
-                              <option value="COMPLETED">✅ Đã hoàn tất</option>
+                              <option value="COMPLETED">Đã hoàn tất</option>
                             </select>
                             <input
                               type="text"
@@ -22979,7 +22979,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       {/* SLA Hours Input per Step */}
                       <div className="md:col-span-2 space-y-1">
                         <label className="block text-[10px] font-bold text-amber-600 dark:text-amber-400">
-                          ⏱ Thời gian SLA (giờ)
+                          Thời gian SLA (giờ)
                         </label>
                         <div className="relative flex items-center">
                           <input
@@ -23133,7 +23133,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     <span className="font-extrabold uppercase text-sky-900 dark:text-sky-200 flex items-center gap-1.5 text-xs">
                       <Eye className="w-3.5 h-3.5 text-sky-600" />
                       <span>
-                        👁️ Người Theo Dõi Quy Trình Phối Hợp Này — Chỉ Theo Dõi Tiến Độ, Không Phê Duyệt ({currentWfFollowers.length} người):
+                        Người Theo Dõi Quy Trình Phối Hợp Này — Chỉ Theo Dõi Tiến Độ, Không Phê Duyệt ({currentWfFollowers.length} người):
                       </span>
                     </span>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
@@ -23254,7 +23254,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               title="Lưu các bước và thời gian SLA đang thiết lập vào Mẫu Quy Trình để dùng lâu dài"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>💾 Lưu Cập Nhật Vào Mẫu Quy Trình</span>
+              <span>Lưu Cập Nhật Vào Mẫu Quy Trình</span>
             </button>
             <div className="flex items-center gap-3 ml-auto">
               <button
@@ -23574,9 +23574,9 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                 : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                             }`}
                           >
-                            <option value="EXECUTION">⚡ Bước Thực thi / Bàn giao</option>
-                            <option value="APPROVAL_GATE">🛡️ Bước Đề xuất / Cổng Phê duyệt xen kẽ</option>
-                            <option value="AUTO_PROPOSE_TECH_DIRECTOR">🚀 Tự động gửi Đề xuất cho người duyệt (khi bước trước xong)</option>
+                            <option value="EXECUTION">Bước Thực thi / Bàn giao</option>
+                            <option value="APPROVAL_GATE">Bước Đề xuất / Cổng Phê duyệt xen kẽ</option>
+                            <option value="AUTO_PROPOSE_TECH_DIRECTOR">Tự động gửi Đề xuất cho người duyệt (khi bước trước xong)</option>
                           </select>
                         </div>
                         <input
@@ -23593,7 +23593,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         {isWorkflowAutoProposeTechDirectorStep(st) && (
                           <div className="p-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-purple-50/70 dark:bg-purple-950/40 space-y-1.5">
                             <div className="text-[10px] font-extrabold text-purple-900 dark:text-purple-200">
-                              🚀 Cài đặt Tự động tạo &amp; gửi Đề xuất khi bước trước hoàn tất:
+                              Cài đặt Tự động tạo &amp; gửi Đề xuất khi bước trước hoàn tất:
                             </div>
                             <select
                               value={st.proposal_template_code || "TTr"}
@@ -23608,15 +23608,15 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               }}
                               className="w-full px-2 py-1 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-slate-900 text-purple-900 dark:text-purple-200 text-[10px] font-bold cursor-pointer"
                             >
-                              <option value="TTr">🏛️ Mẫu TTr — Tờ trình Chủ trương / Kỹ thuật / Ban Giám Đốc</option>
-                              <option value="DXKNM">🏭 Mẫu DXKNM — Đề xuất Xuất Kho Nhà Máy (TP / NVL / Mẫu thử)</option>
-                              <option value="DXDM">🧪 Mẫu DXDM — Đề xuất Xuất Kho Kinh Doanh (Mẫu thử / Demo)</option>
-                              <option value="DXMS-KT">🧬 Mẫu DXMS-KT — Đề xuất Cung Ứng Kỹ Thuật (Mua NVL / Hóa chất SX)</option>
-                              <option value="DXMS-KD">🛒 Mẫu DXMS-KD — Đề xuất Cung Ứng Kinh Doanh (Mua hàng TM / VPP)</option>
-                              <option value="DXCK">🏷️ Mẫu DXCK — Đề xuất Giá bán đặc biệt / Chiết khấu / Hàng tặng</option>
-                              <option value="DNTT">💳 Mẫu DNTT — Đề nghị Thanh toán</option>
-                              <option value="DNTU">💵 Mẫu DNTU — Đề nghị Tạm ứng</option>
-                              <option value="QT">🧾 Mẫu QTHU — Đề nghị Quyết toán</option>
+                              <option value="TTr">Mẫu TTr — Tờ trình Chủ trương / Kỹ thuật / Ban Giám Đốc</option>
+                              <option value="DXKNM">Mẫu DXKNM — Đề xuất Xuất Kho Nhà Máy (TP / NVL / Mẫu thử)</option>
+                              <option value="DXDM">Mẫu DXDM — Đề xuất Xuất Kho Kinh Doanh (Mẫu thử / Demo)</option>
+                              <option value="DXMS-KT">Mẫu DXMS-KT — Đề xuất Cung Ứng Kỹ Thuật (Mua NVL / Hóa chất SX)</option>
+                              <option value="DXMS-KD">Mẫu DXMS-KD — Đề xuất Cung Ứng Kinh Doanh (Mua hàng TM / VPP)</option>
+                              <option value="DXCK">Mẫu DXCK — Đề xuất Giá bán đặc biệt / Chiết khấu / Hàng tặng</option>
+                              <option value="DNTT">Mẫu DNTT — Đề nghị Thanh toán</option>
+                              <option value="DNTU">Mẫu DNTU — Đề nghị Tạm ứng</option>
+                              <option value="QT">Mẫu QTHU — Đề nghị Quyết toán</option>
                             </select>
                             <select
                               value={st.auto_proposal_approver || st.tech_director_name || ""}
@@ -23633,7 +23633,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               className="w-full px-2 py-1 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-slate-900 text-purple-900 dark:text-purple-200 text-[10px] font-bold cursor-pointer"
                             >
                               <option value="">
-                                👤 Người nhận &amp; duyệt Đề xuất: Mặc định ({defaultTechDirectorName || "Theo người phụ trách bước"})
+                                Người nhận &amp; duyệt Đề xuất: Mặc định ({defaultTechDirectorName || "Theo người phụ trách bước"})
                               </option>
                               {(personnelList || [])
                                 .filter((p: any) => p.full_name)
@@ -23654,12 +23654,12 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             }}
                             className="w-full px-2 py-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 text-[10px] font-bold cursor-pointer"
                           >
-                            <option value="">🛡️ Duyệt trực tiếp ngay trên bước quy trình (không cần lập Tờ trình rời)</option>
-                            <option value="TTR">📝 Gắn mẫu TTR — Tờ trình Xin ý kiến / Duyệt BGĐ</option>
-                            <option value="DXM">🛒 Gắn mẫu DXM — Đề xuất Mua sắm Vật tư / Thiết bị</option>
-                            <option value="DNTT">💳 Gắn mẫu DNTT — Đề nghị Thanh toán</option>
-                            <option value="DNTU">💵 Gắn mẫu DNTU — Đề nghị Tạm ứng</option>
-                            <option value="QT">🧾 Gắn mẫu QT — Đề nghị Quyết toán</option>
+                            <option value="">Duyệt trực tiếp ngay trên bước quy trình (không cần lập Tờ trình rời)</option>
+                            <option value="TTR">Gắn mẫu TTR — Tờ trình Xin ý kiến / Duyệt BGĐ</option>
+                            <option value="DXM">Gắn mẫu DXM — Đề xuất Mua sắm Vật tư / Thiết bị</option>
+                            <option value="DNTT">Gắn mẫu DNTT — Đề nghị Thanh toán</option>
+                            <option value="DNTU">Gắn mẫu DNTU — Đề nghị Tạm ứng</option>
+                            <option value="QT">Gắn mẫu QT — Đề nghị Quyết toán</option>
                           </select>
                         )}
                       </div>
@@ -23831,7 +23831,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     <span className="font-extrabold uppercase text-sky-900 dark:text-sky-200 flex items-center gap-1.5 text-xs">
                       <Eye className="w-3.5 h-3.5 text-sky-600" />
                       <span>
-                        👁️ Người Theo Dõi Mặc Định Của Biểu Mẫu Quy Trình — Chỉ Theo Dõi, Không Phê Duyệt ({tmplFollowers.length} người):
+                        Người Theo Dõi Mặc Định Của Biểu Mẫu Quy Trình — Chỉ Theo Dõi, Không Phê Duyệt ({tmplFollowers.length} người):
                       </span>
                     </span>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
@@ -24065,7 +24065,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 <div className="p-2.5 rounded-xl bg-purple-100/80 dark:bg-purple-950/60 border border-purple-300 dark:border-purple-700 space-y-2">
                   <div className="font-extrabold text-purple-900 dark:text-purple-200 flex items-center gap-1.5">
                     <span>
-                      🚀 Tự động tạo &amp; gửi Đề xuất ({advanceStepData.nextStep.proposal_template_code || "TTr"}) trình phê duyệt:
+                      Tự động tạo &amp; gửi Đề xuất ({advanceStepData.nextStep.proposal_template_code || "TTr"}) trình phê duyệt:
                     </span>
                   </div>
                   <p className="text-[11px] text-purple-800 dark:text-purple-300 leading-relaxed">
@@ -24087,7 +24087,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             </div>
           ) : (
             <div className="bg-emerald-50 dark:bg-emerald-950/30 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-center font-bold">
-              🎉 Đây là bước cuối cùng trong chuỗi quy trình! Bấm xác nhận sẽ nghiệm thu hoàn tất và đóng phiếu.
+              Đây là bước cuối cùng trong chuỗi quy trình! Bấm xác nhận sẽ nghiệm thu hoàn tất và đóng phiếu.
             </div>
           )}
 
@@ -24136,7 +24136,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   }}
                   className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <span>✏️ Chỉnh Sửa Thông Tin Phiếu &amp; SLA</span>
+                  <span>Chỉnh Sửa Thông Tin Phiếu &amp; SLA</span>
                 </button>
               </div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -24243,7 +24243,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       }}
                       className="px-2.5 py-1 rounded-lg text-xs font-bold border border-amber-300 dark:border-amber-800 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 flex items-center gap-1 transition-colors cursor-pointer"
                     >
-                      <span>✏️ Chỉnh sửa quy trình &amp; SLA</span>
+                      <span>Chỉnh sửa quy trình &amp; SLA</span>
                     </button>
                     {selectedWorkflowDetail.status !== "COMPLETED" && (
                       <button
@@ -24281,7 +24281,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             <span className="font-extrabold text-[10px] uppercase">Bước {sIdx + 1}</span>
                             {isWorkflowAutoProposeTechDirectorStep(st) && (
                               <span className="px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-200 border border-purple-300 dark:border-purple-700 text-[9.5px] font-extrabold">
-                                🚀 Tự động Đề xuất PGĐ KT
+                                Tự động Đề xuất PGĐ KT
                               </span>
                             )}
                           </div>
@@ -24302,7 +24302,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-100 hover:bg-purple-200 dark:bg-purple-950/80 dark:hover:bg-purple-900 text-purple-900 dark:text-purple-200 border border-purple-300 dark:border-purple-700 text-[10px] font-extrabold cursor-pointer"
                             title="Mở Tờ trình / Đề xuất đã tự động khởi tạo cho PGĐ Kỹ thuật"
                           >
-                            <span>📄 Xem Đề xuất [{st.auto_proposal_code}]</span>
+                            <span>Xem Đề xuất [{st.auto_proposal_code}]</span>
                           </button>
                         )}
                         {st.deliverables_note && (
@@ -24365,7 +24365,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 <div className="space-y-1.5 pt-1">
                   <div className="flex items-center justify-between">
                     <label className="block text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
-                      📎 Tài liệu &amp; hình ảnh đính kèm ({selectedWorkflowDetail.attachments.length}):
+                      Tài liệu &amp; hình ảnh đính kèm ({selectedWorkflowDetail.attachments.length}):
                     </label>
                     <button
                       type="button"
@@ -24651,7 +24651,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <label className="block font-bold text-slate-700 dark:text-slate-300">
-                  📎 Đính Kèm Hình Ảnh &amp; Tài Liệu Chứng Minh ({recordResultForm.attachments?.length || 0})
+                  Đính Kèm Hình Ảnh &amp; Tài Liệu Chứng Minh ({recordResultForm.attachments?.length || 0})
                 </label>
                 <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition-colors">
                   <UploadCloud className="w-3.5 h-3.5" />
@@ -25183,7 +25183,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2">
                       <span className="font-extrabold text-emerald-900 dark:text-emerald-200 text-xs">
-                        🏢 Chọn Phòng Họp / Tài Nguyên Công Ty cần đăng ký sử dụng:
+                        Chọn Phòng Họp / Tài Nguyên Công Ty cần đăng ký sử dụng:
                       </span>
                       {selectedCompanyResource && (
                         <span
@@ -25292,7 +25292,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       {liveResourceConflicts.length > 0 ? (
                         <div className="p-2.5 rounded-xl bg-rose-100/90 dark:bg-rose-950/70 border border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200 text-[11px] space-y-1">
                           <div className="font-extrabold">
-                            🚨 TRÙNG LỊCH SỬ DỤNG &ldquo;{selectedCompanyResource.name}&rdquo;:
+                            TRÙNG LỊCH SỬ DỤNG &ldquo;{selectedCompanyResource.name}&rdquo;:
                           </div>
                           {liveResourceConflicts.map((c, idx) => (
                             <div key={`conf-${idx}`} className="text-[11px]">
@@ -25303,13 +25303,13 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             </div>
                           ))}
                           <div className="text-[10px] font-semibold text-rose-700 dark:text-rose-300">
-                            👉 Vui lòng đổi sang khung giờ khác ở Mục 3 hoặc chọn Phòng họp / Tài nguyên khác đang trống.
+                            Vui lòng đổi sang khung giờ khác ở Mục 3 hoặc chọn Phòng họp / Tài nguyên khác đang trống.
                           </div>
                         </div>
                       ) : existingResourceBookingsOnDate.length > 0 ? (
                         <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-[11px]">
                           <span className="font-bold">
-                            📋 Các khung giờ đã có người đặt tại &ldquo;{selectedCompanyResource.name}&rdquo; trong ngày đang chọn:{" "}
+                            Các khung giờ đã có người đặt tại &ldquo;{selectedCompanyResource.name}&rdquo; trong ngày đang chọn:{" "}
                           </span>
                           {existingResourceBookingsOnDate
                             .map((s: any) => `[${s.time}: ${s.title} — ${s.actor}]`)
@@ -25317,7 +25317,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         </div>
                       ) : (
                         <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                          ✅ &ldquo;{selectedCompanyResource.name}&rdquo; hiện hoàn toàn trống trong ngày &amp; khung giờ bạn chọn.
+                          &ldquo;{selectedCompanyResource.name}&rdquo; hiện hoàn toàn trống trong ngày &amp; khung giờ bạn chọn.
                         </div>
                       )}
                     </div>
@@ -25330,7 +25330,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 <div className="p-2.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/25 border border-rose-200/80 dark:border-rose-900/60 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-bold text-rose-800 dark:text-rose-300">
-                      ⚡ Chọn nhanh loại cuộc họp mẫu:
+                      Chọn nhanh loại cuộc họp mẫu:
                     </span>
                     <span className="text-[10px] text-rose-600 dark:text-rose-400 font-semibold">
                       Tự động điền tiêu đề, khung giờ &amp; phòng họp
@@ -25339,7 +25339,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   <div className="flex flex-wrap gap-1.5">
                     {[
                       {
-                        label: "📊 Họp giao ban đầu tuần",
+                        label: "Họp giao ban đầu tuần",
                         title: "Họp giao ban đầu tuần & Rà soát kế hoạch tuần",
                         time: "08:30 - 10:00",
                         st: "08:30",
@@ -25348,7 +25348,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         agenda: "1. Báo cáo kết quả tuần trước\n2. Rà soát tiến độ các dự án & thầu trọng điểm\n3. Phân công kế hoạch tuần mới"
                       },
                       {
-                        label: "🏛️ Họp Ban Giám Đốc",
+                        label: "Họp Ban Giám Đốc",
                         title: "Họp Ban Giám Đốc & Trưởng bộ phận",
                         time: "14:00 - 16:00",
                         st: "14:00",
@@ -25357,7 +25357,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         agenda: "1. Đánh giá chỉ số KPI & Doanh thu\n2. Phê duyệt ngân sách & hồ sơ thầu chiến lược"
                       },
                       {
-                        label: "🔄 Họp phối hợp KD - App - Kho",
+                        label: "Họp phối hợp KD - App - Kho",
                         title: "Họp phối hợp Kinh Doanh - Application - Kho Vận",
                         time: "09:00 - 10:30",
                         st: "09:00",
@@ -25366,7 +25366,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         agenda: "1. Điều phối lịch demo máy & giao hàng cho Bệnh viện\n2. Kiểm tra tồn kho hóa chất & vật tư đi kèm"
                       },
                       {
-                        label: "🏥 Họp phương án Thầu / Dự án KH",
+                        label: "Họp phương án Thầu / Dự án KH",
                         title: "Họp triển khai Hồ sơ thầu & Phương án kỹ thuật KH",
                         time: "15:00 - 16:30",
                         st: "15:00",
@@ -25375,7 +25375,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         agenda: "1. Rà soát cấu hình kỹ thuật & bảng giá chào thầu\n2. Phân công chuẩn bị hồ sơ pháp lý & chứng chỉ hãng"
                       },
                       {
-                        label: "🧬 Họp duyệt cổng R&D / Stage-Gate",
+                        label: "Họp duyệt cổng R&D / Stage-Gate",
                         title: "Họp duyệt cổng Stage-Gate R&D & Đánh giá hồ sơ ELN/DHF",
                         time: "09:30 - 11:00",
                         st: "09:30",
@@ -25384,7 +25384,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         agenda: "1. Rà soát kết quả thử nghiệm ELN & chỉ tiêu hiệu năng\n2. Thẩm định checklist DHF & quyết định mở cổng Stage-Gate"
                       },
                       {
-                        label: "🏭 Họp điều độ SX – QA/QC – Kho NM",
+                        label: "Họp điều độ SX – QA/QC – Kho NM",
                         title: "Họp điều độ Sản Xuất Kit – Oligo – KTCN – QA/QC – Kho Nhà Máy",
                         time: "13:30 - 15:00",
                         st: "13:30",
@@ -25393,7 +25393,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         agenda: "1. Rà soát tiến độ Lệnh SX Kit, Mẻ Oligo & Lệnh lắp ráp Thiết bị\n2. Kiểm tra phiếu QC (IQC/IPQC/FQC), NC/CAPA & tồn kho NVL theo FEFO"
                       },
                       {
-                        label: "🔗 Họp điều phối Đơn Nội Bộ (KD ↔ Nhà máy)",
+                        label: "Họp điều phối Đơn Nội Bộ (KD ↔ Nhà máy)",
                         title: "Họp điều phối Đơn Đặt Hàng Nội Bộ (Kinh Doanh ↔ Nhà Máy ↔ Application)",
                         time: "10:00 - 11:00",
                         st: "10:00",
@@ -25402,7 +25402,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         agenda: "1. Chốt tiến độ xuất kho & giao hàng các Đơn nội bộ ưu tiên\n2. Xử lý yêu cầu đóng gói đặc biệt & phản hồi kỹ thuật từ khách hàng"
                       },
                       {
-                        label: "💻 Họp trực tuyến Online",
+                        label: "Họp trực tuyến Online",
                         title: "Họp trực tuyến (Google Meet / Zoom / Teams)",
                         time: "10:00 - 11:30",
                         st: "10:00",
@@ -25529,26 +25529,26 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       }}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold"
                     >
-                      <option value="Họp & Giao Ban">🎥 Họp &amp; Giao Ban: Họp nội bộ / Họp liên khối / Họp Ban Giám Đốc</option>
-                      <optgroup label="🏢 Khối Kinh Doanh & Văn Phòng">
-                        <option value="Kinh Doanh">💼 Kinh Doanh: Đàm phán KH / Chăm sóc bệnh viện / Triển khai thầu</option>
-                        <option value="Application">🔬 Application: Demo máy / Thử mẫu ngoại viện / Hỗ trợ KH</option>
-                        <option value="IT">💻 Phòng IT: Phát triển phần mềm &amp; Hạ tầng CNTT</option>
-                        <option value="Kho & Vận Hành">📦 Kho Kinh Doanh &amp; Vận Hành: Soạn xuất đơn SO / Nhập hàng thương mại / Kiểm kê</option>
-                        <option value="Cung Ứng">🛒 Cung Ứng Kinh Doanh: Làm việc NCC thương mại / Thủ tục hải quan</option>
-                        <option value="Kế Toán">💰 Kế Toán - Tài Chính: Đối soát công nợ / Thanh toán / Báo cáo</option>
-                        <option value="Pháp Chế">⚖️ Pháp Chế &amp; Tuân Thủ: Thẩm định hợp đồng / Hồ sơ pháp lý</option>
-                        <option value="Hành Chính Nhân Sự">👥 Hành Chính – Nhân Sự: Tuyển dụng / Hành chính / Nội vụ</option>
+                      <option value="Họp & Giao Ban">Họp &amp; Giao Ban: Họp nội bộ / Họp liên khối / Họp Ban Giám Đốc</option>
+                      <optgroup label="Khối Kinh Doanh & Văn Phòng">
+                        <option value="Kinh Doanh">Kinh Doanh: Đàm phán KH / Chăm sóc bệnh viện / Triển khai thầu</option>
+                        <option value="Application">Application: Demo máy / Thử mẫu ngoại viện / Hỗ trợ KH</option>
+                        <option value="IT">Phòng IT: Phát triển phần mềm &amp; Hạ tầng CNTT</option>
+                        <option value="Kho & Vận Hành">Kho Kinh Doanh &amp; Vận Hành: Soạn xuất đơn SO / Nhập hàng thương mại / Kiểm kê</option>
+                        <option value="Cung Ứng">Cung Ứng Kinh Doanh: Làm việc NCC thương mại / Thủ tục hải quan</option>
+                        <option value="Kế Toán">Kế Toán - Tài Chính: Đối soát công nợ / Thanh toán / Báo cáo</option>
+                        <option value="Pháp Chế">Pháp Chế &amp; Tuân Thủ: Thẩm định hợp đồng / Hồ sơ pháp lý</option>
+                        <option value="Hành Chính Nhân Sự">Hành Chính – Nhân Sự: Tuyển dụng / Hành chính / Nội vụ</option>
                       </optgroup>
-                      <optgroup label="🏭 Khối Kỹ Thuật – Nhà Máy">
-                        <option value="Đơn Nội Bộ">📑 Điều Phối Đơn Nội Bộ: Lịch sản xuất &amp; Bàn giao KD ↔ Nhà máy</option>
-                        <option value="Nghiên Cứu R&D">🧬 Nghiên Cứu R&amp;D: Thực nghiệm Lab / Đánh giá LOD / Chuyển giao công nghệ</option>
-                        <option value="Sản Xuất Kit">🧪 Sản Xuất Kit: Pha chế MasterMix / Chia liều &amp; Đóng gói lô Kit</option>
-                        <option value="Tổng Hợp Oligo">🧬 Tổng Hợp Oligo: Chạy mẻ máy tổng hợp / Tinh sạch HPLC-PAGE / Đông khô</option>
-                        <option value="Kỹ Thuật – Thiết Bị">⚙️ Kỹ Thuật – Thiết Bị: Lắp ráp máy / Hiệu chuẩn &amp; Bảo trì thiết bị Lab</option>
-                        <option value="QA/QC">🛡️ QA/QC Nhà Máy: Kiểm nghiệm IQC-IPQC-FQC / Thẩm định lô &amp; Cấp COA</option>
-                        <option value="Kho Nhà Máy">🏭 Kho Nhà Máy: Cấp phát NVL theo FEFO / Tiếp nhận Biệt trữ / Kiểm kê</option>
-                        <option value="Cung Ứng Kỹ Thuật">🧪 Cung Ứng Kỹ Thuật: Mua sắm NVL, Hóa chất, Cột tổng hợp &amp; Linh kiện</option>
+                      <optgroup label="Khối Kỹ Thuật – Nhà Máy">
+                        <option value="Đơn Nội Bộ">Điều Phối Đơn Nội Bộ: Lịch sản xuất &amp; Bàn giao KD ↔ Nhà máy</option>
+                        <option value="Nghiên Cứu R&D">Nghiên Cứu R&amp;D: Thực nghiệm Lab / Đánh giá LOD / Chuyển giao công nghệ</option>
+                        <option value="Sản Xuất Kit">Sản Xuất Kit: Pha chế MasterMix / Chia liều &amp; Đóng gói lô Kit</option>
+                        <option value="Tổng Hợp Oligo">Tổng Hợp Oligo: Chạy mẻ máy tổng hợp / Tinh sạch HPLC-PAGE / Đông khô</option>
+                        <option value="Kỹ Thuật – Thiết Bị">Kỹ Thuật – Thiết Bị: Lắp ráp máy / Hiệu chuẩn &amp; Bảo trì thiết bị Lab</option>
+                        <option value="QA/QC">QA/QC Nhà Máy: Kiểm nghiệm IQC-IPQC-FQC / Thẩm định lô &amp; Cấp COA</option>
+                        <option value="Kho Nhà Máy">Kho Nhà Máy: Cấp phát NVL theo FEFO / Tiếp nhận Biệt trữ / Kiểm kê</option>
+                        <option value="Cung Ứng Kỹ Thuật">Cung Ứng Kỹ Thuật: Mua sắm NVL, Hóa chất, Cột tổng hợp &amp; Linh kiện</option>
                       </optgroup>
                     </select>
                   </div>
@@ -25580,7 +25580,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     className="mt-0.5 w-4 h-4 accent-sky-600 cursor-pointer"
                   />
                   <span className="text-xs">
-                    <span className="font-bold text-sky-800 dark:text-sky-200">🌐 Hiển thị công khai cho tất cả mọi người xem</span>
+                    <span className="font-bold text-sky-800 dark:text-sky-200">Hiển thị công khai cho tất cả mọi người xem</span>
                     <span className="block text-[11px] text-slate-500 dark:text-slate-400">
                       Bỏ chọn: chỉ cá nhân phụ trách / người tham dự và quản lý xem được lịch này.
                     </span>
@@ -25593,7 +25593,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-rose-700 dark:text-rose-300 text-xs">
-                          👥 Chọn thành viên tham dự cuộc họp:
+                          Chọn thành viên tham dự cuộc họp:
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 font-bold text-[10px] border border-rose-200 dark:border-rose-800">
                           Đã chọn {(scheduleForm.coActors || []).length + (activeActorName ? 1 : 0)} người (gồm Chủ trì)
@@ -25637,7 +25637,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       type="text"
                       value={attendeeSearchQuery}
                       onChange={(e) => setAttendeeSearchQuery(e.target.value)}
-                      placeholder="🔍 Tìm nhanh tên nhân sự, mã NV hoặc phòng ban để tích chọn tham dự..."
+                      placeholder="Tìm nhanh tên nhân sự, mã NV hoặc phòng ban để tích chọn tham dự..."
                       className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white text-[11px]"
                     />
 
@@ -25775,7 +25775,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             : "text-slate-600 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-slate-800"
                         }`}
                       >
-                        👤 Việc cá nhân ({personalWorkItems.length})
+                        Việc cá nhân ({personalWorkItems.length})
                       </button>
                       <button
                         type="button"
@@ -26045,11 +26045,11 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     </label>
                     <div className="flex flex-wrap items-center gap-1">
                       {[
-                        { label: "🌅 Ca Sáng", title: "08:00 - 12:00", val: "08:00 - 12:00", st: "08:00", et: "12:00" },
-                        { label: "🌤️ Ca Chiều", title: "13:30 - 17:30", val: "13:30 - 17:30", st: "13:30", et: "17:30" },
-                        { label: "🗓️ Cả ngày", title: "08:00 - 17:30", val: "08:00 - 17:30", st: "08:00", et: "17:30" },
-                        { label: "⚡ Họp sáng", title: "08:30 - 10:00", val: "08:30 - 10:00", st: "08:30", et: "10:00" },
-                        { label: "☀️ Họp chiều", title: "14:00 - 15:30", val: "14:00 - 15:30", st: "14:00", et: "15:30" }
+                        { label: "Ca Sáng", title: "08:00 - 12:00", val: "08:00 - 12:00", st: "08:00", et: "12:00" },
+                        { label: "Ca Chiều", title: "13:30 - 17:30", val: "13:30 - 17:30", st: "13:30", et: "17:30" },
+                        { label: "Cả ngày", title: "08:00 - 17:30", val: "08:00 - 17:30", st: "08:00", et: "17:30" },
+                        { label: "Họp sáng", title: "08:30 - 10:00", val: "08:30 - 10:00", st: "08:30", et: "10:00" },
+                        { label: "Họp chiều", title: "14:00 - 15:30", val: "14:00 - 15:30", st: "14:00", et: "15:30" }
                       ].map((preset) => (
                         <button
                           key={preset.val}
@@ -26198,7 +26198,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   <div className="p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/80 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="text-xs font-extrabold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5 flex-wrap">
-                        <span>🗓️ Lập nhiều lịch công tác trong ngày &amp; trong tuần ({scheduleBatchItems.length} lịch đang chờ lưu)</span>
+                        <span>Lập nhiều lịch công tác trong ngày &amp; trong tuần ({scheduleBatchItems.length} lịch đang chờ lưu)</span>
                         <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                           • Nhập mục 3 &amp; 4 rồi bấm &ldquo;+ Thêm vào danh sách&rdquo; hoặc thêm trực tiếp nhiều dòng bên dưới
                         </span>
@@ -26363,7 +26363,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3 p-3 rounded-xl bg-rose-50/40 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-900/50">
                     <div className="md:col-span-5 space-y-1">
                       <label className="block font-bold text-slate-700 dark:text-slate-300">
-                        🔗 Link họp trực tuyến (Google Meet / Zoom / Teams)
+                        Link họp trực tuyến (Google Meet / Zoom / Teams)
                       </label>
                       <FastInput
                         type="text"
@@ -26378,7 +26378,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     </div>
                     <div className="md:col-span-7 space-y-1">
                       <label className="block font-bold text-slate-700 dark:text-slate-300">
-                        📝 Nội dung chương trình họp &amp; Yêu cầu chuẩn bị (Agenda)
+                        Nội dung chương trình họp &amp; Yêu cầu chuẩn bị (Agenda)
                       </label>
                       <FastTextarea
                         rows={2}
@@ -26420,7 +26420,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         }
                         className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-[10px] flex items-center gap-1 shadow-xs cursor-pointer"
                       >
-                        <span>🔔 Gửi tin nhắn nhắc lịch họp ngay bây giờ</span>
+                        <span>Gửi tin nhắn nhắc lịch họp ngay bây giờ</span>
                       </button>
                     )}
                   </div>
@@ -26435,7 +26435,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       />
                       <div>
                         <div className="font-bold text-slate-800 dark:text-slate-100 text-[11px]">
-                          💬 Nhắn tin thông báo qua Chat nội bộ cho từng thành viên
+                          Nhắn tin thông báo qua Chat nội bộ cho từng thành viên
                         </div>
                         <div className="text-[10px] text-slate-500">
                           Tự động gửi tin nhắn mời họp vào hộp thư Chat 1-1 của từng người tham dự (hiện số tin nhắn chưa đọc).
@@ -26452,7 +26452,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       />
                       <div>
                         <div className="font-bold text-slate-800 dark:text-slate-100 text-[11px]">
-                          👥 Tạo Nhóm Chat riêng cho cuộc họp này
+                          Tạo Nhóm Chat riêng cho cuộc họp này
                         </div>
                         <div className="text-[10px] text-slate-500">
                           Tạo phòng chat nhóm <strong>&ldquo;📅 Họp: {scheduleForm.title || "..."}&rdquo;</strong> gồm tất cả thành viên để trao đổi tài liệu &amp; biên bản.
@@ -26464,19 +26464,19 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center pt-1">
                     <div className="md:col-span-5 flex items-center gap-2">
                       <label className="font-bold text-slate-700 dark:text-slate-200 text-[11px] shrink-0">
-                        ⏰ Tự động nhắc trước:
+                        Tự động nhắc trước:
                       </label>
                       <select
                         value={scheduleForm.reminderMinutes ?? 30}
                         onChange={(e) => setScheduleForm({ ...scheduleForm, reminderMinutes: Number(e.target.value) })}
                         className="w-full px-2.5 py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold text-[11px] cursor-pointer"
                       >
-                        <option value={15}>🔔 Trước 15 phút (Nhắc qua Chat &amp; Chuông)</option>
-                        <option value={30}>🔔 Trước 30 phút (Khuyên dùng)</option>
-                        <option value={60}>🔔 Trước 1 giờ</option>
-                        <option value={120}>🔔 Trước 2 giờ</option>
-                        <option value={1440}>🔔 Trước 1 ngày (24 giờ)</option>
-                        <option value={0}>🔕 Không tự động nhắc (Chỉ nhắc thủ công)</option>
+                        <option value={15}>Trước 15 phút (Nhắc qua Chat &amp; Chuông)</option>
+                        <option value={30}>Trước 30 phút (Khuyên dùng)</option>
+                        <option value={60}>Trước 1 giờ</option>
+                        <option value={120}>Trước 2 giờ</option>
+                        <option value={1440}>Trước 1 ngày (24 giờ)</option>
+                        <option value={0}>Không tự động nhắc (Chỉ nhắc thủ công)</option>
                       </select>
                     </div>
 
@@ -26485,7 +26485,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         type="text"
                         value={scheduleForm.customNotifyMessage || ""}
                         onChange={(e) => setScheduleForm({ ...scheduleForm, customNotifyMessage: e.target.value })}
-                        placeholder="💬 Lời nhắn kèm theo thông báo mời họp (VD: Anh/chị mang theo laptop và số liệu tuần nhé)..."
+                        placeholder="Lời nhắn kèm theo thông báo mời họp (VD: Anh/chị mang theo laptop và số liệu tuần nhé)..."
                         className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white text-[11px]"
                       />
                     </div>
@@ -26503,7 +26503,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     className="w-4 h-4 rounded accent-emerald-600 cursor-pointer"
                   />
                   <span className="text-[11px] font-semibold text-emerald-900 dark:text-emerald-300">
-                    ⚡ Đồng thời tạo luôn <strong>Nhiệm vụ (Task)</strong> mới giao cho{" "}
+                    Đồng thời tạo luôn <strong>Nhiệm vụ (Task)</strong> mới giao cho{" "}
                     <strong>
                       {[activeActorName, ...(scheduleForm.coActors || [])].filter(Boolean).join(", ") || "nhân sự này"}
                     </strong>{" "}
@@ -26604,7 +26604,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     className="px-4 py-2 rounded-xl font-extrabold border-2 border-indigo-500 text-indigo-700 dark:text-indigo-300 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 cursor-pointer disabled:opacity-50"
                     title="Lưu ngay lịch hiện tại vào Lịch Tuần và giữ nguyên cửa sổ để nhập tiếp lịch khác"
                   >
-                    ⚡ Lưu &amp; Thêm Tiếp Lịch Khác
+                    Lưu &amp; Thêm Tiếp Lịch Khác
                   </button>
                 )}
                 <button
@@ -26656,34 +26656,34 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   onChange={(e) => handleThematicDeptChange(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold cursor-pointer"
                 >
-                  <option value="Liên Phòng Ban">🚀 Dự Án Liên Phòng Ban / Liên Khối Toàn Công Ty</option>
-                  <optgroup label="🏢 Khối Kinh Doanh & Văn Phòng">
-                    <option value="Kinh Doanh">💼 Kinh Doanh (Sales)</option>
-                    <option value="Sales Admin">📋 Sales Admin</option>
-                    <option value="Application">🔬 Application (Kỹ thuật &amp; Lab KD)</option>
-                    <option value="Kho & Vận Hành">📦 Kho Kinh Doanh &amp; Vận Hành (Thương Mại)</option>
-                    <option value="Cung Ứng">🛒 Cung Ứng Kinh Doanh (Mua Hàng TM)</option>
-                    <option value="PM">🎯 Quản Lý Sản Phẩm (PM)</option>
-                    <option value="Marketing">📢 Marketing &amp; Tiếp Thị</option>
-                    <option value="Pháp Chế">⚖️ Pháp Chế &amp; Tuân Thủ</option>
-                    <option value="Kế Toán">💰 Kế Toán - Tài Chính</option>
-                    <option value="Hành Chính Nhân Sự">👥 Hành Chính – Nhân Sự</option>
+                  <option value="Liên Phòng Ban">Dự Án Liên Phòng Ban / Liên Khối Toàn Công Ty</option>
+                  <optgroup label="Khối Kinh Doanh & Văn Phòng">
+                    <option value="Kinh Doanh">Kinh Doanh (Sales)</option>
+                    <option value="Sales Admin">Sales Admin</option>
+                    <option value="Application">Application (Kỹ thuật &amp; Lab KD)</option>
+                    <option value="Kho & Vận Hành">Kho Kinh Doanh &amp; Vận Hành (Thương Mại)</option>
+                    <option value="Cung Ứng">Cung Ứng Kinh Doanh (Mua Hàng TM)</option>
+                    <option value="PM">Quản Lý Sản Phẩm (PM)</option>
+                    <option value="Marketing">Marketing &amp; Tiếp Thị</option>
+                    <option value="Pháp Chế">Pháp Chế &amp; Tuân Thủ</option>
+                    <option value="Kế Toán">Kế Toán - Tài Chính</option>
+                    <option value="Hành Chính Nhân Sự">Hành Chính – Nhân Sự</option>
                   </optgroup>
-                  <optgroup label="🏭 Khối Kỹ Thuật – Nhà Máy">
-                    <option value="Đơn Nội Bộ">📑 Điều Phối Đơn Nội Bộ (KD ↔ Nhà Máy)</option>
-                    <option value="Nghiên Cứu R&D">🧬 Nghiên Cứu &amp; Phát Triển (R&amp;D)</option>
-                    <option value="Sản Xuất Kit">🧪 Sản Xuất Kit Sinh Học Phân Tử</option>
-                    <option value="Tổng Hợp Oligo">🧬 Tổng Hợp &amp; Tinh Sạch Oligo</option>
-                    <option value="Kỹ Thuật – Thiết Bị">⚙️ Kỹ Thuật – Công Nghệ Thiết Bị</option>
-                    <option value="QA/QC">🛡️ Đảm Bảo &amp; Kiểm Soát Chất Lượng (QA/QC)</option>
-                    <option value="Kho Nhà Máy">🏭 Kho Nhà Máy (Vật Tư, Hóa Chất &amp; Thành Phẩm SX)</option>
-                    <option value="Cung Ứng Kỹ Thuật">🧪 Cung Ứng Kỹ Thuật (Mua Sắm NVL/Hóa Chất Nhà Máy)</option>
+                  <optgroup label="Khối Kỹ Thuật – Nhà Máy">
+                    <option value="Đơn Nội Bộ">Điều Phối Đơn Nội Bộ (KD ↔ Nhà Máy)</option>
+                    <option value="Nghiên Cứu R&D">Nghiên Cứu &amp; Phát Triển (R&amp;D)</option>
+                    <option value="Sản Xuất Kit">Sản Xuất Kit Sinh Học Phân Tử</option>
+                    <option value="Tổng Hợp Oligo">Tổng Hợp &amp; Tinh Sạch Oligo</option>
+                    <option value="Kỹ Thuật – Thiết Bị">Kỹ Thuật – Công Nghệ Thiết Bị</option>
+                    <option value="QA/QC">Đảm Bảo &amp; Kiểm Soát Chất Lượng (QA/QC)</option>
+                    <option value="Kho Nhà Máy">Kho Nhà Máy (Vật Tư, Hóa Chất &amp; Thành Phẩm SX)</option>
+                    <option value="Cung Ứng Kỹ Thuật">Cung Ứng Kỹ Thuật (Mua Sắm NVL/Hóa Chất Nhà Máy)</option>
                   </optgroup>
-                  <optgroup label="🏛️ Ban Lãnh Đạo">
-                    <option value="Ban Giám Đốc">🏛️ Ban Giám Đốc</option>
+                  <optgroup label="Ban Lãnh Đạo">
+                    <option value="Ban Giám Đốc">Ban Giám Đốc</option>
                   </optgroup>
                   {accessibleFunctionalGroups.length > 0 && (
-                    <optgroup label="🏛️ Ban / Nhóm Chức Năng & Tổ Hợp Phòng Ban">
+                    <optgroup label="Ban / Nhóm Chức Năng & Tổ Hợp Phòng Ban">
                       {accessibleFunctionalGroups.map((fg) => (
                         <option key={fg.id} value={fg.id}>
                           {fg.icon || "🏛️"} {fg.name || fg.id}
@@ -26725,7 +26725,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             {/* Multi-select Participating Departments (Dropdown with checkboxes) */}
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                🏢 Các phòng ban / Ban chức năng cùng tham gia dự án (Bấm vào nút xổ để tích chọn hoặc tạo thêm Ban / Tổ hợp phòng):
+                Các phòng ban / Ban chức năng cùng tham gia dự án (Bấm vào nút xổ để tích chọn hoặc tạo thêm Ban / Tổ hợp phòng):
               </label>
               <MultiDepartmentDropdownSelect
                 selectedDepts={Array.isArray(labProjectForm.participatingDepts) ? labProjectForm.participatingDepts : []}
@@ -26771,7 +26771,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     className="w-full px-3 py-2.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold text-xs cursor-pointer shadow-2xs focus:ring-2 focus:ring-purple-500/30 outline-none"
                   >
                     <option value="custom_project">
-                      ✨ Tạo mới hoàn toàn (Không theo mẫu có sẵn — tự tạo các bước bên dưới)
+                      Tạo mới hoàn toàn (Không theo mẫu có sẵn — tự tạo các bước bên dưới)
                     </option>
                     <optgroup label={`📋 Chọn từ mẫu dự án có sẵn (${labProjectForm.dept})`}>
                       {templateList.map((typeDef) => (
@@ -26855,7 +26855,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
 
               <div className="sm:col-span-2">
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  👥 Thành viên tham gia dự án / Nhóm công việc (Click xổ để tích chọn nhiều người)
+                  Thành viên tham gia dự án / Nhóm công việc (Click xổ để tích chọn nhiều người)
                 </label>
                 <MultiPersonnelWithLeadSelect
                   value={Array.isArray(labProjectForm.collaborators) ? labProjectForm.collaborators.join(", ") : ""}
@@ -26878,7 +26878,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  🔗 Khách hàng / Mã liên kết nghiệp vụ
+                  Khách hàng / Mã liên kết nghiệp vụ
                 </label>
                 <FastInput
                   type="text"
@@ -26898,8 +26898,8 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   onChange={(e) => setLabProjectForm({ ...labProjectForm, priority: e.target.value as any })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-medium cursor-pointer"
                 >
-                  <option value="Cao">🔥 Ưu tiên cao (Trọng điểm)</option>
-                  <option value="Trung bình">⚡ Ưu tiên trung bình</option>
+                  <option value="Cao">Ưu tiên cao (Trọng điểm)</option>
+                  <option value="Trung bình">Ưu tiên trung bình</option>
                   <option value="Bình thường">Tiêu chuẩn (Bình thường)</option>
                 </select>
               </div>
@@ -27049,7 +27049,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         />
 
                         <div className="flex items-center gap-1" title="Ngày hoàn thành (Deadline) của giai đoạn này">
-                          <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 shrink-0">📅 Hạn GĐ:</span>
+                          <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 shrink-0">Hạn GĐ:</span>
                           <DateInputVN
                             value={stgDue}
                             onChange={(e) => {
@@ -27097,7 +27097,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     {/* Multi-select Coordinating Departments for this Stage (Dropdown with checkboxes) */}
                     <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 pt-0.5">
                       <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
-                        🏢 Phòng ban phối hợp GĐ {sIdx + 1}:
+                        Phòng ban phối hợp GĐ {sIdx + 1}:
                       </span>
                       <div className="flex-1 min-w-0">
                         <MultiDepartmentDropdownSelect
@@ -27126,7 +27126,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     <div className="pl-3 sm:pl-6 border-l-2 border-purple-200 dark:border-purple-800/80 space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                          📋 Các công việc cụ thể trong Giai đoạn {sIdx + 1} ({stgTasks.length} việc — mỗi việc gán 1 phòng ban cụ thể):
+                          Các công việc cụ thể trong Giai đoạn {sIdx + 1} ({stgTasks.length} việc — mỗi việc gán 1 phòng ban cụ thể):
                         </span>
                         <button
                           type="button"
@@ -27296,7 +27296,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <div>
                                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                                    📋 Mô tả / Yêu cầu chi tiết của công việc {sIdx + 1}.{tIdx + 1}:
+                                    Mô tả / Yêu cầu chi tiết của công việc {sIdx + 1}.{tIdx + 1}:
                                   </label>
                                   <textarea
                                     rows={2}
@@ -27314,7 +27314,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                 </div>
                                 <div>
                                   <label className="block font-bold text-emerald-700 dark:text-emerald-300 mb-1">
-                                    ✅ Kết quả thực hiện / Báo cáo nghiệm thu:
+                                    Kết quả thực hiện / Báo cáo nghiệm thu:
                                   </label>
                                   <textarea
                                     rows={2}
@@ -27384,7 +27384,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                   ))}
                                 </div>
                                 <span className="text-[10px] text-slate-400">
-                                  💡 Tự động đồng bộ 2 chiều với thẻ công việc trên Bảng Công Việc khi bấm Lưu dự án
+                                  Tự động đồng bộ 2 chiều với thẻ công việc trên Bảng Công Việc khi bấm Lưu dự án
                                 </span>
                               </div>
                             </div>
@@ -27423,13 +27423,13 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
       <Modal
         isOpen={isFunctionalGroupModalOpen}
         onClose={() => setIsFunctionalGroupModalOpen(false)}
-        title="🏛️ TẠO & QUẢN LÝ BAN / NHÓM CHỨC NĂNG & TỔ HỢP PHÒNG BAN (BAN ISO, BAN ĐÀO TẠO...)"
+        title="TẠO & QUẢN LÝ BAN / NHÓM CHỨC NĂNG & TỔ HỢP PHÒNG BAN (BAN ISO, BAN ĐÀO TẠO...)"
         size="lg"
       >
         <div className="space-y-4 p-1 text-xs">
           {/* Hướng dẫn nhanh */}
           <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 text-[11px] text-amber-900 dark:text-amber-200">
-            <strong>💡 Hướng dẫn cho Ban Giám Đốc / Quản lý:</strong> Bạn có thể tạo thêm <strong>Ban chức năng mới</strong> (ví dụ: <strong>BAN ISO</strong>, <strong>BAN ĐÀO TẠO</strong>, <strong>BAN ĐẤU THẦU</strong>...) hoặc <strong>Tổ hợp nhiều phòng ban</strong> bất kỳ, chỉ định <strong>⭐ Trưởng ban (Chịu trách nhiệm chính)</strong> và <strong>👥 Các thành viên trong nhóm</strong> để <strong>giao việc trực tiếp trong nhóm</strong> hoặc <strong>lọc Bảng việc theo nhóm</strong>.
+            <strong>Hướng dẫn cho Ban Giám Đốc / Quản lý:</strong> Bạn có thể tạo thêm <strong>Ban chức năng mới</strong> (ví dụ: <strong>BAN ISO</strong>, <strong>BAN ĐÀO TẠO</strong>, <strong>BAN ĐẤU THẦU</strong>...) hoặc <strong>Tổ hợp nhiều phòng ban</strong> bất kỳ, chỉ định <strong>⭐ Trưởng ban (Chịu trách nhiệm chính)</strong> và <strong>Các thành viên trong nhóm</strong> để <strong>giao việc trực tiếp trong nhóm</strong> hoặc <strong>lọc Bảng việc theo nhóm</strong>.
           </div>
 
           {/* Form Tạo / Cập nhật Ban hoặc Nhóm chức năng */}
@@ -27471,13 +27471,13 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   onChange={(e) => setFunctionalGroupForm({ ...functionalGroupForm, icon: e.target.value })}
                   className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-bold text-center cursor-pointer"
                 >
-                  <option value="🏛️">🏛️ Ban</option>
-                  <option value="🛡️">🛡️ ISO/QA</option>
-                  <option value="🎓">🎓 Đào tạo</option>
-                  <option value="⚡">⚡ Đặc nhiệm</option>
-                  <option value="🎯">🎯 Dự án</option>
-                  <option value="🔬">🔬 Chuyên môn</option>
-                  <option value="📋">📋 Tổ hợp</option>
+                  <option value="🏛️">Ban</option>
+                  <option value="🛡️">ISO/QA</option>
+                  <option value="🎓">Đào tạo</option>
+                  <option value="⚡">Đặc nhiệm</option>
+                  <option value="🎯">Dự án</option>
+                  <option value="🔬">Chuyên môn</option>
+                  <option value="📋">Tổ hợp</option>
                 </select>
               </div>
 
@@ -27519,7 +27519,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             {/* Chọn Tổ hợp các phòng ban */}
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                🏢 Tổ hợp các phòng ban tham gia trong Ban / Nhóm này (Click nút xổ để tích chọn các phòng ban muốn gộp):
+                Tổ hợp các phòng ban tham gia trong Ban / Nhóm này (Click nút xổ để tích chọn các phòng ban muốn gộp):
               </label>
               <MultiDepartmentDropdownSelect
                 selectedDepts={functionalGroupForm.combinedDepts}
@@ -27588,7 +27588,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h4 className="font-extrabold text-slate-800 dark:text-slate-200 text-xs">
-                📋 Danh sách Ban / Nhóm Chức Năng &amp; Tổ Hợp Phòng Ban hiện có ({accessibleFunctionalGroups.length} nhóm):
+                Danh sách Ban / Nhóm Chức Năng &amp; Tổ Hợp Phòng Ban hiện có ({accessibleFunctionalGroups.length} nhóm):
               </h4>
             </div>
 
@@ -27619,7 +27619,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px]">
                         {Array.isArray(fg.combinedDepts) && fg.combinedDepts.length > 0 && (
                           <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-bold">
-                            🏢 Tổ hợp phòng ({fg.combinedDepts.length}): {fg.combinedDepts.join(" + ")}
+                            Tổ hợp phòng ({fg.combinedDepts.length}): {fg.combinedDepts.join(" + ")}
                           </span>
                         )}
                         {fg.lead && (
@@ -27629,7 +27629,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         )}
                         {allMembers.length > 0 ? (
                           <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold">
-                            👥 Thành viên ({allMembers.length}): {allMembers.join(", ")}
+                            Thành viên ({allMembers.length}): {allMembers.join(", ")}
                           </span>
                         ) : (
                           <span className="text-slate-400 italic">
@@ -27646,7 +27646,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         className="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-[11px] cursor-pointer shadow-2xs flex items-center gap-1"
                         title={`Tạo công việc mới và giao cho nhóm ${fg.id}`}
                       >
-                        <span>⚡ Giao việc trong nhóm</span>
+                        <span>Giao việc trong nhóm</span>
                       </button>
 
                       <button
@@ -27655,7 +27655,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         className="px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-[11px] cursor-pointer shadow-2xs flex items-center gap-1"
                         title={`Tạo Dự án / Kế hoạch nhiều giai đoạn cho ${fg.id}`}
                       >
-                        <span>🚀 Tạo dự án nhóm</span>
+                        <span>Tạo dự án nhóm</span>
                       </button>
 
                       <button
@@ -27668,7 +27668,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[11px] cursor-pointer"
                         title={`Lọc Bảng công việc theo ${fg.id}`}
                       >
-                        🔍 Xem việc nhóm
+                        Xem việc nhóm
                       </button>
 
                       <button
@@ -27817,7 +27817,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
           <div className="p-2.5 rounded-xl bg-rose-50/60 dark:bg-rose-950/25 border border-rose-200/80 dark:border-rose-900/60 space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-rose-800 dark:text-rose-300">
-                ⚡ Chọn nhanh mẫu văn bản chuẩn doanh nghiệp:
+                Chọn nhanh mẫu văn bản chuẩn doanh nghiệp:
               </span>
               <span className="text-[10px] text-rose-600 dark:text-rose-400">
                 Tự động sinh Số hiệu &amp; khung điều khoản chuẩn
@@ -27826,7 +27826,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             <div className="flex flex-wrap gap-1.5">
               {[
                 {
-                  label: "📜 Quyết định Ban Giám Đốc",
+                  label: "Quyết định Ban Giám Đốc",
                   docType: "DECISION" as const,
                   priority: "URGENT" as const,
                   title: "Quyết định V/v Ban hành định mức & phân công chỉ tiêu trọng điểm",
@@ -27835,7 +27835,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     "Căn cứ chức năng, nhiệm vụ và quyền hạn của Ban Giám Đốc Công ty;\nCăn cứ nhu cầu vận hành thực tế và đề xuất của các Trưởng bộ phận;\n\nQUYẾT ĐỊNH:\nĐiều 1. Ban hành kèm theo Quyết định này kế hoạch và định mức triển khai công tác trọng tâm.\nĐiều 2. Các Trưởng bộ phận Kinh Doanh, Application, Kho & Vận Hành, Cung Ứng chịu trách nhiệm phổ biến và giám sát thực hiện.\nĐiều 3. Quyết định này có hiệu lực kể từ ngày ký. Các bộ phận và cá nhân liên quan chịu trách nhiệm thi hành Quyết định này."
                 },
                 {
-                  label: "📢 Thông báo Hành chính / Nghỉ lễ",
+                  label: "Thông báo Hành chính / Nghỉ lễ",
                   docType: "ANNOUNCEMENT" as const,
                   priority: "IMPORTANT" as const,
                   title: "Thông báo V/v Kế hoạch làm việc & Lịch trực vận hành toàn công ty",
@@ -27844,7 +27844,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     "Ban Giám Đốc trân trọng thông báo đến toàn thể Cán bộ Nhân viên lịch làm việc và phân công trực vận hành:\n1. Thời gian áp dụng: ...\n2. Yêu cầu đối với bộ phận Kho & Vận Hành và Application: Đảm bảo duy trì đầu mối trực hỗ trợ khách hàng bệnh viện.\n3. Đề nghị toàn thể nhân sự xác nhận đã đọc và nghiêm túc thực hiện."
                 },
                 {
-                  label: "📘 Quy chế / Quy trình SOP",
+                  label: "Quy chế / Quy trình SOP",
                   docType: "POLICY" as const,
                   priority: "IMPORTANT" as const,
                   title: "Quy trình chuẩn (SOP) V/v Phối hợp xử lý đơn hàng & Bàn giao thiết bị/hóa chất",
@@ -27853,7 +27853,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     "1. Mục đích: Chuẩn hóa quy trình luân chuyển phiếu phối hợp và kiểm soát SLA giữa các phòng ban.\n2. Quy định thực hiện:\n- Bước 1: Bộ phận Kinh Doanh khởi tạo yêu cầu kèm đầy đủ thông tin khách hàng/bệnh viện.\n- Bước 2: Bộ phận Application / Kho xác nhận trong vòng 4 giờ làm việc.\n- Bước 3: Cập nhật đầy đủ biên bản nghiệm thu và chứng từ lên hệ thống."
                 },
                 {
-                  label: "💼 Chính sách Kinh doanh & Thưởng",
+                  label: "Chính sách Kinh doanh & Thưởng",
                   docType: "SALES_POLICY" as const,
                   priority: "IMPORTANT" as const,
                   title: "Chính sách Thưởng KPI & Hoa hồng phát triển dự án/thầu mới",
@@ -27862,7 +27862,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     "1. Đối tượng áp dụng: Nhân sự phòng Kinh Doanh và Application tham gia trực tiếp dự án.\n2. Cơ chế tính thưởng & KPI: Căn cứ theo tỷ lệ hoàn thành doanh số thực thu và nghiệm thu kỹ thuật đạt chuẩn.\n3. Thời hạn thanh toán thưởng: Tổng kết vào cuối mỗi Quý."
                 },
                 {
-                  label: "🏆 Vinh danh & Bổ nhiệm Nhân sự",
+                  label: "Vinh danh & Bổ nhiệm Nhân sự",
                   docType: "RECOGNITION" as const,
                   priority: "NORMAL" as const,
                   title: "Quyết định Khen thưởng cá nhân/tập thể đạt thành tích xuất sắc",
@@ -27918,11 +27918,11 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold"
               >
-                <option value="DECISION">📜 Quyết định Ban Giám Đốc (QĐ)</option>
-                <option value="ANNOUNCEMENT">📢 Thông báo Hành chính / Nội bộ (TB)</option>
-                <option value="POLICY">📘 Quy chế / Quy trình chuẩn SOP (QC)</option>
-                <option value="SALES_POLICY">💼 Chính sách Kinh doanh &amp; Thưởng (CS)</option>
-                <option value="RECOGNITION">🏆 Khen thưởng &amp; Bổ nhiệm Nhân sự (KT)</option>
+                <option value="DECISION">Quyết định Ban Giám Đốc (QĐ)</option>
+                <option value="ANNOUNCEMENT">Thông báo Hành chính / Nội bộ (TB)</option>
+                <option value="POLICY">Quy chế / Quy trình chuẩn SOP (QC)</option>
+                <option value="SALES_POLICY">Chính sách Kinh doanh &amp; Thưởng (CS)</option>
+                <option value="RECOGNITION">Khen thưởng &amp; Bổ nhiệm Nhân sự (KT)</option>
               </select>
             </div>
 
@@ -27950,9 +27950,9 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   onChange={(e) => setAnnouncementForm({ ...announcementForm, priority: e.target.value as any })}
                   className="flex-1 px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold"
                 >
-                  <option value="URGENT">🚨 Khẩn cấp / Bắt buộc</option>
+                  <option value="URGENT">Khẩn cấp / Bắt buộc</option>
                   <option value="IMPORTANT">⭐ Quan trọng</option>
-                  <option value="NORMAL">📌 Thông thường</option>
+                  <option value="NORMAL">Thông thường</option>
                 </select>
                 <label className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 cursor-pointer shrink-0">
                   <input
@@ -27961,7 +27961,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     onChange={(e) => setAnnouncementForm({ ...announcementForm, pinned: e.target.checked })}
                     className="w-3.5 h-3.5 rounded accent-amber-600"
                   />
-                  <span className="font-bold text-amber-800 dark:text-amber-300 text-[10px]">📌 Ghim đầu</span>
+                  <span className="font-bold text-amber-800 dark:text-amber-300 text-[10px]">Ghim đầu</span>
                 </label>
               </div>
             </div>
@@ -27971,7 +27971,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
           <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/80 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="font-extrabold text-amber-950 dark:text-amber-200 text-xs flex items-center gap-1.5">
-                <span>🛡️ Cơ chế Phê duyệt &amp; Chọn Người Duyệt Ban Hành Văn Bản / Tài Liệu</span>
+                <span>Cơ chế Phê duyệt &amp; Chọn Người Duyệt Ban Hành Văn Bản / Tài Liệu</span>
                 <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-[10px] font-bold text-slate-700 dark:text-slate-300">
                   Người tải lên: {announcementForm.createdBy || currentStaffName} ({announcementForm.createdByDept || userDept})
                 </span>
@@ -27998,7 +27998,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       : "text-slate-600 dark:text-slate-300"
                   }`}
                 >
-                  ⏳ Cần phê duyệt trước khi ban hành
+                  Cần phê duyệt trước khi ban hành
                 </button>
                 <button
                   type="button"
@@ -28018,7 +28018,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       : "text-slate-600 dark:text-slate-300"
                   }`}
                 >
-                  ⚡ Ban hành hiệu lực ngay
+                  Ban hành hiệu lực ngay
                 </button>
               </div>
             </div>
@@ -28057,7 +28057,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       </option>
                     ))}
                   </optgroup>
-                  <optgroup label="👥 Toàn bộ nhân sự">
+                  <optgroup label="Toàn bộ nhân sự">
                     {allAnnouncementStaffCatalog
                       .filter((p) => !p.isManager)
                       .map((p) => (
@@ -28108,7 +28108,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   className="w-full px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] cursor-pointer shadow-2xs"
                   title="Lưu người đang chọn làm Người phê duyệt mặc định cho loại văn bản này ở các lần tạo sau"
                 >
-                  📌 Đặt làm Mặc định cho loại này
+                  Đặt làm Mặc định cho loại này
                 </button>
               </div>
             </div>
@@ -28116,13 +28116,13 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             <div className="text-[11px] text-amber-900 dark:text-amber-200">
               {announcementForm.requireApproval ? (
                 <span>
-                  ⏳ Khi bấm lưu, văn bản sẽ ở trạng thái <b>Chờ phê duyệt</b> và gửi thông báo tới{" "}
+                  Khi bấm lưu, văn bản sẽ ở trạng thái <b>Chờ phê duyệt</b> và gửi thông báo tới{" "}
                   <b>{announcementForm.approverName || "Người phê duyệt"}</b>. Sau khi được bấm{" "}
                   <b>&quot;✅ Duyệt &amp; Ban hành&quot;</b>, hệ thống mới phát thông báo toàn công ty / phòng ban nhận.
                 </span>
               ) : (
                 <span>
-                  ⚡ Văn bản sẽ được <b>Chính thức ban hành ngay</b> dưới tên Người ký:{" "}
+                  Văn bản sẽ được <b>Chính thức ban hành ngay</b> dưới tên Người ký:{" "}
                   <b>{announcementForm.issuerName} ({announcementForm.issuerRole})</b>.
                 </span>
               )}
@@ -28193,7 +28193,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       : "text-slate-600 dark:text-slate-300"
                   }`}
                 >
-                  🏢 Toàn công ty
+                  Toàn công ty
                 </button>
                 <button
                   type="button"
@@ -28210,7 +28210,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       : "text-slate-600 dark:text-slate-300"
                   }`}
                 >
-                  🏬 Chọn theo Phòng ban
+                  Chọn theo Phòng ban
                 </button>
                 <button
                   type="button"
@@ -28230,7 +28230,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       : "text-slate-600 dark:text-slate-300"
                   }`}
                 >
-                  👔 Chỉ Cấp Quản lý ({managementStaffCatalog.length})
+                  Chỉ Cấp Quản lý ({managementStaffCatalog.length})
                 </button>
                 <button
                   type="button"
@@ -28246,7 +28246,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       : "text-slate-600 dark:text-slate-300"
                   }`}
                 >
-                  👤 Cá nhân / Người cụ thể ({announcementForm.targetStaff.length})
+                  Cá nhân / Người cụ thể ({announcementForm.targetStaff.length})
                 </button>
               </div>
             </div>
@@ -28424,8 +28424,8 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       onChange={(e) => setAnnouncementStaffDeptFilter(e.target.value)}
                       className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200 font-semibold text-[11px]"
                     >
-                      <option value="all">🏢 Tất cả phòng ban ({allAnnouncementStaffCatalog.length} NS)</option>
-                      <option value="__MANAGERS__">👔 Chỉ lọc Cấp Quản lý ({managementStaffCatalog.length})</option>
+                      <option value="all">Tất cả phòng ban ({allAnnouncementStaffCatalog.length} NS)</option>
+                      <option value="__MANAGERS__">Chỉ lọc Cấp Quản lý ({managementStaffCatalog.length})</option>
                       {DEPARTMENTS.filter((d) => d.id !== "all").map((d) => (
                         <option key={d.id} value={d.id}>
                           {d.name}
@@ -28438,7 +28438,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       type="text"
                       value={announcementStaffSearch}
                       onChange={(e) => setAnnouncementStaffSearch(e.target.value)}
-                      placeholder="🔍 Gõ tên, chức vụ hoặc phòng ban để tìm nhân sự..."
+                      placeholder="Gõ tên, chức vụ hoặc phòng ban để tìm nhân sự..."
                       className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200 text-[11px]"
                     />
                   </div>
@@ -28546,7 +28546,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               />
               <div>
                 <div className="font-bold text-slate-800 dark:text-slate-100 text-[11px]">
-                  ✍️ Bắt buộc ký xác nhận Đã đọc
+                  Bắt buộc ký xác nhận Đã đọc
                 </div>
                 <div className="text-[10px] text-slate-500">
                   Theo dõi chính xác nhân sự nào đã đọc, nhân sự nào chưa xem để nhắc nhở.
@@ -28563,7 +28563,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               />
               <div>
                 <div className="font-bold text-slate-800 dark:text-slate-100 text-[11px]">
-                  💬 Nhắn tin thông báo qua Chat
+                  Nhắn tin thông báo qua Chat
                 </div>
                 <div className="text-[10px] text-slate-500">
                   Gửi trực tiếp thẻ văn bản vào hộp thư Chat 1-1 của từng nhân sự nhận.
@@ -28580,7 +28580,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               />
               <div>
                 <div className="font-bold text-slate-800 dark:text-slate-100 text-[11px]">
-                  🔔 Đẩy Chuông thông báo hệ thống
+                  Đẩy Chuông thông báo hệ thống
                 </div>
                 <div className="text-[10px] text-slate-500">
                   Hiển thị thông báo tức thì trên Chuông &amp; thanh cảnh báo đầu trang.
@@ -28698,7 +28698,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     </span>
                     {ann.priority === "URGENT" && (
                       <span className="px-2 py-0.5 rounded-md bg-rose-600 text-white font-extrabold text-[10px]">
-                        🚨 KHẨN CẤP
+                        KHẨN CẤP
                       </span>
                     )}
                   </div>
@@ -28748,7 +28748,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                 {Array.isArray(ann.attachments) && ann.attachments.length > 0 && (
                   <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
                     <div className="font-bold text-slate-700 dark:text-slate-300 text-[11px]">
-                      📎 Tệp Quyết định / Văn bản gốc đính kèm ({ann.attachments.length}):
+                      Tệp Quyết định / Văn bản gốc đính kèm ({ann.attachments.length}):
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {ann.attachments.map((att: any, idx: number) => (
@@ -28766,7 +28766,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               onClick={() => setPreviewDoc({ url: att.url, name: att.name, type: att.type })}
                               className="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold text-[10px] cursor-pointer"
                             >
-                              👁️ Xem trực tiếp
+                              Xem trực tiếp
                             </button>
                             <a
                               href={att.url}
@@ -28798,14 +28798,14 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         onClick={() => handleApproveAnnouncement(ann)}
                         className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm cursor-pointer"
                       >
-                        ✅ Phê duyệt &amp; Chính thức Ban hành
+                        Phê duyệt &amp; Chính thức Ban hành
                       </button>
                       <button
                         type="button"
                         onClick={() => handleRejectAnnouncement(ann)}
                         className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs cursor-pointer"
                       >
-                        ❌ Yêu cầu chỉnh sửa
+                        Yêu cầu chỉnh sửa
                       </button>
                     </div>
                   )}
@@ -28819,11 +28819,11 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                       onClick={() => handleAcknowledgeAnnouncement(ann)}
                       className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-sm cursor-pointer"
                     >
-                      ✍️ Xác nhận: Tôi đã đọc &amp; Nắm rõ văn bản này
+                      Xác nhận: Tôi đã đọc &amp; Nắm rõ văn bản này
                     </button>
                   ) : (
                     <span className="px-3 py-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-bold text-xs border border-emerald-300 dark:border-emerald-800">
-                      ✅ Bạn đã ký xác nhận đọc văn bản này
+                      Bạn đã ký xác nhận đọc văn bản này
                     </span>
                   )}
 
@@ -28832,7 +28832,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     onClick={() => handleCreateTaskFromAnnouncement(ann)}
                     className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs cursor-pointer"
                   >
-                    ⚡ Giao việc triển khai từ Quyết định này
+                    Giao việc triển khai từ Quyết định này
                   </button>
                 </div>
 
@@ -28842,7 +28842,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     onClick={() => handleRemindUnreadAnnouncement(ann)}
                     className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs cursor-pointer"
                   >
-                    🔔 Nhắc {unreadList.length} nhân sự chưa xác nhận đọc qua Chat
+                    Nhắc {unreadList.length} nhân sự chưa xác nhận đọc qua Chat
                   </button>
                 )}
               </div>
@@ -28851,7 +28851,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/60 space-y-2">
                   <div className="font-bold text-emerald-800 dark:text-emerald-300 text-xs flex items-center justify-between">
-                    <span>✅ Đã xác nhận đọc ({ackedList.length} người)</span>
+                    <span>Đã xác nhận đọc ({ackedList.length} người)</span>
                   </div>
                   <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
                     {(ann.acknowledgedBy || []).map((ack: any, i: number) => (
@@ -28870,7 +28870,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
 
                 <div className="p-3 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/60 space-y-2">
                   <div className="font-bold text-amber-800 dark:text-amber-300 text-xs flex items-center justify-between">
-                    <span>⏳ Chưa xác nhận đọc ({unreadList.length} người)</span>
+                    <span>Chưa xác nhận đọc ({unreadList.length} người)</span>
                   </div>
                   {unreadList.length === 0 ? (
                     <p className="text-[11px] text-emerald-600 font-semibold">
@@ -28895,7 +28895,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               {/* Thảo luận / Hỏi đáp làm rõ Văn bản */}
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-2.5">
                 <div className="font-bold text-slate-800 dark:text-slate-200 text-xs">
-                  💬 Ý kiến phản hồi / Hỏi đáp thực thi ({(ann.comments || []).length})
+                  Ý kiến phản hồi / Hỏi đáp thực thi ({(ann.comments || []).length})
                 </div>
                 {Array.isArray(ann.comments) && ann.comments.length > 0 && (
                   <div className="max-h-36 overflow-y-auto space-y-1.5">
@@ -29110,7 +29110,7 @@ const TaskCard: React.FC<{
               </span>
               {task.result && (
                 <span className="px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold border border-emerald-200/70 dark:border-emerald-800">
-                  📝 Có KQ
+                  Có KQ
                 </span>
               )}
             </div>
@@ -29170,17 +29170,17 @@ const TaskCard: React.FC<{
           </span>
           {dlAlert.isOverdue && (
             <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-rose-600 text-white shadow-2xs animate-pulse">
-              🚨 TRỄ HẠN {dlAlert.daysLate} NGÀY
+              TRỄ HẠN {dlAlert.daysLate} NGÀY
             </span>
           )}
           {dlAlert.isDueToday && (
             <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500 text-white shadow-2xs">
-              ⏰ HẠN HÔM NAY
+              HẠN HÔM NAY
             </span>
           )}
           {isFollowedByMe && (
             <span className="px-1.5 py-0.2 rounded text-[11px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
-              👁️ Đang theo dõi
+              Đang theo dõi
             </span>
           )}
         </div>
@@ -29214,7 +29214,7 @@ const TaskCard: React.FC<{
 
       {task.related_workflow_code && (
         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-600 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/60 px-1.5 py-0.5 rounded border border-purple-200 dark:border-purple-800">
-          🔗 Liên phòng: {task.related_workflow_code}
+          Liên phòng: {task.related_workflow_code}
         </span>
       )}
 
@@ -29267,7 +29267,7 @@ const TaskCard: React.FC<{
 
       {task.created_by_name && (
         <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-          ✍️ Giao bởi: <span className="font-semibold text-slate-700 dark:text-slate-300">{task.created_by_name}</span>
+          Giao bởi: <span className="font-semibold text-slate-700 dark:text-slate-300">{task.created_by_name}</span>
         </div>
       )}
 
@@ -29300,7 +29300,7 @@ const TaskCard: React.FC<{
             className="px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 font-bold text-[10px] hover:bg-amber-200 dark:hover:bg-amber-900/70 transition-colors cursor-pointer"
             title={task.isHubItem ? "Mở tại phân hệ chuyên môn" : "Nhấn để phân công nhân sự phụ trách"}
           >
-            ⏳ Chờ phân công
+            Chờ phân công
           </button>
         )}
         {task.deadline ? (
@@ -29339,7 +29339,7 @@ const TaskCard: React.FC<{
                     .map((c) => `• ${c.oldVN} → ${c.newVN} (${c.author}${c.time ? ` lúc ${c.time}` : ""})`)
                     .join("\n")}`}
                 >
-                  🔄 Đã đổi hạn: {lastChange.oldVN.slice(0, 5)} → {lastChange.newVN.slice(0, 5)}
+                  Đã đổi hạn: {lastChange.oldVN.slice(0, 5)} → {lastChange.newVN.slice(0, 5)}
                 </div>
               );
             })()}
@@ -29359,7 +29359,7 @@ const TaskCard: React.FC<{
                 className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 hover:bg-indigo-100 cursor-pointer"
                 title="Đưa vào lịch công tác tuần"
               >
-                📅 Lên lịch tuần
+                Lên lịch tuần
               </button>
             )}
             {task.hubTargetTab && onNavigateTab && (
@@ -29380,7 +29380,7 @@ const TaskCard: React.FC<{
             className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 cursor-pointer"
             title="Bạn là Người theo dõi (Chỉ xem tiến độ & trao đổi, không đổi trạng thái)"
           >
-            👁️ Chỉ theo dõi (Xem)
+            Chỉ theo dõi (Xem)
           </button>
         ) : (
           <>
