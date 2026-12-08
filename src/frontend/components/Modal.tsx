@@ -155,7 +155,7 @@ export const Modal = ({ isOpen, onClose, title, children, size = "md" }: ModalPr
                             onChangeCapture={markDirty}
                             onClickCapture={markDirtyOnClick}
                             className={cn(
-                                "bg-slate-900 border border-white/10 w-full shadow-2xl pointer-events-auto overflow-hidden glass-dark",
+                                "bg-surface border border-line w-full shadow-2xl pointer-events-auto overflow-hidden glass-dark",
                                 maximized ? "h-[100dvh] max-w-none rounded-none flex flex-col" : "rounded-3xl",
                                 !maximized && size === "md" && "max-w-2xl",
                                 !maximized && size === "lg" && "max-w-3xl",
@@ -169,15 +169,15 @@ export const Modal = ({ isOpen, onClose, title, children, size = "md" }: ModalPr
                                 !maximized && size === "full" && "max-w-[98vw]",
                             )}
                         >
-                            <div className="flex items-center justify-between gap-3 px-6 py-4 sm:py-5 border-b border-white/5 bg-white/5">
-                                <h3 id={titleId} className="text-lg sm:text-xl font-bold text-white tracking-tight min-w-0 break-words leading-snug">{title}</h3>
+                            <div className="flex items-center justify-between gap-3 px-6 py-4 sm:py-5 border-b border-line bg-surface-subtle/40">
+                                <h3 id={titleId} className="text-lg sm:text-xl font-bold text-fg tracking-tight min-w-0 break-words leading-snug">{title}</h3>
                                 <div className="flex items-center gap-1 shrink-0">
                                     <button
                                         type="button"
                                         onClick={() => setMaximized(m => !m)}
                                         title={maximized ? "Thu nhỏ" : "Phóng to toàn màn hình"}
                                         aria-label={maximized ? "Thu nhỏ khung" : "Phóng to khung toàn màn hình"}
-                                        className="p-2 hover:bg-white/10 rounded-xl transition-all text-slate-400 hover:text-white"
+                                        className="p-2 hover:bg-surface-subtle rounded-xl transition-all text-muted hover:text-fg"
                                     >
                                         {maximized ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
                                     </button>
@@ -186,7 +186,7 @@ export const Modal = ({ isOpen, onClose, title, children, size = "md" }: ModalPr
                                         onClick={requestClose}
                                         title="Đóng (Esc)"
                                         aria-label="Đóng"
-                                        className="p-2 hover:bg-white/10 rounded-xl transition-all text-slate-400 hover:text-white"
+                                        className="p-2 hover:bg-surface-subtle rounded-xl transition-all text-muted hover:text-fg"
                                     >
                                         <X className="w-5 h-5" />
                                     </button>
