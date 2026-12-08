@@ -6,6 +6,7 @@ import { AuthProvider } from "@/frontend/contexts/AuthContext";
 import { NotificationProvider } from "@/frontend/contexts/NotificationContext";
 import { FactoryProvider } from "@/frontend/factory/FactoryProvider";
 import ErrorBoundary from "@/frontend/components/ErrorBoundary";
+import { AppDialogHost } from "@/frontend/components/AppDialogs";
 
 export const metadata: Metadata = {
   title: "ABT Portal - Công ty TNHH Giải pháp Y sinh ABT",
@@ -42,7 +43,10 @@ export default async function RootLayout({
           <FactoryProvider>
             <AuthProvider>
               <NotificationProvider>
-                <ThemeProvider>{children}</ThemeProvider>
+                <ThemeProvider>
+                  {children}
+                  <AppDialogHost />
+                </ThemeProvider>
               </NotificationProvider>
             </AuthProvider>
           </FactoryProvider>
