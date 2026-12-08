@@ -1022,6 +1022,59 @@ export async function GET(req: NextRequest) {
       });
     }
 
+    // 6b. Live Customer Incidents / Complaints (customer_incidents) -> tự động thông báo cho QA/QC & Quản lý Khối Kỹ thuật
+    try {
+      const recentIncidents = (
+        await query(
+          `SELECT id, incident_code, customer_name, organization, product_code, product_name, lot_number,
+                  severity, current_step, status, reported_by, handled_by, updated_at, created_at
+             FROM customer_incidents
+            WHERE COALESCE(updated_at, created_at) >= NOW() - INTERVAL '30 days'
+            ORDER BY COALESCE(updated_at, created_at) DESC
+            LIMIT 25`
+        )
+      ).rows;
+      for (const inc of recentIncidents) {
+        const isDone = String(inc.current_step || "") === "Completed" || String(inc.status || "") === "RESOLVED";
+        const stepLabel = isDone ? "Hoàn thành" : String(inc.current_step || "Step1");
+        feed.push({
+          id: `LIVE-CUST-INC-${inc.id}-${stepLabel}`,
+          title: `🚨 Khiếu nại / Sự cố KH ${inc.incident_code} (${stepLabel})`,
+          message: `${inc.organization || inc.customer_name} · SP: ${inc.product_code || "—"}${inc.lot_number ? ` · Lô: ${inc.lot_number}` : ""}${inc.handled_by ? ` · Phụ trách: ${inc.handled_by}` : ""}`,
+          type: isDone ? "success" : String(inc.severity || "").toUpperCase() === "HIGH" || String(inc.severity || "").toUpperCase() === "CRITICAL" ? "error" : "warning",
+          category: "factory_qms",
+          eventKey: "customer_incident_update",
+          createdAt: toIso(inc.updated_at || inc.created_at),
+          readBy: [],
+          sender: { name: inc.handled_by || inc.reported_by || "Kinh doanh / Application" },
+          recipientDept: "QA/QC",
+          targetRoles: [
+            "admin",
+            "director",
+            "qa_lead",
+            "qa_staff",
+            "factory_manager",
+            "kit_lead",
+            "oligo_lead",
+            "device_lead",
+            "rd_lead",
+            "factory_wh",
+          ],
+          targetId: String(inc.incident_code),
+          orderCode: inc.incident_code,
+          metadata: {
+            entityType: "customer_incident",
+            entityId: String(inc.incident_code),
+            code: inc.incident_code,
+            status: inc.status || inc.current_step,
+          },
+          link: { tab: "factory-qa", subTab: "customer_incidents", itemId: String(inc.incident_code) },
+        });
+      }
+    } catch {
+      // Ignore if customer_incidents table unavailable
+    }
+
     // 7. Automatic Birthday Greeting & Upcoming Birthday Reminder Notifications (Vietnam Timezone)
     const vnNowStr = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Ho_Chi_Minh",

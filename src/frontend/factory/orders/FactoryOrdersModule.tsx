@@ -18,6 +18,7 @@ import {
 } from "../oligo/OligoOrderPanel";
 import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge, SubTabBar, Table } from "../ui";
 import { ShipmentForm, type OrderLine } from "./ShipmentForm";
+import { CustomerIncidentsBridgeView } from "../qa/CustomerIncidentsBridgeView";
 import {
   ForecastLineQuarterCompare,
   ForecastQuarterBadge,
@@ -3509,7 +3510,7 @@ export function FactoryOrdersModule() {
   const [showCoaHub, setShowCoaHub] = useState(false);
   const [coaSearch, setCoaSearch] = useState("");
   const [coaTab, setCoaTab] = useState<"ALL" | "KIT" | "OLIGO" | "DEVICE">("ALL");
-  const [mainView, setMainView] = useState<"ORDERS" | "FORECAST" | "SHIPMENTS">("ORDERS");
+  const [mainView, setMainView] = useState<"ORDERS" | "FORECAST" | "SHIPMENTS" | "INCIDENTS">("ORDERS");
   const [shipmentSearch, setShipmentSearch] = useState("");
   const [shipmentStatusFilter, setShipmentStatusFilter] = useState("");
   const [shipmentModuleFilter, setShipmentModuleFilter] = useState("");
@@ -3570,6 +3571,7 @@ export function FactoryOrdersModule() {
           { key: "ORDERS", label: "Đơn Nội Bộ", badge: realOrderRows.length },
           { key: "FORECAST", label: "Forecast Quý & Dự trù NVL", badge: forecastOrderRows.length },
           { key: "SHIPMENTS", label: "Phiếu Giao Hàng", icon: Truck, badge: allShipments.length },
+          { key: "INCIDENTS", label: "🚨 Sự cố & Khiếu nại KH" },
         ]}
         active={mainView}
         onChange={(next) => {
@@ -3610,7 +3612,9 @@ export function FactoryOrdersModule() {
         />
       )}
 
-      {mainView === "SHIPMENTS" ? (
+      {mainView === "INCIDENTS" ? (
+        <CustomerIncidentsBridgeView contextLabel="Đơn Nội Bộ · Quản lý Khối Kỹ thuật & QA/QC" />
+      ) : mainView === "SHIPMENTS" ? (
         <Card
           title={`🚚 Quản Lý & In Phiếu Xuất Giao Hàng (${filteredShipments.length}/${allShipments.length} phiếu)`}
           actions={

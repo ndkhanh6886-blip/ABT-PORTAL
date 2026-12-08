@@ -6,6 +6,7 @@ import { ProductionPlanView } from "../kit/ProductionPlanView";
 import { useFactoryMe } from "../api";
 import { Empty, SubTabBar } from "../ui";
 import { IncidentsView } from "./IncidentsView";
+import { CustomerIncidentsBridgeView } from "./CustomerIncidentsBridgeView";
 import { NcrView } from "./NcrView";
 import { QcMethodsRetentionView } from "./QcMethodsRetentionView";
 import { QcTestsView } from "./QcTestsView";
@@ -14,7 +15,7 @@ import { SpecsView } from "./SpecsView";
 import { DepartmentEquipmentView } from "../asset/DepartmentEquipmentView";
 import { DeptMaterialActionBar } from "../warehouse/DeptMaterialActionBar";
 
-type SubTab = "tests" | "specs" | "standards" | "methods" | "ncr" | "incidents" | "equipment" | "prod_qa";
+type SubTab = "tests" | "specs" | "standards" | "methods" | "ncr" | "incidents" | "customer_incidents" | "equipment" | "prod_qa";
 
 /** "QA/QC": independent department serving the three production departments and R&D. */
 export function FactoryQaModule() {
@@ -26,7 +27,7 @@ export function FactoryQaModule() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const validSubTabs: SubTab[] = ["tests", "specs", "standards", "methods", "ncr", "incidents", "equipment", "prod_qa"];
+    const validSubTabs: SubTab[] = ["tests", "specs", "standards", "methods", "ncr", "incidents", "customer_incidents", "equipment", "prod_qa"];
     const applyPayload = (payload: any) => {
       if (!payload || (payload.tab && payload.tab !== "factory-qa")) return;
       let nextSub = String(payload.subTab || "").trim() as SubTab;
@@ -35,7 +36,8 @@ export function FactoryQaModule() {
       const entityType = String(payload.entityType || "").toLowerCase();
       const titleLower = String(payload.title || "").toLowerCase();
       if (!validSubTabs.includes(nextSub)) {
-        if (entityType === "ncr" || /^NCR\d*-/i.test(codeStr || idStr) || titleLower.includes("ncr")) nextSub = "ncr";
+        if (entityType === "customer_incident" || /^INC-/i.test(codeStr || idStr) || titleLower.includes("khiếu nại")) nextSub = "customer_incidents";
+        else if (entityType === "ncr" || /^NCR\d*-/i.test(codeStr || idStr) || titleLower.includes("ncr")) nextSub = "ncr";
         else if (entityType === "deviation" || /^DEV\d*-/i.test(codeStr || idStr) || titleLower.includes("sai lệch")) nextSub = "incidents";
         else if (entityType === "qms_controlled_document") nextSub = "methods";
         else nextSub = "tests";
@@ -72,6 +74,7 @@ export function FactoryQaModule() {
     { key: "standards", label: "Mẫu chuẩn & Panel", icon: FlaskConical },
     { key: "methods", label: "Phương pháp & Mẫu lưu", icon: Microscope },
     { key: "incidents", label: "Sự cố & CAPA", icon: AlertTriangle },
+    { key: "customer_incidents", label: "Khiếu nại KH (KD/App)", icon: AlertTriangle },
     { key: "ncr", label: "Sai lệch & NCR", icon: FileWarning },
     { key: "equipment", label: "Thiết bị & Hiệu chuẩn", icon: Wrench },
     { key: "prod_qa", label: "QA giám sát SX", icon: Users },
@@ -93,6 +96,13 @@ export function FactoryQaModule() {
       {tab === "methods" && <QcMethodsRetentionView />}
       {tab === "ncr" && <NcrView focusId={focusItemId} focusCode={focusItemCode} />}
       {tab === "incidents" && <IncidentsView moduleKey="QMS" canReport={perms.has("qms.deviation.report")} focusId={focusItemId} focusCode={focusItemCode} />}
+      {tab === "customer_incidents" && (
+        <CustomerIncidentsBridgeView
+          focusCode={focusItemCode || focusItemId}
+          canOpenDeviation={perms.has("qms.deviation.report") || perms.has("qms.qc.review")}
+          contextLabel="Phòng QA/QC & Khối Kỹ thuật"
+        />
+      )}
       {tab === "equipment" && <DepartmentEquipmentView deptCode="P-QA" deptLabel="Phòng Đảm bảo & Kiểm soát Chất lượng (QA/QC)" />}
     </div>
   );

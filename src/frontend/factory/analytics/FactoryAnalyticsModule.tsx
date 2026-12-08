@@ -8,6 +8,7 @@ import { Button, Card, Empty, ErrorNote, Field, inputClass, StatusBadge } from "
 import { ROLE_LABELS } from "../kit/shared";
 import { askCascadeQuarantineReason } from "../qa/cascadeQuarantinePrompt";
 import { DepartmentForecastView } from "../orders/DepartmentForecastView";
+import { CustomerIncidentsBridgeView } from "../qa/CustomerIncidentsBridgeView";
 
 type AnalyticsSubTab =
   | "scorecard_rbe"
@@ -15,7 +16,8 @@ type AnalyticsSubTab =
   | "forecast_whatif"
   | "genealogy_bio_iso"
   | "bom_raw_rollup"
-  | "dept_forecast_mrp";
+  | "dept_forecast_mrp"
+  | "customer_incidents";
 
 export function FactoryAnalyticsModule() {
   const [tab, setTab] = useState<AnalyticsSubTab>("scorecard_rbe");
@@ -368,6 +370,10 @@ export function FactoryAnalyticsModule() {
             {
               id: "dept_forecast_mrp" as const,
               label: "📊 6. Forecast & Dự Trù NVL (Kit / Thiết Bị / Oligo)",
+            },
+            {
+              id: "customer_incidents" as const,
+              label: "🚨 7. Khiếu Nại & Sự Cố KH (KD ⇄ Kỹ Thuật)",
             },
           ].map((t) => (
             <button
@@ -2129,6 +2135,10 @@ export function FactoryAnalyticsModule() {
             }
           />
         </div>
+      )}
+
+      {tab === "customer_incidents" && (
+        <CustomerIncidentsBridgeView contextLabel="Báo cáo Nhà máy · Quản lý Khối Kỹ thuật & QA/QC" />
       )}
 
       {rbeSignBatch && (
