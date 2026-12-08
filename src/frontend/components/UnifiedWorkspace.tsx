@@ -4395,6 +4395,20 @@ export const UnifiedWorkspace: React.FC = () => {
   });
   const [isFunctionalGroupModalOpen, setIsFunctionalGroupModalOpen] = useState(false);
   const [projectsInnerTab, setProjectsInnerTab] = useState<"projects" | "groups">("projects");
+  const [viewingFunctionalGroupId, setViewingFunctionalGroupId] = useState<string | null>(null);
+  const [viewingFgTab, setViewingFgTab] = useState<"tasks" | "projects">("tasks");
+  const [viewingFgScope, setViewingFgScope] = useState<"ALL" | "ASSIGNED_TO_ME" | "CREATED_BY_ME" | "FOLLOWING">("ALL");
+  const [viewingFgStatus, setViewingFgStatus] = useState<"OPEN" | "TODO" | "IN_PROGRESS" | "DONE" | "ALL">("OPEN");
+  const [viewingFgSearch, setViewingFgSearch] = useState("");
+  const [viewingFgFullscreen, setViewingFgFullscreen] = useState(true);
+  const openFunctionalGroupWorkspace = (groupId: string, tab: "tasks" | "projects" = "tasks") => {
+    setViewingFunctionalGroupId(groupId);
+    setViewingFgTab(tab);
+    setViewingFgScope("ALL");
+    setViewingFgStatus("OPEN");
+    setViewingFgSearch("");
+    setViewingFgFullscreen(true);
+  };
   const [editingFunctionalGroupId, setEditingFunctionalGroupId] = useState<string | null>(null);
   const [functionalGroupForm, setFunctionalGroupForm] = useState<{
     id: string;
@@ -17502,12 +17516,17 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         >
                           <div className="space-y-2">
                             <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0 flex-1">
+                              <button
+                                type="button"
+                                onClick={() => openFunctionalGroupWorkspace(fg.id, "tasks")}
+                                className="min-w-0 flex-1 text-left group cursor-pointer"
+                                title={`Bấm để mở toàn màn hình danh sách Công việc & Dự án của ${fg.name}`}
+                              >
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span className="px-2.5 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 font-extrabold text-xs">
                                     {fg.icon || "🏛️"} {fg.id}
                                   </span>
-                                  <span className="font-bold text-slate-900 dark:text-white text-sm truncate">
+                                  <span className="font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 text-sm truncate transition-colors">
                                     {fg.name}
                                   </span>
                                 </div>
@@ -17516,15 +17535,25 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                     {fg.description}
                                   </p>
                                 )}
-                              </div>
+                              </button>
 
                               <div className="flex items-center gap-1 shrink-0">
-                                <span className="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[10px] font-bold">
+                                <button
+                                  type="button"
+                                  onClick={() => openFunctionalGroupWorkspace(fg.id, "tasks")}
+                                  className="px-2 py-0.5 rounded-full bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[10px] font-bold cursor-pointer"
+                                  title={`Xem ${groupTaskCount} công việc của ${fg.name}`}
+                                >
                                   {groupTaskCount} việc
-                                </span>
-                                <span className="px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-[10px] font-bold">
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openFunctionalGroupWorkspace(fg.id, "projects")}
+                                  className="px-2 py-0.5 rounded-full bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-[10px] font-bold cursor-pointer"
+                                  title={`Xem ${groupProjectCount} dự án của ${fg.name}`}
+                                >
                                   {groupProjectCount} dự án
-                                </span>
+                                </button>
                               </div>
                             </div>
 
@@ -17585,23 +17614,17 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                               </button>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setSelectedDept(fg.id);
-                                  setActiveSubTab("tasks");
-                                }}
+                                onClick={() => openFunctionalGroupWorkspace(fg.id, "tasks")}
                                 className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[11px] cursor-pointer"
-                                title={`Lọc Bảng công việc theo ${fg.id}`}
+                                title={`Mở bảng Công việc của ${fg.name}`}
                               >
                                 🔍 Việc nhóm
                               </button>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setSelectedDept(fg.id);
-                                  setProjectsInnerTab("projects");
-                                }}
+                                onClick={() => openFunctionalGroupWorkspace(fg.id, "projects")}
                                 className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[11px] cursor-pointer"
-                                title={`Xem các dự án thuộc ${fg.id}`}
+                                title={`Mở danh sách Dự án của ${fg.name}`}
                               >
                                 📁 Dự án nhóm
                               </button>
@@ -17631,6 +17654,358 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                     })}
                   </div>
                 )}
+              </div>
+            );
+          })()}
+
+          {/* FULL-PAGE DRAWER: XEM DANH SÁCH CÔNG VIỆC & DỰ ÁN CỦA BAN / NHÓM / PHÒNG BAN */}
+          {viewingFunctionalGroupId && (() => {
+            const fg = functionalGroups.find((g) => g.id === viewingFunctionalGroupId);
+            if (!fg) return null;
+            const fgAllTasks = tasks.filter((t) => t.status !== "CANCELLED" && taskInvolvesDept(t, fg.id));
+            const fgAssignedToMe = fgAllTasks.filter((t) => taskHasAssignee(t.assignee_name, currentStaffName));
+            const fgCreatedByMe = fgAllTasks.filter((t) => isTaskCreatedByStaff(t, currentStaffName, (user as any)?.username));
+            const fgFollowing = fgAllTasks.filter((t) => taskHasFollower(t.followers, currentStaffName));
+            const fgScopedTasks =
+              viewingFgScope === "ASSIGNED_TO_ME"
+                ? fgAssignedToMe
+                : viewingFgScope === "CREATED_BY_ME"
+                ? fgCreatedByMe
+                : viewingFgScope === "FOLLOWING"
+                ? fgFollowing
+                : fgAllTasks;
+            const fgFilteredTasks = fgScopedTasks.filter((t) => {
+              if (viewingFgStatus === "OPEN" && t.status === "DONE") return false;
+              if (viewingFgStatus !== "ALL" && viewingFgStatus !== "OPEN" && t.status !== viewingFgStatus) return false;
+              if (viewingFgSearch.trim()) {
+                const q = viewingFgSearch.trim().toLowerCase();
+                const hay = `${t.task_code || ""} ${t.title || ""} ${t.assignee_name || ""} ${t.created_by_name || ""} ${t.task_category || ""}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+              }
+              return true;
+            });
+
+            const combinedLower = new Set(
+              [fg.id, ...(Array.isArray(fg.combinedDepts) ? fg.combinedDepts : [])]
+                .map((d) => String(d || "").trim().toLowerCase())
+                .filter(Boolean)
+            );
+            const fgProjects = (labProjects || []).filter((p: any) => {
+              if (!p || p.isHubProject) return false;
+              const partDepts: string[] = Array.isArray(p.participatingDepts) ? p.participatingDepts : [];
+              return (
+                combinedLower.has(String(p.dept || "").trim().toLowerCase()) ||
+                partDepts.some((d) => combinedLower.has(String(d || "").trim().toLowerCase()))
+              );
+            });
+
+            return (
+              <div className="fixed inset-0 z-[65] flex justify-end">
+                <div
+                  className="fixed inset-0 bg-slate-950/40 backdrop-blur-[1px]"
+                  onClick={() => setViewingFunctionalGroupId(null)}
+                />
+                <aside
+                  className={`abt-v2-drawer relative w-full bg-white dark:bg-slate-900 h-full shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col z-10 transition-[max-width] duration-150 ${
+                    viewingFgFullscreen ? "max-w-full border-l-0" : "max-w-[92vw] xl:max-w-[1360px]"
+                  }`}
+                >
+                  <div className="h-12 px-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-base">{fg.icon || "🏛️"}</span>
+                      <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                        Công việc &amp; Dự án — {fg.name} ({fg.id})
+                      </span>
+                      {Array.isArray(fg.combinedDepts) && fg.combinedDepts.length > 0 && (
+                        <span className="hidden md:inline-flex px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[11px] font-semibold">
+                          Tổ hợp: {fg.combinedDepts.join(" + ")}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openAssignTaskToFunctionalGroup(fg)}
+                        className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs cursor-pointer"
+                      >
+                        + Giao việc nhóm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openCreateProjectForFunctionalGroup(fg)}
+                        className="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs cursor-pointer"
+                      >
+                        + Tạo dự án nhóm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setViewingFgFullscreen((v) => !v)}
+                        className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
+                        title={viewingFgFullscreen ? "Thu gọn khung" : "Phóng to toàn màn hình"}
+                      >
+                        {viewingFgFullscreen ? "Thu gọn" : "Toàn màn hình"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setViewingFunctionalGroupId(null)}
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        title="Đóng"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewingFgTab("tasks")}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+                            viewingFgTab === "tasks"
+                              ? "bg-indigo-600 text-white shadow-2xs"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200"
+                          }`}
+                        >
+                          📋 Công việc ({fgAllTasks.filter((t) => t.status !== "DONE").length} đang mở / {fgAllTasks.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setViewingFgTab("projects")}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+                            viewingFgTab === "projects"
+                              ? "bg-purple-600 text-white shadow-2xs"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200"
+                          }`}
+                        >
+                          📁 Dự án ({fgProjects.length})
+                        </button>
+                      </div>
+                      {fg.lead && (
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                          Trưởng nhóm: <b className="text-slate-800 dark:text-slate-200">{fg.lead}</b>
+                        </span>
+                      )}
+                    </div>
+
+                    {viewingFgTab === "tasks" ? (
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {(
+                            [
+                              { id: "ALL", label: `🏢 Việc chung nhóm: ${fgAllTasks.filter((t) => t.status !== "DONE").length}` },
+                              { id: "ASSIGNED_TO_ME", label: `👤 Việc giao cho tôi: ${fgAssignedToMe.filter((t) => t.status !== "DONE").length}` },
+                              { id: "CREATED_BY_ME", label: `✍️ Việc do tôi tạo: ${fgCreatedByMe.filter((t) => t.status !== "DONE").length}` },
+                              { id: "FOLLOWING", label: `👁️ Đang theo dõi: ${fgFollowing.filter((t) => t.status !== "DONE").length}` },
+                            ] as const
+                          ).map((sc) => (
+                            <button
+                              key={sc.id}
+                              type="button"
+                              onClick={() => setViewingFgScope(sc.id)}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                                viewingFgScope === sc.id
+                                  ? "bg-indigo-600 text-white"
+                                  : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200"
+                              }`}
+                            >
+                              {sc.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {(
+                              [
+                                { id: "OPEN", label: "⏳ Đang mở (Cần làm & Đang làm)" },
+                                { id: "TODO", label: "📌 Kế hoạch / Cần làm" },
+                                { id: "IN_PROGRESS", label: "⚡ Đang thực hiện" },
+                                { id: "DONE", label: "✅ Đã hoàn tất" },
+                                { id: "ALL", label: "📋 Tất cả" },
+                              ] as const
+                            ).map((st) => (
+                              <button
+                                key={st.id}
+                                type="button"
+                                onClick={() => setViewingFgStatus(st.id)}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                                  viewingFgStatus === st.id
+                                    ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900"
+                                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+                                }`}
+                              >
+                                {st.label}
+                              </button>
+                            ))}
+                          </div>
+                          <input
+                            type="text"
+                            value={viewingFgSearch}
+                            onChange={(e) => setViewingFgSearch(e.target.value)}
+                            placeholder="🔍 Tìm mã việc, tiêu đề, người nhận, người giao..."
+                            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 w-72 text-xs"
+                          />
+                        </div>
+
+                        {fgFilteredTasks.length === 0 ? (
+                          <div className="py-10 text-center text-xs text-slate-400 italic bg-slate-50/60 dark:bg-slate-950/40 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
+                            Chưa có công việc nào trong mục này. Bấm <b>&ldquo;+ Giao việc nhóm&rdquo;</b> ở góc trên để thêm công việc mới.
+                          </div>
+                        ) : (
+                          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                            <table className="w-full text-left text-xs">
+                              <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800">
+                                <tr>
+                                  <th className="py-2 px-2.5">Mã &amp; Công việc</th>
+                                  <th className="py-2 px-2.5">Người giao / Tạo</th>
+                                  <th className="py-2 px-2.5">Người thực hiện &amp; Theo dõi</th>
+                                  <th className="py-2 px-2.5">Hạn chót</th>
+                                  <th className="py-2 px-2.5">Trạng thái</th>
+                                  <th className="py-2 px-2.5 text-right">Thao tác nhanh</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {fgFilteredTasks.map((t) => {
+                                  const readOnly = isTaskReadOnlyForMe(t);
+                                  const followers = parseTaskFollowersList(t.followers);
+                                  return (
+                                    <tr key={t.id} className="align-top hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                                      <td className="py-2.5 px-2.5 max-w-[400px] min-w-[220px]">
+                                        <div className="flex flex-col items-start gap-1">
+                                          <span className="font-mono font-bold text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 shrink-0">
+                                            {t.task_code}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={() => openEditTask(t)}
+                                            className="font-bold text-slate-900 dark:text-white hover:text-indigo-600 text-left whitespace-normal break-words leading-snug cursor-pointer"
+                                          >
+                                            {t.title}
+                                          </button>
+                                        </div>
+                                        <div className="text-[10px] text-slate-500 mt-0.5 whitespace-normal break-words">
+                                          {t.department} • {t.task_category}
+                                        </div>
+                                      </td>
+                                      <td className="py-2.5 px-2.5 text-[11px] text-slate-600 dark:text-slate-300 min-w-[110px] whitespace-normal">
+                                        {t.created_by_name || t.created_by || "Hệ thống"}
+                                      </td>
+                                      <td className="py-2.5 px-2.5 max-w-[280px] min-w-[160px] whitespace-normal break-words">
+                                        <div className="font-semibold text-slate-800 dark:text-slate-200">
+                                          👤 {t.assignee_name || "Chờ phân công"}
+                                        </div>
+                                        {followers.length > 0 && (
+                                          <div className="text-[10px] text-sky-600 dark:text-sky-400">
+                                            👁️ Theo dõi: {followers.join(", ")}
+                                          </div>
+                                        )}
+                                      </td>
+                                      <td className="py-2.5 px-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                                        {t.deadline ? formatDayVN(t.deadline) : "—"}
+                                      </td>
+                                      <td className="py-2.5 px-2.5 whitespace-nowrap">
+                                        <span
+                                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                            t.status === "DONE"
+                                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                              : t.status === "IN_PROGRESS"
+                                              ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                                              : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                                          }`}
+                                        >
+                                          {t.status === "DONE" ? "Hoàn tất" : t.status === "IN_PROGRESS" ? "Đang làm" : "Cần làm"}
+                                        </span>
+                                      </td>
+                                      <td className="py-2.5 px-2.5 text-right whitespace-nowrap">
+                                        <div className="inline-flex items-center gap-1">
+                                          {!readOnly && t.status === "TODO" && (
+                                            <button
+                                              type="button"
+                                              onClick={() => handleQuickStatusChange(t, "IN_PROGRESS")}
+                                              className="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold text-[10px] hover:bg-blue-100 cursor-pointer"
+                                            >
+                                              ▶ Bắt đầu
+                                            </button>
+                                          )}
+                                          {!readOnly && t.status !== "DONE" && (
+                                            <button
+                                              type="button"
+                                              onClick={() => handleQuickStatusChange(t, "DONE")}
+                                              className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold text-[10px] hover:bg-emerald-100 cursor-pointer"
+                                            >
+                                              ✓ Hoàn tất
+                                            </button>
+                                          )}
+                                          <button
+                                            type="button"
+                                            onClick={() => openEditTask(t)}
+                                            className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] hover:bg-slate-200 cursor-pointer"
+                                          >
+                                            {readOnly ? "👁️ Xem" : "📝 Chi tiết / KQ"}
+                                          </button>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {fgProjects.length === 0 ? (
+                          <div className="py-10 text-center text-xs text-slate-400 italic bg-slate-50/60 dark:bg-slate-950/40 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
+                            Chưa có dự án nào thuộc <b>{fg.name}</b>. Bấm <b>&ldquo;+ Tạo dự án nhóm&rdquo;</b> ở góc trên để tạo mới.
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                            {fgProjects.map((prj: any) => {
+                              const stages = Array.isArray(prj.stages) ? prj.stages : [];
+                              const doneStages = stages.filter((s: any) => s.status === "completed").length;
+                              const pct = stages.length > 0 ? Math.round((doneStages / stages.length) * 100) : 0;
+                              return (
+                                <div
+                                  key={prj.id}
+                                  className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-2.5"
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300">
+                                        {prj.id}
+                                      </span>
+                                      <div className="font-bold text-sm text-slate-900 dark:text-white mt-1 whitespace-normal break-words">
+                                        {prj.name}
+                                      </div>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditThematicModal(prj)}
+                                      className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
+                                    >
+                                      ✏️ Chi tiết / Sửa
+                                    </button>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-400">
+                                    <span>👤 Chủ trì: <b>{prj.lead || "—"}</b></span>
+                                    {prj.startDate && <span>📅 {formatDayVN(prj.startDate)} → {formatDayVN(prj.endDate || prj.startDate)}</span>}
+                                    <span>📊 {doneStages}/{stages.length} giai đoạn ({pct}%)</span>
+                                  </div>
+                                  <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                                    <div className="h-full bg-purple-600 rounded-full" style={{ width: `${pct}%` }} />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </aside>
               </div>
             );
           })()}
