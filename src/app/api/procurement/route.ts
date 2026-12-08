@@ -37,6 +37,8 @@ import { PR_ROW_SQL, reconcileStockOrdersAndPRs } from "@/backend/services/prRow
 import {
   ensureDefaultInternalSuppliers,
   syncPoWithFactoryIfInternal,
+  reconcilePendingInternalPosAlreadyInFactory,
+  isPoConfirmedForFactory,
   FACTORY_UNITS,
   inferFactoryUnitFromSupplierName,
   type FactoryUnit,
@@ -620,9 +622,23 @@ export async function GET(req: NextRequest) {
         bridgePoMap.set(Number(bp.po_id), bp);
       }
 
-      // Tự động đồng bộ các PO đã tạo cho 3 phòng ban nội bộ nhưng chưa có trong factory_bridge_po
+      // 1. Những đơn PO đang ở Chờ xác nhận (PENDING/DRAFT) nhưng đã có ở Đơn nội bộ -> tự động chuyển thành Đã xác nhận (CONFIRMED)
+      const reconciledMap = await reconcilePendingInternalPosAlreadyInFactory(orders).catch(() => new Map());
+      for (const [poId, info] of reconciledMap.entries()) {
+        const prev = bridgePoMap.get(poId) || {};
+        bridgePoMap.set(poId, {
+          ...prev,
+          po_id: poId,
+          factory_unit: info.factory_unit || prev.factory_unit,
+          factory_order_code: info.factory_order_code,
+          factory_status: info.factory_status,
+          committed_date: info.committed_date || prev.committed_date || null,
+        });
+      }
+
+      // 2. Chỉ tự động đồng bộ sang Đơn nội bộ các PO ĐÃ XÁC NHẬN (CONFIRMED / APPROVED trở lên) chưa có mã DN...
       for (const ord of orders) {
-        if (String(ord.status || "").toUpperCase() === "CANCELLED") continue;
+        if (!isPoConfirmedForFactory(ord.status)) continue;
         const unit =
           (ord.supplier_id && bridgeSupMap.get(Number(ord.supplier_id))) ||
           inferFactoryUnitFromSupplierName(ord.supplier_name);
@@ -630,6 +646,9 @@ export async function GET(req: NextRequest) {
         if (unit && (!bp || !bp.factory_order_code)) {
           const synced = await syncPoWithFactoryIfInternal(Number(ord.id), ord.created_by || "Hệ thống").catch(() => null);
           if (synced?.synced) {
+            if ((synced as any).po_status === "ORDERED") {
+              ord.status = "ORDERED";
+            }
             bridgePoMap.set(Number(ord.id), {
               ...(bp || {}),
               po_id: Number(ord.id),

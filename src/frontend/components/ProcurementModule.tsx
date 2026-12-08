@@ -6930,7 +6930,7 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
                     return (
                       <div className="mt-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 text-[11px] text-indigo-700 dark:text-indigo-300 font-semibold flex items-center justify-between gap-2">
                         <span>
-                          🏭 Khi lưu PO này, hệ thống sẽ tự động chuyển đơn đến <strong>Đơn hàng nội bộ</strong> của <strong>{selSup.factory_unit_label || selSup.name}</strong>.
+                          🏭 Khi PO được chuyển sang <strong>Đã xác nhận</strong>, hệ thống sẽ tự động chuyển đơn đến <strong>Đơn hàng nội bộ</strong> của <strong>{selSup.factory_unit_label || selSup.name}</strong> và cập nhật <strong>Đã đặt hàng</strong> khi Nhà máy đã ghi nhận đơn.
                         </span>
                       </div>
                     );

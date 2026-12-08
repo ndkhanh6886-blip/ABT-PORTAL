@@ -652,6 +652,54 @@ export async function getFactoryInternalOrderSummary(kdPoCode: string): Promise<
   });
 }
 
+export async function getFactoryInternalOrderSummariesByPoCodes(kdPoCodes: string[]): Promise<
+  Map<
+    string,
+    {
+      code: string;
+      status: string;
+      committed_date: string | null;
+      module_key: string | null;
+      department_name: string | null;
+    }
+  >
+> {
+  const map = new Map<
+    string,
+    {
+      code: string;
+      status: string;
+      committed_date: string | null;
+      module_key: string | null;
+      department_name: string | null;
+    }
+  >();
+  const unique = Array.from(new Set(kdPoCodes.map((c) => String(c || "").trim()).filter(Boolean)));
+  if (unique.length === 0) return map;
+  return withTransaction(async (tx) => {
+    const rows = (
+      await tx.query(
+        `SELECT o.kd_po_code, o.code, o.status, o.committed_date, u.module_key, u.name AS department_name
+           FROM intake.internal_order o
+           LEFT JOIN core.org_unit u ON u.id = o.org_unit_id
+          WHERE o.kd_po_code = ANY($1::text[])
+            AND o.status <> 'CANCELLED'`,
+        [unique]
+      )
+    ).rows;
+    for (const row of rows) {
+      map.set(String(row.kd_po_code), {
+        code: row.code,
+        status: row.status,
+        committed_date: row.committed_date ? String(row.committed_date).slice(0, 10) : null,
+        module_key: row.module_key ?? null,
+        department_name: row.department_name ?? null,
+      });
+    }
+    return map;
+  });
+}
+
 async function cancelPo(tx: Tx, payload: any): Promise<void> {
   const o = (await tx.query("SELECT id, status, version, org_unit_id, code FROM intake.internal_order WHERE kd_po_code = $1 FOR UPDATE", [payload.kd_po_code])).rows[0];
   if (!o || ["CANCELLED", "REJECTED", "CLOSED"].includes(o.status)) return;

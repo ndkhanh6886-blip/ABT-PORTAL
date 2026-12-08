@@ -1,7 +1,11 @@
 import { query, withTransaction, HttpError, logAudit } from "@/backend/db/db";
 import { AuthorizedUser, isAdminUser } from "@/backend/services/authz";
 import { hasPermission } from "@/backend/services/permissions";
-import { handleKdEvent, getFactoryInternalOrderSummary } from "@/factory/intake/kdEvents";
+import {
+  handleKdEvent,
+  getFactoryInternalOrderSummary,
+  getFactoryInternalOrderSummariesByPoCodes,
+} from "@/factory/intake/kdEvents";
 import type { BridgeEvent } from "@/factory/intake/gateway";
 import { kitSpecOf, kitSpecToFactorySupplyAndTube } from "@/frontend/utils/packagingForm";
 
@@ -217,7 +221,11 @@ export const canViewBridge = (u: AuthorizedUser) =>
   isAdminUser(u) || hasPermission(u, "procurement.view") || hasPermission(u, "procurement.approve_po") || hasPermission(u, "warehouse.inbound");
 export const canReceive = (u: AuthorizedUser) => isAdminUser(u) || hasPermission(u, "warehouse.inbound");
 
-const APPROVED_PO = ["APPROVED", "CONFIRMED", "ORDERED", "PRODUCED", "SHIPPED", "SHIPPING", "IN_TRANSIT", "DELIVERED", "PARTIALLY_RECEIVED", "PARTIAL_RECEIVED"];
+const APPROVED_PO = ["APPROVED", "CONFIRMED", "ORDERED", "PRODUCED", "SHIPPED", "SHIPPING", "IN_TRANSIT", "DELIVERED", "PARTIALLY_RECEIVED", "PARTIAL_RECEIVED", "COMPLETED"];
+
+export function isPoConfirmedForFactory(status: unknown): boolean {
+  return APPROVED_PO.includes(String(status || "").trim().toUpperCase());
+}
 
 export async function setInternalSupplier(me: AuthorizedUser, supplierId: number, unit: FactoryUnit | null) {
   if (!canManageBridge(me)) throw new HttpError(403, "Cần quyền duyệt PO để khai báo nhà cung cấp nội bộ.");
@@ -514,7 +522,13 @@ export async function syncPoWithFactoryIfInternal(
           [poId]
         );
       }
-      return { po_code: String(po.po_code), factory_unit: factoryUnit, cancelled: true };
+      return { po_code: String(po.po_code), factory_unit: factoryUnit, cancelled: true, po_status: poStatusUpper };
+    }
+
+    // Chỉ chuyển PO sang Đơn nội bộ khi PO đã được xác nhận (CONFIRMED / APPROVED trở lên).
+    // PO mới tạo ở trạng thái DRAFT / PENDING (1. Chờ xác nhận) sẽ chưa đẩy sang Đơn nội bộ.
+    if (!isPoConfirmedForFactory(poStatusUpper)) {
+      return null;
     }
 
     let items = po.items;
@@ -720,7 +734,7 @@ export async function syncPoWithFactoryIfInternal(
       }),
     ]);
 
-    return { po_code: String(po.po_code), factory_unit: factoryUnit, cancelled: false };
+    return { po_code: String(po.po_code), factory_unit: factoryUnit, cancelled: false, po_status: poStatusUpper };
   });
 
   if (!txInfo) {
@@ -730,7 +744,8 @@ export async function syncPoWithFactoryIfInternal(
   await dispatchKdOutbox();
 
   const summary = await getFactoryInternalOrderSummary(txInfo.po_code).catch(() => null);
-  if (summary) {
+  let promotedToOrdered = false;
+  if (summary && !txInfo.cancelled) {
     await query(
       `UPDATE factory_bridge_po
           SET factory_order_code = $2,
@@ -740,6 +755,16 @@ export async function syncPoWithFactoryIfInternal(
         WHERE po_id = $1`,
       [poId, summary.code, summary.status, summary.committed_date]
     );
+    // Khi đã kiểm tra đơn hàng có trong Đơn nội bộ -> tự xác nhận PO thành "Đã đặt hàng" (ORDERED)
+    if (txInfo.po_status === "CONFIRMED" || txInfo.po_status === "APPROVED") {
+      await query(
+        `UPDATE procurement_orders
+            SET status = 'ORDERED', version = COALESCE(version, 0) + 1
+          WHERE id = $1 AND UPPER(COALESCE(status, '')) IN ('CONFIRMED', 'APPROVED')`,
+        [poId]
+      );
+      promotedToOrdered = true;
+    }
   }
 
   return {
@@ -748,7 +773,83 @@ export async function syncPoWithFactoryIfInternal(
     department_name: FACTORY_UNITS[txInfo.factory_unit],
     factory_order_code: summary?.code ?? null,
     factory_status: summary?.status ?? "RECEIVED",
+    ...(promotedToOrdered ? { po_status: "ORDERED" } : {}),
   };
+}
+
+/**
+ * Đối chiếu các đơn PO đang ở trạng thái PENDING / DRAFT nhưng trước đây đã được tạo ở Đơn nội bộ (`intake.internal_order`):
+ * tự động chuyển trạng thái PO thành `CONFIRMED` (Đã xác nhận) và cập nhật mã đơn nội bộ `DN...` vào `factory_bridge_po`.
+ */
+export async function reconcilePendingInternalPosAlreadyInFactory(orders: any[]): Promise<
+  Map<number, { factory_order_code: string; factory_status: string; factory_unit: FactoryUnit | null; committed_date: string | null }>
+> {
+  const result = new Map<
+    number,
+    { factory_order_code: string; factory_status: string; factory_unit: FactoryUnit | null; committed_date: string | null }
+  >();
+  const pendingOrders = orders.filter((o) => {
+    const st = String(o?.status || "").trim().toUpperCase();
+    return (st === "PENDING" || st === "DRAFT") && o?.po_code;
+  });
+  if (pendingOrders.length === 0) return result;
+
+  const summaries = await getFactoryInternalOrderSummariesByPoCodes(
+    pendingOrders.map((o) => String(o.po_code))
+  ).catch(() => new Map());
+  if (summaries.size === 0) return result;
+
+  const toConfirmIds: number[] = [];
+  for (const ord of pendingOrders) {
+    const sum = summaries.get(String(ord.po_code));
+    if (!sum) continue;
+    const poId = Number(ord.id);
+    toConfirmIds.push(poId);
+    ord.status = "CONFIRMED";
+    const unit = (sum.module_key && sum.module_key in FACTORY_UNITS ? sum.module_key : null) as FactoryUnit | null;
+    result.set(poId, {
+      factory_order_code: sum.code,
+      factory_status: sum.status,
+      factory_unit: unit,
+      committed_date: sum.committed_date,
+    });
+  }
+
+  if (toConfirmIds.length > 0) {
+    await query(
+      `UPDATE procurement_orders
+          SET status = 'CONFIRMED', version = COALESCE(version, 0) + 1
+        WHERE id = ANY($1::int[])
+          AND UPPER(COALESCE(status, '')) IN ('PENDING', 'DRAFT')`,
+      [toConfirmIds]
+    ).catch(() => {});
+
+    await ensureBridgeSchema().catch(() => {});
+    for (const [poId, info] of result.entries()) {
+      const ord = pendingOrders.find((o) => Number(o.id) === poId);
+      if (!ord || !info.factory_unit) continue;
+      await query(
+        `INSERT INTO factory_bridge_po (po_id, po_code, factory_unit, ship_mode, sent_by, factory_order_code, factory_status, committed_date, updated_at)
+         VALUES ($1, $2, $3, 'TO_KD', $4, $5, $6, $7::date, now())
+         ON CONFLICT (po_id) DO UPDATE
+           SET factory_order_code = COALESCE(EXCLUDED.factory_order_code, factory_bridge_po.factory_order_code),
+               factory_status = COALESCE(EXCLUDED.factory_status, factory_bridge_po.factory_status),
+               committed_date = COALESCE(EXCLUDED.committed_date, factory_bridge_po.committed_date),
+               updated_at = now()`,
+        [
+          poId,
+          ord.po_code,
+          info.factory_unit,
+          ord.created_by || "Hệ thống",
+          info.factory_order_code,
+          info.factory_status,
+          info.committed_date,
+        ]
+      ).catch(() => {});
+    }
+  }
+
+  return result;
 }
 
 interface SendInput {
@@ -921,41 +1022,53 @@ export async function applyFactoryEvent(event: BridgeEvent): Promise<void> {
   });
 }
 
-let dispatching = false;
+let activeDispatchPromise: Promise<number> | null = null;
+let needsAnotherDispatchPass = false;
+
 /** Sends pending Kinh doanh → factory messages; failures are retried with growing delay. */
 export async function dispatchKdOutbox(limit = 50): Promise<number> {
-  if (dispatching) return 0;
-  dispatching = true;
-  let sent = 0;
-  try {
-    await ensureBridgeSchema();
-    for (let i = 0; i < limit; i++) {
-      const done = await withTransaction(async (c) => {
-        const ev = (
-          await c.query(
-            "SELECT id, event_type, payload, attempts FROM factory_bridge_outbox WHERE processed_at IS NULL AND available_at <= now() AND attempts < 20 ORDER BY available_at, id LIMIT 1 FOR UPDATE SKIP LOCKED"
-          )
-        ).rows[0];
-        if (!ev) return null;
-        try {
-          await handleKdEvent({ event_id: ev.id, event_type: ev.event_type, payload: ev.payload });
-          await c.query("UPDATE factory_bridge_outbox SET processed_at = now(), attempts = attempts + 1, last_error = NULL WHERE id = $1", [ev.id]);
-          return true;
-        } catch (e: any) {
-          await c.query(
-            "UPDATE factory_bridge_outbox SET attempts = attempts + 1, last_error = $2, available_at = now() + make_interval(secs => least(3600, 15 * power(2, attempts))) WHERE id = $1",
-            [ev.id, String(e?.message ?? e).slice(0, 2000)]
-          );
-          return false;
-        }
-      });
-      if (done === null) break;
-      if (done) sent++;
-    }
-  } finally {
-    dispatching = false;
+  if (activeDispatchPromise) {
+    needsAnotherDispatchPass = true;
+    await activeDispatchPromise;
+    return 0;
   }
-  return sent;
+  const run = async (): Promise<number> => {
+    let sent = 0;
+    try {
+      await ensureBridgeSchema();
+      do {
+        needsAnotherDispatchPass = false;
+        for (let i = 0; i < limit; i++) {
+          const done = await withTransaction(async (c) => {
+            const ev = (
+              await c.query(
+                "SELECT id, event_type, payload, attempts FROM factory_bridge_outbox WHERE processed_at IS NULL AND available_at <= now() AND attempts < 20 ORDER BY available_at, id LIMIT 1 FOR UPDATE SKIP LOCKED"
+              )
+            ).rows[0];
+            if (!ev) return null;
+            try {
+              await handleKdEvent({ event_id: ev.id, event_type: ev.event_type, payload: ev.payload });
+              await c.query("UPDATE factory_bridge_outbox SET processed_at = now(), attempts = attempts + 1, last_error = NULL WHERE id = $1", [ev.id]);
+              return true;
+            } catch (e: any) {
+              await c.query(
+                "UPDATE factory_bridge_outbox SET attempts = attempts + 1, last_error = $2, available_at = now() + make_interval(secs => least(3600, 15 * power(2, attempts))) WHERE id = $1",
+                [ev.id, String(e?.message ?? e).slice(0, 2000)]
+              );
+              return false;
+            }
+          });
+          if (done === null) break;
+          if (done) sent++;
+        }
+      } while (needsAnotherDispatchPass);
+    } finally {
+      activeDispatchPromise = null;
+    }
+    return sent;
+  };
+  activeDispatchPromise = run();
+  return activeDispatchPromise;
 }
 
 /** Internal suppliers, sent POs with the factory's status, and shipments waiting to be received. */
