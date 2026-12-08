@@ -186,15 +186,31 @@ export function StockView({
   const exportStockToExcel = async () => {
     try {
       setExportingExcel(true);
-      const exportParams = new URLSearchParams({ page: "1", page_size: "5000" });
-      if (warehouseId) exportParams.set("warehouse_id", warehouseId);
-      if (itemGroup) exportParams.set("item_group", itemGroup);
-      if (itemTypeFilter) exportParams.set("item_type", itemTypeFilter);
-      if (debouncedQ.trim()) exportParams.set("q", debouncedQ.trim());
-      if (status) exportParams.set("status", status);
+      const PAGE_SIZE = 200;
+      const buildParams = (p: number) => {
+        const ep = new URLSearchParams({ page: String(p), page_size: String(PAGE_SIZE) });
+        if (warehouseId) ep.set("warehouse_id", warehouseId);
+        if (itemGroup) ep.set("item_group", itemGroup);
+        if (itemTypeFilter) ep.set("item_type", itemTypeFilter);
+        if (debouncedQ.trim()) ep.set("q", debouncedQ.trim());
+        if (status) ep.set("status", status);
+        return ep;
+      };
 
-      const res = await api<{ rows: StockRow[]; total: number }>(`/api/factory/inv/stock?${exportParams}`);
-      const allRows = res.rows ?? [];
+      const firstPage = await api<{ rows: StockRow[]; total: number }>(`/api/factory/inv/stock?${buildParams(1)}`);
+      const allRows: StockRow[] = [...(firstPage.rows ?? [])];
+      const total = Number(firstPage.total ?? allRows.length);
+      const totalPages = Math.min(50, Math.ceil(total / PAGE_SIZE));
+      for (let start = 2; start <= totalPages; start += 4) {
+        const batchNums: number[] = [];
+        for (let p = start; p < start + 4 && p <= totalPages; p++) batchNums.push(p);
+        const batchRes = await Promise.all(
+          batchNums.map((p) => api<{ rows: StockRow[]; total: number }>(`/api/factory/inv/stock?${buildParams(p)}`))
+        );
+        for (const r of batchRes) {
+          if (Array.isArray(r.rows)) allRows.push(...r.rows);
+        }
+      }
       if (allRows.length === 0) {
         window.alert("Không có dữ liệu tồn kho phù hợp bộ lọc để xuất Excel.");
         return;
