@@ -8,6 +8,17 @@ import { Button, Card, ErrorNote, inputClass, StatusBadge, Table } from "../ui";
 import { BatchVisual, type BatchLot } from "./BatchVisual";
 import { BATCH_STATUS, SEQ_STATUS } from "./shared";
 
+interface MissingModReagent {
+  role: string;
+  label: string;
+  item_id: string;
+  item_code: string;
+  item_name: string;
+  est_qty_base: number;
+  base_uom: string;
+  available_qty: number;
+}
+
 interface Batch {
   id: string;
   code: string;
@@ -21,6 +32,7 @@ interface Batch {
   finished_at: string | null;
   positions: { position_no: number; couplings: number; coupling_efficiency_pct: number | null; result: string | null; contamination_warning?: string | null; oligo_role?: string; target_pathogen?: string | null; sequence_code: string; name: string; normalized_sequence: string; scale_code: string; sequence_status: string; column_lot_code: string; column_item_code?: string | null; column_item_name?: string | null }[];
   reagents: { item_id: string; role: string; est_qty_base: number; actual_qty_base: number | null; item_code: string; item_name: string; base_uom: string }[];
+  missing_reagents?: MissingModReagent[];
   column_positions: number | null;
   lots: BatchLot[];
   actions: AllowedAction[];
@@ -157,6 +169,83 @@ function EditTimes({ batch, onDone }: { batch: Batch; onDone: () => void }) {
   );
 }
 
+function ReconcileMissingReagentsCard({ batch, onDone }: { batch: Batch; onDone: () => void }) {
+  const list = batch.missing_reagents ?? [];
+  const [qtys, setQtys] = useState<Record<string, string>>(() =>
+    Object.fromEntries(list.map((m) => [`${m.role}|${m.item_id}`, String(m.est_qty_base)]))
+  );
+  const reconcileMut = useMutation({
+    mutationFn: () =>
+      api(`/api/factory/oligo/batches/${batch.id}`, {
+        method: "POST",
+        idempotent: true,
+        json: {
+          items: list.map((m) => ({
+            role: m.role,
+            item_id: m.item_id,
+            actual_qty_base: Number(qtys[`${m.role}|${m.item_id}`] ?? m.est_qty_base),
+          })),
+        },
+      }),
+    onSuccess: onDone,
+  });
+
+  if (list.length === 0) return null;
+  return (
+    <form
+      className="flex flex-col gap-2.5 p-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40"
+      onSubmit={(e) => {
+        e.preventDefault();
+        reconcileMut.mutate();
+      }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-xs font-bold text-amber-950 dark:text-amber-200">
+          🧪 Phát hiện BTP hóa chất biến đổi ({list.map((m) => m.role).join(", ")}) đã pha trong kho nhưng chưa trừ vào mẻ này
+        </div>
+        <Button type="submit" disabled={reconcileMut.isPending}>
+          {reconcileMut.isPending ? "Đang trừ kho…" : "✓ Ghi nhận & Trừ kho BTP cho mẻ này"}
+        </Button>
+      </div>
+      <Table head={["BTP / Hóa chất trong KHO-OLIGO", "Vai trò", "Tồn khả dụng", "Dự kiến", "Lượng trừ thực tế"]}>
+        {list.map((m) => {
+          const key = `${m.role}|${m.item_id}`;
+          return (
+            <tr key={key}>
+              <td className="py-1 pr-3 text-xs font-semibold">
+                {m.item_code} · {m.item_name}
+              </td>
+              <td className="py-1 pr-3 text-xs font-mono">{m.role}</td>
+              <td className="py-1 pr-3 text-xs text-emerald-700 dark:text-emerald-300 font-semibold">
+                {fmtQty(m.available_qty)} {m.base_uom}
+              </td>
+              <td className="py-1 pr-3 text-xs">
+                {fmtQty(m.est_qty_base)} {m.base_uom}
+              </td>
+              <td className="py-1 pr-3">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    className={`${inputClass} w-28`}
+                    type="number"
+                    step="any"
+                    min="0.0001"
+                    max={m.available_qty}
+                    required
+                    value={qtys[key] ?? String(m.est_qty_base)}
+                    onChange={(e) => setQtys((prev) => ({ ...prev, [key]: e.target.value }))}
+                  />
+                  <span className="text-xs text-slate-500">{m.base_uom}</span>
+                </div>
+              </td>
+            </tr>
+          );
+        })}
+      </Table>
+      <ErrorNote error={reconcileMut.error} />
+    </form>
+  );
+}
+
 export function BatchPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const qc = useQueryClient();
   const b = useQuery({ queryKey: ["factory", "oligo-batch", id], queryFn: () => api<Batch>(`/api/factory/oligo/batches/${id}`) });
@@ -225,6 +314,7 @@ export function BatchPanel({ id, onClose }: { id: string; onClose: () => void })
               </tr>
             ))}
           </Table>
+          {(d.missing_reagents?.length ?? 0) > 0 && <ReconcileMissingReagentsCard batch={d} onDone={refresh} />}
           <Table head={["Hóa chất", "Vai trò", "Dự kiến", "Thực tế"]}>
             {d.reagents.map((r) => (
               <tr key={r.item_id}>

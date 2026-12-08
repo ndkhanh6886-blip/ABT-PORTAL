@@ -452,9 +452,9 @@ export async function planBatch(tx: Tx, actor: AuthzActor, input: unknown) {
   const rolesByItem = new Map<string, string[]>();
   for (const l of ported.rest) {
     const isOptionalModRole = l.role === "ALKYL" || l.role === "MOD_DEFAULT" || l.role.startsWith("MOD:");
-    let itemId = l.catalog_item_id ?? l.item_id ?? null;
+    let itemId = l.catalog_item_id ?? (l.role.startsWith("MOD:") ? null : l.item_id) ?? null;
     if (!itemId && isOptionalModRole) {
-      // Check if warehouse has a stocked item matching this modification role
+      // Check if warehouse has a stocked item matching this modification role (e.g. STO050-OUT for MOD:NH2)
       const modAltRows = (
         await tx.query(
           `WITH stock AS (
@@ -467,14 +467,21 @@ export async function planBatch(tx: Tx, actor: AuthzActor, input: unknown) {
                 AND lt.status = 'RELEASED'
                 AND (lt.expiry_date IS NULL OR lt.expiry_date >= current_date)
               GROUP BY b.item_id
+           ),
+           f_out AS (
+             SELECT DISTINCT ON (f.output_item_id) f.output_item_id AS item_id, f.code AS formula_code, f.name AS formula_name
+               FROM prep.formula f
+              WHERE f.dept_scope = 'OLIGO' AND f.status = 'ACTIVE'
+              ORDER BY f.output_item_id, f.code
            )
-           SELECT i.id, i.code, i.name, s.avail
+           SELECT i.id, i.code, i.name, s.avail, fo.formula_code, fo.formula_name
              FROM stock s
              JOIN master.item i ON i.id = s.item_id
+             LEFT JOIN f_out fo ON fo.item_id = i.id
             WHERE s.avail > 0`,
           [warehouses]
         )
-      ).rows as { id: string; code: string; name: string; avail: number }[];
+      ).rows as { id: string; code: string; name: string; avail: number; formula_code: string | null; formula_name: string | null }[];
       let bestModAlt: { id: string; score: number; avail: number } | null = null;
       for (const alt of modAltRows) {
         const sc = scoreItemForReagentRole(l.role, alt);
@@ -485,6 +492,15 @@ export async function planBatch(tx: Tx, actor: AuthzActor, input: unknown) {
       }
       if (bestModAlt) {
         itemId = bestModAlt.id;
+        if (l.role.startsWith("MOD:")) {
+          await tx.query(
+            "UPDATE oligo.modification SET amidite_item_id = $2, updated_at = now() WHERE code = $1 AND amidite_item_id IS NULL",
+            [l.role.slice(4), itemId]
+          );
+        }
+      } else if (l.role.startsWith("MOD:") && l.item_id) {
+        // Fallback to generic MOD_DEFAULT item if configured
+        itemId = l.item_id;
       } else {
         // 3' Quenchers (e.g. BHQ1 on CQ1 CPG column) or unmapped 5' modifications do not require a separate liquid reagent reservation
         continue;
@@ -533,7 +549,9 @@ export async function planBatch(tx: Tx, actor: AuthzActor, input: unknown) {
           itemId = bestAlt.id;
           item = altItem;
           qty = Math.round(altQty * 1e6) / 1e6;
-          if (!l.role.startsWith("MOD:")) {
+          if (l.role.startsWith("MOD:")) {
+            await tx.query("UPDATE oligo.modification SET amidite_item_id = $2, updated_at = now() WHERE code = $1", [l.role.slice(4), itemId]);
+          } else {
             await tx.query("UPDATE oligo.reagent_rule SET item_id = $2, updated_at = now() WHERE role = $1", [l.role, itemId]);
           }
         }

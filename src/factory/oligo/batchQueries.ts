@@ -4,11 +4,18 @@ import { writeAudit } from "../core/audit";
 import { authorize, authorizeAnywhere, type AuthzActor } from "../core/authz";
 import { invalid, notFound } from "../core/errors";
 import { parseInput } from "../core/records";
-import { listAllowedActions } from "../core/stateMachine";
-import { findCandidates } from "../inv/allocation";
+import { listAllowedActions, runTransition } from "../core/stateMachine";
+import { allocate, findCandidates } from "../inv/allocation";
+import { createStockDocument, stockDocumentMachine } from "../inv/documents";
+import { reserve } from "../inv/reservations";
+import { getItem, toBaseQty } from "../master/service";
 import { autoReleaseNonQcPreparations } from "../prep/service";
+import { analyze } from "./analyzer";
 import { batchMachine } from "./batches";
+import { loadCatalog } from "./catalog";
+import { estimateConsumption, type ReagentRule } from "./consumption";
 import { visibleOligoUnits } from "./orders";
+import { normalizeLegacySequence } from "./pricing";
 
 /**
  * Matches an Oligo synthesis reagent role (`dA`, `dC`, `dG`, `dT`, `rA`, `rC`, `rG`, `rU`,
@@ -133,13 +140,103 @@ export function scoreItemForReagentRole(
       return 0;
     default: {
       const modKey = r.startsWith("MOD:") ? r.slice(4).trim().toUpperCase() : r.toUpperCase();
+      if (!modKey) return 0;
+      if (/\b(cpg|cột|column)\b/i.test(nameL)) return 0;
+      // Tránh lấy nhầm thuốc nhuộm NHS ester / Azide hậu tổng hợp cho vai trò phosphoramidite chạy trên máy
+      if (r.startsWith("MOD:") && /\b(nhs|ester|azide)\b/i.test(nameL) && !/\b(amidite|phosphoramidite)\b/i.test(nameL)) {
+        return 0;
+      }
+
+      // 1. NH2 (Amino Modifier C6 -> BTP STO050 / STO050-OUT · Amidite Amino C6 0.1M, bột gốc AM22)
+      if (modKey === "NH2" || modKey === "AMINO" || modKey === "AMINO-C6" || modKey === "5AMMC6") {
+        if (codeU === "STO050-OUT" || codeU === "STO050" || fCodeU === "STO050") {
+          return isPreparedOut ? 98 : 95;
+        }
+        if (/\b(amino\s*[-_]?c6|aminoc6|amino\s*modifier|5['’]?-?amino|\bnh2\b)/i.test(nameL)) {
+          if (/\b(amidite|phosphoramidite|0\.[0125]+\s*m)\b/i.test(nameL) || isPreparedOut) {
+            return isPreparedOut ? 96 : 88;
+          }
+          return 72;
+        }
+        if (codeU === "AM22") return 70;
+        return 0;
+      }
+
+      // 2. BIOTIN
+      if (modKey === "BIOTIN") {
+        if (/\bbiotin\b/i.test(nameL)) {
+          return isPreparedOut ? 96 : /\b(amidite|phosphoramidite|0\.[0125]+\s*m)\b/i.test(nameL) ? 88 : 75;
+        }
+        return 0;
+      }
+
+      // 3. Inosine (I / dI)
+      if (modKey === "I" || modKey === "DI" || modKey === "INOSINE") {
+        if (/\b(deoxyinosine|\binosine\b|amidite\s*di\b|\bdi\s*0\.1\s*m|di[-\s]*amidite|di[-\s]*phosphoramidite)\b/i.test(nameL)) {
+          return isPreparedOut ? 96 : 85;
+        }
+        return 0;
+      }
+
+      // 4. LNA (+A, +C, +G, +T, +U)
+      if (/^\+[ACGTU]$/.test(modKey)) {
+        const b = modKey[1];
+        const baseRe =
+          b === "C"
+            ? /\blna\b.*\b(5-?me-?dc|mc|dc|c)\b|\b(5-?me-?dc|mc|dc|c)[-\s]*lna\b/i
+            : new RegExp(`\\blna\\b.*\\b(d?${b})\\b|\\b(d?${b})[-\\s]*lna\\b`, "i");
+        if (/\blna\b/i.test(nameL) && baseRe.test(nameL)) {
+          return isPreparedOut ? 96 : 84;
+        }
+        return 0;
+      }
+
+      // 5. 2'-OMe (MA, MC, MG, MT, MU)
+      if (/^M[ACGTU]$/.test(modKey)) {
+        const b = modKey[1];
+        if (/\b(2['’]?-?o-?me|2-?ome|\bome)\b/i.test(nameL) && new RegExp(`\\b(2['’]?-?o-?me|ome|r|d)?[-\\s]*${b}\\b`, "i").test(nameL)) {
+          return isPreparedOut ? 96 : 84;
+        }
+        return 0;
+      }
+
+      // 6. 2'-Fluoro (FA, FC, FG, FT, FU)
+      if (/^F[ACGTU]$/.test(modKey)) {
+        const b = modKey[1];
+        if (/\b(2['’]?-?fluoro|2['’]?-?f)\b/i.test(nameL) && new RegExp(`\\b(2['’]?-?f|r|d)?[-\\s]*${b}\\b`, "i").test(nameL)) {
+          return isPreparedOut ? 96 : 84;
+        }
+        return 0;
+      }
+
+      // 7. 5-Methyl-dC (5MC), Phosphate (PHOS), Thiol (THIOL), Inverted dT (INVDT), Spacer (C3/C6), Texas Red (TXR)
+      if (modKey === "5MC" && /\b(5-?me-?dc|5-?methyl-?dc|5mc)\b/i.test(nameL)) {
+        return isPreparedOut ? 96 : 84;
+      }
+      if (modKey === "PHOS" && /\b(chemical\s*phosphorylat|\bcpr\b|phosphate\s*amidite|phosphorylat)/i.test(nameL)) {
+        return isPreparedOut ? 96 : 84;
+      }
+      if (modKey === "THIOL" && /\b(thiol[-\s]*c6|thiol\s*modifier|\bthiol\b)/i.test(nameL)) {
+        return isPreparedOut ? 96 : 84;
+      }
+      if (modKey === "INVDT" && /\b(inverted\s*dt|reverse\s*dt|dt-5['’]?-ce|\binvdt\b)/i.test(nameL)) {
+        return isPreparedOut ? 96 : 84;
+      }
+      if ((modKey === "C3" || modKey === "C6") && new RegExp(`\\b(spacer\\s*${modKey}|${modKey}\\s*spacer)\\b`, "i").test(nameL)) {
+        return isPreparedOut ? 96 : 84;
+      }
+      if (modKey === "TXR" && /\b(texas\s*red|\btxr\b)/i.test(nameL)) {
+        return isPreparedOut ? 95 : 82;
+      }
+
       if (
         modKey.length >= 2 &&
         (codeU === modKey ||
+          codeU === `${modKey}-OUT` ||
           codeU === `${modKey}-AMIDITE` ||
           new RegExp(`\\b${modKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(nameL))
       ) {
-        if (!/\b(cpg|cột|column)\b/i.test(nameL)) return 80;
+        return isPreparedOut ? 92 : 80;
       }
       return 0;
     }
@@ -330,6 +427,56 @@ export async function autoSyncOligoReagentMappings(tx: Tx, actor: AuthzActor, or
       );
     }
   }
+
+  // Tự động gắn BTP amidite biến đổi đã pha trong KHO-OLIGO (VD: STO050-OUT · Amidite Amino C6 0.1M cho NH2)
+  // vào danh mục oligo.modification khi amidite_item_id đang trống hoặc mã placeholder hiện tại không có tồn khả dụng
+  const mods = (
+    await tx.query(
+      `SELECT m.id, m.code, m.amidite_item_id
+         FROM oligo.modification m
+        WHERE m.status = 'ACTIVE' AND m.kind <> 'BASE'`
+    )
+  ).rows as { id: string; code: string; amidite_item_id: string | null }[];
+
+  for (const m of mods) {
+    if (m.amidite_item_id) {
+      const curAvail = availById.get(m.amidite_item_id);
+      if (curAvail !== undefined && curAvail > 0) continue;
+      const cands = await findCandidates(tx, m.amidite_item_id, warehouses);
+      const totalAvail = cands.reduce((s, c) => s + Number(c.available), 0);
+      if (totalAvail > 0) continue;
+    }
+
+    const modRole = `MOD:${m.code}`;
+    let bestMod: { id: string; score: number; avail: number } | null = null;
+    for (const c of candidateItems) {
+      if (c.id === m.amidite_item_id || c.avail <= 0) continue;
+      const score = scoreItemForReagentRole(modRole, c);
+      if (score <= 0) continue;
+      const rank = score * 1000 + Math.min(999, Math.max(0, c.avail));
+      const bestRank = bestMod ? bestMod.score * 1000 + Math.min(999, Math.max(0, bestMod.avail)) : -1;
+      if (rank > bestRank) {
+        bestMod = { id: c.id, score, avail: c.avail };
+      }
+    }
+
+    if (bestMod) {
+      await tx.query(
+        "UPDATE oligo.modification SET amidite_item_id = $2, updated_at = now() WHERE id = $1",
+        [m.id, bestMod.id]
+      );
+      const bestCands = await findCandidates(tx, bestMod.id, warehouses);
+      const firstLotId = bestCands.find((c) => c.lot_id && Number(c.available) > 0)?.lot_id ?? null;
+      await tx.query(
+        `UPDATE oligo.synth_port
+            SET item_id = $2,
+                current_lot_id = COALESCE(current_lot_id, $3),
+                installed_at = CASE WHEN current_lot_id IS NULL AND $3::uuid IS NOT NULL THEN now() ELSE installed_at END
+          WHERE role = $1 AND (current_lot_id IS NULL OR ($4::uuid IS NOT NULL AND item_id = $4))`,
+        [modRole, bestMod.id, firstLotId, m.amidite_item_id]
+      );
+    }
+  }
 }
 
 export async function listReagentRules(tx: Tx, actor: AuthzActor) {
@@ -437,6 +584,283 @@ export async function listBatches(tx: Tx, actor: AuthzActor, status?: string) {
   ).rows;
 }
 
+async function detectMissingBatchModReagents(tx: Tx, batch: any): Promise<
+  {
+    role: string;
+    label: string;
+    item_id: string;
+    item_code: string;
+    item_name: string;
+    est_qty_base: number;
+    base_uom: string;
+    available_qty: number;
+  }[]
+> {
+  if (!["PLANNED", "RUNNING", "COMPLETED"].includes(String(batch.status))) return [];
+  const warehouses = (
+    await tx.query(
+      "SELECT id FROM master.warehouse WHERE (owner_org_unit_id = $1 OR owner_org_unit_id IS NULL OR code = 'KHO-OLIGO') AND status = 'ACTIVE'",
+      [batch.org_unit_id]
+    )
+  ).rows.map((r) => r.id as string);
+  if (warehouses.length === 0) return [];
+
+  const seqRows = (
+    await tx.query(
+      `SELECT s.code, s.raw_sequence, s.normalized_sequence, s.molecule_type, s.scale_code
+         FROM oligo.synthesis_position p
+         JOIN oligo.oligo_sequence s ON s.id = p.sequence_id
+        WHERE p.batch_id = $1 AND COALESCE(p.active, true) = true
+        ORDER BY p.position_no`,
+      [batch.id]
+    )
+  ).rows;
+  if (seqRows.length === 0) return [];
+
+  const catalog = await loadCatalog(tx);
+  const rules: ReagentRule[] = (
+    await tx.query("SELECT role, name, basis, qty::float AS qty, uom, item_id, status FROM oligo.reagent_rule")
+  ).rows;
+  const amidites = new Map(
+    (await tx.query("SELECT code, amidite_item_id FROM oligo.modification")).rows.map((r) => [r.code, r.amidite_item_id])
+  );
+  const consumptionOpts = await resolveConsumptionOptionsForBatch(tx, {
+    synthesizer_id: batch.synthesizer_id,
+    program_name: batch.program_name ?? null,
+  });
+
+  let estLines;
+  try {
+    const analysed = seqRows.map((s) => {
+      const rawForAnalyze =
+        normalizeLegacySequence(s.raw_sequence || s.normalized_sequence) || s.normalized_sequence || s.raw_sequence;
+      return {
+        code: s.code,
+        molecule_type: s.molecule_type,
+        scale_code: s.scale_code,
+        tokens: analyze(rawForAnalyze, catalog).tokens,
+      };
+    });
+    estLines = estimateConsumption(analysed, rules, (c) => amidites.get(c) ?? null, consumptionOpts);
+  } catch {
+    return [];
+  }
+
+  const existingUses = (
+    await tx.query("SELECT item_id, role FROM oligo.synthesis_reagent_use WHERE batch_id = $1", [batch.id])
+  ).rows;
+  const usedItemIds = new Set(existingUses.map((u) => String(u.item_id)));
+  const usedRoles = new Set(
+    existingUses.flatMap((u) =>
+      String(u.role || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    )
+  );
+
+  const missing: {
+    role: string;
+    label: string;
+    item_id: string;
+    item_code: string;
+    item_name: string;
+    est_qty_base: number;
+    base_uom: string;
+    available_qty: number;
+  }[] = [];
+
+  for (const l of estLines) {
+    const isMod = l.role === "ALKYL" || l.role === "MOD_DEFAULT" || l.role.startsWith("MOD:");
+    if (!isMod || usedRoles.has(l.role)) continue;
+
+    let itemId = l.catalog_item_id ?? l.item_id ?? null;
+    if (!itemId) {
+      const stockCands = (
+        await tx.query(
+          `WITH stock AS (
+             SELECT b.item_id, coalesce(sum(b.qty_on_hand - b.qty_reserved), 0)::float AS avail
+               FROM inv.stock_balance b
+               JOIN inv.lot lt ON lt.id = b.lot_id
+               JOIN master.location loc ON loc.id = b.location_id
+              WHERE loc.warehouse_id = ANY($1::uuid[])
+                AND NOT loc.is_quarantine
+                AND lt.status = 'RELEASED'
+                AND (lt.expiry_date IS NULL OR lt.expiry_date >= current_date)
+              GROUP BY b.item_id
+           ),
+           f_out AS (
+             SELECT DISTINCT ON (f.output_item_id) f.output_item_id AS item_id, f.code AS formula_code, f.name AS formula_name
+               FROM prep.formula f
+              WHERE f.dept_scope = 'OLIGO' AND f.status = 'ACTIVE'
+              ORDER BY f.output_item_id, f.code
+           )
+           SELECT i.id, i.code, i.name, s.avail, fo.formula_code, fo.formula_name
+             FROM stock s
+             JOIN master.item i ON i.id = s.item_id
+             LEFT JOIN f_out fo ON fo.item_id = i.id
+            WHERE s.avail > 0`,
+          [warehouses]
+        )
+      ).rows;
+      let best: { id: string; score: number; avail: number } | null = null;
+      for (const alt of stockCands) {
+        const sc = scoreItemForReagentRole(l.role, alt);
+        if (sc <= 0) continue;
+        if (!best || sc > best.score || (sc === best.score && Number(alt.avail) > best.avail)) {
+          best = { id: alt.id, score: sc, avail: Number(alt.avail) };
+        }
+      }
+      if (best) itemId = best.id;
+    }
+
+    if (!itemId || usedItemIds.has(itemId)) continue;
+    const item = await getItem(tx, itemId).catch(() => null);
+    if (!item) continue;
+    const estBase = await toBaseQty(tx, item, l.qty, l.uom).catch(() => null);
+    if (estBase === null || estBase <= 0) continue;
+    const cands = await findCandidates(tx, itemId, warehouses);
+    const avail = Math.round(cands.reduce((s, c) => s + Math.max(0, Number(c.available)), 0) * 1e6) / 1e6;
+    if (avail <= 0) continue;
+
+    missing.push({
+      role: l.role,
+      label: l.label,
+      item_id: item.id,
+      item_code: item.code,
+      item_name: item.name,
+      est_qty_base: Math.round(estBase * 1e6) / 1e6,
+      base_uom: item.base_uom,
+      available_qty: avail,
+    });
+  }
+
+  return missing;
+}
+
+const reconcileMissingSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        role: z.string().trim().min(1),
+        item_id: z.string().uuid(),
+        actual_qty_base: z.coerce.number().positive("lượng khấu trừ phải > 0"),
+      })
+    )
+    .optional(),
+});
+
+/**
+ * Bổ sung và khấu trừ kho các BTP hóa chất biến đổi (VD: STO050-OUT · Amidite Amino C6 0.1M cho MOD:NH2)
+ * bị thiếu trên mẻ tổng hợp đã lập / đang chạy / đã hoàn tất.
+ */
+export async function reconcileMissingBatchReagents(tx: Tx, actor: AuthzActor, batchId: string, input: unknown) {
+  const d = parseInput(reconcileMissingSchema, input ?? {});
+  const batch = (await tx.query("SELECT * FROM oligo.synthesis_batch WHERE id = $1 FOR UPDATE", [batchId])).rows[0];
+  if (!batch) throw notFound("mẻ tổng hợp");
+  await authorize(tx, actor, "oligo.batch.manage", batch.org_unit_id);
+  if (!["PLANNED", "RUNNING", "COMPLETED"].includes(String(batch.status))) {
+    throw invalid("Chỉ bổ sung hóa chất cho mẻ ở trạng thái Đã lập, Đang chạy hoặc Đã hoàn tất.");
+  }
+
+  await autoSyncOligoReagentMappings(tx, actor, batch.org_unit_id);
+  const detected = await detectMissingBatchModReagents(tx, batch);
+  if (detected.length === 0) {
+    throw invalid("Không còn hóa chất biến đổi nào bị thiếu hoặc chưa có lô khả dụng trong kho KHO-OLIGO.");
+  }
+
+  const warehouses = (
+    await tx.query(
+      "SELECT id FROM master.warehouse WHERE (owner_org_unit_id = $1 OR owner_org_unit_id IS NULL OR code = 'KHO-OLIGO') AND status = 'ACTIVE'",
+      [batch.org_unit_id]
+    )
+  ).rows.map((r) => r.id as string);
+
+  const requestedMap = new Map(
+    (d.items ?? []).map((it) => [`${it.role}|${it.item_id}`, Math.round(Number(it.actual_qty_base) * 1e6) / 1e6])
+  );
+
+  const deducted: { item_code: string; role: string; qty: number; uom: string }[] = [];
+
+  for (const m of detected) {
+    const reqKey = `${m.role}|${m.item_id}`;
+    if (d.items && d.items.length > 0 && !requestedMap.has(reqKey)) continue;
+    const qtyToUse = requestedMap.get(reqKey) ?? m.est_qty_base;
+    if (!(qtyToUse > 0)) continue;
+
+    if (batch.status === "PLANNED") {
+      await reserve(tx, actor, {
+        item_id: m.item_id,
+        qty_base: qtyToUse,
+        warehouse_ids: warehouses,
+        demand_entity_type: "SYNTHESIS_BATCH",
+        demand_entity_id: batch.id,
+      });
+      await tx.query(
+        "INSERT INTO oligo.synthesis_reagent_use (batch_id, role, item_id, est_qty_base) VALUES ($1, $2, $3, $4)",
+        [batch.id, m.role, m.item_id, qtyToUse]
+      );
+    } else {
+      const cands = await findCandidates(tx, m.item_id, warehouses, { lock: true });
+      const plan = allocate(cands, qtyToUse);
+      if (plan.shortfall > 1e-9) {
+        throw invalid(
+          `Không đủ tồn khả dụng của ${m.item_code} (${m.item_name}) trong kho (cần ${qtyToUse} ${m.base_uom}, khả dụng ${m.available_qty} ${m.base_uom}).`,
+          undefined,
+          "INSUFFICIENT_STOCK"
+        );
+      }
+      const byWh = new Map<string, any[]>();
+      for (const p of plan.picks) {
+        const whId = (await tx.query("SELECT warehouse_id FROM master.location WHERE id = $1", [p.candidate.location_id])).rows[0].warehouse_id;
+        byWh.set(whId, [
+          ...(byWh.get(whId) ?? []),
+          {
+            item_id: m.item_id,
+            lot_id: p.candidate.lot_id,
+            from_location_id: p.candidate.location_id,
+            qty: p.qty,
+            uom: m.base_uom,
+          },
+        ]);
+      }
+      for (const [wh, lines] of byWh) {
+        const doc = await createStockDocument(
+          tx,
+          actor,
+          {
+            doc_type: "ISSUE",
+            reason_code: "SYNTHESIS",
+            warehouse_id: wh,
+            source_entity_type: "SYNTHESIS_BATCH",
+            source_entity_id: batch.id,
+            lines,
+          },
+          { trusted: true }
+        );
+        await runTransition(tx, stockDocumentMachine, actor, { id: doc.id, action: "post", expectedVersion: doc.version }, { trusted: true });
+      }
+      await tx.query(
+        "INSERT INTO oligo.synthesis_reagent_use (batch_id, role, item_id, est_qty_base, actual_qty_base) VALUES ($1, $2, $3, $4, $5)",
+        [batch.id, m.role, m.item_id, m.est_qty_base, qtyToUse]
+      );
+    }
+
+    deducted.push({ item_code: m.item_code, role: m.role, qty: qtyToUse, uom: m.base_uom });
+  }
+
+  if (deducted.length > 0) {
+    await writeAudit(tx, actor, {
+      entityType: "synthesis_batch",
+      entityId: batch.id,
+      action: "reconcile_missing_mod_reagents",
+      changes: { deducted: [null, deducted] },
+    });
+  }
+
+  return getBatch(tx, actor, batchId);
+}
+
 export async function getBatch(tx: Tx, actor: AuthzActor, id: string) {
   const b = (
     await tx.query("SELECT b.*, a.code AS synthesizer_code, a.name AS synthesizer_name FROM oligo.synthesis_batch b JOIN asset.asset a ON a.id = b.synthesizer_id WHERE b.id = $1", [id])
@@ -444,6 +868,7 @@ export async function getBatch(tx: Tx, actor: AuthzActor, id: string) {
   if (!b) throw notFound("mẻ tổng hợp");
   const units = await visibleOligoUnits(tx, actor);
   if (units !== "ALL" && !units.includes(b.org_unit_id)) throw notFound("mẻ tổng hợp");
+  await autoSyncOligoReagentMappings(tx, actor, b.org_unit_id);
   const positions = (
     await tx.query(
       `SELECT p.position_no, p.couplings, p.coupling_efficiency_pct::float AS coupling_efficiency_pct, p.result, p.contamination_warning,
@@ -488,7 +913,8 @@ export async function getBatch(tx: Tx, actor: AuthzActor, id: string) {
       [id]
     )
   ).rows;
-  return { ...b, column_positions: synth?.column_positions ?? null, positions, reagents, lots, actions: await listAllowedActions(tx, batchMachine, actor, b) };
+  const missing_reagents = await detectMissingBatchModReagents(tx, b);
+  return { ...b, column_positions: synth?.column_positions ?? null, positions, reagents, lots, missing_reagents, actions: await listAllowedActions(tx, batchMachine, actor, b) };
 }
 
 /**
