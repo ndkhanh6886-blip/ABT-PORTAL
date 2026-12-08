@@ -189,6 +189,82 @@ export function ForecastQuarterStatsView({ defaultModule = "" }: { defaultModule
   const pg = usePagination(rows, 20, [year, quarter, moduleKey, showUnforecast]);
   const modulesShown: FactoryModuleKey[] = moduleKey ? [moduleKey] : ["KIT", "OLIGO", "DEVICE"];
 
+  const exportQuarterStatsExcel = async () => {
+    if (!data || rows.length === 0) {
+      window.alert("Chưa có dữ liệu Forecast trong quý này để xuất Excel.");
+      return;
+    }
+    try {
+      const XLSX = await import("xlsx");
+      const wb = XLSX.utils.book_new();
+      const aoa: any[][] = [
+        [
+          "STT",
+          "Phòng",
+          "Mã thành phẩm",
+          "Tên thành phẩm",
+          "ĐVT",
+          "Forecast",
+          "Đã đặt PO",
+          "% Đặt / Forecast",
+          "Đã sản xuất",
+          "% SX / Forecast",
+          "Đã giao",
+          "% Giao / Forecast",
+          "Còn phải SX",
+          "Phiếu Forecast",
+          "Ghi chú gửi P.SX",
+        ],
+      ];
+      rows.forEach((r, idx) => {
+        const remain = Math.max(0, Math.round((r.forecast_qty - r.produced_qty) * 1e4) / 1e4);
+        const pctOrd = r.forecast_qty > 0 ? Math.round((r.ordered_qty / r.forecast_qty) * 100) : 0;
+        const pctProd = r.forecast_qty > 0 ? Math.round((r.produced_qty / r.forecast_qty) * 100) : 0;
+        const pctDeliv = r.forecast_qty > 0 ? Math.round((r.delivered_qty / r.forecast_qty) * 100) : 0;
+        aoa.push([
+          idx + 1,
+          MODULE_LABEL[r.module_key] ?? r.module_key,
+          r.item_code || "",
+          r.item_name || "",
+          r.unit || "",
+          Number(r.forecast_qty) || 0,
+          Number(r.ordered_qty) || 0,
+          r.in_forecast ? `${pctOrd}%` : "—",
+          Number(r.produced_qty) || 0,
+          r.in_forecast ? `${pctProd}%` : "—",
+          Number(r.delivered_qty) || 0,
+          r.in_forecast ? `${pctDeliv}%` : "—",
+          remain,
+          (r.forecast_order_codes ?? []).join(", "),
+          "",
+        ]);
+      });
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws["!cols"] = [
+        { wch: 5 },
+        { wch: 22 },
+        { wch: 16 },
+        { wch: 36 },
+        { wch: 9 },
+        { wch: 12 },
+        { wch: 12 },
+        { wch: 14 },
+        { wch: 13 },
+        { wch: 14 },
+        { wch: 12 },
+        { wch: 14 },
+        { wch: 13 },
+        { wch: 22 },
+        { wch: 28 },
+      ];
+      XLSX.utils.book_append_sheet(wb, ws, `Forecast_Q${quarter}_${year}`);
+      const dateTag = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `ThongKe_Forecast_Q${quarter}_${year}_${dateTag}.xlsx`);
+    } catch (e) {
+      window.alert(`Không xuất được Excel Thống kê Forecast: ${(e as Error).message}`);
+    }
+  };
+
   return (
     <Card
       title={`📈 Thống kê Forecast theo Quý — ${formatQuarterLabel(year, quarter)}: Forecast vs. Đã sản xuất vs. Đã giao`}
@@ -219,6 +295,15 @@ export function ForecastQuarterStatsView({ defaultModule = "" }: { defaultModule
             <option value="OLIGO">Phòng Tổng hợp Oligo</option>
             <option value="DEVICE">Phòng Kỹ thuật – Thiết bị</option>
           </select>
+          <button
+            type="button"
+            disabled={!data || rows.length === 0}
+            onClick={exportQuarterStatsExcel}
+            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
+            title="Xuất bảng thống kê Forecast theo Quý ra file Excel (có cột Ghi chú gửi P.SX)"
+          >
+            📊 Xuất Excel (.xlsx)
+          </button>
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}

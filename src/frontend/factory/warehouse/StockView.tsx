@@ -181,6 +181,170 @@ export function StockView({
     }
   }, [focusLotId]);
   const [whereUsedItemCode, setWhereUsedItemCode] = useState<string | null>(null);
+  const [exportingExcel, setExportingExcel] = useState(false);
+
+  const exportStockToExcel = async () => {
+    try {
+      setExportingExcel(true);
+      const exportParams = new URLSearchParams({ page: "1", page_size: "5000" });
+      if (warehouseId) exportParams.set("warehouse_id", warehouseId);
+      if (itemGroup) exportParams.set("item_group", itemGroup);
+      if (itemTypeFilter) exportParams.set("item_type", itemTypeFilter);
+      if (debouncedQ.trim()) exportParams.set("q", debouncedQ.trim());
+      if (status) exportParams.set("status", status);
+
+      const res = await api<{ rows: StockRow[]; total: number }>(`/api/factory/inv/stock?${exportParams}`);
+      const allRows = res.rows ?? [];
+      if (allRows.length === 0) {
+        window.alert("Không có dữ liệu tồn kho phù hợp bộ lọc để xuất Excel.");
+        return;
+      }
+
+      const XLSX = await import("xlsx");
+      const wb = XLSX.utils.book_new();
+
+      // Sheet 1: Chi tiết tồn kho theo lô & vị trí (kèm cột Kiểm thực tế & công thức Chênh lệch)
+      const detailHeader = [
+        "STT",
+        "Kho",
+        "Vị trí / Kệ",
+        "Mã vật tư",
+        "Tên vật tư",
+        "Phân loại",
+        "Mã Lô",
+        "Lô NSX",
+        "Hạn dùng (HSD)",
+        "Trạng thái QC",
+        "ĐVT",
+        "Tồn trên phần mềm",
+        "Đang giữ chỗ",
+        "Khả dụng",
+        "Kiểm thực tế",
+        "Chênh lệch (Thực tế - PM)",
+        "Ghi chú kiểm kê",
+      ];
+      const detailAoA: any[][] = [detailHeader];
+      allRows.forEach((r, idx) => {
+        const excelRow = idx + 2;
+        const grp = resolveStockItemGroup(r.item_type, r.item_group);
+        const grpLabel = grp === "FINISHED" ? "Thành phẩm" : grp === "SEMI_FINISHED" ? "Bán thành phẩm" : "Nguyên liệu";
+        const typeLabel = r.item_type ? STOCK_ITEM_TYPE_LABEL[r.item_type] ?? r.item_type : "";
+        detailAoA.push([
+          idx + 1,
+          r.warehouse_code || "",
+          r.location_code || "",
+          r.item_code || "",
+          r.item_name || "",
+          typeLabel ? `${grpLabel} · ${typeLabel}` : grpLabel,
+          r.lot_code || "",
+          r.mfr_lot_no || "",
+          r.expiry_date ? fmtDate(r.expiry_date) : "",
+          r.lot_status ? (LOT_STATUS_LABEL[r.lot_status] ?? r.lot_status) : "",
+          r.base_uom || "",
+          Number(r.qty_on_hand) || 0,
+          Number(r.qty_reserved) || 0,
+          Number(r.qty_available) || 0,
+          "",
+          { f: `IF(O${excelRow}="","",O${excelRow}-L${excelRow})` },
+          "",
+        ]);
+      });
+      const wsDetail = XLSX.utils.aoa_to_sheet(detailAoA);
+      wsDetail["!cols"] = [
+        { wch: 5 },
+        { wch: 13 },
+        { wch: 12 },
+        { wch: 16 },
+        { wch: 36 },
+        { wch: 24 },
+        { wch: 16 },
+        { wch: 16 },
+        { wch: 13 },
+        { wch: 16 },
+        { wch: 9 },
+        { wch: 16 },
+        { wch: 14 },
+        { wch: 14 },
+        { wch: 16 },
+        { wch: 20 },
+        { wch: 26 },
+      ];
+      XLSX.utils.book_append_sheet(wb, wsDetail, "Kiem_Ke_Theo_Lo");
+
+      // Sheet 2: Tổng hợp theo mã vật tư & kho
+      const summaryMap = new Map<
+        string,
+        { warehouse: string; code: string; name: string; category: string; uom: string; lots: number; onHand: number; reserved: number; avail: number }
+      >();
+      for (const r of allRows) {
+        const key = `${r.warehouse_code}||${r.item_code}`;
+        const grp = resolveStockItemGroup(r.item_type, r.item_group);
+        const grpLabel = grp === "FINISHED" ? "Thành phẩm" : grp === "SEMI_FINISHED" ? "Bán thành phẩm" : "Nguyên liệu";
+        const cur = summaryMap.get(key) ?? {
+          warehouse: r.warehouse_code || "",
+          code: r.item_code || "",
+          name: r.item_name || "",
+          category: grpLabel,
+          uom: r.base_uom || "",
+          lots: 0,
+          onHand: 0,
+          reserved: 0,
+          avail: 0,
+        };
+        cur.lots += 1;
+        cur.onHand += Number(r.qty_on_hand) || 0;
+        cur.reserved += Number(r.qty_reserved) || 0;
+        cur.avail += Number(r.qty_available) || 0;
+        summaryMap.set(key, cur);
+      }
+      const summaryAoA: any[][] = [
+        ["STT", "Kho", "Mã vật tư", "Tên vật tư", "Phân loại", "Số lô", "ĐVT", "Tồn trên phần mềm", "Đang giữ chỗ", "Khả dụng", "Kiểm thực tế", "Chênh lệch (Thực tế - PM)", "Ghi chú kiểm kê"],
+      ];
+      Array.from(summaryMap.values()).forEach((s, idx) => {
+        const excelRow = idx + 2;
+        summaryAoA.push([
+          idx + 1,
+          s.warehouse,
+          s.code,
+          s.name,
+          s.category,
+          s.lots,
+          s.uom,
+          Math.round(s.onHand * 1e4) / 1e4,
+          Math.round(s.reserved * 1e4) / 1e4,
+          Math.round(s.avail * 1e4) / 1e4,
+          "",
+          { f: `IF(K${excelRow}="","",K${excelRow}-H${excelRow})` },
+          "",
+        ]);
+      });
+      const wsSummary = XLSX.utils.aoa_to_sheet(summaryAoA);
+      wsSummary["!cols"] = [
+        { wch: 5 },
+        { wch: 13 },
+        { wch: 16 },
+        { wch: 36 },
+        { wch: 16 },
+        { wch: 8 },
+        { wch: 9 },
+        { wch: 16 },
+        { wch: 14 },
+        { wch: 14 },
+        { wch: 16 },
+        { wch: 20 },
+        { wch: 26 },
+      ];
+      XLSX.utils.book_append_sheet(wb, wsSummary, "Tong_Hop_Theo_Ma");
+
+      const dateTag = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+      const whTag = selectedWhCode || "TatCaKho";
+      XLSX.writeFile(wb, `TonKho_KiemKe_${whTag}_${dateTag}.xlsx`);
+    } catch (e) {
+      window.alert(`Không xuất được Excel tồn kho: ${(e as Error).message}`);
+    } finally {
+      setExportingExcel(false);
+    }
+  };
 
   const params = new URLSearchParams({ page: String(page), page_size: "50" });
   if (warehouseId) params.set("warehouse_id", warehouseId);
@@ -275,7 +439,20 @@ export function StockView({
       externalItemCode={whereUsedItemCode}
       onClearExternal={() => setWhereUsedItemCode(null)}
     />
-    <Card title="Tồn kho theo lô và vị trí (Kho Tổng & Kho Nhánh Phòng Ban)">
+    <Card
+      title="Tồn kho theo lô và vị trí (Kho Tổng & Kho Nhánh Phòng Ban)"
+      actions={
+        <button
+          type="button"
+          disabled={exportingExcel || stock.isLoading}
+          onClick={exportStockToExcel}
+          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold shadow-2xs cursor-pointer whitespace-nowrap"
+          title="Xuất toàn bộ tồn kho theo bộ lọc hiện tại ra file Excel (có sẵn cột Tồn phần mềm, Kiểm thực tế & Chênh lệch)"
+        >
+          {exportingExcel ? "⏳ Đang xuất Excel…" : "📊 Xuất Excel Kiểm kho (.xlsx)"}
+        </button>
+      }
+    >
       {warehouses.length > 1 && (
         <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
           <button

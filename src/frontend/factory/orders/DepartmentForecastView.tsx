@@ -232,6 +232,117 @@ export function DepartmentForecastView({
     setTimeout(() => mrpRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   };
 
+  const exportForecastMrpExcel = async () => {
+    if (!activeForecast) return;
+    try {
+      const XLSX = await import("xlsx");
+      const wb = XLSX.utils.book_new();
+
+      // Sheet 1: Nhu cầu NVL & Thiếu hụt cần mua (MRP)
+      const mrpRows = filteredMrpComponents;
+      const mrpAoA: any[][] = [
+        [
+          "STT",
+          "Mã NVL / Linh kiện",
+          "Tên NVL / Linh kiện",
+          "Nhóm",
+          "Phục vụ Mã SP (Forecast)",
+          "ĐVT",
+          "Tổng Nhu Cầu BOM",
+          "Tồn Khả Dụng (Kho Phòng + Tổng)",
+          "Đang Đặt (PR/PO)",
+          "Thiếu Cần Mua",
+          "Trạng thái",
+          "Ghi chú gửi P.SX",
+        ],
+      ];
+      mrpRows.forEach((c, idx) => {
+        const grpLabel =
+          c.source_type === "PACKAGING"
+            ? "Bao bì / Cấp kèm"
+            : c.source_type === "SUBCONTRACT"
+              ? "Gia công"
+              : c.source_type === "BUY"
+                ? "Linh kiện"
+                : "Hóa chất / NVL";
+        mrpAoA.push([
+          idx + 1,
+          c.component_code || "",
+          c.component_name || "",
+          grpLabel,
+          (c.used_by_products ?? []).join(", "),
+          c.uom || "",
+          Number(c.gross_required_qty) || 0,
+          Number(c.total_available_qty) || 0,
+          Number(c.open_pr_po_qty) || 0,
+          Number(c.net_shortage_qty) || 0,
+          c.net_shortage_qty > 0 ? "Cần mua" : "Đủ tồn",
+          "",
+        ]);
+      });
+      const wsMrp = XLSX.utils.aoa_to_sheet(mrpAoA);
+      wsMrp["!cols"] = [
+        { wch: 5 },
+        { wch: 18 },
+        { wch: 36 },
+        { wch: 18 },
+        { wch: 28 },
+        { wch: 9 },
+        { wch: 16 },
+        { wch: 18 },
+        { wch: 15 },
+        { wch: 15 },
+        { wch: 12 },
+        { wch: 30 },
+      ];
+      XLSX.utils.book_append_sheet(wb, wsMrp, "Nhu_Cau_NVL_Can_Mua");
+
+      // Sheet 2: Danh mục Sản phẩm trong phiếu Forecast
+      const spAoA: any[][] = [
+        ["STT", "Mã SP", "Tên Sản phẩm", "ĐVT", "SL Forecast", "Đặt thực tế qua PO", "Còn lại so với Forecast", "Tiến độ (%)", "Ghi chú gửi P.SX"],
+      ];
+      lines.forEach((l, idx) => {
+        const sku = String(l.item_code || l.kd_item_code || "").trim().toUpperCase();
+        const accSet = l.accessory_set ? findAccessorySet(l.accessory_set) : null;
+        const displayCode = accSet ? `${sku}.${accSet.variant}` : sku;
+        const fcQty = Number(l.qty) || 0;
+        const actual = actualQtyBySku.get(sku) ?? { qty: 0, poCodes: [] };
+        const remain = Math.max(0, Math.round((fcQty - actual.qty) * 1e4) / 1e4);
+        const pct = fcQty > 0 ? Math.min(100, Math.round((actual.qty / fcQty) * 100)) : 0;
+        spAoA.push([
+          idx + 1,
+          displayCode,
+          l.kd_item_name || "",
+          l.kd_unit || l.base_uom || "",
+          fcQty,
+          actual.qty,
+          remain,
+          pct,
+          "",
+        ]);
+      });
+      const wsSp = XLSX.utils.aoa_to_sheet(spAoA);
+      wsSp["!cols"] = [
+        { wch: 5 },
+        { wch: 16 },
+        { wch: 38 },
+        { wch: 10 },
+        { wch: 14 },
+        { wch: 16 },
+        { wch: 18 },
+        { wch: 12 },
+        { wch: 28 },
+      ];
+      XLSX.utils.book_append_sheet(wb, wsSp, "Danh_Muc_SP_Forecast");
+
+      const dateTag = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+      const safeCode = String(activeForecast.kd_po_code || activeForecast.code || "Forecast").replace(/[^A-Za-z0-9_-]/g, "_");
+      XLSX.writeFile(wb, `Forecast_MRP_${safeCode}_${dateTag}.xlsx`);
+    } catch (e) {
+      window.alert(`Không xuất được Excel Forecast: ${(e as Error).message}`);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-3">
       <div className="rounded-2xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/20 px-4 py-3 text-xs text-amber-950 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
@@ -305,9 +416,19 @@ export function DepartmentForecastView({
                 } (${lines.length} mã SP · ${quarterActualOrders.length} đơn PO thực tế)`}
                 actions={
                   lines.length > 0 && (
-                    <Button onClick={explodeAll} disabled={mrpQuery.isFetching}>
-                      {mrpQuery.isFetching ? "Đang nổ BOM…" : `📊 Nổ BOM toàn bộ Forecast (${lines.length} mã SP)`}
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={exportForecastMrpExcel}
+                        className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+                        title="Xuất Excel danh mục SP Forecast và bảng nổ BOM NVL cần mua (có cột Ghi chú gửi P.SX)"
+                      >
+                        📊 Xuất Excel Forecast (.xlsx)
+                      </button>
+                      <Button onClick={explodeAll} disabled={mrpQuery.isFetching}>
+                        {mrpQuery.isFetching ? "Đang nổ BOM…" : `📊 Nổ BOM toàn bộ Forecast (${lines.length} mã SP)`}
+                      </Button>
+                    </div>
                   )
                 }
               >
@@ -451,6 +572,15 @@ export function DepartmentForecastView({
                             onChange={(e) => setBufferPct(e.target.value)}
                           />
                         </div>
+                        <button
+                          type="button"
+                          disabled={filteredMrpComponents.length === 0}
+                          onClick={exportForecastMrpExcel}
+                          className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+                          title="Xuất Excel bảng nhu cầu NVL & thiếu cần mua để note gửi P.SX"
+                        >
+                          📊 Xuất Excel NVL (.xlsx)
+                        </button>
                         <Button
                           onClick={() => createPrMut.mutate()}
                           disabled={createPrMut.isPending || allMrpComponents.length === 0}
