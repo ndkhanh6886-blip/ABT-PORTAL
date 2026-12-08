@@ -3719,31 +3719,46 @@ export function FactoryOrdersModule() {
                           : "🏢 Về Kho Kinh Doanh"}
                       </div>
                     </td>
-                    <td className="py-2.5 pr-3 text-xs max-w-[360px]">
+                    <td className="py-2.5 pr-3 text-xs max-w-[320px]">
                       {sLines.length === 0 ? (
                         <span className="text-slate-400">—</span>
-                      ) : (
-                        <div className="flex flex-col gap-1">
-                          {sLines.map((l) => (
-                            <div
-                              key={l.id}
-                              className="text-[11px] leading-snug text-slate-800 dark:text-slate-200"
-                            >
-                              <span className="font-mono font-bold">{l.kd_item_code || l.item_code}</span>
-                              {l.item_name ? <span className="text-slate-600 dark:text-slate-300"> — {l.item_name}</span> : null}
-                              {" · "}
-                              <b className="font-mono text-sky-700 dark:text-sky-400">
-                                {fmtQty(l.qty)} {l.unit || l.base_uom || ""}
-                              </b>
-                              {l.lot_code && (
-                                <span className="ml-1 font-mono text-[10px] px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-semibold">
-                                  LOT: {l.lot_code}
+                      ) : (() => {
+                        const first = sLines[0];
+                        const shortName = String(first.item_name || "")
+                          .replace(/\s*\([^()]*(?:Trình\s*tự\s*:|5['’`´]-)[^()]*\)\s*$/i, "")
+                          .replace(/\s*\|\s*Trình\s*tự\s*:.*$/i, "")
+                          .trim();
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => setViewingShipmentModal(s)}
+                            className="w-full text-left flex flex-col gap-1 group cursor-pointer"
+                            title="Bấm để xem đầy đủ danh sách mặt hàng & số lô đã giao"
+                          >
+                            <div className="text-[11px] leading-snug text-slate-800 dark:text-slate-200 truncate">
+                              <span className="font-mono font-bold text-slate-900 dark:text-white group-hover:text-sky-700">
+                                {first.kd_item_code || first.item_code}
+                              </span>
+                              {shortName ? <span className="text-slate-600 dark:text-slate-300"> — {shortName}</span> : null}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                              <span className="font-mono font-bold text-sky-700 dark:text-sky-400">
+                                {fmtQty(first.qty)} {first.unit || first.base_uom || ""}
+                              </span>
+                              {first.lot_code && (
+                                <span className="font-mono px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-semibold">
+                                  LOT: {first.lot_code}
+                                </span>
+                              )}
+                              {sLines.length > 1 && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 font-bold group-hover:underline">
+                                  +{sLines.length - 1} mặt hàng khác (Bấm Xem)
                                 </span>
                               )}
                             </div>
-                          ))}
-                        </div>
-                      )}
+                          </button>
+                        );
+                      })()}
                     </td>
                     <td className="py-2.5 pr-3 whitespace-nowrap">
                       <span
