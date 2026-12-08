@@ -1278,6 +1278,18 @@ export function formatEscalatedStepName(rawStepName: string, bodRoleTitle: strin
  * - Các bước thẩm định chuyên môn như `Kế Toán` / `Kế toán trưởng` giữ nguyên theo đúng cấu hình biểu mẫu,
  *   KHÔNG bị ghi đè sang Ban Giám Đốc.
  */
+function isActiveStaffInPersonnel(name: string | null | undefined, personnelList?: any[]): boolean {
+  const clean = cleanStaffDisplayName(name);
+  if (!clean) return false;
+  if (!Array.isArray(personnelList) || personnelList.length === 0) return true;
+  return personnelList.some((p: any) => {
+    const st = String(p?.status || "ACTIVE").trim().toUpperCase();
+    if (st === "RESIGNED" || st === "INACTIVE" || p?.is_active === false) return false;
+    const fullName = cleanStaffDisplayName(p?.full_name || p?.name || "");
+    return Boolean(fullName && isSamePerson(fullName, clean));
+  });
+}
+
 export function normalizeProposalStepsForRequester(
   steps: ProposalStepInstance[],
   requesterDept: string,
@@ -1305,8 +1317,30 @@ export function normalizeProposalStepsForRequester(
       return st;
     }
 
+    // Nếu người duyệt được gán đích danh trên bước chưa duyệt đã nghỉ việc / không còn trong danh sách nhân sự đang làm việc
+    // (VD: "Lê Hồng Phúc"), tự động đưa về nhãn phòng ban/chức danh để hệ thống gán lại cho người phụ trách hiện tại.
+    const hasPersonnelCatalog = Array.isArray(personnelList) && personnelList.length > 0;
+    if (
+      hasPersonnelCatalog &&
+      st.approverName &&
+      !isGenericRoleApproverLabel(st.approverName) &&
+      !isActiveStaffInPersonnel(st.approverName, personnelList)
+    ) {
+      changed = true;
+      st = {
+        ...st,
+        approverName:
+          st.roleType === "DIRECTOR"
+            ? "Ban Giám Đốc"
+            : st.dept && st.dept !== "Theo phòng người tạo"
+              ? st.dept
+              : "Trưởng bộ phận"
+      };
+    }
+
     // Nếu biểu mẫu quy trình đã chỉ định đích danh người duyệt cụ thể cho bước này (VD: Kế toán viên = "Trần Hồng Thi")
-    // mà trên bước của phiếu đang để nhãn chức danh chung (VD: "Kế toán viên"), tự động đồng bộ đúng tên người duyệt từ mẫu.
+    // mà trên bước của phiếu đang để nhãn chức danh chung (VD: "Kế toán viên"), tự động đồng bộ đúng tên người duyệt từ mẫu
+    // (chỉ đồng bộ nếu người duyệt trên mẫu vẫn đang làm việc trong danh sách nhân sự).
     if (Array.isArray(templateSteps) && templateSteps.length > 0 && isGenericRoleApproverLabel(st.approverName)) {
       const matchedTmplStep =
         templateSteps.find((t) => canonName(t.stepName) === canonName(st.stepName)) ||
@@ -1315,7 +1349,11 @@ export function normalizeProposalStepsForRequester(
           : undefined);
       if (matchedTmplStep?.defaultApprover && !isGenericRoleApproverLabel(matchedTmplStep.defaultApprover)) {
         const concreteFromTmpl = cleanStaffDisplayName(sanitizeLegacyTbrApproverName(matchedTmplStep.defaultApprover));
-        if (concreteFromTmpl && st.approverName !== concreteFromTmpl) {
+        if (
+          concreteFromTmpl &&
+          (!hasPersonnelCatalog || isActiveStaffInPersonnel(concreteFromTmpl, personnelList)) &&
+          st.approverName !== concreteFromTmpl
+        ) {
           changed = true;
           st = { ...st, approverName: concreteFromTmpl };
         }
@@ -2045,8 +2083,18 @@ export function ProposalsApprovalView({
 
   const sanitizeTemplateForAbt = (tmpl: ProposalTemplate): { template: ProposalTemplate; changed: boolean } => {
     let changed = false;
+    const hasPersonnelCatalog = Array.isArray(personnelList) && personnelList.length > 0;
     const nextSteps = (tmpl.defaultSteps || []).map((st) => {
-      const cleanApprover = sanitizeLegacyTbrApproverName(st.defaultApprover);
+      let cleanApprover = sanitizeLegacyTbrApproverName(st.defaultApprover);
+      if (
+        hasPersonnelCatalog &&
+        cleanApprover &&
+        !isGenericRoleApproverLabel(cleanApprover) &&
+        !isActiveStaffInPersonnel(cleanApprover, personnelList)
+      ) {
+        const replacement = resolveDeptLeaderInfo(st.defaultDept, personnelList)?.name || st.defaultDept || "Trưởng bộ phận";
+        cleanApprover = replacement;
+      }
       const inferredRole = inferProposalStepRoleType(st.defaultDept, cleanApprover, st.stepName, st.roleType);
       if (cleanApprover !== st.defaultApprover || inferredRole !== st.roleType) {
         changed = true;
@@ -2312,6 +2360,40 @@ export function ProposalsApprovalView({
     };
     loadTemplates();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Khi danh sách nhân sự tải xong, tự động thay thế mọi tên nhân sự đã nghỉ việc còn lưu trong cấu hình biểu mẫu quy trình
+  useEffect(() => {
+    if (!templatesLoaded || !Array.isArray(personnelList) || personnelList.length === 0) return;
+    let anyTemplateChanged = false;
+    const cleanedTemplates = templates.map((t) => {
+      const res = sanitizeTemplateForAbt(t);
+      const activeFollowers = Array.isArray(res.template.defaultFollowers)
+        ? res.template.defaultFollowers.filter((f) => isGenericRoleApproverLabel(f) || isActiveStaffInPersonnel(f, personnelList))
+        : res.template.defaultFollowers;
+      const followersChanged =
+        Array.isArray(res.template.defaultFollowers) &&
+        Array.isArray(activeFollowers) &&
+        activeFollowers.length !== res.template.defaultFollowers.length;
+      if (res.changed || followersChanged) {
+        anyTemplateChanged = true;
+        return { ...res.template, defaultFollowers: activeFollowers };
+      }
+      return t;
+    });
+    if (anyTemplateChanged) {
+      setTemplates(cleanedTemplates);
+      try {
+        if (typeof window !== "undefined") {
+          localStorage.setItem("workspace_proposal_templates", JSON.stringify(cleanedTemplates));
+        }
+      } catch {}
+      fetch("/api/storage?key=workspace_proposal_templates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(cleanedTemplates)
+      }).catch(() => {});
+    }
+  }, [templatesLoaded, personnelList]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveTemplatesToStorage = async (nextTemplates: ProposalTemplate[]) => {
     const cleaned = nextTemplates.map((t) => sanitizeTemplateForAbt(t).template);
