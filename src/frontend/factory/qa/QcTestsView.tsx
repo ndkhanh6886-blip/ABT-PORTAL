@@ -1303,6 +1303,9 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
     },
   });
 
+  const [testSearch, setTestSearch] = useState("");
+  const [coaSearch, setCoaSearch] = useState("");
+
   const queue: any[] = qaOps.data?.reception_queue ?? [];
   const allLots: any[] = qaOps.data?.all_lots ?? queue;
   const qaStaffList: Array<{ user_id: number; employee_code: string; full_name: string; display_name: string; position: string; label: string }> =
@@ -1313,8 +1316,51 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
   const visibleBaseQueue = showTicketedInQueue ? queue : unticketedQueue;
   const filteredQueue = queueFilter === "ALL" ? visibleBaseQueue : visibleBaseQueue.filter((q) => q.qc_category === queueFilter);
   const queuePg = usePagination(filteredQueue, 15, [queueFilter, showTicketedInQueue]);
-  const testsPg = usePagination(list.data ?? [], 15, [status]);
-  const coasPg = usePagination(qaOps.data?.issued_coas ?? [], 15);
+  const filteredTests = (list.data ?? []).filter((r: any) => {
+    const q = testSearch.trim().toLowerCase();
+    if (!q) return true;
+    const hay = [
+      r.code,
+      r.lot_code,
+      r.device_serial_no,
+      r.item_code,
+      r.item_name,
+      r.order_code,
+      r.sequence_code,
+      r.sequence_name,
+      r.spec_code,
+      r.coa_code,
+      r.assigned_qa_name,
+      r.qc_category,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return hay.includes(q);
+  });
+  const filteredCoas = (qaOps.data?.issued_coas ?? []).filter((c: any) => {
+    const q = coaSearch.trim().toLowerCase();
+    if (!q) return true;
+    const hay = [
+      c.code,
+      c.qc_test_code,
+      c.lot_code,
+      c.product_code,
+      c.item_code,
+      c.product_name,
+      c.item_name,
+      c.order_code,
+      c.tccs_code,
+      c.tested_by_name,
+      c.approved_by_name,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return hay.includes(q);
+  });
+  const testsPg = usePagination(filteredTests, 15, [status, testSearch]);
+  const coasPg = usePagination(filteredCoas, 15, [coaSearch]);
   const openingQueueCount = queue.filter((q) => q.origin === "OPENING").length;
   const canReleaseOpening = Boolean(me.data?.is_root || me.data?.permissions?.includes("inv.lot.release"));
 
@@ -1646,21 +1692,47 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
       </Card>
 
       <Card
-        title="🧪 Bước 2: Danh sách Phiếu Kiểm nghiệm Chất lượng (IQC / IPQC / FQC / Stability — Nhập kết quả & Duyệt cấp COA)"
+        title={`🧪 Bước 2: Danh sách Phiếu Kiểm nghiệm Chất lượng (IQC / IPQC / FQC / Stability — Nhập kết quả & Duyệt cấp COA)${
+          testSearch.trim() ? ` (${filteredTests.length}/${(list.data ?? []).length})` : ""
+        }`}
         actions={
-          <select className={`${inputClass} w-52`} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Lọc trạng thái">
-            <option value="">Đang mở (cần xử lý)</option>
-            <option value="REVIEWED">Đã duyệt (PASS / FAIL)</option>
-            <option value="CANCELLED">Đã hủy</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <input
+                type="text"
+                className={`${inputClass} !w-64 !pr-7 !text-xs`}
+                value={testSearch}
+                onChange={(e) => setTestSearch(e.target.value)}
+                placeholder="🔍 Tìm mã phiếu QC, mã hàng, số lô, COA..."
+                aria-label="Tìm phiếu kiểm nghiệm"
+              />
+              {testSearch && (
+                <button
+                  type="button"
+                  onClick={() => setTestSearch("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
+                  title="Xóa từ khóa"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+            <select className={`${inputClass} w-52`} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Lọc trạng thái">
+              <option value="">Đang mở (cần xử lý)</option>
+              <option value="REVIEWED">Đã duyệt (PASS / FAIL)</option>
+              <option value="CANCELLED">Đã hủy</option>
+            </select>
+          </div>
         }
       >
         <ErrorNote error={list.error ?? changeSpecMut.error ?? assignQcStaffMut.error ?? reopenTestMut.error} />
         {selected && selectedSource === "list" && !isRenderedInlineInList && (
           <div className="mb-3">{renderInlineDetailPanel(selected)}</div>
         )}
-        {list.data?.length === 0 && <Empty>Không có phiếu QC nào.</Empty>}
-        {list.data && list.data.length > 0 && (
+        {filteredTests.length === 0 && (
+          <Empty>{testSearch.trim() ? `Không tìm thấy phiếu QC nào khớp "${testSearch.trim()}".` : "Không có phiếu QC nào."}</Empty>
+        )}
+        {filteredTests.length > 0 && (
           <>
           <Table head={["Mã phiếu", "Đối tượng (Lô NVL / BTP / Thành phẩm)", "Loại QC", "Tiêu chuẩn áp dụng", "🛡️ QA phụ trách", "Trạng thái", "Kết luận", "COA (Do QC cấp)", "Thao tác"]}>
             {testsPg.paged.map((r) => {
@@ -1825,11 +1897,37 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
 
       {/* Official COA Issuance Registry at QA/QC */}
       <Card
-        title={`📜 Sổ Cấp Phát Giấy Chứng Nhận Phân Tích (COA) — Do Phòng QA/QC Cấp & Ánh Xạ Sang Sản Xuất / Kinh Doanh (${(qaOps.data?.issued_coas ?? []).length})`}
+        title={`📜 Sổ Cấp Phát Giấy Chứng Nhận Phân Tích (COA) — Do Phòng QA/QC Cấp & Ánh Xạ Sang Sản Xuất / Kinh Doanh (${
+          coaSearch.trim()
+            ? `${filteredCoas.length}/${(qaOps.data?.issued_coas ?? []).length}`
+            : (qaOps.data?.issued_coas ?? []).length
+        })`}
         actions={
-          <Button variant="ghost" onClick={() => setShowCoaTemplateConfig((v) => !v)}>
-            ⚙️ {showCoaTemplateConfig ? "Đóng Cài đặt Biểu mẫu QC & COA" : "Cài đặt Mẫu Phiếu trả KQ QC, Mẫu COA & Chữ ký Nhân viên"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <input
+                type="text"
+                className={`${inputClass} !w-64 !pr-7 !text-xs`}
+                value={coaSearch}
+                onChange={(e) => setCoaSearch(e.target.value)}
+                placeholder="🔍 Tìm số COA, mã hàng, số lô, lệnh SX..."
+                aria-label="Tìm COA"
+              />
+              {coaSearch && (
+                <button
+                  type="button"
+                  onClick={() => setCoaSearch("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
+                  title="Xóa từ khóa"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+            <Button variant="ghost" onClick={() => setShowCoaTemplateConfig((v) => !v)}>
+              ⚙️ {showCoaTemplateConfig ? "Đóng Cài đặt Biểu mẫu QC & COA" : "Cài đặt Mẫu Phiếu trả KQ QC, Mẫu COA & Chữ ký Nhân viên"}
+            </Button>
+          </div>
         }
       >
         <ErrorNote error={saveTplMut.error ?? updateCoaMut.error} />
@@ -2830,8 +2928,12 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
         {selected && selectedSource === "coa" && !isRenderedInlineInCoa && (
           <div className="mb-3">{renderInlineDetailPanel(selected)}</div>
         )}
-        {(qaOps.data?.issued_coas ?? []).length === 0 ? (
-          <Empty>Chưa có COA nào được cấp phát. Duyệt đạt Phiếu QC để cấp COA và tự động ánh xạ sang Phòng Sản xuất Kit &amp; Kinh doanh.</Empty>
+        {filteredCoas.length === 0 ? (
+          <Empty>
+            {coaSearch.trim()
+              ? `Không tìm thấy COA nào khớp "${coaSearch.trim()}".`
+              : "Chưa có COA nào được cấp phát. Duyệt đạt Phiếu QC để cấp COA và tự động ánh xạ sang Phòng Sản xuất Kit & Kinh doanh."}
+          </Empty>
         ) : (
           <>
           <Table head={["Số COA (Do QC cấp)", "Phiếu QC gốc", "Mã Lô & Sản phẩm", "NSX → HSD", "Quy cách / SL Đạt", "Người kiểm nghiệm & Người ký duyệt COA", "Trạng thái Ánh xạ", "Thao tác"]}>
