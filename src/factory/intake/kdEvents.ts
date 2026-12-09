@@ -161,15 +161,23 @@ export function extractOligoLabelAndSeq(
   if (parenAfterSeq && isValidLabel(parenAfterSeq[1])) {
     seqLabel = parenAfterSeq[1].trim();
   }
-  // 2. Dạng ngoặc vuông ở đầu hoặc sau "Trình tự": "[27F] ..." hoặc "Trình tự [27F]: ..."
+  // 2. Dạng ngoặc vuông ở đầu, sau "Trình tự", hoặc trong tên dòng PO: "[27F] 5'-...-3'" / "Standard Primer ([MatK-1RKIM-f] 5'-...-3' | 50nmol)"
+  const bracketWith5Prime = combined.match(/\[([^\[\]]{1,60})\]\s*[-–—:]?\s*(5['’`´]-?[^\s|;,\r\n)]+)/i);
   if (!seqLabel) {
     const startBracket = spec.match(/^\[([^\[\]]{1,60})\]/);
     if (startBracket && isValidLabel(startBracket[1])) {
       seqLabel = startBracket[1].trim();
+    } else if (bracketWith5Prime && isValidLabel(bracketWith5Prime[1])) {
+      seqLabel = bracketWith5Prime[1].trim();
     } else {
       const labeledMatch = combined.match(/trình\s*tự\s*\[([^\[\]]{1,60})\]/i);
       if (labeledMatch && isValidLabel(labeledMatch[1])) {
         seqLabel = labeledMatch[1].trim();
+      } else {
+        const anyBracket = combined.match(/\(\s*\[([^\[\]]{1,60})\]/);
+        if (anyBracket && isValidLabel(anyBracket[1])) {
+          seqLabel = anyBracket[1].trim();
+        }
       }
     }
   }
@@ -220,9 +228,14 @@ export function extractOligoLabelAndSeq(
 
   let rawSeq = "";
   const explicitMatches = Array.from(combined.matchAll(/Trình\s*tự\s*:\s*([^|\r\n;]+)/gi)).map((m) => m[1].trim());
+  const fivePrimeMatches = Array.from(combined.matchAll(/5['’`´]-[A-Za-z0-9[\]/+-]{6,}?(?:-3['’`´])?(?=[\s|;,\r\n)]|$)/gi)).map((m) =>
+    m[0].trim()
+  );
   const rawCandidates = [
     ...(parenAfterSeq?.[2] ? [parenAfterSeq[2].trim()] : []),
+    ...(bracketWith5Prime?.[2] ? [bracketWith5Prime[2].trim()] : []),
     ...explicitMatches,
+    ...fivePrimeMatches,
     ...combined
       .replace(/^\[([^\[\]]{1,60})\]\s*/, "")
       .split(/[|\r\n;]+/)
@@ -295,10 +308,43 @@ function inferOligoPurification(skus: string[], text: string, rawSeq?: string): 
   return "DESALT";
 }
 
-function inferOligoFormat(skus: string[], text: string): "LYOPHILIZED" | "LIQUID" {
-  const hasLyoSku = skus.some((s) => /^PRE-01$/i.test(s));
-  if (!hasLyoSku && /\b(liquid|dung\s*dịch|pha\s*loãng)\b/i.test(text)) return "LIQUID";
-  return "LYOPHILIZED";
+const DYE_OR_PROBE_DEFAULT_LYO_SKU_RE =
+  /^(?:[A-Za-z0-9-]+-Primer\.\d+|(?:FAM|HEX|TEX|CY5|Cy3-BHQ2|ROX-BHQ2|VIC-BHQ1|AF568-BHQ2|AF647-BHQ2|FAM-TAMRA|HEX-TAMRA|VIC-TAMRA|FAM-MGB|HEX-MGB|VIC-MGB)\.\d+)$/i;
+const FLUOR_OR_QUENCHER_TAG_RE =
+  /(?:\[|\/)(?:5'|3')?(?:6-)?(?:FAM|HEX|TET|JOE|VIC|ROX|TXR|TEX|TAMRA|CY3|CY5(?:\.5)?|CY7|AF\d{3}|BHQ[0-3]?|MGB)(?:\]|\/)/i;
+
+/**
+ * Suy luận định dạng bàn giao Oligo (`LYOPHILIZED` = Đông khô | `LIQUID` = Dung dịch) từ danh sách mã SKU & mô tả PO:
+ * - Theo bảng giá 130 mã Oligo ABT (`oligoCatalogPricing.ts`):
+ *   + Primer thường (`PRI-01.*`..`PRI-05.*`), Primer gắn `BIOTIN.*` / `NH2.*` và Gene (`LinearDNA` / `CircleDNA`)
+ *     mặc định là **Dung dịch (`LIQUID`)** — CHỈ **Đông khô (`LYOPHILIZED`)** khi PO có đặt mã **`PRE-01`** (hoặc ghi chú yêu cầu đông khô).
+ *   + Dye Primer (`*-Primer.*`) và TaqMan Probe (`FAM.100`, `HEX.100`, `Cy3-BHQ2.*`...) đã bao gồm **Đông khô (`LYOPHILIZED`)** mặc định
+ *     (trừ khi ghi chú yêu cầu giao dạng dung dịch / pha loãng).
+ */
+export function inferOligoFormat(
+  skus: string[],
+  text: string,
+  rawSeq?: string,
+  hasSharedPoLyoSku = false
+): "LYOPHILIZED" | "LIQUID" {
+  const hasLyoSku = hasSharedPoLyoSku || skus.some((s) => /^PRE-01$/i.test(String(s || "").trim()));
+  if (hasLyoSku) return "LYOPHILIZED";
+
+  const explicitLiquid =
+    /\b(liquid|dung\s*dịch|dung\s*dich|pha\s*loãng|pha\s*loang|pha\s*sẵn|pha\s*san|dạng\s*nước|dang\s*nuoc)\b/i.test(text) &&
+    !/không\s*(?:pha|dung\s*dịch|dung\s*dich)/i.test(text);
+  if (explicitLiquid) return "LIQUID";
+
+  const explicitLyo =
+    /\b(lyophili[sz]ed|đông\s*khô|dong\s*kho|sấy\s*khô|say\s*kho|dạng\s*khô|dang\s*kho)\b/i.test(text) &&
+    !/không\s*(?:đông\s*khô|dong\s*kho|lyophili[sz]ed)/i.test(text);
+  if (explicitLyo) return "LYOPHILIZED";
+
+  const isDyeOrProbeBySku = skus.some((s) => DYE_OR_PROBE_DEFAULT_LYO_SKU_RE.test(String(s || "").trim()));
+  const isDyeOrProbeBySeq = Boolean(rawSeq && FLUOR_OR_QUENCHER_TAG_RE.test(rawSeq));
+  if (isDyeOrProbeBySku || isDyeOrProbeBySeq) return "LYOPHILIZED";
+
+  return "LIQUID";
 }
 
 async function ensureDownstreamDepartmentOrder(
@@ -375,15 +421,21 @@ async function ensureDownstreamDepartmentOrder(
     if (existingSeqCount === 0 && oligoOrderId) {
       const poLines = (
         await tx.query(
-          "SELECT line_no, kd_item_code, kd_item_name, specification, line_notes FROM intake.internal_order_line WHERE order_id = $1 ORDER BY line_no",
+          "SELECT line_no, kd_item_code, kd_item_name, qty::float AS qty, specification, line_notes FROM intake.internal_order_line WHERE order_id = $1 ORDER BY line_no",
           [order.id]
         )
       ).rows;
       const groups = new Map<string, { label: string; fallbackName: string; rawSeq: string; skus: string[]; textParts: string[] }>();
+      let sharedUnlabeledPre01Qty = 0;
       for (const ln of poLines) {
         const sku = String(ln.kd_item_code || "").trim();
         const { seqLabel, rawSeq } = extractOligoLabelAndSeq(ln.specification, ln.line_notes, ln.kd_item_name);
-        if (!seqLabel && !rawSeq) continue;
+        if (!seqLabel && !rawSeq) {
+          if (/^PRE-01$/i.test(sku)) {
+            sharedUnlabeledPre01Qty += Math.max(1, Number(ln.qty) || 1);
+          }
+          continue;
+        }
         const key = seqLabel ? `LBL:${seqLabel.toUpperCase()}` : `SEQ:${rawSeq.toUpperCase()}`;
         const cur = groups.get(key) ?? {
           label: seqLabel,
@@ -402,6 +454,8 @@ async function ensureDownstreamDepartmentOrder(
       }
 
       const seqGroups = [...groups.values()].filter((g) => Boolean(g.rawSeq));
+      const hasSharedPoLyo =
+        sharedUnlabeledPre01Qty > 0 && (seqGroups.length <= 1 || sharedUnlabeledPre01Qty >= seqGroups.length);
       if (seqGroups.length > 0) {
         await tx.query("SAVEPOINT sp_kd_oligo_seqs");
         try {
@@ -422,7 +476,7 @@ async function ensureDownstreamDepartmentOrder(
                   : undefined;
                 const scaleCode = matchedScale || defaultScale;
                 const purif = inferOligoPurification(g.skus, combined, g.rawSeq);
-                const format = inferOligoFormat(g.skus, combined);
+                const format = inferOligoFormat(g.skus, combined, g.rawSeq, hasSharedPoLyo);
                 const seqName = (g.label || g.fallbackName || `Oligo ${idx + 1}`).replace(/[;\t\r\n]+/g, " ").slice(0, 120);
                 const cleanSeq = g.rawSeq.replace(/[;\t\r\n]+/g, "");
                 return `${seqName}; ${cleanSeq}; ${scaleCode}; ${purif}; ${format}`;
@@ -435,7 +489,7 @@ async function ensureDownstreamDepartmentOrder(
               oligoOrderId,
               {
                 text: linesText,
-                defaults: { scale_code: defaultScale, purification: "DESALT", format: "LYOPHILIZED" },
+                defaults: { scale_code: defaultScale, purification: "DESALT", format: "LIQUID" },
               },
               { trustedSystem: true }
             );

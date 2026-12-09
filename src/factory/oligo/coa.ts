@@ -106,7 +106,10 @@ export async function orderCoa(tx: Tx, actor: AuthzActor, orderId: string) {
   const sequences = [];
   for (const s of seqs) {
     const pp = (
-      await tx.query("SELECT od_total::float AS od_total, nmol::float AS nmol, ug::float AS ug, tube_count FROM oligo.post_process WHERE sequence_id = $1 AND status = 'SUBMITTED'", [s.tested_id])
+      await tx.query(
+        "SELECT od_total::float AS od_total, nmol::float AS nmol, ug::float AS ug, tube_count, resuspend_volume_ul::float AS resuspend_volume_ul, target_conc_um::float AS target_conc_um FROM oligo.post_process WHERE sequence_id = $1 AND status = 'SUBMITTED'",
+        [s.tested_id]
+      )
     ).rows[0];
     const test = (
       await tx.query(

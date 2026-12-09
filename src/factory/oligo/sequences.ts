@@ -94,35 +94,97 @@ export async function editSequence(tx: Tx, actor: AuthzActor, id: string, input:
   const data = parseInput(editSchema, input);
   const s = await lockSequence(tx, id);
   await authorize(tx, actor, "oligo.order.manage", s.org_unit_id);
+  if (s.status === "CANCELLED") {
+    throw invalid("Trình tự đã hủy; chỉ trình tự đang chờ (PENDING) hoặc còn hiệu lực mới được chỉnh sửa.");
+  }
   if (s.version !== data.version) throw conflict("Trình tự vừa được người khác sửa. Tải lại rồi thực hiện lại.", "STALE_VERSION");
   const cur = (await tx.query("SELECT * FROM oligo.oligo_sequence WHERE id = $1", [id])).rows[0];
 
-  const isTechChanged =
+  const isCoreSynthesisChanged =
     (data.raw_sequence !== undefined && normalizeLegacySequence(data.raw_sequence) !== normalizeLegacySequence(cur.raw_sequence)) ||
     (data.scale_code !== undefined && data.scale_code !== cur.scale_code) ||
     (data.purification !== undefined && data.purification !== cur.purification) ||
-    (data.format !== undefined && data.format !== cur.format) ||
     (data.oligo_role !== undefined && data.oligo_role !== cur.oligo_role);
 
   if (s.status !== "PENDING" || s.relation === "POOL_MASTER") {
-    if (isTechChanged) {
-      throw invalid("Chỉ sửa trình tự / thang / tinh sạch khi đang chờ (PENDING). Khi đã xếp mẻ chỉ được đổi tên trình tự.");
-    }
-    if (["DELIVERED", "CANCELLED"].includes(s.status)) {
-      throw invalid("Trình tự đã giao hoặc đã hủy, không thể đổi tên.");
+    if (isCoreSynthesisChanged) {
+      throw invalid("Chỉ sửa chuỗi trình tự / thang / tinh sạch khi đang chờ (PENDING). Khi đã xếp mẻ chỉ được đổi tên hoặc định dạng bàn giao (Đông khô / Dung dịch).");
     }
     const nextName = (data.name ?? cur.name).trim();
     const nextPathogen = data.target_pathogen === undefined ? cur.target_pathogen : data.target_pathogen;
+    const nextFormat = data.format ?? cur.format;
+    const formatChanged = nextFormat !== cur.format;
+
+    let unitPrice = Number(cur.unit_price ?? 0);
+    let totalVnd = Number(cur.price ?? 0);
+    let priceLinesJson = cur.price_lines_json ? JSON.stringify(cur.price_lines_json) : null;
+    if (formatChanged) {
+      await ensureOligoPricingSchema(tx);
+      const priceCfg = await loadPriceConfig(tx);
+      const cls =
+        cur.product_type === "AMPLICON_PLASMID"
+          ? "Amplicon (Plasmid)"
+          : cur.product_type === "AMPLICON_LINEAR"
+            ? "Amplicon (Linear)"
+            : "DNA";
+      const priceLines = orderSequenceLines({
+        sequenceStr: cur.normalized_sequence || cur.raw_sequence,
+        scale: cur.scale_code,
+        purification: cur.purification,
+        format: nextFormat,
+        classification: cls,
+        config: priceCfg,
+        enforceLock: false,
+      });
+      totalVnd = linesTotal(priceLines);
+      unitPrice = standardUnitPrice(priceLines);
+      priceLinesJson = JSON.stringify(priceLines);
+    }
+
     await tx.query(
       `UPDATE oligo.oligo_sequence
-          SET name = $2, target_pathogen = $3, version = version + 1, updated_at = now(), updated_by = $4
+          SET name = $2,
+              target_pathogen = $3,
+              format = $5,
+              unit_price = CASE WHEN $6::boolean THEN $7 ELSE unit_price END,
+              price = CASE WHEN $6::boolean THEN $8 ELSE price END,
+              price_lines_json = CASE WHEN $6::boolean THEN $9::jsonb ELSE price_lines_json END,
+              version = version + 1,
+              updated_at = now(),
+              updated_by = $4
         WHERE id = $1`,
-      [id, nextName, nextPathogen, actor.userId]
+      [id, nextName, nextPathogen, actor.userId, nextFormat, formatChanged, unitPrice, totalVnd, priceLinesJson]
     );
-    const nameChanges: Record<string, [unknown, unknown]> = {};
-    if (cur.name !== nextName) nameChanges.name = [cur.name, nextName];
-    if (cur.target_pathogen !== nextPathogen) nameChanges.target_pathogen = [cur.target_pathogen, nextPathogen];
-    await writeAudit(tx, actor, { entityType: "oligo_sequence", entityId: id, action: "rename", changes: nameChanges, reason: data.reason ?? null });
+
+    if (formatChanged) {
+      await tx.query(
+        `UPDATE oligo.post_process
+            SET format = $2,
+                target_conc_um = CASE WHEN $2 = 'LIQUID' THEN COALESCE(target_conc_um, 100) ELSE NULL END,
+                resuspend_volume_ul = CASE
+                  WHEN $2 = 'LIQUID' AND nmol IS NOT NULL
+                  THEN round((nmol * 1000.0 / COALESCE(target_conc_um, 100))::numeric, 1)
+                  ELSE resuspend_volume_ul
+                END,
+                updated_at = now(),
+                updated_by = $3
+          WHERE sequence_id = $1 AND status <> 'VOID'`,
+        [id, nextFormat, actor.userId]
+      );
+      if (cur.order_id) await recomputeOrderTotalPrice(tx, cur.order_id);
+    }
+
+    const metaChanges: Record<string, [unknown, unknown]> = {};
+    if (cur.name !== nextName) metaChanges.name = [cur.name, nextName];
+    if (cur.target_pathogen !== nextPathogen) metaChanges.target_pathogen = [cur.target_pathogen, nextPathogen];
+    if (formatChanged) metaChanges.format = [cur.format, nextFormat];
+    await writeAudit(tx, actor, {
+      entityType: "oligo_sequence",
+      entityId: id,
+      action: formatChanged ? "edit_format" : "rename",
+      changes: metaChanges,
+      reason: data.reason ?? null,
+    });
     return (await tx.query("SELECT * FROM oligo.oligo_sequence WHERE id = $1", [id])).rows[0];
   }
 

@@ -9,6 +9,7 @@ import { parseInput } from "../core/records";
 import { analyze, SequenceError } from "./analyzer";
 import { loadCatalog } from "./catalog";
 import { ensureLegacyOligoDataSeeded } from "./legacySync";
+import { inferOligoFormat } from "../intake/kdEvents";
 import {
   ensureOligoPricingSchema,
   linesTotal,
@@ -643,10 +644,12 @@ function extractLabelAndSeqFromIoLine(specRaw: unknown, notesRaw: unknown, nameR
   };
   let label = "";
   const m1 = combined.match(/Trình\s*tự\s*:\s*\(([^()]{1,60})\)\s*[-–—:]\s*([^\s|;,\r\n)]+)/i);
+  const mBracket5 = combined.match(/\[([^\[\]]{1,60})\]\s*[-–—:]?\s*(5['’`´]-?[^\s|;,\r\n)]+)/i);
   if (m1 && okLabel(m1[1])) label = m1[1].trim();
+  if (!label && mBracket5 && okLabel(mBracket5[1])) label = mBracket5[1].trim();
   if (!label) {
-    const m2 = combined.match(/^\[([^\[\]]{1,60})\]|trình\s*tự\s*\[([^\[\]]{1,60})\]/i);
-    const v = (m2?.[1] || m2?.[2] || "").trim();
+    const m2 = combined.match(/^\[([^\[\]]{1,60})\]|trình\s*tự\s*\[([^\[\]]{1,60})\]|\(\s*\[([^\[\]]{1,60})\]/i);
+    const v = (m2?.[1] || m2?.[2] || m2?.[3] || "").trim();
     if (v && okLabel(v)) label = v;
   }
   if (!label) {
@@ -673,9 +676,14 @@ function extractLabelAndSeqFromIoLine(specRaw: unknown, notesRaw: unknown, nameR
   }
 
   let normSeq = "";
+  const fivePrimeMatches = Array.from(combined.matchAll(/5['’`´]-[A-Za-z0-9[\]/+-]{6,}?(?:-3['’`´])?(?=[\s|;,\r\n)]|$)/gi)).map((m) =>
+    m[0].trim()
+  );
   const seqCandidates = [
     ...(m1?.[2] ? [m1[2].trim()] : []),
+    ...(mBracket5?.[2] ? [mBracket5[2].trim()] : []),
     ...Array.from(combined.matchAll(/Trình\s*tự\s*:\s*([^|\r\n;]+)/gi)).map((m) => m[1].trim()),
+    ...fivePrimeMatches,
   ];
   for (const rawC of seqCandidates) {
     const c = rawC
@@ -742,9 +750,21 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
       const ioLineBySeq = new Map<string, any>();
       const ioLineByLineNo = new Map<number, any>();
       const ioLineByNameNorm = new Map<string, any>();
+      const ioLinesParsed: Array<{ ln: any; labelLower: string; normSeq: string; sku: string }> = [];
+      let sharedUnlabeledPre01Qty = 0;
       for (const ln of ioLines) {
         if (ln.line_no != null) ioLineByLineNo.set(Number(ln.line_no), ln);
+        const sku = String(ln.kd_item_code || ln.item_code || "").trim();
         const parsed = extractLabelAndSeqFromIoLine(ln.specification, ln.line_notes, ln.kd_item_name);
+        ioLinesParsed.push({
+          ln,
+          labelLower: String(parsed.label || "").trim().toLowerCase(),
+          normSeq: parsed.normSeq,
+          sku,
+        });
+        if (!parsed.label && !parsed.normSeq && /^PRE-01$/i.test(sku)) {
+          sharedUnlabeledPre01Qty += Math.max(1, Number(ln.qty) || 1);
+        }
         if (parsed.label && parsed.normSeq && !labelBySeq.has(parsed.normSeq)) {
           labelBySeq.set(parsed.normSeq, parsed.label);
         }
@@ -761,17 +781,20 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
       const soNoteBySeq = new Map<string, string>();
       const soLabelBySeq = new Map<string, string>();
       if (ioLines.some((ln: any) => !String(ln.line_notes || "").trim()) && (order.kd_po_code || order.kd_so_code)) {
-        const soRows = (
-          await tx
-            .query(
-              `SELECT items FROM sales_orders
-                WHERE ($1::text IS NOT NULL AND procure_order_code = $1)
-                   OR ($2::text IS NOT NULL AND order_code = $2)
-                ORDER BY id ASC`,
-              [order.kd_po_code || null, order.kd_so_code || null]
-            )
-            .catch(() => ({ rows: [] as any[] }))
-        ).rows;
+        const hasSalesOrdersTable = Boolean(
+          (await tx.query(`SELECT to_regclass('public.sales_orders') AS reg`)).rows[0]?.reg
+        );
+        const soRows = hasSalesOrdersTable
+          ? (
+              await tx.query(
+                `SELECT items FROM sales_orders
+                  WHERE ($1::text IS NOT NULL AND procure_order_code = $1)
+                     OR ($2::text IS NOT NULL AND order_code = $2)
+                  ORDER BY id ASC`,
+                [order.kd_po_code || null, order.kd_so_code || null]
+              )
+            ).rows
+          : [];
         for (const sr of soRows) {
           let sItems: any[] = sr.items;
           if (typeof sItems === "string") {
@@ -794,6 +817,12 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
         String(s.normalized_sequence || s.raw_sequence || "")
           .replace(/\[[^\]]+\]|\/[^/]+\/|5['’`´]?|3['’`´]?|[-+\s()]/g, "")
           .toUpperCase();
+
+      const nonFragmentSeqCount = sequences.filter((x: any) => x.relation !== "FRAGMENT" && x.status !== "CANCELLED").length;
+      const hasSharedPoLyo =
+        sharedUnlabeledPre01Qty > 0 && (nonFragmentSeqCount <= 1 || sharedUnlabeledPre01Qty >= nonFragmentSeqCount);
+      let lazyPriceCfg: Awaited<ReturnType<typeof loadPriceConfig>> | null = null;
+      let anyFormatHealed = false;
 
       for (const s of sequences) {
         const seqKey = normSeqOf(s);
@@ -844,6 +873,70 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
           s.requested_qty = tubeCount;
           s.requested_unit = "ống";
         }
+
+        // Đối chiếu định dạng (Đông khô / Dung dịch) với các dòng SKU trên PO Kinh doanh:
+        // - Tự động sửa ngay nếu trình tự chưa vào bước Hậu tổng hợp (PENDING / QUEUED / SYNTHESIZING / SYNTHESIZED)
+        //   mà trước đây bị đồng bộ nhầm thành LYOPHILIZED dù PO không đặt PRE-01.
+        // - Nếu đã qua Hậu tổng hợp / Đã giao (VD: OL2612-0006), đính kèm `po_expected_format` để giao diện cảnh báo & cho phép đồng bộ 1-click.
+        if (order.kd_po_code && ioLinesParsed.length > 0 && s.status !== "CANCELLED") {
+          const relatedEntries = ioLinesParsed.filter((entry) => {
+            if (matchedLine && entry.ln === matchedLine) return true;
+            if (seqKey.length >= 6 && entry.normSeq && entry.normSeq === seqKey) return true;
+            if (seqNameLower && entry.labelLower && entry.labelLower === seqNameLower) return true;
+            if (seqNameLower.length >= 2) {
+              const hay = `${entry.ln.kd_item_name || ""} ${entry.ln.specification || ""} ${entry.ln.line_notes || ""}`.toLowerCase();
+              if (hay.includes(`[${seqNameLower}]`)) return true;
+            }
+            return false;
+          });
+          if (relatedEntries.length > 0) {
+            const relSkus = relatedEntries.map((e) => e.sku).filter(Boolean);
+            const relText = [
+              ...relatedEntries.flatMap((e) => [e.ln.kd_item_name, e.ln.specification, e.ln.line_notes]),
+              soNoteBySeq.get(seqKey) || "",
+            ]
+              .filter(Boolean)
+              .join(" | ");
+            const expectedFmt = inferOligoFormat(relSkus, relText, s.raw_sequence || s.normalized_sequence, hasSharedPoLyo);
+            s.po_expected_format = expectedFmt;
+
+            const prePostStatuses = ["PENDING", "QUEUED", "SYNTHESIZING", "SYNTHESIZED"];
+            if (s.format === "LYOPHILIZED" && expectedFmt === "LIQUID" && prePostStatuses.includes(String(s.status || ""))) {
+              if (!lazyPriceCfg) lazyPriceCfg = await loadPriceConfig(tx);
+              const cls =
+                s.product_type === "AMPLICON_PLASMID"
+                  ? "Amplicon (Plasmid)"
+                  : s.product_type === "AMPLICON_LINEAR"
+                    ? "Amplicon (Linear)"
+                    : "DNA";
+              const pLines = orderSequenceLines({
+                sequenceStr: s.normalized_sequence || s.raw_sequence,
+                scale: s.scale_code,
+                purification: s.purification,
+                format: "LIQUID",
+                classification: cls,
+                config: lazyPriceCfg,
+                enforceLock: false,
+              });
+              const newTotal = linesTotal(pLines);
+              const newUnit = standardUnitPrice(pLines);
+              await tx.query(
+                `UPDATE oligo.oligo_sequence
+                    SET format = 'LIQUID', unit_price = $2, price = $3, price_lines_json = $4::jsonb, updated_at = now()
+                  WHERE id = $1`,
+                [s.id, newUnit, newTotal, JSON.stringify(pLines)]
+              );
+              s.format = "LIQUID";
+              s.unit_price = newUnit;
+              s.price = newTotal;
+              s.price_lines_json = pLines;
+              anyFormatHealed = true;
+            }
+          }
+        }
+      }
+      if (anyFormatHealed) {
+        await recomputeOrderTotalPrice(tx, order.id);
       }
     } catch {
       // Không làm lỗi thao tác xem đơn nếu đối chiếu dòng PO thất bại

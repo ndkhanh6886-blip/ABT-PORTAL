@@ -27,6 +27,7 @@ interface Seq {
   raw_sequence: string; modifications: string[]; warnings: string[]; status: string;
   oligo_role?: string | null; target_pathogen?: string | null;
   source_item_code?: string | null; requested_qty?: number | null; requested_unit?: string | null; line_notes?: string | null;
+  po_expected_format?: "LYOPHILIZED" | "LIQUID" | null;
   unit_price?: number; price?: number; price_lines_json?: PriceLine[];
   relation: string | null; pool_master_code: string | null; version: number;
 }
@@ -1309,21 +1310,49 @@ export function OligoOrderPanel({
   const post = (url: string, json?: unknown) => act.mutate(() => api(url, { method: "POST", json }));
 
   const editSeqMut = useMutation({
-    mutationFn: () =>
-      api(`/api/factory/oligo/sequences/${editingSeqId}`, {
+    mutationFn: () => {
+      const targetSeq = o?.sequences.find((x) => x.id === editingSeqId);
+      const isPending = targetSeq?.status === "PENDING";
+      return api(`/api/factory/oligo/sequences/${editingSeqId}`, {
         method: "PATCH",
-        json: {
-          version: seqDraft.version,
-          name: seqDraft.name.trim(),
-          raw_sequence: seqDraft.raw_sequence.trim(),
-          scale_code: seqDraft.scale_code,
-          purification: seqDraft.purification,
-          format: seqDraft.format,
-        },
-      }),
+        json: isPending
+          ? {
+              version: seqDraft.version,
+              name: seqDraft.name.trim(),
+              raw_sequence: seqDraft.raw_sequence.trim(),
+              scale_code: seqDraft.scale_code,
+              purification: seqDraft.purification,
+              format: seqDraft.format,
+            }
+          : {
+              version: seqDraft.version,
+              name: seqDraft.name.trim(),
+              format: seqDraft.format,
+            },
+      });
+    },
     onSuccess: () => {
       setEditingSeqId(null);
       setSavedNotice("✅ Đã cập nhật thông tin trình tự.");
+      refresh();
+    },
+  });
+
+  const syncPoFormatMut = useMutation({
+    mutationFn: async (targets: Array<{ id: string; version: number; expected: "LYOPHILIZED" | "LIQUID" }>) => {
+      for (const t of targets) {
+        await api(`/api/factory/oligo/sequences/${t.id}`, {
+          method: "PATCH",
+          json: {
+            version: t.version,
+            format: t.expected,
+            reason: `Đồng bộ định dạng ${t.expected === "LIQUID" ? "Dung dịch" : "Đông khô"} theo PO Kinh doanh`,
+          },
+        });
+      }
+    },
+    onSuccess: (_, targets) => {
+      setSavedNotice(`✅ Đã đồng bộ định dạng ${targets.length} trình tự theo đúng PO Kinh doanh. Có thể xuất lại COA / Nhãn ngay.`);
       refresh();
     },
   });
@@ -1788,6 +1817,57 @@ export function OligoOrderPanel({
           )}
 
           {editSeqMut.error && <ErrorNote error={editSeqMut.error} />}
+          {syncPoFormatMut.error && <ErrorNote error={syncPoFormatMut.error} />}
+
+          {(() => {
+            const mismatchedFormatSeqs = (o.sequences ?? []).filter(
+              (s) =>
+                s.status !== "CANCELLED" &&
+                s.relation !== "FRAGMENT" &&
+                s.po_expected_format &&
+                s.po_expected_format !== s.format
+            );
+            if (mismatchedFormatSeqs.length === 0) return null;
+            const allExpectLiquid = mismatchedFormatSeqs.every((s) => s.po_expected_format === "LIQUID");
+            return (
+              <div className="rounded-xl border border-amber-300 dark:border-amber-700/80 bg-amber-50/90 dark:bg-amber-950/40 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="text-amber-950 dark:text-amber-200 leading-relaxed flex-1 min-w-[260px]">
+                  ⚠️ <b>Đối chiếu PO Kinh doanh{o.kd_po_code ? ` (${o.kd_po_code})` : ""}:</b>{" "}
+                  {allExpectLiquid ? (
+                    <>
+                      PO không đặt dịch vụ <b>Đông khô (PRE-01)</b> (quy cách theo PO là <b>Dung dịch</b>), nhưng có{" "}
+                      <b>{mismatchedFormatSeqs.length} trình tự</b> đang ghi nhận <b>Đông khô</b>. Nếu cần cập nhật lại về{" "}
+                      <b>Dung dịch</b> để xuất lại COA / Nhãn khớp PO, bấm nút bên phải.
+                    </>
+                  ) : (
+                    <>
+                      Có <b>{mismatchedFormatSeqs.length} trình tự</b> đang lệch định dạng (Đông khô / Dung dịch) so với mã đặt hàng trên PO.
+                    </>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={syncPoFormatMut.isPending}
+                  onClick={() =>
+                    syncPoFormatMut.mutate(
+                      mismatchedFormatSeqs.map((s) => ({
+                        id: s.id,
+                        version: s.version,
+                        expected: s.po_expected_format!,
+                      }))
+                    )
+                  }
+                  className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-bold text-xs shadow-2xs cursor-pointer shrink-0"
+                >
+                  {syncPoFormatMut.isPending
+                    ? "Đang đồng bộ…"
+                    : allExpectLiquid
+                      ? `🔄 Chuyển ${mismatchedFormatSeqs.length} trình tự sang Dung dịch theo PO`
+                      : `🔄 Đồng bộ định dạng ${mismatchedFormatSeqs.length} trình tự theo PO`}
+                </button>
+              </div>
+            );
+          })()}
 
           {o.sequences.length > 0 && (() => {
             const totalRequestedTubes = activeSeqs.reduce(
@@ -1889,42 +1969,62 @@ export function OligoOrderPanel({
                       </div>
                     </td>
                     <td className="py-2 pr-3 text-xs">
-                      {isEditingThis && s.status === "PENDING" ? (
-                        <div className="flex flex-wrap items-center gap-1">
-                          <select
-                            className={inputClass}
-                            value={seqDraft.scale_code}
-                            onChange={(e) => setSeqDraft((d) => ({ ...d, scale_code: e.target.value }))}
-                          >
-                            {(scales.data ?? []).map((x) => (
-                              <option key={x.code} value={x.code}>
-                                {x.label}
-                              </option>
-                            ))}
-                          </select>
-                          <select
-                            className={inputClass}
-                            value={seqDraft.purification}
-                            onChange={(e) => setSeqDraft((d) => ({ ...d, purification: e.target.value }))}
-                          >
-                            {Object.entries(PURIFICATION).map(([k, v]) => (
-                              <option key={k} value={k}>
-                                {v}
-                              </option>
-                            ))}
-                          </select>
-                          <select
-                            className={inputClass}
-                            value={seqDraft.format}
-                            onChange={(e) => setSeqDraft((d) => ({ ...d, format: e.target.value }))}
-                          >
-                            {Object.entries(FORMAT).map(([k, v]) => (
-                              <option key={k} value={k}>
-                                {v}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
+                      {isEditingThis ? (
+                        s.status === "PENDING" ? (
+                          <div className="flex flex-wrap items-center gap-1">
+                            <select
+                              className={inputClass}
+                              value={seqDraft.scale_code}
+                              onChange={(e) => setSeqDraft((d) => ({ ...d, scale_code: e.target.value }))}
+                            >
+                              {(scales.data ?? []).map((x) => (
+                                <option key={x.code} value={x.code}>
+                                  {x.label}
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              className={inputClass}
+                              value={seqDraft.purification}
+                              onChange={(e) => setSeqDraft((d) => ({ ...d, purification: e.target.value }))}
+                            >
+                              {Object.entries(PURIFICATION).map(([k, v]) => (
+                                <option key={k} value={k}>
+                                  {v}
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              className={inputClass}
+                              value={seqDraft.format}
+                              onChange={(e) => setSeqDraft((d) => ({ ...d, format: e.target.value }))}
+                            >
+                              {Object.entries(FORMAT).map(([k, v]) => (
+                                <option key={k} value={k}>
+                                  {v}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ) : (
+                          <div className="space-y-1">
+                            <div className="font-semibold text-slate-800 dark:text-slate-200">
+                              {scales.data?.find((x) => x.code === s.scale_code)?.label ?? s.scale_code} ·{" "}
+                              {PURIFICATION[s.purification as keyof typeof PURIFICATION]}
+                            </div>
+                            <select
+                              className={inputClass}
+                              value={seqDraft.format}
+                              onChange={(e) => setSeqDraft((d) => ({ ...d, format: e.target.value }))}
+                            >
+                              {Object.entries(FORMAT).map(([k, v]) => (
+                                <option key={k} value={k}>
+                                  {v}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )
                       ) : (
                         <>
                           <div className="font-semibold text-slate-800 dark:text-slate-200">
@@ -1978,7 +2078,7 @@ export function OligoOrderPanel({
                           </>
                         ) : (
                           <>
-                            {!["DELIVERED", "CANCELLED"].includes(s.status) && s.relation !== "POOL_MASTER" && (
+                            {s.status !== "CANCELLED" && s.relation !== "POOL_MASTER" && (
                               <Button
                                 variant="ghost"
                                 onClick={() => {
@@ -1993,7 +2093,7 @@ export function OligoOrderPanel({
                                   });
                                 }}
                               >
-                                {s.status === "PENDING" ? "✏️ Sửa" : "✏️ Đổi tên"}
+                                ✏️ Sửa
                               </Button>
                             )}
                             {s.status !== "CANCELLED" && s.status !== "SPLIT" && <Button variant="ghost" onClick={() => setLabelsFor([s.id])}>Nhãn</Button>}

@@ -1656,6 +1656,16 @@ export async function printOrderCoa(
   // PHẦN 1: MỘT BẢN COA CHUNG CHO TẤT CẢ PRIMER & PROBE TRONG ĐƠN HÀNG
   // =========================================================================
   if ((mode === "ALL" || mode === "PRIMER_PROBE_ONLY") && !singleAmpliconId && primerProbeSeqs.length > 0) {
+    const hasLyoSeq = primerProbeSeqs.some((s: any) => s.format !== "LIQUID");
+    const hasLiquidSeq = primerProbeSeqs.some((s: any) => s.format === "LIQUID");
+    const volColHeader = !hasLyoSeq && hasLiquidSeq ? "TT 100 µM" : hasLyoSeq && hasLiquidSeq ? "Pha / TT 100 µM" : "Pha 100 µM";
+    const storageGuideHtml =
+      !hasLyoSeq && hasLiquidSeq
+        ? `<div>• <b>Hướng dẫn bảo quản &amp; sử dụng:</b> Bảo quản ở -20°C. Sản phẩm ở dạng <b>dung dịch gốc 100 µM (100 pmol/µL)</b> (thể tích ghi tại cột <b>&ldquo;${volColHeader}&rdquo;</b>); rã đông hoàn toàn, trộn đều nhẹ và ly tâm nhanh (spin-down) ống trước khi mở nắp sử dụng.</div>`
+        : hasLyoSeq && hasLiquidSeq
+          ? `<div>• <b>Hướng dẫn bảo quản &amp; sử dụng:</b> Bảo quản ở -20°C; ly tâm nhẹ (spin-down) ống trước khi mở nắp. Với ống <b>Đông khô</b>: thêm đệm TE (pH 8.0) hoặc nước Nuclease-free theo cột <b>&ldquo;${volColHeader}&rdquo;</b> để thu dung dịch gốc <b>100 µM (100 pmol/µL)</b>. Với ống <b>Dung dịch</b>: sản phẩm đã pha sẵn ở nồng độ <b>100 µM</b>.</div>`
+          : `<div>• <b>Hướng dẫn bảo quản &amp; hoàn nguyên:</b> Bảo quản ở -20°C. Ly tâm nhẹ (spin-down) ống trước khi mở nắp; thêm thể tích đệm TE (pH 8.0) hoặc nước Nuclease-free theo cột <b>&ldquo;Pha 100 µM&rdquo;</b> để thu được dung dịch gốc <b>100 µM (100 pmol/µL)</b>.</div>`;
+
     const ppRowsHtml = primerProbeSeqs
       .map((s: any, idx: number) => {
         const roleLabel =
@@ -1669,10 +1679,13 @@ export async function printOrderCoa(
         const yieldHtml = s.measured
           ? `<div>${num(s.measured.nmol)} nmol (${num(s.measured.od_total)} OD)</div><div>${num(s.measured.ug)} µg</div>`
           : `Chưa đo`;
-        const vol100umText =
-          s.measured && Number(s.measured.nmol) > 0
-            ? `${num(Math.round(Number(s.measured.nmol) * 10 * 10) / 10)} µL`
-            : "—";
+        const liquidVol =
+          s.format === "LIQUID" && Number(s.measured?.resuspend_volume_ul) > 0
+            ? Number(s.measured.resuspend_volume_ul)
+            : s.measured && Number(s.measured.nmol) > 0
+              ? Math.round(Number(s.measured.nmol) * 10 * 10) / 10
+              : 0;
+        const vol100umText = liquidVol > 0 ? `${num(liquidVol)} µL` : "—";
 
         return `<tr>
           <td style="text-align:center;">${idx + 1}</td>
@@ -1720,7 +1733,7 @@ export async function printOrderCoa(
               <th style="width:15%;">Thông số Lý hóa</th>
               <th style="width:12%;">Quy cách Tổng hợp</th>
               <th style="width:12%;">Lượng thu được</th>
-              <th style="width:9%;text-align:right;">Pha 100 µM</th>
+              <th style="width:9%;text-align:right;">${volColHeader}</th>
             </tr>
           </thead>
           <tbody>
@@ -1731,7 +1744,7 @@ export async function printOrderCoa(
         <div style="font-size:8.5pt;color:#334155;margin-top:6pt;line-height:1.45;">
           <div>• <b>Cam kết hiệu suất thu hồi đối với Primer (&gt; 30% thang tổng hợp):</b> Thang 50 nmol (<b>&gt; 15 nmol</b>) · Thang 100 nmol (<b>&gt; 30 nmol</b>) · Thang 200 nmol (<b>&gt; 60 nmol</b>) · Thang 500 nmol (<b>&gt; 150 nmol</b>) · Thang 1000 nmol (<b>&gt; 300 nmol</b>).</div>
           <div>• <b>Cam kết hiệu suất thu hồi đối với Probe (&gt; 15% thang tổng hợp):</b> Thang 50 nmol (<b>&gt; 7,5 nmol</b>) · Thang 100 nmol (<b>&gt; 15 nmol</b>) · Thang 200 nmol (<b>&gt; 30 nmol</b>) · Thang 500 nmol (<b>&gt; 75 nmol</b>) · Thang 1000 nmol (<b>&gt; 150 nmol</b>).</div>
-          <div>• <b>Hướng dẫn bảo quản &amp; hoàn nguyên:</b> Bảo quản ở -20°C. Ly tâm nhẹ (spin-down) ống trước khi mở nắp; thêm thể tích đệm TE (pH 8.0) hoặc nước Nuclease-free theo cột <b>&ldquo;Pha 100 µM&rdquo;</b> để thu được dung dịch gốc <b>100 µM (100 pmol/µL)</b>.</div>
+          ${storageGuideHtml}
         </div>
 
         <table class="meta" style="margin-top:12pt;width:100%;">
