@@ -1871,7 +1871,8 @@ export async function syncQaPassedDeviceUnitsToWarehouse(
             );
           }
         } else {
-          const mfgDate = u.qa_released_at ? String(u.qa_released_at).slice(0, 10) : vnToday();
+          // qa_released_at là timestamptz (đối tượng Date): String(Date).slice(0, 10) cho "Wed Dec 09" làm hỏng cả lần nhập kho
+          const mfgDate = u.qa_released_at ? vnToday(new Date(u.qa_released_at)) : vnToday();
           const created = await createLot(tx, actor, {
             item_id: itemRow.id,
             origin: "PRODUCTION",
