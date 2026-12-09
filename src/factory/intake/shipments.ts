@@ -276,7 +276,8 @@ export async function listShipments(
                   '_oligo_scale', oseq.scale_code,
                   '_oligo_purification', oseq.purification,
                   '_oligo_format', oseq.format,
-                  '_oligo_product_type', oseq.product_type
+                  '_oligo_product_type', oseq.product_type,
+                  '_oligo_line_spec', concat_ws(' | ', ol.specification, ol.line_notes)
                 ) ORDER BY ol.line_no, sl.id)
                   FROM intake.shipment_line sl
                   JOIN intake.internal_order_line ol ON ol.id = sl.order_line_id

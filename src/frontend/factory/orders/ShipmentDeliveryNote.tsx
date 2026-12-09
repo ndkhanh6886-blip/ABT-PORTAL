@@ -12,6 +12,8 @@ export interface ShipmentLineRecord {
   item_code: string | null;
   kd_item_code: string | null;
   item_name: string | null;
+  /** Tên trình tự hiển thị kèm khi xem Phiếu giao Oligo ở chế độ Theo mã hàng (VD: 27F, 1492R, S_16...). */
+  sequence_name?: string | null;
   /** Chuỗi trình tự 5'-3' hiển thị bên dưới tên trình tự trên phiếu giao Oligo (ẩn với Amplicon dài). */
   sequence_5_3?: string | null;
   unit: string | null;
@@ -142,6 +144,11 @@ function buildShipmentDeliveryNoteHtml(
               ${bySequence ? "" : `<td class="mono" style="font-weight:700">${escHtml(code)}</td>`}
               <td>
                 <div class="wrap-cell" style="font-weight:600">${escHtml(name)}</div>
+                ${
+                  !bySequence && l.sequence_name
+                    ? `<div class="wrap-cell" style="font-size:10.5px;color:#0f172a;margin-top:2px">Tên trình tự: <b class="mono">${escHtml(l.sequence_name)}</b></div>`
+                    : ""
+                }
                 ${
                   seqDisplay
                     ? `<div class="mono wrap-cell" style="font-size:10px;color:#475569;margin-top:2px">${escHtml(seqDisplay)}</div>`
@@ -659,6 +666,11 @@ export function ShipmentDetailModal({
                           </>
                         )}
                       </div>
+                      {!bySequence && l.sequence_name && (
+                        <div className="text-[11px] text-slate-700 dark:text-slate-300 break-words [overflow-wrap:anywhere] mt-0.5">
+                          Tên trình tự: <b className="font-mono">{l.sequence_name}</b>
+                        </div>
+                      )}
                       {bySequence && l.sequence_5_3 && (
                         <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 break-all mt-0.5">
                           {/^5['’`´]-/i.test(l.sequence_5_3) ? l.sequence_5_3 : `5'-${l.sequence_5_3}-3'`}

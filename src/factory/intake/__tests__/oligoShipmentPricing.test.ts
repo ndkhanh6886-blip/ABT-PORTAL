@@ -178,4 +178,46 @@ describe("enrichOligoShipmentLines — đồng nhất tổng tiền Theo trình 
     expect(sumValue(out.lines)).toBe(216000);
     expect(sumValue(out.item_lines)).toBe(216000);
   });
+
+  it("4. Chế độ Theo mã hàng luôn đính kèm sequence_name (VD: 27F, 1492R trên GH2612-0029) kể cả khi tên dòng PO cũ chưa có [27F]", async () => {
+    const shipment = {
+      module_key: "OLIGO",
+      lines: [
+        {
+          id: "sl-27f",
+          kd_item_code: "PRI-02.100",
+          item_name: "Standard Primer 15-34 base (100nmol | Trình tự: AGAGTTTGATCMTGGCTCAG)",
+          unit: "Base",
+          qty: 20,
+          transfer_price: 6600,
+          lot_code: "0261100001",
+          _oligo_seq_id: "seq-27f",
+          _oligo_seq_name: "27F",
+          _oligo_base_count: 20,
+          _oligo_tube_count: 1,
+          _oligo_seq_str: "AGAGTTTGATCMTGGCTCAG",
+        },
+        {
+          id: "sl-generic",
+          kd_item_code: "PRI-02.100",
+          item_name: "Standard Primer 15-34 base (100nmol | Trình tự: GGTTACCTTGTTACGACTT)",
+          unit: "Base",
+          qty: 19,
+          transfer_price: 6600,
+          lot_code: "0261100002",
+          _oligo_seq_id: "seq-gen",
+          _oligo_seq_name: "Standard Primer 15-34 base (100nmol | Trình tự: GGTTACCTTGTTACGACTT)",
+          _oligo_base_count: 19,
+          _oligo_tube_count: 1,
+          _oligo_seq_str: "GGTTACCTTGTTACGACTT",
+        },
+      ],
+      item_lines: [] as any[],
+    };
+
+    const [out] = await enrichOligoShipmentLines({} as any, [shipment]);
+    expect(out.item_lines[0].sequence_name).toBe("27F");
+    // Tên fallback trùng tên SKU chung thì không gắn lặp thành sequence_name giả
+    expect(out.item_lines[1].sequence_name).toBeNull();
+  });
 });

@@ -14,7 +14,7 @@ export const OLIGO_LINE_SEQUENCE_SQL = `
            os.code,
            os.name AS seq_name,
            os.base_count::int AS base_count,
-           COALESCE(di.tube_count, 1)::int AS tube_count,
+           COALESCE(deliv.tube_count, os.tube_count, 1)::int AS tube_count,
            os.price::float AS seq_price,
            oo.pricing_type,
            oo.price_percentage::float AS price_percentage,
@@ -41,11 +41,21 @@ export const OLIGO_LINE_SEQUENCE_SQL = `
              WHEN count(*) OVER () = 1 THEN 1
              ELSE 0
            END AS score
-      FROM oligo.delivery d
-      JOIN oligo.delivery_item di ON di.delivery_id = d.id
-      JOIN oligo.oligo_sequence os ON os.id = di.sequence_id
-      LEFT JOIN oligo.oligo_order oo ON oo.id = os.order_id
-     WHERE d.shipment_id = s.id
+      FROM oligo.oligo_sequence os
+      JOIN oligo.oligo_order oo ON oo.id = os.order_id
+      LEFT JOIN (
+        SELECT di.sequence_id, di.tube_count
+          FROM oligo.delivery d
+          JOIN oligo.delivery_item di ON di.delivery_id = d.id
+         WHERE d.shipment_id = s.id
+      ) deliv ON deliv.sequence_id = os.id
+     WHERE deliv.sequence_id IS NOT NULL
+        OR (
+          oo.internal_order_id = s.order_id
+          AND oo.status <> 'CANCELLED'
+          AND os.status <> 'CANCELLED'
+          AND NOT EXISTS (SELECT 1 FROM oligo.delivery d2 WHERE d2.shipment_id = s.id)
+        )
   ) q
   WHERE q.score > 0
   ORDER BY q.score DESC, q.code
@@ -64,6 +74,7 @@ function stripInternalOligoFields(line: Record<string, any>) {
   delete line._oligo_purification;
   delete line._oligo_format;
   delete line._oligo_product_type;
+  delete line._oligo_line_spec;
 }
 
 function isBaseUom(unit: unknown): boolean {
@@ -103,9 +114,23 @@ function parseOligoFallbackFromName(itemName: string): {
   return { sequenceStr: seq, scale, purification, format };
 }
 
-function extractBracketedSeqLabel(rawName: string): string {
-  const m = String(rawName || "").match(/\(\[([^\]]+)\]/);
-  return m?.[1]?.trim() || "";
+function extractBracketedSeqLabel(...texts: Array<unknown>): string {
+  for (const raw of texts) {
+    const s = String(raw ?? "");
+    const m = s.match(/\[([^\[\]]{1,80})\]/);
+    if (m?.[1]?.trim()) return m[1].trim();
+    const named = s.match(/(?:Tên\s*trình\s*tự|Primer|Probe)\s*:\s*([^|);,\r\n]{1,80})/i);
+    if (named?.[1]?.trim()) return named[1].trim();
+  }
+  return "";
+}
+
+function isGenericOligoSkuTitle(candidateName: string, originalItemName: string): boolean {
+  const c = candidateName.trim().toUpperCase();
+  if (!c) return true;
+  const full = originalItemName.trim().toUpperCase();
+  const baseTitle = originalItemName.replace(/\s*\(.*$/, "").trim().toUpperCase();
+  return c === full || (Boolean(baseTitle) && c === baseTitle);
 }
 
 function isSharedOligoAddonSku(skuCode: string, itemName: string): boolean {
@@ -161,11 +186,17 @@ export async function enrichOligoShipmentLines<
 
       const seqId = (ln._oligo_seq_id as string | null | undefined) || null;
       const rawSeqName = String(ln._oligo_seq_name || "").trim();
-      const bracketLabel = extractBracketedSeqLabel(originalItemName);
-      const cleanedSeqName = rawSeqName ? cleanOligoSeqName(rawSeqName) : bracketLabel;
+      const extraSpec = String(ln._oligo_line_spec || "").trim();
+      const bracketLabel = extractBracketedSeqLabel(originalItemName, extraSpec);
+      const rawCleaned = rawSeqName ? cleanOligoSeqName(rawSeqName) : "";
+      const cleanedSeqName =
+        rawCleaned && !isGenericOligoSkuTitle(rawCleaned, originalItemName)
+          ? rawCleaned
+          : bracketLabel;
       let baseCount = Number(ln._oligo_base_count ?? 0);
       const tubeCountFromDelivery = Number(ln._oligo_tube_count ?? 0);
-      const parsedFromItemName = !rawSeqName || !(baseCount > 0) ? parseOligoFallbackFromName(originalItemName) : null;
+      const parsedFromItemName =
+        !rawSeqName || !(baseCount > 0) ? parseOligoFallbackFromName(`${originalItemName} ${extraSpec}`) : null;
       if (!(baseCount > 0)) {
         const seqCandidate = String(ln._oligo_seq_str || parsedFromItemName?.sequenceStr || "").trim();
         if (seqCandidate) {
@@ -173,7 +204,7 @@ export async function enrichOligoShipmentLines<
         }
       }
 
-      // 1) Dòng cho chế độ "Giao theo mã đặt hàng" (giữ mã hàng, ĐVT = Base / ĐVT mã hàng, đơn giá theo PO)
+      // 1) Dòng cho chế độ "Giao theo mã đặt hàng" (giữ mã hàng, ĐVT = Base / ĐVT mã hàng, đơn giá theo PO, kèm tên trình tự)
       const itemQty =
         isBaseUom(originalUnit) && baseCount > 0 && rawQty > 0 && rawQty < baseCount
           ? rawQty * baseCount
@@ -182,6 +213,7 @@ export async function enrichOligoShipmentLines<
       const itemLine = {
         ...ln,
         item_name: originalItemName,
+        sequence_name: cleanedSeqName || null,
         unit: originalUnit,
         qty: itemQty,
         transfer_price: rawTransferPrice,
