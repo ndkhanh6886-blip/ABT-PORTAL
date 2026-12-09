@@ -2751,6 +2751,7 @@ export const WarehouseModule: React.FC = () => {
           setIsInboundModalOpen(false);
           setEditingInboundTxId(null);
           fetchData();
+          try { window.dispatchEvent(new CustomEvent("inventory_updated")); } catch {}
           return;
         }
         if (poRes.status !== 404) {
@@ -2786,6 +2787,7 @@ export const WarehouseModule: React.FC = () => {
         setIsInboundModalOpen(false);
         setEditingInboundTxId(null);
         fetchData();
+        try { window.dispatchEvent(new CustomEvent("inventory_updated")); } catch {}
       } else {
         appAlert(data.error || (isEditing ? "Lỗi khi cập nhật phiếu nhập kho" : "Lỗi khi lập phiếu nhập kho"));
       }

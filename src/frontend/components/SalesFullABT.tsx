@@ -2809,6 +2809,24 @@ export function SalesFullABT() {
         const targetOrd = String(forOrderCode || "").trim().toLowerCase();
         const activeRes = (reservations || []).filter((r: any) => String(r.status || "").toUpperCase() === "ACTIVE");
         const editCredits = getEditingSlipLotCredits();
+        const activeEditSlipId = String(deliveryEditSlipRef.current?.id || "").trim().toLowerCase();
+        // Nếu PNK vừa được sửa đổi số lô sau khi đã lập PGH, máy chủ trả về lô mới kèm `replaces_slip_lots`:
+        // chỉ khi đang mở sửa đúng PGH đó mới chuyển phần cộng trả tồn của lô cũ sang lô mới; với đơn/phiếu khác trừ phần tạm cộng này ra.
+        (warehouseLots || []).forEach((l: any) => {
+            if (!Array.isArray(l?.replaces_slip_lots) || l.replaces_slip_lots.length === 0) return;
+            if (!activeEditSlipId) return;
+            const pLower = String(l.product_code || "").trim().toLowerCase();
+            l.replaces_slip_lots.forEach((rep: any) => {
+                const oldLotLower = String(rep?.old_lot || "").trim().toLowerCase();
+                const repQty = Number(rep?.qty) || 0;
+                if (!pLower || !oldLotLower || repQty <= 0) return;
+                const k = `${pLower}__${oldLotLower}`;
+                const cur = editCredits.get(k);
+                if (!cur) return;
+                if (cur.qty <= repQty + 1e-6) editCredits.delete(k);
+                else editCredits.set(k, { ...cur, qty: cur.qty - repQty });
+            });
+        });
         const creditFor = (l: any) => {
             const k = `${String(l.product_code || "").trim().toLowerCase()}__${String(l.lot_number || "").trim().toLowerCase()}`;
             const c = editCredits.get(k);
@@ -2825,14 +2843,20 @@ export function SalesFullABT() {
             const pCode = String(l.product_code || "").trim();
             const lotNo = String(l.lot_number || "").trim();
             if (!pCode || !lotNo) return;
+            const repBonus = Array.isArray(l?.replaces_slip_lots)
+                ? l.replaces_slip_lots.reduce((s: number, r: any) => s + (Number(r?.qty) || 0), 0)
+                : 0;
+            const effectiveLot = (!activeEditSlipId && repBonus > 0)
+                ? { ...l, quantity_on_hand: Math.max(0, (Number(l.quantity_on_hand) || 0) - repBonus) }
+                : l;
             const pLower = pCode.toLowerCase();
-            if ((Number(l.quantity_on_hand) || 0) > 0) {
+            if ((Number(effectiveLot.quantity_on_hand) || 0) > 0) {
                 productsWithPositiveLot.add(pLower);
             }
-            const loc = String(l.warehouse_location || "Kho Trung Tâm").trim();
+            const loc = String(effectiveLot.warehouse_location || "Kho Trung Tâm").trim();
             const key = `${pLower}__${lotNo.toLowerCase()}__${loc.toLowerCase()}`;
             seenLotKeys.add(key);
-            rawLots.push(l);
+            rawLots.push(effectiveLot);
         });
 
         // Bổ sung lô từ bảng tồn tổng (inventory_items) nếu chưa có dòng tương ứng trong inventory_lots
@@ -17686,17 +17710,42 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             return;
         }
 
-        // Làm mới tức thì danh sách lô tồn kho khi mở modal lập phiếu giao
-        fetch("/api/inventory?action=lot_stock")
+        // Làm mới tức thì danh sách lô tồn kho khi mở modal lập / sửa phiếu giao (kèm đối chiếu lô PNK vừa sửa nếu đang sửa PGH)
+        const lotStockUrl = editSlip?.id
+            ? `/api/inventory?action=lot_stock&edit_slip=${encodeURIComponent(String(editSlip.id))}`
+            : "/api/inventory?action=lot_stock";
+        fetch(lotStockUrl)
             .then(res => res.json())
             .then(d => {
+                if (editSlip?.id && Array.isArray(d?.latest_slip_items) && d.latest_slip_items.length > 0) {
+                    const oldLotsSig = (editSlip.items || []).map((x: any) => `${getItemCode(x)}:${x?.lotNo || x?.lotNumber || ""}`).join("|");
+                    const newLotsSig = d.latest_slip_items.map((x: any) => `${getItemCode(x)}:${x?.lotNo || x?.lotNumber || ""}`).join("|");
+                    if (oldLotsSig !== newLotsSig) {
+                        const syncedSlip = { ...editSlip, items: d.latest_slip_items };
+                        deliveryEditSlipRef.current = syncedSlip;
+                        setEditingDeliverySlip((prev: any) => (prev?.id === editSlip.id ? syncedSlip : prev));
+                        setDeliverySlips((prev: any[]) => prev.map((s: any) => (s?.id === editSlip.id ? syncedSlip : s)));
+                        setDeliveryItems((prev: any[]) => {
+                            if (prev.length !== d.latest_slip_items.length) return prev;
+                            return prev.map((it: any, idx: number) => {
+                                const srv = d.latest_slip_items[idx];
+                                if (!srv || getItemCode(srv).toLowerCase() !== getItemCode(it).toLowerCase()) return it;
+                                const srvLot = String(srv.lotNo || srv.lotNumber || "").trim();
+                                return srvLot ? { ...it, lotNo: srvLot, expDate: srv.expDate || it.expDate } : it;
+                            });
+                        });
+                    }
+                }
                 if (Array.isArray(d?.lots)) {
                     setWarehouseLots(d.lots);
                     const today = todayVN();
                     const lotStock: Record<string, number> = {};
                     d.lots.forEach((l: any) => {
                         const rawCode = String(l.product_code || "").trim();
-                        const qty = Number(l.quantity_on_hand) || 0;
+                        const repBonus = Array.isArray(l?.replaces_slip_lots)
+                            ? l.replaces_slip_lots.reduce((s: number, r: any) => s + (Number(r?.qty) || 0), 0)
+                            : 0;
+                        const qty = Math.max(0, (Number(l.quantity_on_hand) || 0) - repBonus);
                         if (!rawCode || qty <= 0 || l.is_quarantined) return;
                         const expIso = normalizeLotExpiryIso(l.expiry_date || l.expiry_raw);
                         if (expIso && expIso < today) return;

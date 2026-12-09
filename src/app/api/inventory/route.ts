@@ -106,8 +106,166 @@ import {
   ensureProduct,
   appendCommercialCatalogEntry,
   sortByProductCode,
+  refreshAggregateLotInfo,
   LOT_EXPIRY_ISO_SQL
 } from "@/backend/services/inventoryLedger";
+
+type RenamedLotSurplusEntry = {
+  lot_number: string;
+  lot_lower: string;
+  surplus: number;
+  on_hand: number;
+  net_tx: number;
+  expiry_date: string | null;
+  warehouse_location: string;
+  unit_cost: number;
+  lot_id: number | null;
+};
+
+/**
+ * Phân tích chênh lệch sổ giao dịch (INBOUND - OUTBOUND) theo từng (mã hàng, số lô) so với `inventory_lots`:
+ * Phát hiện trường hợp Phiếu nhập kho (PNK) được chỉnh sửa đổi tên số lô SAU KHI đã lập Phiếu giao hàng (PGH):
+ * - Lô cũ trên PGH có `net_tx < 0` (`deficit = -net_tx > 0`) vì dòng INBOUND gốc đã đổi sang số lô mới.
+ * - Lô mới trên PNK có `surplus = net_tx - on_hand > 0` vì tồn vật lý đã bị trừ bởi PGH dưới tên lô cũ.
+ */
+async function analyzeRenamedSlipLotsForProducts(
+  db: { query: (sql: string, params?: any[]) => Promise<{ rows: any[] }> },
+  rawCodes: string[]
+): Promise<{
+  deficitsByProduct: Map<string, Map<string, number>>;
+  surplusesByProduct: Map<string, RenamedLotSurplusEntry[]>;
+}> {
+  const codes = Array.from(new Set(rawCodes.map((c) => String(c || "").trim().toLowerCase()).filter(Boolean)));
+  const deficitsByProduct = new Map<string, Map<string, number>>();
+  const surplusesByProduct = new Map<string, RenamedLotSurplusEntry[]>();
+  if (codes.length === 0) return { deficitsByProduct, surplusesByProduct };
+
+  const txRes = await db.query(
+    `SELECT transaction_type, warehouse_name, items
+       FROM inventory_transactions
+      WHERE transaction_type IN ('INBOUND', 'OUTBOUND')
+        AND jsonb_typeof(items) = 'array'
+        AND EXISTS (
+          SELECT 1
+            FROM jsonb_array_elements(items) elem
+           WHERE LOWER(TRIM(COALESCE(elem->>'product_code', elem->>'productCode', ''))) = ANY($1::text[])
+        )`,
+    [codes]
+  );
+  const lotRes = await db.query(
+    `SELECT id, product_code, lot_number, ${LOT_EXPIRY_ISO_SQL("expiry_date")} AS expiry_iso,
+            warehouse_location, quantity_on_hand, COALESCE(unit_cost, 0) AS unit_cost, COALESCE(is_quarantined, false) AS is_quarantined
+       FROM inventory_lots
+      WHERE LOWER(TRIM(product_code)) = ANY($1::text[])
+      ORDER BY id ASC`,
+    [codes]
+  );
+
+  const codeSet = new Set(codes);
+  type Acc = {
+    displayLot: string;
+    netTx: number;
+    onHand: number;
+    expiryDate: string | null;
+    warehouseLocation: string;
+    unitCost: number;
+    lotId: number | null;
+    quarantined: boolean;
+  };
+  const byProdLot = new Map<string, Map<string, Acc>>();
+  const getAcc = (pLower: string, rawLot: string): Acc => {
+    let pMap = byProdLot.get(pLower);
+    if (!pMap) {
+      pMap = new Map();
+      byProdLot.set(pLower, pMap);
+    }
+    const cleanLot = String(rawLot || "").trim() || "NO-LOT";
+    const lLower = cleanLot.toLowerCase();
+    let acc = pMap.get(lLower);
+    if (!acc) {
+      acc = {
+        displayLot: cleanLot,
+        netTx: 0,
+        onHand: 0,
+        expiryDate: null,
+        warehouseLocation: "Kho Trung Tâm",
+        unitCost: 0,
+        lotId: null,
+        quarantined: false,
+      };
+      pMap.set(lLower, acc);
+    }
+    return acc;
+  };
+
+  for (const r of lotRes.rows) {
+    const pLower = String(r.product_code || "").trim().toLowerCase();
+    if (!codeSet.has(pLower)) continue;
+    const acc = getAcc(pLower, r.lot_number);
+    if (r.lot_number) acc.displayLot = String(r.lot_number).trim();
+    acc.onHand += Number(r.quantity_on_hand) || 0;
+    if (!acc.expiryDate && r.expiry_iso) acc.expiryDate = String(r.expiry_iso);
+    if (r.warehouse_location) acc.warehouseLocation = String(r.warehouse_location).trim();
+    if (Number(r.unit_cost) > 0) acc.unitCost = Number(r.unit_cost);
+    if (acc.lotId === null) acc.lotId = Number(r.id);
+    if (r.is_quarantined) acc.quarantined = true;
+  }
+
+  for (const tx of txRes.rows) {
+    const isIn = String(tx.transaction_type || "").toUpperCase() === "INBOUND";
+    const sign = isIn ? 1 : -1;
+    const itemsArr = Array.isArray(tx.items) ? tx.items : [];
+    for (const it of itemsArr) {
+      if (!it || typeof it !== "object") continue;
+      const pLower = String(it.product_code || it.productCode || "").trim().toLowerCase();
+      if (!codeSet.has(pLower)) continue;
+      const qty = Number(it.quantity ?? it.qty ?? 0) || 0;
+      if (qty <= 0) continue;
+      const rawLot = String(it.lot_number || it.lotNumber || it.lotNo || "").trim() || "NO-LOT";
+      const acc = getAcc(pLower, rawLot);
+      acc.netTx += sign * qty;
+      if (isIn) {
+        if (rawLot !== "NO-LOT") acc.displayLot = rawLot;
+        const rawExp = String(it.expiry_date || it.expiryDate || "").trim();
+        if (rawExp && !acc.expiryDate) {
+          acc.expiryDate = normalizeExcelDateToISO(rawExp, rawExp) || null;
+        }
+        const loc = String(it.storage_location || tx.warehouse_name || "").trim();
+        if (loc) acc.warehouseLocation = loc;
+        const uCost = Number(it.cost_price ?? it.unit_price ?? 0) || 0;
+        if (uCost > 0 && !(acc.unitCost > 0)) acc.unitCost = uCost;
+      }
+    }
+  }
+
+  for (const [pLower, pMap] of byProdLot.entries()) {
+    const dMap = new Map<string, number>();
+    const sList: RenamedLotSurplusEntry[] = [];
+    for (const [lLower, acc] of pMap.entries()) {
+      if (acc.netTx < -1e-6) {
+        dMap.set(lLower, -acc.netTx);
+      }
+      const surplus = acc.netTx - acc.onHand;
+      if (lLower !== "no-lot" && !acc.quarantined && surplus > 1e-6) {
+        sList.push({
+          lot_number: acc.displayLot,
+          lot_lower: lLower,
+          surplus,
+          on_hand: acc.onHand,
+          net_tx: acc.netTx,
+          expiry_date: acc.expiryDate,
+          warehouse_location: acc.warehouseLocation || "Kho Trung Tâm",
+          unit_cost: acc.unitCost,
+          lot_id: acc.lotId,
+        });
+      }
+    }
+    if (dMap.size > 0) deficitsByProduct.set(pLower, dMap);
+    if (sList.length > 0) surplusesByProduct.set(pLower, sList);
+  }
+
+  return { deficitsByProduct, surplusesByProduct };
+}
 
 /** Lỗi của các bước tự đồng bộ khi mở Kho: ghi log thay vì nuốt im lặng. */
 const logOverviewSyncError = (step: string) => (err: any) => {
@@ -222,8 +380,142 @@ export async function GET(req: NextRequest) {
            AND COALESCE(p.name, i.product_name, '') NOT ILIKE 'Dịch vụ%'
          ORDER BY l.product_code ASC, ${LOT_EXPIRY_ISO_SQL("l.expiry_date")} ASC NULLS LAST, l.id ASC
       `);
-      const rows = r.rows;
-      return NextResponse.json({ lots: canSeeCost ? rows : rows.map(({ cost_price, unit_cost, ...rest }: any) => rest), today: todayVN() });
+      const rows: any[] = [...r.rows];
+      let latestSlipItems: any[] | undefined;
+
+      // Khi mở modal SỬA PHIẾU GIAO HÀNG (`edit_slip`): nếu Thủ kho vừa chỉnh sửa số lô trên Phiếu nhập kho (PNK)
+      // sau khi PGH đã trừ tồn về 0, lô mới trong `inventory_lots` đang có `quantity_on_hand = 0` nên không nằm trong
+      // truy vấn `quantity_on_hand > 0` ở trên. Đối chiếu chênh lệch sổ INBOUND/OUTBOUND để trả kèm lô mới với đúng
+      // số lượng mà PGH đang giữ dưới tên lô cũ.
+      const editSlipCode = String(searchParams.get("edit_slip") || "").trim();
+      if (editSlipCode) {
+        const slipRow = (
+          await query(
+            `SELECT slip_code, customer_name, status, items, extra_data
+               FROM sales_delivery_slips
+              WHERE slip_code = $1 OR regexp_replace(slip_code, '[^A-Za-z0-9-]', '', 'g') = $1
+              LIMIT 1`,
+            [editSlipCode]
+          )
+        ).rows[0];
+        if (slipRow && String(slipRow.customer_name || "").trim() !== "Kho Trung Tâm") {
+          let slipItems: any[] = [];
+          try {
+            slipItems = typeof slipRow.items === "string" ? JSON.parse(slipRow.items || "[]") : Array.isArray(slipRow.items) ? slipRow.items : [];
+          } catch {
+            slipItems = [];
+          }
+          latestSlipItems = slipItems;
+
+          const slipOldByProd = new Map<string, Array<{ rawLot: string; lotLower: string; qty: number }>>();
+          for (const si of slipItems) {
+            const pCode = String(si?.productCode || si?.product_code || si?.code || "").trim();
+            const rawLot = String(si?.lotNo || si?.lotNumber || si?.lot_number || "").trim();
+            const q = Number(si?.quantity ?? si?.qty ?? 0) || 0;
+            if (!pCode || !rawLot || q <= 0) continue;
+            const pLower = pCode.toLowerCase();
+            const list = slipOldByProd.get(pLower) || [];
+            const existing = list.find((x) => x.lotLower === rawLot.toLowerCase());
+            if (existing) existing.qty += q;
+            else list.push({ rawLot, lotLower: rawLot.toLowerCase(), qty: q });
+            slipOldByProd.set(pLower, list);
+          }
+
+          const targetProdCodes = Array.from(slipOldByProd.keys());
+          if (targetProdCodes.length > 0) {
+            const { deficitsByProduct, surplusesByProduct } = await analyzeRenamedSlipLotsForProducts({ query }, targetProdCodes);
+            const metaRes = await query(
+              `SELECT LOWER(TRIM(p.code)) AS code_lower, p.code AS product_code, p.name AS product_name,
+                      p.category, p.manufacturer, p.unit, p.specification, p.storage_condition,
+                      COALESCE(p.cost_price, 0) AS cost_price,
+                      COALESCE(i.quantity_allocated, 0)::numeric AS product_quantity_allocated,
+                      i.shelf_position, i.product_name AS inv_product_name
+                 FROM products p
+                 FULL OUTER JOIN inventory_items i ON LOWER(TRIM(i.product_code)) = LOWER(TRIM(p.code))
+                WHERE LOWER(TRIM(COALESCE(p.code, i.product_code))) = ANY($1::text[])`,
+              [targetProdCodes]
+            );
+            const metaByProd = new Map<string, any>();
+            for (const m of metaRes.rows) {
+              const k = String(m.code_lower || m.product_code || "").trim().toLowerCase();
+              if (k) metaByProd.set(k, m);
+            }
+
+            for (const [pLower, oldList] of slipOldByProd.entries()) {
+              const dMap = deficitsByProduct.get(pLower);
+              const sList = surplusesByProduct.get(pLower);
+              if (!dMap || !sList || sList.length === 0) continue;
+
+              const orphanPool: Array<{ rawLot: string; remaining: number }> = [];
+              for (const o of oldList) {
+                const def = dMap.get(o.lotLower) || 0;
+                const credit = Math.min(o.qty, def);
+                if (credit > 1e-6) orphanPool.push({ rawLot: o.rawLot, remaining: credit });
+              }
+              if (orphanPool.length === 0) continue;
+
+              for (const sEntry of sList) {
+                let need = sEntry.surplus;
+                const replaced: Array<{ old_lot: string; qty: number }> = [];
+                for (const op of orphanPool) {
+                  if (need <= 1e-6) break;
+                  if (op.remaining <= 1e-6) continue;
+                  const take = Math.min(need, op.remaining);
+                  op.remaining -= take;
+                  need -= take;
+                  replaced.push({ old_lot: op.rawLot, qty: take });
+                }
+                const addedQty = replaced.reduce((acc, x) => acc + x.qty, 0);
+                if (addedQty <= 1e-6) continue;
+
+                const existingRow = rows.find(
+                  (rw: any) =>
+                    String(rw.product_code || "").trim().toLowerCase() === pLower &&
+                    String(rw.lot_number || "").trim().toLowerCase() === sEntry.lot_lower
+                );
+                if (existingRow) {
+                  existingRow.quantity_on_hand = (Number(existingRow.quantity_on_hand) || 0) + addedQty;
+                  existingRow.available_quantity = (Number(existingRow.available_quantity) || 0) + addedQty;
+                  existingRow.replaces_slip_lots = [...(existingRow.replaces_slip_lots || []), ...replaced];
+                } else {
+                  const meta = metaByProd.get(pLower);
+                  const canonicalCode = String(meta?.product_code || pLower.toUpperCase());
+                  rows.push({
+                    id: sEntry.lot_id ?? `renamed-${canonicalCode}-${sEntry.lot_number}`,
+                    product_code: canonicalCode,
+                    lot_number: sEntry.lot_number,
+                    expiry_date: sEntry.expiry_date,
+                    expiry_raw: sEntry.expiry_date,
+                    warehouse_location: sEntry.warehouse_location || "Kho Trung Tâm",
+                    quantity_on_hand: addedQty,
+                    quantity_allocated: 0,
+                    available_quantity: addedQty,
+                    product_quantity_allocated: Number(meta?.product_quantity_allocated) || 0,
+                    is_quarantined: false,
+                    quarantine_reason: null,
+                    product_name: meta?.product_name || meta?.inv_product_name || canonicalCode,
+                    category: meta?.category || null,
+                    manufacturer: meta?.manufacturer || null,
+                    unit: meta?.unit || "Base",
+                    specification: meta?.specification || null,
+                    storage_condition: meta?.storage_condition || null,
+                    cost_price: sEntry.unit_cost || Number(meta?.cost_price) || 0,
+                    unit_cost: sEntry.unit_cost || 0,
+                    shelf_position: meta?.shelf_position || null,
+                    replaces_slip_lots: replaced,
+                  });
+                }
+              }
+            }
+          }
+        }
+      }
+
+      return NextResponse.json({
+        lots: canSeeCost ? rows : rows.map(({ cost_price, unit_cost, ...rest }: any) => rest),
+        ...(latestSlipItems ? { latest_slip_items: latestSlipItems } : {}),
+        today: todayVN(),
+      });
     }
 
     // Tồn theo lô, lọc + đếm + chia trang trên máy chủ (hàng chục nghìn lô không phải tải hết về trình duyệt).
@@ -1248,6 +1540,61 @@ export async function POST(req: NextRequest) {
 
       // H1/H2/H4: document + stock + lots + catalog in ONE transaction (all-or-nothing)
       await withTransaction(async (c) => {
+        // Nếu là phiếu hoàn kho từ sửa / hủy Phiếu giao hàng (`isReturnFromSlip`: PNK-PX...) mà số lô cũ trên PGH
+        // đã từng được Thủ kho đổi tên trên Phiếu nhập kho (PNK) gốc (`deficit > 0` ở lô cũ và `surplus > 0` ở lô mới),
+        // hoàn trả tồn vật lý về đúng lô mới trên PNK (thay vì dựng lại lô cũ đã bỏ) trước khi ghi sổ PNK-PX.
+        const redirectedAdditionsByIndex = new Map<
+          number,
+          Array<{ lotNumber: string | null; expiryDate: string | null; location: string | null; qty: number }>
+        >();
+        if (isReturnFromSlip) {
+          const returnCodes = lines.map((it: any) => String(it.product_code || it.productCode || "").trim());
+          const { deficitsByProduct, surplusesByProduct } = await analyzeRenamedSlipLotsForProducts(c, returnCodes);
+          for (let i = 0; i < lines.length; i++) {
+            const item = lines[i];
+            const pLower = String(item.product_code || item.productCode || "").trim().toLowerCase();
+            const rawLot = String(item.lot_number || item.lotNumber || "").trim();
+            const lLower = (rawLot || "NO-LOT").toLowerCase();
+            const lineQty = Number(item.quantity) || 0;
+            const dMap = deficitsByProduct.get(pLower);
+            const sList = surplusesByProduct.get(pLower);
+            const def = dMap?.get(lLower) || 0;
+            if (!(lineQty > 0) || !(def > 1e-6) || !sList || sList.length === 0) continue;
+
+            let canRedirect = Math.min(lineQty, def);
+            dMap!.set(lLower, Math.max(0, def - canRedirect));
+            const plan: Array<{ lotNumber: string | null; expiryDate: string | null; location: string | null; qty: number }> = [];
+            let redirectedTotal = 0;
+            for (const sEntry of sList) {
+              if (canRedirect <= 1e-6) break;
+              if (sEntry.surplus <= 1e-6) continue;
+              const take = Math.min(canRedirect, sEntry.surplus);
+              sEntry.surplus -= take;
+              canRedirect -= take;
+              redirectedTotal += take;
+              plan.push({
+                lotNumber: sEntry.lot_number,
+                expiryDate: sEntry.expiry_date,
+                location: sEntry.warehouse_location || item.storage_location || warehouse_name || null,
+                qty: take,
+              });
+            }
+            const remainOrig = lineQty - redirectedTotal;
+            if (remainOrig > 1e-6) {
+              const rawItemExp = item.expiry_date || item.expiryDate || "";
+              plan.push({
+                lotNumber: rawLot || null,
+                expiryDate: rawItemExp ? normalizeExcelDateToISO(rawItemExp, String(rawItemExp).trim()) || null : null,
+                location: item.storage_location || warehouse_name || null,
+                qty: remainOrig,
+              });
+            }
+            if (redirectedTotal > 1e-6) {
+              redirectedAdditionsByIndex.set(i, plan);
+            }
+          }
+        }
+
         // Unique index on transaction_code turns a double submit into a 409 instead of double stock
         await c.query(
           `INSERT INTO inventory_transactions (transaction_code, transaction_type, reference_code, date, performed_by, warehouse_name, items, notes)
@@ -1271,7 +1618,8 @@ export async function POST(req: NextRequest) {
         );
 
         const catalogEntries: any[] = [];
-        for (const item of lines) {
+        for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+          const item = lines[lineIdx];
           const pCode = item.product_code || item.productCode;
           const resolvedItemCat = resolveActualProductCategory({
             code: pCode,
@@ -1312,18 +1660,35 @@ export async function POST(req: NextRequest) {
           });
 
           // H2: lot-aware upsert (no more overwriting lot_number / expiry_date of existing stock)
-          const rawItemExp = item.expiry_date || item.expiryDate || "";
-          await addStock(c, {
-            productCode: pCode,
-            productName: item.product_name || item.name || pCode,
-            productId: prodId,
-            qty: Number(item.quantity) || 0,
-            lotNumber: item.lot_number || item.lotNumber || null,
-            expiryDate: rawItemExp ? (normalizeExcelDateToISO(rawItemExp, String(rawItemExp).trim()) || null) : null,
-            location: item.storage_location || warehouse_name || null,
-            shelf: item.shelf_position || null,
-            unitCost: Number(item.cost_price) || Number(item.unit_price) || 0,
-          });
+          const redirectedPlan = redirectedAdditionsByIndex.get(lineIdx);
+          if (redirectedPlan && redirectedPlan.length > 0) {
+            for (const step of redirectedPlan) {
+              await addStock(c, {
+                productCode: pCode,
+                productName: item.product_name || item.name || pCode,
+                productId: prodId,
+                qty: step.qty,
+                lotNumber: step.lotNumber,
+                expiryDate: step.expiryDate,
+                location: step.location,
+                shelf: item.shelf_position || null,
+                unitCost: Number(item.cost_price) || Number(item.unit_price) || 0,
+              });
+            }
+          } else {
+            const rawItemExp = item.expiry_date || item.expiryDate || "";
+            await addStock(c, {
+              productCode: pCode,
+              productName: item.product_name || item.name || pCode,
+              productId: prodId,
+              qty: Number(item.quantity) || 0,
+              lotNumber: item.lot_number || item.lotNumber || null,
+              expiryDate: rawItemExp ? (normalizeExcelDateToISO(rawItemExp, String(rawItemExp).trim()) || null) : null,
+              location: item.storage_location || warehouse_name || null,
+              shelf: item.shelf_position || null,
+              unitCost: Number(item.cost_price) || Number(item.unit_price) || 0,
+            });
+          }
         }
         // app_storage row is locked last (global lock order) to avoid deadlocks between concurrent receipts
         if (!isReturnFromSlip) {
@@ -1538,55 +1903,233 @@ export async function POST(req: NextRequest) {
             );
 
             const lotRows = await c.query(
-              `SELECT id, lot_number, warehouse_location, quantity_on_hand FROM inventory_lots WHERE product_code = $1 ORDER BY id ASC FOR UPDATE`,
+              `SELECT id, lot_number, warehouse_location, quantity_on_hand
+                 FROM inventory_lots
+                WHERE LOWER(TRIM(product_code)) = LOWER(TRIM($1))
+                ORDER BY id ASC
+                FOR UPDATE`,
               [pCode]
             );
-            const matchedLotRow =
-              lotRows.rows.find((r: any) => String(r.lot_number || "").trim().toLowerCase() === oldLot.toLowerCase()) ||
-              lotRows.rows.find((r: any) => String(r.lot_number || "").trim().toLowerCase() === targetLot.toLowerCase()) ||
-              lotRows.rows[0];
 
-            if (matchedLotRow) {
-              const conflictRow = lotRows.rows.find(
-                (r: any) => r.id !== matchedLotRow.id && r.lot_number === targetLot && r.warehouse_location === newLoc
+            if (oldLot.toLowerCase() === targetLot.toLowerCase()) {
+              const matchedLotRow = lotRows.rows.find(
+                (r: any) => String(r.lot_number || "").trim().toLowerCase() === oldLot.toLowerCase()
               );
-              if (conflictRow) {
-                await c.query(
-                  `UPDATE inventory_lots
-                      SET quantity_on_hand = GREATEST(0, COALESCE(quantity_on_hand, 0) + $1),
-                          expiry_date = COALESCE($2, expiry_date),
-                          unit_cost = CASE WHEN $3::numeric > 0 THEN $3::numeric ELSE unit_cost END,
-                          last_updated = CURRENT_TIMESTAMP
-                    WHERE id = $4`,
-                  [Number(matchedLotRow.quantity_on_hand || 0) + qtyDiff, newExp, newUnitCost, conflictRow.id]
+              if (matchedLotRow) {
+                const conflictRow = lotRows.rows.find(
+                  (r: any) =>
+                    r.id !== matchedLotRow.id &&
+                    String(r.lot_number || "").trim().toLowerCase() === targetLot.toLowerCase() &&
+                    String(r.warehouse_location || "").trim() === newLoc
                 );
-                await c.query(`DELETE FROM inventory_lots WHERE id = $1`, [matchedLotRow.id]);
-              } else {
+                if (conflictRow) {
+                  await c.query(
+                    `UPDATE inventory_lots
+                        SET quantity_on_hand = GREATEST(0, COALESCE(quantity_on_hand, 0) + $1),
+                            expiry_date = COALESCE($2, expiry_date),
+                            unit_cost = CASE WHEN $3::numeric > 0 THEN $3::numeric ELSE unit_cost END,
+                            last_updated = CURRENT_TIMESTAMP
+                      WHERE id = $4`,
+                    [Number(matchedLotRow.quantity_on_hand || 0) + qtyDiff, newExp, newUnitCost, conflictRow.id]
+                  );
+                  await c.query(`DELETE FROM inventory_lots WHERE id = $1`, [matchedLotRow.id]);
+                } else {
+                  await c.query(
+                    `UPDATE inventory_lots
+                        SET lot_number = $1,
+                            expiry_date = COALESCE($2, expiry_date),
+                            warehouse_location = COALESCE($3, warehouse_location),
+                            quantity_on_hand = GREATEST(0, COALESCE(quantity_on_hand, 0) + $4),
+                            unit_cost = CASE WHEN $5::numeric > 0 THEN $5::numeric ELSE unit_cost END,
+                            last_updated = CURRENT_TIMESTAMP
+                      WHERE id = $6`,
+                    [targetLot, newExp, newLoc, qtyDiff, newUnitCost, matchedLotRow.id]
+                  );
+                }
+              } else if (newQty > 0) {
                 await c.query(
-                  `UPDATE inventory_lots
-                      SET lot_number = $1,
-                          expiry_date = COALESCE($2, expiry_date),
-                          warehouse_location = COALESCE($3, warehouse_location),
-                          quantity_on_hand = GREATEST(0, COALESCE(quantity_on_hand, 0) + $4),
-                          unit_cost = CASE WHEN $5::numeric > 0 THEN $5::numeric ELSE unit_cost END,
-                          last_updated = CURRENT_TIMESTAMP
-                    WHERE id = $6`,
-                  [targetLot, newExp, newLoc, qtyDiff, newUnitCost, matchedLotRow.id]
+                  `INSERT INTO inventory_lots (product_code, lot_number, expiry_date, warehouse_location, quantity_on_hand, unit_cost)
+                   VALUES ($1, $2, $3, $4, $5, $6)
+                   ON CONFLICT (product_code, lot_number, warehouse_location) DO UPDATE
+                     SET quantity_on_hand = GREATEST(0, COALESCE(inventory_lots.quantity_on_hand, 0) + EXCLUDED.quantity_on_hand),
+                         expiry_date = COALESCE(EXCLUDED.expiry_date, inventory_lots.expiry_date),
+                         unit_cost = CASE WHEN EXCLUDED.unit_cost > 0 THEN EXCLUDED.unit_cost ELSE COALESCE(inventory_lots.unit_cost, 0) END,
+                         last_updated = CURRENT_TIMESTAMP`,
+                  [pCode, targetLot, newExp, newLoc, Math.max(0, qtyDiff), newUnitCost]
                 );
               }
-            } else if (newQty > 0) {
-              await addStock(c, {
-                productCode: pCode,
-                productName: pName,
-                productId: prodId,
-                qty: newQty,
-                lotNumber: newLot || null,
-                expiryDate: newExp,
-                location: newLoc,
-                shelf: newShelf,
-                unitCost: newUnitCost,
-              });
+            } else {
+              // Đổi số lô trên dòng Phiếu nhập kho (`oldLot` -> `targetLot`):
+              // 1) Chỉ rút đúng phần chưa xuất của dòng PNK này (tối đa `oldQty`) khỏi `oldLot` (không chạm vào tồn của PNK khác có cùng `oldLot`,
+              //    và không bao giờ dùng `lotRows.rows[0]` ghi đè nhầm sang lô khác của cùng mã hàng).
+              const matchingOldRows = lotRows.rows.filter(
+                (r: any) => String(r.lot_number || "").trim().toLowerCase() === oldLot.toLowerCase()
+              );
+              let remainingToWithdraw = oldQty;
+              let unshippedWithdrawn = 0;
+              for (const oRow of matchingOldRows) {
+                const avail = Math.max(0, Number(oRow.quantity_on_hand) || 0);
+                const take = Math.min(remainingToWithdraw, avail);
+                const left = avail - take;
+                remainingToWithdraw -= take;
+                unshippedWithdrawn += take;
+                if (left <= 1e-6) {
+                  await c.query(`DELETE FROM inventory_lots WHERE id = $1`, [oRow.id]);
+                } else if (take > 0) {
+                  await c.query(
+                    `UPDATE inventory_lots SET quantity_on_hand = $1, last_updated = CURRENT_TIMESTAMP WHERE id = $2`,
+                    [left, oRow.id]
+                  );
+                }
+              }
+
+              // Phần của dòng PNK này đã bị trừ xuất bởi PGH trước khi sửa số lô (`alreadyShipped`)
+              const alreadyShipped = Math.max(0, oldQty - unshippedWithdrawn);
+              const netNewLotOnHand = Math.max(0, newQty - alreadyShipped);
+
+              await c.query(
+                `INSERT INTO inventory_lots (product_code, lot_number, expiry_date, warehouse_location, quantity_on_hand, unit_cost)
+                 VALUES ($1, $2, $3, $4, $5, $6)
+                 ON CONFLICT (product_code, lot_number, warehouse_location) DO UPDATE
+                   SET quantity_on_hand = GREATEST(0, COALESCE(inventory_lots.quantity_on_hand, 0) + EXCLUDED.quantity_on_hand),
+                       expiry_date = COALESCE(EXCLUDED.expiry_date, inventory_lots.expiry_date),
+                       unit_cost = CASE WHEN EXCLUDED.unit_cost > 0 THEN EXCLUDED.unit_cost ELSE COALESCE(inventory_lots.unit_cost, 0) END,
+                       last_updated = CURRENT_TIMESTAMP`,
+                [pCode, targetLot, newExp, newLoc, netNewLotOnHand, newUnitCost]
+              );
+
+              if (oldLot !== "NO-LOT" && targetLot !== "NO-LOT") {
+                await c.query(
+                  `UPDATE inventory_reservations
+                      SET lot_number = $1
+                    WHERE status = 'ACTIVE'
+                      AND LOWER(TRIM(product_code)) = LOWER(TRIM($2))
+                      AND LOWER(TRIM(lot_number)) = LOWER(TRIM($3))`,
+                  [targetLot, pCode, oldLot]
+                );
+              }
+
+              // 2) Nếu dòng này đã được lập Phiếu giao hàng ở trạng thái Chờ giao (PENDING_DELIVERY) và ánh xạ `(pCode, oldLot) -> targetLot`
+              //    trên PNK này là duy nhất (không tách 1 lô cũ thành nhiều lô mới khác nhau cho cùng 1 mã hàng), tự động cập nhật luôn
+              //    số lô mới sang PGH Chờ giao và phiếu xuất kho PXK tương ứng để sổ kho & PGH đồng nhất ngay tức thì.
+              const sameOldPairTargets = new Set<string>();
+              for (const cand of newItems) {
+                const cCode = String(cand.product_code || cand.productCode || "").trim().toLowerCase();
+                const cOrigLot = (String(cand._orig_lot_number ?? "").trim() || "NO-LOT").toLowerCase();
+                const cNewLot = (String(cand.lot_number || cand.lotNumber || "").trim() || "NO-LOT").toLowerCase();
+                if (cCode === pCode.toLowerCase() && cOrigLot === oldLot.toLowerCase()) {
+                  sameOldPairTargets.add(cNewLot);
+                }
+              }
+              if (alreadyShipped > 1e-6 && oldLot !== "NO-LOT" && targetLot !== "NO-LOT" && sameOldPairTargets.size === 1) {
+                const refPoStr = String(reference_code || existingTx.reference_code || "").trim();
+                let linkedSoCode: string | null = null;
+                if (/^PO/i.test(refPoStr)) {
+                  const poNoteRow = (
+                    await c.query(
+                      `SELECT notes, items FROM procurement_orders WHERE UPPER(TRIM(po_code)) = UPPER(TRIM($1)) LIMIT 1`,
+                      [refPoStr]
+                    )
+                  ).rows[0];
+                  if (poNoteRow) {
+                    const soMatches = String(poNoteRow.notes || "").match(/SO\d{2}-[A-Z0-9]+-\d+/gi);
+                    if (soMatches && soMatches.length > 0) linkedSoCode = soMatches[0].toUpperCase();
+                  }
+                }
+
+                const candSlips = (
+                  await c.query(
+                    `SELECT id, slip_code, order_code, status, items, extra_data
+                       FROM sales_delivery_slips
+                      WHERE COALESCE(UPPER(status), '') <> 'CANCELLED'
+                        AND items::text ILIKE $1
+                      ORDER BY (CASE WHEN $2::text IS NOT NULL AND UPPER(TRIM(order_code)) = $2::text THEN 0 ELSE 1 END), id DESC
+                      FOR UPDATE`,
+                    [`%${oldLot}%`, linkedSoCode]
+                  )
+                ).rows;
+
+                let remainSync = alreadyShipped;
+                for (const sl of candSlips) {
+                  if (remainSync <= 1e-6) break;
+                  let ex: any = sl.extra_data;
+                  if (typeof ex === "string") {
+                    try { ex = JSON.parse(ex); } catch { ex = {}; }
+                  }
+                  const delivSt = String(ex?.deliveryStatus || sl.status || "PENDING_DELIVERY").toUpperCase();
+                  // Chỉ tự động đổi số lô trên PGH đang Chờ giao (chưa xuất giao cho khách); PGH đã giao chỉ đổi khi người dùng chủ động sửa phiếu
+                  if (delivSt === "CANCELLED" || delivSt === "DELIVERED" || delivSt === "WAREHOUSE_DELIVERED" || Boolean(ex?.isDelivered)) {
+                    continue;
+                  }
+                  let sItems: any[] = [];
+                  try {
+                    sItems = typeof sl.items === "string" ? JSON.parse(sl.items || "[]") : Array.isArray(sl.items) ? sl.items : [];
+                  } catch {
+                    sItems = [];
+                  }
+                  let slipChanged = false;
+                  for (const sIt of sItems) {
+                    if (remainSync <= 1e-6) break;
+                    const sCode = String(sIt?.productCode || sIt?.product_code || sIt?.code || "").trim();
+                    const sLot = String(sIt?.lotNo || sIt?.lotNumber || sIt?.lot_number || "").trim();
+                    const sQty = Number(sIt?.quantity ?? sIt?.qty ?? 0) || 0;
+                    if (
+                      sCode.toLowerCase() === pCode.toLowerCase() &&
+                      sLot.toLowerCase() === oldLot.toLowerCase() &&
+                      sQty > 0 &&
+                      sQty <= remainSync + 1e-6
+                    ) {
+                      sIt.lotNo = targetLot;
+                      if (sIt.lotNumber !== undefined) sIt.lotNumber = targetLot;
+                      if (sIt.lot_number !== undefined) sIt.lot_number = targetLot;
+                      if (newExp) sIt.expDate = newExp;
+                      remainSync -= sQty;
+                      slipChanged = true;
+                    }
+                  }
+                  if (slipChanged) {
+                    await c.query(
+                      `UPDATE sales_delivery_slips SET items = $1::jsonb, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+                      [JSON.stringify(sItems), sl.id]
+                    );
+                    const cleanSlipId = String(sl.slip_code || "").replace(/[^A-Za-z0-9-]/g, "");
+                    if (cleanSlipId) {
+                      const pxkRows = (
+                        await c.query(
+                          `SELECT id, items FROM inventory_transactions
+                            WHERE transaction_type = 'OUTBOUND'
+                              AND (transaction_code = $1 OR transaction_code LIKE $2)
+                            FOR UPDATE`,
+                          [`PXK-${cleanSlipId}`, `PXK-${cleanSlipId}-%`]
+                        )
+                      ).rows;
+                      for (const pxk of pxkRows) {
+                        const pItems = Array.isArray(pxk.items) ? pxk.items : [];
+                        let pxkChanged = false;
+                        for (const pIt of pItems) {
+                          const pc = String(pIt?.product_code || pIt?.productCode || "").trim();
+                          const pl = String(pIt?.lot_number || pIt?.lotNumber || "").trim();
+                          if (pc.toLowerCase() === pCode.toLowerCase() && pl.toLowerCase() === oldLot.toLowerCase()) {
+                            pIt.lot_number = targetLot;
+                            if (pIt.lotNumber !== undefined) pIt.lotNumber = targetLot;
+                            if (newExp) pIt.expiry_date = newExp;
+                            pxkChanged = true;
+                          }
+                        }
+                        if (pxkChanged) {
+                          await c.query(`UPDATE inventory_transactions SET items = $1::jsonb WHERE id = $2`, [
+                            JSON.stringify(pItems),
+                            pxk.id,
+                          ]);
+                        }
+                      }
+                    }
+                  }
+                }
+              }
             }
+
+            await refreshAggregateLotInfo(c, pCode);
           } else {
             // Newly added line on existing Inbound Slip
             await addStock(c, {
