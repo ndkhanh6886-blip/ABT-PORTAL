@@ -109,6 +109,7 @@ async function resolveOrCreateMasterItemForPoLine(
   ).rows[0];
 
   if (existing) {
+    const canonicalKdCode = existing.code && existing.code.toUpperCase() === code.toUpperCase() ? existing.code : code;
     if (!existing.kd_item_code) {
       await tx.query("SAVEPOINT sp_set_kd_item_code");
       try {
@@ -120,7 +121,7 @@ async function resolveOrCreateMasterItemForPoLine(
                 SELECT 1 FROM master.item m2
                  WHERE m2.kd_item_code = $2 AND m2.id <> $1
               )`,
-          [existing.id, code]
+          [existing.id, canonicalKdCode]
         );
         await tx.query("RELEASE SAVEPOINT sp_set_kd_item_code");
       } catch {
@@ -556,9 +557,23 @@ async function ensureDownstreamDepartmentOrder(
   }
 }
 
+const CANONICAL_KD_SKU_RENAMES: Record<string, string> = {
+  "SQS-203A": "MQS-203A",
+  "SQS-202A": "MQS-202A",
+  "SQS-112A": "SQS-112A",
+};
+
+function normalizeCanonicalKdSkuCode(rawCode: string): string {
+  const trimmed = String(rawCode || "").trim();
+  return CANONICAL_KD_SKU_RENAMES[trimmed.toUpperCase()] ?? trimmed;
+}
+
 async function receivePo(tx: Tx, payload: unknown): Promise<void> {
   await ensureInternalOrderLineKitSpecColumns(tx);
   const p = poIssued.parse(payload);
+  for (const ln of p.lines) {
+    ln.product_code = normalizeCanonicalKdSkuCode(ln.product_code);
+  }
   const unit = await ensureFactoryDepartmentUnit(tx, p.factory_unit);
 
   const existing = (

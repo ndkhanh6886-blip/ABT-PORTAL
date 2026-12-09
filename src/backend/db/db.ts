@@ -120,7 +120,7 @@ const INTEGRITY_MIGRATION_LOCK_KEY = 74210001;
  * Serialised across instances with a session-level advisory lock; every step is idempotent
  * and NEVER deletes user data (duplicates are renamed, counters are recomputed).
  */
-async function runIntegrityMigrations() {
+export async function runIntegrityMigrations() {
   const client = await pool.connect();
   let locked = false;
   try {
@@ -1446,6 +1446,317 @@ async function runIntegrityMigrations() {
            );
         UPDATE users SET failed_login_count = 0, locked_until = NULL WHERE failed_login_count > 0 OR locked_until IS NOT NULL;
       `);
+    });
+
+    // Đổi & chuẩn hóa trực tiếp 3 mã Kit qPCR tôm 25 Test xuyên suốt Danh mục KD, Kho, Báo giá, SO, PR, PO, Phiếu giao:
+    // SQS-203A -> MQS-203A (PDD Multiplex 25 Test), SQS-202A -> MQS-202A (TPD Multiplex 25 Test), Sqs-112a -> SQS-112A (WSSV 25 Test in hoa)
+    await step("rename_pdd_tpd_wssv_25test_skus_v1", async () => {
+      if (await flagDone("migration_rename_pdd_tpd_wssv_25test_skus_v1")) return;
+
+      const renames: Array<[string, string]> = [
+        ["SQS-203A", "MQS-203A"],
+        ["SQS-202A", "MQS-202A"],
+        ["SQS-112A", "SQS-112A"],
+      ];
+      const renameMap = new Map<string, string>(renames);
+      const tokenRe = /\b(SQS-203A|SQS-202A|SQS-112A)\b/gi;
+      const replaceSkuTokensInText = (txt: string): { next: string; changed: boolean } => {
+        let changed = false;
+        const next = txt.replace(tokenRe, (m) => {
+          const mapped = renameMap.get(m.toUpperCase());
+          if (mapped && mapped !== m) {
+            changed = true;
+            return mapped;
+          }
+          return m;
+        });
+        return { next, changed };
+      };
+
+      const rewriteJsonItemsArray = (arr: any[]): { next: any[]; changed: boolean } => {
+        let changed = false;
+        const codeKeys = ["code", "productCode", "product_code", "kd_item_code", "sku"];
+        const nameKeys = ["name", "productName", "product_name", "kd_item_name", "title"];
+        const next = arr.map((raw) => {
+          if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+          let rowChanged = false;
+          const copy: Record<string, any> = { ...raw };
+          for (const ck of codeKeys) {
+            if (typeof copy[ck] === "string") {
+              const mapped = renameMap.get(copy[ck].trim().toUpperCase());
+              if (mapped && copy[ck] !== mapped) {
+                copy[ck] = mapped;
+                rowChanged = true;
+              }
+            }
+          }
+          for (const nk of nameKeys) {
+            if (typeof copy[nk] === "string") {
+              const r = replaceSkuTokensInText(copy[nk]);
+              if (r.changed) {
+                copy[nk] = r.next;
+                rowChanged = true;
+              }
+            }
+          }
+          if (rowChanged) {
+            changed = true;
+            return copy;
+          }
+          return raw;
+        });
+        return { next, changed };
+      };
+
+      for (const [oldUpper, newCode] of renames) {
+        // 1. catalog_items & catalog_item_history
+        let targetCat = (await client.query("SELECT code, data FROM catalog_items WHERE code = $1", [newCode])).rows[0];
+        const oldCats = (
+          await client.query("SELECT code, data FROM catalog_items WHERE UPPER(TRIM(code)) = $1 AND code <> $2", [oldUpper, newCode])
+        ).rows;
+        for (const oc of oldCats) {
+          const obj = oc.data && typeof oc.data === "object" ? { ...oc.data, code: newCode } : { code: newCode };
+          if (typeof obj.name === "string") obj.name = replaceSkuTokensInText(obj.name).next;
+          if (!targetCat) {
+            await client.query("UPDATE catalog_items SET code = $1, data = $2::jsonb, updated_at = NOW() WHERE code = $3", [
+              newCode,
+              JSON.stringify(obj),
+              oc.code,
+            ]);
+            targetCat = { code: newCode, data: obj };
+          } else {
+            await client.query("DELETE FROM catalog_items WHERE code = $1", [oc.code]);
+          }
+        }
+        if (targetCat && targetCat.data?.code !== newCode) {
+          const fixed = { ...(targetCat.data || {}), code: newCode };
+          await client.query("UPDATE catalog_items SET data = $1::jsonb, updated_at = NOW() WHERE code = $2", [
+            JSON.stringify(fixed),
+            newCode,
+          ]);
+        }
+        await client.query("UPDATE catalog_item_history SET code = $1 WHERE UPPER(TRIM(code)) = $2 AND code <> $1", [newCode, oldUpper]);
+
+        // 2. products
+        let targetProd = (await client.query("SELECT id, code FROM products WHERE code = $1", [newCode])).rows[0];
+        const oldProds = (
+          await client.query("SELECT id, code, name FROM products WHERE UPPER(TRIM(code)) = $1 AND code <> $2", [oldUpper, newCode])
+        ).rows;
+        for (const op of oldProds) {
+          const nextName = typeof op.name === "string" ? replaceSkuTokensInText(op.name).next : op.name;
+          if (!targetProd) {
+            await client.query("UPDATE products SET code = $1, name = $2 WHERE id = $3", [newCode, nextName, op.id]);
+            targetProd = { id: op.id, code: newCode };
+          } else {
+            await client.query("UPDATE inventory_items SET product_id = $1 WHERE product_id = $2", [targetProd.id, op.id]);
+            await client.query("DELETE FROM products WHERE id = $1", [op.id]).catch(() => {});
+          }
+        }
+
+        // 3. inventory_items
+        let targetInv = (
+          await client.query("SELECT id, quantity_on_hand, quantity_allocated FROM inventory_items WHERE product_code = $1", [newCode])
+        ).rows[0];
+        const oldInvs = (
+          await client.query(
+            "SELECT id, product_code, product_name, quantity_on_hand, quantity_allocated FROM inventory_items WHERE UPPER(TRIM(product_code)) = $1 AND product_code <> $2",
+            [oldUpper, newCode]
+          )
+        ).rows;
+        for (const oi of oldInvs) {
+          const nextPName = typeof oi.product_name === "string" ? replaceSkuTokensInText(oi.product_name).next : oi.product_name;
+          if (!targetInv) {
+            await client.query(
+              "UPDATE inventory_items SET product_code = $1, product_name = $2, last_updated = NOW() WHERE id = $3",
+              [newCode, nextPName, oi.id]
+            );
+            targetInv = oi;
+          } else {
+            await client.query(
+              `UPDATE inventory_items
+                  SET quantity_on_hand = COALESCE(quantity_on_hand, 0) + $1,
+                      quantity_allocated = COALESCE(quantity_allocated, 0) + $2,
+                      last_updated = NOW()
+                WHERE id = $3`,
+              [Number(oi.quantity_on_hand) || 0, Number(oi.quantity_allocated) || 0, targetInv.id]
+            );
+            await client.query("DELETE FROM inventory_items WHERE id = $1", [oi.id]);
+          }
+        }
+
+        // 4. inventory_lots
+        const oldLots = (
+          await client.query(
+            "SELECT id, lot_number, warehouse_location, quantity_on_hand FROM inventory_lots WHERE UPPER(TRIM(product_code)) = $1 AND product_code <> $2",
+            [oldUpper, newCode]
+          )
+        ).rows;
+        for (const ol of oldLots) {
+          const conflict = (
+            await client.query(
+              "SELECT id FROM inventory_lots WHERE product_code = $1 AND lot_number = $2 AND warehouse_location = $3 LIMIT 1",
+              [newCode, ol.lot_number, ol.warehouse_location]
+            )
+          ).rows[0];
+          if (conflict) {
+            await client.query(
+              "UPDATE inventory_lots SET quantity_on_hand = COALESCE(quantity_on_hand, 0) + $1, last_updated = NOW() WHERE id = $2",
+              [Number(ol.quantity_on_hand) || 0, conflict.id]
+            );
+            await client.query("DELETE FROM inventory_lots WHERE id = $1", [ol.id]);
+          } else {
+            await client.query("UPDATE inventory_lots SET product_code = $1, last_updated = NOW() WHERE id = $2", [newCode, ol.id]);
+          }
+        }
+
+        // 5. supplier_products
+        const oldSps = (
+          await client.query(
+            "SELECT id, supplier_id FROM supplier_products WHERE UPPER(TRIM(product_code)) = $1 AND product_code <> $2",
+            [oldUpper, newCode]
+          )
+        ).rows;
+        for (const sp of oldSps) {
+          const conflict = (
+            await client.query("SELECT id FROM supplier_products WHERE supplier_id = $1 AND product_code = $2 LIMIT 1", [
+              sp.supplier_id,
+              newCode,
+            ])
+          ).rows[0];
+          if (conflict) {
+            await client.query("DELETE FROM supplier_products WHERE id = $1", [sp.id]);
+          } else {
+            await client.query("UPDATE supplier_products SET product_code = $1 WHERE id = $2", [newCode, sp.id]);
+          }
+        }
+
+        // 6. Other relational tables with product_code
+        await client.query("UPDATE inventory_reservations SET product_code = $1 WHERE UPPER(TRIM(product_code)) = $2 AND product_code <> $1", [
+          newCode,
+          oldUpper,
+        ]);
+        await client.query("UPDATE lot_recalls SET product_code = $1 WHERE UPPER(TRIM(product_code)) = $2 AND product_code <> $1", [
+          newCode,
+          oldUpper,
+        ]);
+        await client.query(
+          "UPDATE product_components SET parent_product_code = $1 WHERE UPPER(TRIM(parent_product_code)) = $2 AND parent_product_code <> $1",
+          [newCode, oldUpper]
+        );
+        await client.query(
+          "UPDATE product_components SET component_code = $1 WHERE UPPER(TRIM(component_code)) = $2 AND component_code <> $1",
+          [newCode, oldUpper]
+        );
+      }
+
+      // 7. app_storage ('sales_commercial_products')
+      const appCat = (await client.query("SELECT data FROM app_storage WHERE key = 'sales_commercial_products'")).rows[0];
+      if (appCat && Array.isArray(appCat.data)) {
+        const { next, changed } = rewriteJsonItemsArray(appCat.data);
+        if (changed) {
+          const deduped: any[] = [];
+          const seenCodes = new Set<string>();
+          for (let i = next.length - 1; i >= 0; i--) {
+            const c = String(next[i]?.code || "").trim();
+            if (c && seenCodes.has(c)) continue;
+            if (c) seenCodes.add(c);
+            deduped.unshift(next[i]);
+          }
+          await client.query(
+            "UPDATE app_storage SET data = $1::jsonb, version = COALESCE(version, 1) + 1, updated_at = NOW() WHERE key = 'sales_commercial_products'",
+            [JSON.stringify(deduped)]
+          );
+        }
+      }
+
+      // 8. JSONB document tables (Báo giá, Đơn hàng SO, Phiếu giao PGH, Đơn mua PO, Giao dịch kho PNK/PXK, Phiếu giao cầu nối Nhà máy)
+      const jsonTables: Array<{ table: string; pk: string; col: string }> = [
+        { table: "sales_quotations", pk: "id", col: "items" },
+        { table: "sales_orders", pk: "id", col: "items" },
+        { table: "sales_delivery_slips", pk: "id", col: "items" },
+        { table: "stock_reservations", pk: "id", col: "items" },
+        { table: "procurement_orders", pk: "id", col: "items" },
+        { table: "inventory_transactions", pk: "id", col: "items" },
+        { table: "factory_bridge_shipment", pk: "id", col: "lines" },
+      ];
+      for (const jt of jsonTables) {
+        const reg = (await client.query("SELECT to_regclass($1) AS r", [`public.${jt.table}`])).rows[0]?.r;
+        if (!reg) continue;
+        const candRows = (
+          await client.query(
+            `SELECT ${jt.pk} AS pk, ${jt.col} AS arr
+               FROM ${jt.table}
+              WHERE ${jt.col}::text ~* '(SQS-203A|SQS-202A|SQS-112A)'`
+          )
+        ).rows;
+        for (const r of candRows) {
+          const parsed = typeof r.arr === "string" ? (() => { try { return JSON.parse(r.arr); } catch { return null; } })() : r.arr;
+          if (!Array.isArray(parsed)) continue;
+          const { next, changed } = rewriteJsonItemsArray(parsed);
+          if (changed) {
+            await client.query(`UPDATE ${jt.table} SET ${jt.col} = $1::jsonb WHERE ${jt.pk} = $2`, [JSON.stringify(next), r.pk]);
+          }
+        }
+      }
+
+      // 9. workflow_requests (Đề xuất mua hàng PR: product_info, title, description, results_summary JSON)
+      const prCands = (
+        await client.query(
+          `SELECT id, title, product_info, description, results_summary
+             FROM workflow_requests
+            WHERE COALESCE(title, '') ~* '(SQS-203A|SQS-202A|SQS-112A)'
+               OR COALESCE(product_info, '') ~* '(SQS-203A|SQS-202A|SQS-112A)'
+               OR COALESCE(description, '') ~* '(SQS-203A|SQS-202A|SQS-112A)'
+               OR COALESCE(results_summary, '') ~* '(SQS-203A|SQS-202A|SQS-112A)'`
+        )
+      ).rows;
+      for (const pr of prCands) {
+        const tRes = replaceSkuTokensInText(String(pr.title || ""));
+        const pRes = replaceSkuTokensInText(String(pr.product_info || ""));
+        const dRes = replaceSkuTokensInText(String(pr.description || ""));
+        let nextSummary = pr.results_summary;
+        let sumChanged = false;
+        if (typeof pr.results_summary === "string" && pr.results_summary.trim()) {
+          try {
+            const parsed = JSON.parse(pr.results_summary);
+            if (Array.isArray(parsed)) {
+              const rw = rewriteJsonItemsArray(parsed);
+              if (rw.changed) {
+                nextSummary = JSON.stringify(rw.next);
+                sumChanged = true;
+              }
+            } else {
+              const tr = replaceSkuTokensInText(pr.results_summary);
+              if (tr.changed) {
+                nextSummary = tr.next;
+                sumChanged = true;
+              }
+            }
+          } catch {
+            const tr = replaceSkuTokensInText(pr.results_summary);
+            if (tr.changed) {
+              nextSummary = tr.next;
+              sumChanged = true;
+            }
+          }
+        }
+        if (tRes.changed || pRes.changed || dRes.changed || sumChanged) {
+          await client.query(
+            `UPDATE workflow_requests
+                SET title = $1, product_info = $2, description = $3, results_summary = $4, updated_at = NOW()
+              WHERE id = $5`,
+            [
+              pr.title != null ? tRes.next : null,
+              pr.product_info != null ? pRes.next : null,
+              pr.description != null ? dRes.next : null,
+              nextSummary,
+              pr.id,
+            ]
+          );
+        }
+      }
+
+      await setFlag("migration_rename_pdd_tpd_wssv_25test_skus_v1");
     });
   } finally {
     if (locked) {

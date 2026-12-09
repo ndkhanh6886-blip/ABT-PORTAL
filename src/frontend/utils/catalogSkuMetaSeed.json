@@ -447,6 +447,11 @@
     "hsd": "12 tháng",
     "appTag": "qPCR tôm"
   },
+  "SQS-112A": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
   "SQS-212": {
     "sheet": "Kit test",
     "hsd": "12 tháng",
@@ -473,6 +478,11 @@
     "appTag": "qPCR tôm"
   },
   "SQS-152": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "SQS-152A": {
     "sheet": "Kit test",
     "hsd": "12 tháng",
     "appTag": "qPCR tôm"
@@ -675,7 +685,17 @@
     "hsd": "12 tháng",
     "appTag": "qPCR tôm"
   },
+  "MQS-202A": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
   "MQS-203": {
+    "sheet": "Kit test",
+    "hsd": "12 tháng",
+    "appTag": "qPCR tôm"
+  },
+  "MQS-203A": {
     "sheet": "Kit test",
     "hsd": "12 tháng",
     "appTag": "qPCR tôm"
