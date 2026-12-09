@@ -1134,7 +1134,7 @@ export function BomRoutingView({
           notes: d.bom.notes ?? "",
         });
 
-        const isPcrCat = (d.bom.bom_category ?? "PCR Kit") === "PCR Kit";
+        const isPcrCat = (d.bom.bom_category ?? "PCR Kit") === "PCR Kit" && !isNonQpcrKitCode(d.bom.product_code);
         setLabelIfuForm({
           label_template_code: d.bom.label_template_code ?? `LBL-${d.bom.product_code}-V1`,
           label_dimensions:
@@ -1473,7 +1473,7 @@ export function BomRoutingView({
     try {
       const b = bomDetail.bom;
       const isSemi = b.bom_type === "semi_finished" || b.product_type === "SEMI_FINISHED";
-      const isPcrCat = !isSemi && (b.bom_category ?? "PCR Kit") === "PCR Kit";
+      const isPcrCat = !isSemi && (b.bom_category ?? "PCR Kit") === "PCR Kit" && !isNonQpcrKitCode(b.product_code);
       const sfSpec = ABT_KIT_SUPPLY_FORMS[issueOrderForm.supply_form] || ABT_KIT_SUPPLY_FORMS.NO_SPLIT_NO_IC;
       const effectiveMode = issueOrderForm.is_demo
         ? "DEMO"
@@ -2805,11 +2805,13 @@ export function BomRoutingView({
                             const it = kitProducts.find((x) => x.id === e.target.value);
                             const code = it?.code || "";
                             const isSemi = it?.item_type === "SEMI_FINISHED" || /^(BTP|SFG|ST|MIX)/i.test(code);
+                            const nonQpcr = isNonQpcrKitCode(code);
                             const parentCode = code.toUpperCase().endsWith(".D.IC") ? code.slice(0, -5) : "";
                             setBomForm({
                               ...bomForm,
                               product_item_id: e.target.value,
                               bom_type: isSemi ? "semi_finished" : "finished_good",
+                              bom_category: nonQpcr ? "Tách chiết / Khác" : bomForm.bom_category,
                               parent_item_code: parentCode,
                               name: it ? `BOM chuẩn ${it.name}` : bomForm.name,
                               tccs_code: isSemi ? `TCCS-BTP-${code}:2026/ABT` : `TCCS ${code.replace(/\.D\.IC$/i, "")}:2026/ABT`,
@@ -2859,7 +2861,9 @@ export function BomRoutingView({
                     </Field>
                   </div>
 
-                  {bomForm.bom_type === "finished_good" && bomForm.bom_category === "PCR Kit" && (
+                  {bomForm.bom_type === "finished_good" &&
+                    bomForm.bom_category === "PCR Kit" &&
+                    !isNonQpcrKitCode(kitProducts.find((x) => x.id === bomForm.product_item_id)?.code) && (
                     <div className="p-2.5 rounded-lg bg-indigo-950/35 border border-indigo-700/50 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] font-bold text-indigo-300 uppercase">
@@ -2914,7 +2918,9 @@ export function BomRoutingView({
                       </div>
                     </div>
                   )}
-                  {bomForm.bom_type === "finished_good" && bomForm.bom_category !== "PCR Kit" && (
+                  {bomForm.bom_type === "finished_good" &&
+                    (bomForm.bom_category !== "PCR Kit" ||
+                      isNonQpcrKitCode(kitProducts.find((x) => x.id === bomForm.product_item_id)?.code)) && (
                     <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700 text-[11px] text-slate-300">
                       🧪 <b>Nhóm Kit Tách chiết / Hệ đệm Buffer / Khác</b>: Không áp dụng quy tắc chia sẵn 64/75 test hay 80/64 tube PCR trên Số Lô. Hệ thống nổ BOM theo định mức chuẩn và hỗ trợ chế độ <b>Kit Demo</b> (giảm hóa chất theo tỉ lệ, giữ nguyên chai chứa).
                     </div>
@@ -4564,7 +4570,11 @@ export function BomRoutingView({
                                 onChange={(e) => {
                                   const it = mergedCatalogItems.find((x) => x.id === e.target.value);
                                   const isTubeStrip = Boolean(
-                                    it?.code && it.code.toUpperCase().startsWith("VT-TUBE-")
+                                    it?.code &&
+                                      (it.code.toUpperCase().startsWith("VT-TUBE-") ||
+                                        /^(?:VT-TUBE-|TUBE-)?(?:T02|T01|S02|S01|LQ02|MIC|R01|LP02)$/i.test(
+                                          it.code.trim()
+                                        ))
                                   );
                                   const isPack = it?.item_type === "PACKAGING";
                                   const nextUom = it?.base_uom || lineForm.uom || "";

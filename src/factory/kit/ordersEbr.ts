@@ -349,6 +349,46 @@ export function parseLotCodeToSupplyFormAndTube(lotCode: string | null | undefin
   };
 }
 
+const PCR_TUBE_ITEM_CODE_RE = /^(?:VT-TUBE-|TUBE-)?(?:T02|T01|S02|S01|LQ02|MIC|R01|LP02)$/i;
+
+function isPcrTubeComponentLine(componentRole: unknown, componentCode: unknown): boolean {
+  if (String(componentRole || "").trim().toUpperCase() === "PCR_TUBE_STRIP") return true;
+  const codeUpper = String(componentCode || "").trim().toUpperCase();
+  return codeUpper.startsWith("VT-TUBE-") || PCR_TUBE_ITEM_CODE_RE.test(codeUpper);
+}
+
+export function resolveStandardPcrTubesPerKit(params: {
+  bomTestsPerKit?: number | null;
+  bomVariant?: string | null;
+  bomTubeQty?: number | null;
+  bomAliqTubeQty?: number | null;
+  isAliquoted: boolean;
+}): number {
+  const bomAliq = Number(params.bomAliqTubeQty) || 0;
+  if (params.isAliquoted && bomAliq > 0) return bomAliq;
+
+  const bomTube = Number(params.bomTubeQty) || 0;
+  const variantUpper = String(params.bomVariant || "BASE").trim().toUpperCase();
+  const bomIsSplitVariant = ["C", "C.IC", "C.RP"].includes(variantUpper);
+
+  if (bomTube > 1) {
+    if (params.isAliquoted === bomIsSplitVariant) {
+      return bomTube;
+    }
+    if (params.isAliquoted) {
+      return Math.max(8, Math.ceil(((bomTube * 64) / 80) / 8) * 8);
+    }
+    return Math.max(8, Math.ceil(((bomTube * 80) / 64) / 8) * 8);
+  }
+
+  const ref50Tubes = params.isAliquoted ? 64 : 80;
+  const bomTests = Number(params.bomTestsPerKit) || 0;
+  if (bomTests > 0 && bomTests < 50) {
+    return Math.max(8, Math.ceil(((ref50Tubes * bomTests) / 50) / 8) * 8);
+  }
+  return ref50Tubes;
+}
+
 export async function explodeKitBom(
   tx: Tx,
   order: ProductionOrderRow,
@@ -410,9 +450,19 @@ export async function explodeKitBom(
 
   const isDemo = Boolean(order.is_demo) || order.order_mode === "DEMO" || parsedFromLot.isDemo;
   const effectiveDemoSpec = order.demo_specification || parsedFromLot.demoSpec || "25 test";
-  const targetMixTests = isAliquoted ? 64 : 75;
-  const standardPcrTubes = isAliquoted ? 64 : 80;
-  const baseTests = Number((order as any).mix_tests_per_kit || bom.tests_per_kit || (isPcrKit ? targetMixTests : 50));
+  const bomDeclaredTests = Number(bom.tests_per_kit || 0);
+  const targetMixTests =
+    bomDeclaredTests > 0 && bomDeclaredTests < 50 ? bomDeclaredTests : isAliquoted ? 64 : 75;
+  const standardPcrTubes = resolveStandardPcrTubesPerKit({
+    bomTestsPerKit: bom.tests_per_kit,
+    bomVariant,
+    isAliquoted,
+  });
+  const baseTests = Number(
+    bomDeclaredTests > 0 && bomDeclaredTests < 50
+      ? bomDeclaredTests
+      : (order as any).mix_tests_per_kit || bom.tests_per_kit || (isPcrKit ? targetMixTests : 50)
+  );
   const demoRatio = isDemo
     ? parseDemoRatio(effectiveDemoSpec, baseTests)
     : 1;
@@ -495,9 +545,7 @@ export async function explodeKitBom(
     }
 
     // 3. Quy tắc Tube/Strip PCR theo máy khách hàng (8 mã: T02, T01, S02, S01, LQ02, MIC, R01, LP02)
-    const isPcrTubeLine =
-      l.component_role === "PCR_TUBE_STRIP" ||
-      codeUpper.startsWith("VT-TUBE-");
+    const isPcrTubeLine = isPcrTubeComponentLine(l.component_role, codeUpper);
 
     let compItemId = l.component_item_id;
     let compCode = l.component_code;
@@ -582,23 +630,19 @@ export async function explodeKitBom(
         compName = selectedTubeItem.name;
         compUom = selectedTubeItem.base_uom;
       }
-      const explicitAliqTube =
-        isAliquoted && l.qty_per_base_aliquoted !== null && Number(l.qty_per_base_aliquoted) > 0
-          ? Number(l.qty_per_base_aliquoted)
-          : 0;
-      if (explicitAliqTube > 0) {
-        unitNorm = isDemo
-          ? resolveDemoPcrTubesPerKit(effectiveDemoSpec, explicitAliqTube, demoRatio)
-          : explicitAliqTube;
-      } else {
-        // Hỗ trợ Kit nhiều Mix (VD: SQH-006 có 2 Mix -> BOM không chia nhập 160 tube = 80x2):
-        // tự suy hệ số nhân tube (160/80 = 2) để dạng chia sẵn ra đúng 64x2 = 128 tube/bộ.
-        const bomTubeQty = Number(l.qty_per_base) || 0;
-        const bomRefTubes = ["C", "C.IC", "C.RP"].includes(bomVariant) ? 64 : 80;
-        const tubeMixMultiplier =
-          bomTubeQty > bomRefTubes ? Math.max(1, Math.round(bomTubeQty / bomRefTubes)) : 1;
-        unitNorm = targetPcrTubes * tubeMixMultiplier;
-      }
+      const stdBomTubes = resolveStandardPcrTubesPerKit({
+        bomTestsPerKit: bom.tests_per_kit,
+        bomVariant,
+        bomTubeQty: Number(l.qty_per_base) || 0,
+        bomAliqTubeQty:
+          l.qty_per_base_aliquoted !== null && Number(l.qty_per_base_aliquoted) > 0
+            ? Number(l.qty_per_base_aliquoted)
+            : 0,
+        isAliquoted,
+      });
+      unitNorm = isDemo
+        ? resolveDemoPcrTubesPerKit(effectiveDemoSpec, stdBomTubes, demoRatio)
+        : stdBomTubes;
     } else if (
       isAliquoted &&
       (l.qty_per_base_aliquoted === null || Number(l.qty_per_base_aliquoted) <= 0) &&
@@ -2297,9 +2341,16 @@ export async function createProductionOrder(tx: Tx, actor: AuthzActor, input: un
   const isDemo = Boolean(d.is_demo) || d.order_mode === "DEMO" || parsedTypedLot.isDemo;
   const effectiveDemoSpec = d.demo_specification ?? parsedTypedLot.demoSpec ?? (isDemo ? "25 test" : null);
   const orderMode = isDemo ? "DEMO" : isAliquoted ? "ALIQUOTED" : d.order_mode ?? "STANDARD";
-  const mixTestsPerKit = isPcrKit ? (isAliquoted ? 64 : 75) : Number(bom.tests_per_kit || 50);
+  const bomDeclaredTests = Number(bom.tests_per_kit || 0);
+  const mixTestsPerKit = isPcrKit
+    ? bomDeclaredTests > 0 && bomDeclaredTests < 50
+      ? bomDeclaredTests
+      : isAliquoted
+        ? 64
+        : 75
+    : Number(bom.tests_per_kit || 50);
   const bomVariantCode = isPcrKit ? String(bom.variant_code || targetVariantCode || "BASE") : "BASE";
-  let bomTubeMultiplier = 1;
+  let bomTubeQty = 0;
   let bomExplicitAliqTubes = 0;
   if (isPcrKit) {
     const bomTubeLine = (
@@ -2308,28 +2359,31 @@ export async function createProductionOrder(tx: Tx, actor: AuthzActor, input: un
            FROM kit.bom_line bl
            JOIN master.item it ON it.id = bl.component_item_id
           WHERE bl.bom_id = $1
-            AND (bl.component_role = 'PCR_TUBE_STRIP' OR upper(it.code) LIKE 'VT-TUBE-%')
-          ORDER BY bl.line_no ASC
+            AND (
+              bl.component_role = 'PCR_TUBE_STRIP'
+              OR upper(it.code) LIKE 'VT-TUBE-%'
+              OR upper(it.code) ~ '^(VT-TUBE-|TUBE-)?(T02|T01|S02|S01|LQ02|MIC|R01|LP02)$'
+            )
+          ORDER BY CASE WHEN bl.component_role = 'PCR_TUBE_STRIP' THEN 0 ELSE 1 END, bl.line_no ASC
           LIMIT 1`,
         [bom.id]
       )
     ).rows[0];
     if (bomTubeLine) {
-      if (isAliquoted && bomTubeLine.qty_per_base_aliquoted !== null && Number(bomTubeLine.qty_per_base_aliquoted) > 0) {
+      bomTubeQty = Number(bomTubeLine.qty_per_base) || 0;
+      if (bomTubeLine.qty_per_base_aliquoted !== null && Number(bomTubeLine.qty_per_base_aliquoted) > 0) {
         bomExplicitAliqTubes = Number(bomTubeLine.qty_per_base_aliquoted);
-      } else {
-        const bomTubeQty = Number(bomTubeLine.qty_per_base) || 0;
-        const bomRefTubes = ["C", "C.IC", "C.RP"].includes(bomVariantCode.toUpperCase()) ? 64 : 80;
-        if (bomTubeQty > bomRefTubes) {
-          bomTubeMultiplier = Math.max(1, Math.round(bomTubeQty / bomRefTubes));
-        }
       }
     }
   }
   const standardPcrTubesPerKit = isPcrKit
-    ? bomExplicitAliqTubes > 0
-      ? bomExplicitAliqTubes
-      : (isAliquoted ? 64 : 80) * bomTubeMultiplier
+    ? resolveStandardPcrTubesPerKit({
+        bomTestsPerKit: bom.tests_per_kit,
+        bomVariant: bomVariantCode,
+        bomTubeQty,
+        bomAliqTubeQty: bomExplicitAliqTubes,
+        isAliquoted,
+      })
     : 0;
   const pcrTubesPerKit = isPcrKit
     ? isDemo
@@ -4924,6 +4978,27 @@ export async function getProductionOrderDetail(tx: Tx, actor: AuthzActor, id: st
 
   const bomObj = (await tx.query("SELECT * FROM kit.bom WHERE id = $1", [order.bom_id])).rows[0] as KitBomRow;
   const exploded_bom = bomObj ? await explodeKitBom(tx, order, bomObj, { lenientUom: true }) : [];
+  if (order.status === "DRAFT" && bomObj) {
+    const explodedTube = exploded_bom.find((x) => isPcrTubeComponentLine(x.component_role, x.component_code));
+    const nextTubes = explodedTube ? Math.round(Number(explodedTube.unit_norm) || 0) : Number(order.pcr_tubes_per_kit || 0);
+    const bomDeclared = Number(bomObj.tests_per_kit || 0);
+    const nextMixTests =
+      bomDeclared > 0 && bomDeclared < 50 ? bomDeclared : Number(order.mix_tests_per_kit || 0);
+    if (
+      (nextTubes > 0 && Number(order.pcr_tubes_per_kit || 0) !== nextTubes) ||
+      (nextMixTests > 0 && Number(order.mix_tests_per_kit || 0) !== nextMixTests)
+    ) {
+      await tx.query(
+        `UPDATE kit.production_order
+            SET pcr_tubes_per_kit = CASE WHEN $2::int > 0 THEN $2::int ELSE pcr_tubes_per_kit END,
+                mix_tests_per_kit = CASE WHEN $3::int > 0 THEN $3::int ELSE mix_tests_per_kit END
+          WHERE id = $1 AND status = 'DRAFT'`,
+        [order.id, nextTubes, nextMixTests]
+      );
+      if (nextTubes > 0) order.pcr_tubes_per_kit = nextTubes;
+      if (nextMixTests > 0) order.mix_tests_per_kit = nextMixTests;
+    }
+  }
   const uom_warnings = exploded_bom.filter((x) => x.uom_error).map((x) => x.uom_error as string);
 
   // Collect primary & approved substitute items so Operators can preview FEFO lots, pre-select lots in DRAFT,

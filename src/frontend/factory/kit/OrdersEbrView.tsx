@@ -1724,11 +1724,32 @@ export function OrdersEbrView({
                           >
                             {Object.values(ABT_KIT_SUPPLY_FORMS)
                               .filter((sf) => !sf.is_rp || isRpCapableKitCode(selectedProd?.code) || orderForm.supply_form === sf.key)
-                              .map((sf) => (
-                                <option key={sf.key} value={sf.key}>
-                                  {sf.label} ({sf.mix_tests_per_kit}T Mix + {sf.pcr_tubes_per_kit} tube PCR)
-                                </option>
-                              ))}
+                              .map((sf) => {
+                                const bomTests = Number(activeBom?.tests_per_kit || 0);
+                                const effMixTests = bomTests > 0 && bomTests < 50 ? bomTests : sf.mix_tests_per_kit;
+                                const bomTube = Number(activeBom?.pcr_tube_qty || 0);
+                                const bomAliqTube = Number(activeBom?.pcr_tube_qty_aliquoted || 0);
+                                const bomIsSplit = ["C", "C.IC", "C.RP"].includes(
+                                  String(activeBom?.variant_code || "BASE").toUpperCase()
+                                );
+                                const effTubes =
+                                  sf.is_aliquoted && bomAliqTube > 0
+                                    ? bomAliqTube
+                                    : bomTube > 1
+                                      ? sf.is_aliquoted === bomIsSplit
+                                        ? bomTube
+                                        : sf.is_aliquoted
+                                          ? Math.max(8, Math.ceil(((bomTube * 64) / 80) / 8) * 8)
+                                          : Math.max(8, Math.ceil(((bomTube * 80) / 64) / 8) * 8)
+                                      : bomTests > 0 && bomTests < 50
+                                        ? Math.max(8, Math.ceil(((sf.pcr_tubes_per_kit * bomTests) / 50) / 8) * 8)
+                                        : sf.pcr_tubes_per_kit;
+                                return (
+                                  <option key={sf.key} value={sf.key}>
+                                    {sf.label} ({effMixTests}T Mix + {effTubes} tube PCR)
+                                  </option>
+                                );
+                              })}
                           </select>
                         </Field>
                         <Field label="2. Mã nhận diện Tube / Strip PCR cấp kèm (8 loại chuẩn)">
@@ -1749,6 +1770,25 @@ export function OrdersEbrView({
 
                       {(() => {
                         const sf = ABT_KIT_SUPPLY_FORMS[orderForm.supply_form] || ABT_KIT_SUPPLY_FORMS.NO_SPLIT_NO_IC;
+                        const bomTests = Number(activeBom?.tests_per_kit || 0);
+                        const effMixTests = bomTests > 0 && bomTests < 50 ? bomTests : sf.mix_tests_per_kit;
+                        const bomTube = Number(activeBom?.pcr_tube_qty || 0);
+                        const bomAliqTube = Number(activeBom?.pcr_tube_qty_aliquoted || 0);
+                        const bomIsSplit = ["C", "C.IC", "C.RP"].includes(
+                          String(activeBom?.variant_code || "BASE").toUpperCase()
+                        );
+                        const effTubes =
+                          sf.is_aliquoted && bomAliqTube > 0
+                            ? bomAliqTube
+                            : bomTube > 1
+                              ? sf.is_aliquoted === bomIsSplit
+                                ? bomTube
+                                : sf.is_aliquoted
+                                  ? Math.max(8, Math.ceil(((bomTube * 64) / 80) / 8) * 8)
+                                  : Math.max(8, Math.ceil(((bomTube * 80) / 64) / 8) * 8)
+                              : bomTests > 0 && bomTests < 50
+                                ? Math.max(8, Math.ceil(((sf.pcr_tubes_per_kit * bomTests) / 50) / 8) * 8)
+                                : sf.pcr_tubes_per_kit;
                         const tb = ABT_TUBE_STRIP_CATALOG.find((t) => t.code === orderForm.tube_code);
                         const yymm = (orderForm.mfg_date || vnToday()).replace(/\D/g, "").slice(2, 6) || "2611";
                         const sampleLot = buildAbtKitLotCode({
@@ -1765,9 +1805,9 @@ export function OrdersEbrView({
                                 📌 Quy tắc nổ BOM tự động: <span className="text-indigo-700 dark:text-indigo-300">{sf.description}</span>
                               </div>
                               <div className="text-slate-600 dark:text-slate-400">
-                                • Định mức Mix: <b>{sf.mix_tests_per_kit} test/kit</b> · Số lượng Tube PCR cấp kèm:{" "}
+                                • Định mức Mix: <b>{effMixTests} test/kit</b> · Số lượng Tube PCR cấp kèm:{" "}
                                 <b>
-                                  {sf.pcr_tubes_per_kit} tube ({tb ? `${tb.code} — ${tb.name} [${tb.note}]` : "Không kèm tube"})
+                                  {effTubes} tube ({tb ? `${tb.code} — ${tb.name} [${tb.note}]` : "Không kèm tube"})
                                 </b>{" "}
                                 · Ống IC rời: <b>{sf.include_ic_tube ? "Có cấp kèm" : "Không kèm (Đã pha sẵn trong Mix)"}</b> · Tube 1.5mL chứa Mix:{" "}
                                 <b>{sf.include_mix_1_5ml_tubes ? "Có cấp kèm" : "Không kèm (Chia sẵn vào tube PCR)"}</b>
@@ -1956,8 +1996,15 @@ export function OrdersEbrView({
                         {o.lot_code && (
                           <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-1">
                             <span>
-                              🧬 {decoded.supplyForm ? decoded.supplyForm.short_label : decoded.accessoryVariant ? `Mã phụ ${decoded.accessoryVariant}` : "Chuẩn"}
-                              {decoded.tubeSpec ? ` · Tube ${decoded.tubeSpec.code} (${decoded.tubeSpec.name})` : ""}
+                              🧬{" "}
+                              {!isNonQpcrKitCode(o.product_code) && decoded.supplyForm
+                                ? decoded.supplyForm.short_label
+                                : decoded.accessoryVariant
+                                  ? `Mã phụ ${decoded.accessoryVariant}`
+                                  : "Chuẩn"}
+                              {!isNonQpcrKitCode(o.product_code) && decoded.tubeSpec
+                                ? ` · Tube ${decoded.tubeSpec.code} (${decoded.tubeSpec.name})`
+                                : ""}
                             </span>
                             {(o.is_demo || o.order_mode === "DEMO" || decoded.isDemo) && (
                               <span className="px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-500/40 text-amber-800 dark:text-amber-300 font-bold">
@@ -2035,7 +2082,12 @@ export function OrdersEbrView({
               }
             >
                 {/* Giải mã trực quan Số Lô chuẩn ABT (Lot Decoder Banner) */}
-                {detail.order.lot_code && (() => {
+                {detail.order.lot_code &&
+                  !isNonQpcrKitCode(detail.order.product_code) &&
+                  (detail.order.bom_category ?? "PCR Kit") === "PCR Kit" &&
+                  detail.order.bom_type !== "semi_finished" &&
+                  detail.order.product_type !== "SEMI_FINISHED" &&
+                  (() => {
                   const decoded = parseAbtKitLotCode(detail.order.lot_code);
                   const sfSpec =
                     (detail.order.supply_form && ABT_KIT_SUPPLY_FORMS[detail.order.supply_form]) ||
@@ -2731,7 +2783,10 @@ export function OrdersEbrView({
                 {showLabelSheet && (() => {
                   const isSemiOrder =
                     detail.order.bom_type === "semi_finished" || detail.order.product_type === "SEMI_FINISHED";
-                  const isPcrOrder = !isSemiOrder && (detail.order.bom_category ?? "PCR Kit") === "PCR Kit";
+                  const isPcrOrder =
+                    !isSemiOrder &&
+                    (detail.order.bom_category ?? "PCR Kit") === "PCR Kit" &&
+                    !isNonQpcrKitCode(detail.order.product_code);
                   const parsedOrderLot = parseAbtKitLotCode(detail.order.lot_code);
                   const rawOrderSf = String(detail.order.supply_form || "").trim().toUpperCase();
                   const activeSfKey: AbtKitSupplyFormKey =

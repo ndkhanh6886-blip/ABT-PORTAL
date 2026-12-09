@@ -89,9 +89,24 @@ export const GET = factoryRoute(async (tx, { actor, url }) => {
               coalesce(b.variant_code, 'BASE') AS variant_code,
               coalesce(b.supply_form, 'NO_SPLIT_NO_IC') AS supply_form,
               b.tests_per_kit, b.qc_retention_qty::float AS qc_retention_qty, b.status,
-              i.code AS product_code, i.name AS product_name
+              i.code AS product_code, i.name AS product_name,
+              tb.pcr_tube_qty, tb.pcr_tube_qty_aliquoted
          FROM kit.bom b
          JOIN master.item i ON i.id = b.product_item_id
+         LEFT JOIN LATERAL (
+           SELECT bl.qty_per_base::float AS pcr_tube_qty,
+                  bl.qty_per_base_aliquoted::float AS pcr_tube_qty_aliquoted
+             FROM kit.bom_line bl
+             JOIN master.item it ON it.id = bl.component_item_id
+            WHERE bl.bom_id = b.id
+              AND (
+                bl.component_role = 'PCR_TUBE_STRIP'
+                OR upper(it.code) LIKE 'VT-TUBE-%'
+                OR upper(it.code) ~ '^(VT-TUBE-|TUBE-)?(T02|T01|S02|S01|LQ02|MIC|R01|LP02)$'
+              )
+            ORDER BY CASE WHEN bl.component_role = 'PCR_TUBE_STRIP' THEN 0 ELSE 1 END, bl.line_no ASC
+            LIMIT 1
+         ) tb ON true
         WHERE b.status IN ('EFFECTIVE', 'DRAFT')
         ORDER BY CASE WHEN b.status = 'EFFECTIVE' THEN 0 ELSE 1 END, i.code ASC, b.variant_code ASC, b.bom_version DESC
         LIMIT 500`

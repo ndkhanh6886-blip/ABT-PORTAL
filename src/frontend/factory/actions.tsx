@@ -132,12 +132,23 @@ export function ActionBar({
       {!open && <ErrorNote error={run.error} />}
       {open && (
         <form
+          autoComplete="off"
           className="grid gap-2 sm:grid-cols-3 items-end p-3 rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50/60 dark:bg-sky-950/30"
           onSubmit={(e) => {
             e.preventDefault();
             run.mutate(open);
           }}
         >
+          <input
+            type="text"
+            name="esign_actor_username"
+            autoComplete="username"
+            tabIndex={-1}
+            aria-hidden="true"
+            readOnly
+            value=""
+            className="sr-only"
+          />
           <div className="sm:col-span-3 text-xs font-bold text-slate-700 dark:text-slate-200">
             {labelOf(labels, open.action)}
             {open.signature && <span className="font-normal"> — ký điện tử với ý nghĩa “{MEANING[open.signature] ?? open.signature}”</span>}
@@ -168,8 +179,11 @@ export function ActionBar({
                 <input
                   className={inputClass}
                   type="password"
+                  name="esign_secret_token"
                   inputMode={authMethod === "PIN" ? "numeric" : "text"}
-                  autoComplete="off"
+                  autoComplete="new-password"
+                  data-lpignore="true"
+                  data-1p-ignore="true"
                   value={pin}
                   onChange={(e) => setPin(e.target.value)}
                   required

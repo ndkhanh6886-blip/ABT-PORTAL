@@ -41,6 +41,7 @@ import {
   updateOrderDates,
   verifyLineClearance,
   verifyStepQcGate,
+  resolveStandardPcrTubesPerKit,
 } from "../ordersEbr";
 import {
   createRetainSample,
@@ -2204,5 +2205,124 @@ describe("Phase 4b — Module Phòng Sản xuất Kit (kit schema)", () => {
     await expect(act(productionOrderMachine, operator, order.id, "confirm")).rejects.not.toMatchObject({
       message: expect.stringContaining("phải đang ở trạng thái Có hiệu lực"),
     });
+  });
+
+  it("12. BOM Kit PCR 20 test khai báo 32 tube giữ đúng 32 tube khi tạo lệnh và tự chữa lệnh nháp cũ bị ghi 80 tube", async () => {
+    expect(resolveStandardPcrTubesPerKit({ bomTestsPerKit: 50, bomVariant: "BASE", bomTubeQty: 80, isAliquoted: false })).toBe(80);
+    expect(resolveStandardPcrTubesPerKit({ bomTestsPerKit: 50, bomVariant: "BASE", bomTubeQty: 80, isAliquoted: true })).toBe(64);
+    expect(resolveStandardPcrTubesPerKit({ bomTestsPerKit: 50, bomVariant: "BASE", bomTubeQty: 160, isAliquoted: true })).toBe(128);
+    expect(resolveStandardPcrTubesPerKit({ bomTestsPerKit: 20, bomVariant: "BASE", bomTubeQty: 32, isAliquoted: false })).toBe(32);
+    expect(resolveStandardPcrTubesPerKit({ bomTestsPerKit: 20, bomVariant: "BASE", bomTubeQty: 0, isAliquoted: false })).toBe(32);
+
+    const site = await makeSite();
+    const { operator, checker } = await setupKitTeam(site);
+    const suffix = Date.now().toString(36).slice(-4).toUpperCase();
+
+    const kitItem = await makeItem(site, {
+      code: `SQV-20T-${suffix}`,
+      name: `TopSPEC® ASFV qPCR Kit 20T ${suffix}`,
+      item_type: "FINISHED_KIT",
+      base_uom: "pcs",
+      shelf_life_days: 365,
+    });
+    const mixItem = await makeItem(site, {
+      code: `MIX-20T-${suffix}`,
+      name: `BTP PCR Mix 20T ${suffix}`,
+      item_type: "SEMI_FINISHED",
+      base_uom: "test",
+    });
+
+    await withTransaction((tx) => ensureStandardVtTubeItems(tx));
+
+    const rt = await withTransaction(async (tx) => {
+      const r = await createRouting(tx, operator, {
+        org_unit_id: site.dept,
+        product_item_id: kitItem.id,
+        name: `Routing 20T ${suffix}`,
+      });
+      await addRoutingStep(tx, operator, {
+        routing_id: r.id,
+        seq: 10,
+        step_code: "STEP-20T-10",
+        step_name: "Đóng gói Kit 20 test",
+        category: "PACKAGING",
+        instructions: "Cấp kèm 32 tube PCR theo định mức 20 test.",
+        requires_check_signature: false,
+      });
+      return r;
+    });
+    await act(routingMachine, operator, rt.id, "submit_review");
+    await act(routingMachine, checker, rt.id, "approve", signed);
+
+    const bom = await withTransaction(async (tx) => {
+      const t01Row = (await tx.query("SELECT id, base_uom FROM master.item WHERE code = 'VT-TUBE-T01'")).rows[0];
+      const b = await createBom(tx, operator, {
+        org_unit_id: site.dept,
+        product_item_id: kitItem.id,
+        name: `BOM 20 test ${suffix}`,
+        base_qty: 1,
+        base_uom: "pcs",
+        tests_per_kit: 20,
+        routing_id: rt.id,
+      });
+      await addBomLine(tx, operator, {
+        bom_id: b.id,
+        line_no: 1,
+        box_no: 1,
+        component_item_id: mixItem.id,
+        component_role: "MASTER_MIX",
+        qty_per_base: 20,
+        uom: "test",
+      });
+      await addBomLine(tx, operator, {
+        bom_id: b.id,
+        line_no: 2,
+        box_no: 1,
+        component_item_id: t01Row.id,
+        component_role: "PCR_TUBE_STRIP",
+        qty_per_base: 32,
+        uom: t01Row.base_uom,
+      });
+      return b;
+    });
+    await act(bomMachine, operator, bom.id, "submit_review");
+    await act(bomMachine, checker, bom.id, "approve", signed);
+
+    const order = await withTransaction((tx) =>
+      createProductionOrder(tx, operator, {
+        org_unit_id: site.dept,
+        product_item_id: kitItem.id,
+        bom_id: bom.id,
+        routing_id: rt.id,
+        warehouse_id: site.warehouse,
+        planned_qty: 1,
+        supply_form: "NO_SPLIT_NO_IC",
+        tube_code: "T01",
+        no_retention: true,
+      })
+    );
+    expect(order.pcr_tubes_per_kit).toBe(32);
+    expect(order.mix_tests_per_kit).toBe(20);
+
+    // Simulate legacy DRAFT order previously saved with 80 tubes & 75 mix tests (e.g. MO2612-0226 / MO2612-0225)
+    await getFactoryPool().query(
+      "UPDATE kit.production_order SET pcr_tubes_per_kit = 80, mix_tests_per_kit = 75 WHERE id = $1",
+      [order.id]
+    );
+
+    const detail = await withTransaction((tx) => getProductionOrderDetail(tx, operator, order.id));
+    expect(detail.order.pcr_tubes_per_kit).toBe(32);
+    expect(detail.order.mix_tests_per_kit).toBe(20);
+    const tubeLine = detail.exploded_bom.find((l: any) => l.component_code === "VT-TUBE-T01" || l.component_code === "TUBE-T01");
+    expect(tubeLine?.unit_norm).toBe(32);
+    expect(tubeLine?.required_qty).toBe(32);
+
+    const healedDb = (
+      await getFactoryPool().query("SELECT pcr_tubes_per_kit, mix_tests_per_kit FROM kit.production_order WHERE id = $1", [
+        order.id,
+      ])
+    ).rows[0];
+    expect(healedDb.pcr_tubes_per_kit).toBe(32);
+    expect(healedDb.mix_tests_per_kit).toBe(20);
   });
 });

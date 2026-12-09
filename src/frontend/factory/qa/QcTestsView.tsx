@@ -474,9 +474,10 @@ function QcDetailPanel({
           </p>
           {t.entity_type === "DEVICE_UNIT" ? (
             <DeviceReference t={t} />
-          ) : (
-            t.subject?.reference && <OligoReference r={t.subject.reference} />
-          )}
+          ) : (t.entity_type === "OLIGO_SEQUENCE" || Boolean((t.subject?.reference as any)?.normalized_sequence)) &&
+            t.subject?.reference ? (
+            <OligoReference r={t.subject.reference} />
+          ) : null}
 
           {/* Reference Standard & Control Panel Suitability Check Section (không áp dụng cho phiếu FQC Thiết bị) */}
           {t.entity_type !== "DEVICE_UNIT" && (
@@ -915,7 +916,21 @@ function QcDetailPanel({
                       </Field>
                       <Field label="PIN / Mật khẩu *">
                         <input
+                          type="text"
+                          name="qc_coa_esign_username"
+                          autoComplete="username"
+                          tabIndex={-1}
+                          aria-hidden="true"
+                          readOnly
+                          value=""
+                          className="sr-only"
+                        />
+                        <input
                           type="password"
+                          name="qc_coa_esign_secret"
+                          autoComplete="new-password"
+                          data-lpignore="true"
+                          data-1p-ignore="true"
                           className={`${inputClass} w-36`}
                           placeholder="Nhập để ký COA/Lô"
                           value={sigSecret}
@@ -1304,7 +1319,9 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
   });
 
   const [testSearch, setTestSearch] = useState("");
+  const [testSearchEditable, setTestSearchEditable] = useState(false);
   const [coaSearch, setCoaSearch] = useState("");
+  const [coaSearchEditable, setCoaSearchEditable] = useState(false);
 
   const queue: any[] = qaOps.data?.reception_queue ?? [];
   const allLots: any[] = qaOps.data?.all_lots ?? queue;
@@ -1699,7 +1716,16 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <input
-                type="text"
+                type="search"
+                name="qc_test_filter_query"
+                autoComplete="off"
+                data-lpignore="true"
+                data-1p-ignore="true"
+                data-form-type="other"
+                readOnly={!testSearchEditable}
+                onMouseDown={() => setTestSearchEditable(true)}
+                onFocus={() => setTestSearchEditable(true)}
+                onBlur={() => setTestSearchEditable(false)}
                 className={`${inputClass} !w-64 !pr-7 !text-xs`}
                 value={testSearch}
                 onChange={(e) => setTestSearch(e.target.value)}
@@ -1906,7 +1932,16 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <input
-                type="text"
+                type="search"
+                name="qc_coa_filter_query"
+                autoComplete="off"
+                data-lpignore="true"
+                data-1p-ignore="true"
+                data-form-type="other"
+                readOnly={!coaSearchEditable}
+                onMouseDown={() => setCoaSearchEditable(true)}
+                onFocus={() => setCoaSearchEditable(true)}
+                onBlur={() => setCoaSearchEditable(false)}
                 className={`${inputClass} !w-64 !pr-7 !text-xs`}
                 value={coaSearch}
                 onChange={(e) => setCoaSearch(e.target.value)}
@@ -3128,7 +3163,21 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                     <option value="PASSWORD">Mật khẩu</option>
                   </select>
                   <input
+                    type="text"
+                    name="qc_coa_amend_username"
+                    autoComplete="username"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    readOnly
+                    value=""
+                    className="sr-only"
+                  />
+                  <input
                     type="password"
+                    name="qc_coa_amend_secret"
+                    autoComplete="new-password"
+                    data-lpignore="true"
+                    data-1p-ignore="true"
                     className={`${inputClass} w-40`}
                     placeholder="PIN / Mật khẩu ký số *"
                     value={coaSigSecret}

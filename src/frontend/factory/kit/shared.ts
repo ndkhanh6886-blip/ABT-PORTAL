@@ -85,6 +85,8 @@ export interface KitOptions {
     tests_per_kit?: number;
     qc_retention_qty?: number | null;
     specification?: string;
+    pcr_tube_qty?: number | null;
+    pcr_tube_qty_aliquoted?: number | null;
   }[];
   custom_step_functions?: StepFunctionArchetype[];
 }
