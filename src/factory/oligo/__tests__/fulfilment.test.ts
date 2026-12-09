@@ -6,6 +6,7 @@ import { preAuthenticate, runTransition, type TransitionRequest } from "../../co
 import { raiseDeviation } from "../../qms/incidents";
 import { ncrMachine } from "../../qms/ncr";
 import { listShipments } from "../../intake/shipments";
+import { getOrder } from "../../intake/orders";
 import { createDelivery, deliveryOptions, printLabels } from "../fulfilment";
 import { addSequences, createOligoOrder } from "../orders";
 import "../../modules";
@@ -196,8 +197,17 @@ describe("labels and delivery", () => {
     await grant(op, ["intake.order.view"], dept);
     const list = await withTransaction((tx) => listShipments(tx, op, { orderId: io.id }));
     expect(list.map((s: any) => s.id)).toContain(d.shipment_id);
-    const lines = list.find((s: any) => s.id === d.shipment_id).lines;
+    const foundShipment = list.find((s: any) => s.id === d.shipment_id)!;
+    const lines = foundShipment.lines;
     expect(lines.map((l: any) => l.lot_code)).toEqual([byName["S_16"], byName["F_16_Tailed"]]);
     expect(lines.map((l: any) => l.mfg_date)).toEqual(["2026-12-01", "2026-12-01"]);
+    expect(foundShipment.item_lines.map((l: any) => l.sequence_name)).toEqual(["S_16", "F_16_Tailed"]);
+    const sumSeq = lines.reduce((acc: number, l: any) => acc + Number(l.qty) * Number(l.transfer_price), 0);
+    const sumItem = foundShipment.item_lines.reduce((acc: number, l: any) => acc + Number(l.qty) * Number(l.transfer_price), 0);
+    expect(sumSeq).toBe(sumItem);
+
+    const detail = await withTransaction((tx) => getOrder(tx, op, io.id));
+    expect(detail.shipments).toHaveLength(1);
+    expect(detail.shipments[0].item_lines.map((l: any) => l.sequence_name)).toEqual(["S_16", "F_16_Tailed"]);
   });
 });

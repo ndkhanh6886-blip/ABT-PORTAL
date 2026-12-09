@@ -7,56 +7,79 @@ import type { Tx } from "../core/db";
  * Cần các alias `s` (shipment), `ol` (internal_order_line) và `l` (inv.lot).
  */
 export const OLIGO_LINE_SEQUENCE_SQL = `
-  SELECT q.sequence_id, q.code, q.seq_name, q.base_count, q.tube_count, q.mfg_date, q.seq_price, q.pricing_type, q.price_percentage,
+  SELECT q.sequence_id, q.code, q.seq_name, q.base_count, q.tube_count, q.mfg_date,
          q.raw_sequence, q.normalized_sequence, q.scale_code, q.purification, q.format, q.product_type
     FROM (
-    SELECT os.id AS sequence_id,
-           os.code,
-           os.name AS seq_name,
-           os.base_count::int AS base_count,
+    SELECT src.sequence_id,
+           src.code,
+           src.seq_name,
+           src.base_count,
            COALESCE(
-             di.tube_count,
+             src.delivery_tube_count,
              (SELECT pp2.tube_count FROM oligo.post_process pp2
-               WHERE pp2.sequence_id = os.id AND pp2.status <> 'VOID' ORDER BY pp2.id DESC LIMIT 1),
+               WHERE pp2.sequence_id = src.sequence_id AND pp2.status <> 'VOID' ORDER BY pp2.id DESC LIMIT 1),
              1
            )::int AS tube_count,
-           os.price::float AS seq_price,
-           oo.pricing_type,
-           oo.price_percentage::float AS price_percentage,
-           os.raw_sequence,
-           os.normalized_sequence,
-           os.scale_code,
-           os.purification,
-           os.format,
-           os.product_type,
+           src.raw_sequence,
+           src.normalized_sequence,
+           src.scale_code,
+           src.purification,
+           src.format,
+           src.product_type,
            COALESCE(
              (SELECT pp.mfg_date FROM oligo.post_process pp
-               WHERE pp.sequence_id = os.id AND pp.status <> 'VOID' AND pp.mfg_date IS NOT NULL ORDER BY pp.id DESC LIMIT 1),
+               WHERE pp.sequence_id = src.sequence_id AND pp.status <> 'VOID' AND pp.mfg_date IS NOT NULL ORDER BY pp.id DESC LIMIT 1),
              (SELECT mpp.mfg_date FROM oligo.oligo_pool pl JOIN oligo.post_process mpp ON mpp.sequence_id = pl.master_sequence_id
-               WHERE pl.id = os.pool_id AND mpp.status <> 'VOID' AND mpp.mfg_date IS NOT NULL ORDER BY mpp.id DESC LIMIT 1)
+               WHERE pl.id = src.pool_id AND mpp.status <> 'VOID' AND mpp.mfg_date IS NOT NULL ORDER BY mpp.id DESC LIMIT 1)
            ) AS mfg_date,
            CASE
-             WHEN l.origin_entity_type = 'OLIGO_SEQUENCE' AND l.origin_entity_id = os.id THEN 5
-             WHEN length(os.normalized_sequence) >= 8
+             WHEN l.origin_entity_type = 'OLIGO_SEQUENCE' AND l.origin_entity_id = src.sequence_id THEN 5
+             WHEN length(src.normalized_sequence) >= 8
                   AND strpos(upper(regexp_replace(concat_ws(' ', ol.kd_item_name, ol.specification, ol.line_notes), '[^A-Za-z]', '', 'g')),
-                             upper(regexp_replace(os.normalized_sequence, '[^A-Za-z]', '', 'g'))) > 0 THEN 4
-             WHEN strpos(upper(concat_ws(' ', ol.kd_item_name, ol.specification, ol.line_notes)), '[' || upper(os.name) || ']') > 0 THEN 3
-             WHEN length(trim(os.name)) >= 3
-                  AND strpos(upper(concat_ws(' ', ol.kd_item_name, ol.specification, ol.line_notes)), upper(trim(os.name))) > 0 THEN 2
+                             upper(regexp_replace(src.normalized_sequence, '[^A-Za-z]', '', 'g'))) > 0 THEN 4
+             WHEN strpos(upper(concat_ws(' ', ol.kd_item_name, ol.specification, ol.line_notes)), '[' || upper(src.seq_name) || ']') > 0 THEN 3
+             WHEN length(trim(src.seq_name)) >= 3
+                  AND strpos(upper(concat_ws(' ', ol.kd_item_name, ol.specification, ol.line_notes)), upper(trim(src.seq_name))) > 0 THEN 2
              WHEN count(*) OVER () = 1 THEN 1
              ELSE 0
            END AS score
-      FROM oligo.oligo_sequence os
-      LEFT JOIN oligo.oligo_order oo ON oo.id = os.order_id
-      LEFT JOIN oligo.delivery d ON d.shipment_id = s.id
-      LEFT JOIN oligo.delivery_item di ON di.delivery_id = d.id AND di.sequence_id = os.id
-     WHERE di.sequence_id IS NOT NULL
-        OR (
-          d.id IS NULL
-          AND oo.internal_order_id = s.order_id
-          AND oo.status <> 'CANCELLED'
-          AND os.status <> 'CANCELLED'
-        )
+      FROM (
+        SELECT os.id AS sequence_id,
+               os.code,
+               os.name AS seq_name,
+               os.base_count::int AS base_count,
+               di.tube_count AS delivery_tube_count,
+               os.raw_sequence,
+               os.normalized_sequence,
+               os.scale_code,
+               os.purification,
+               os.format,
+               os.product_type,
+               os.pool_id
+          FROM oligo.delivery d
+          JOIN oligo.delivery_item di ON di.delivery_id = d.id
+          JOIN oligo.oligo_sequence os ON os.id = di.sequence_id
+         WHERE d.shipment_id = s.id
+        UNION ALL
+        SELECT os.id AS sequence_id,
+               os.code,
+               os.name AS seq_name,
+               os.base_count::int AS base_count,
+               NULL::int AS delivery_tube_count,
+               os.raw_sequence,
+               os.normalized_sequence,
+               os.scale_code,
+               os.purification,
+               os.format,
+               os.product_type,
+               os.pool_id
+          FROM oligo.oligo_order oo
+          JOIN oligo.oligo_sequence os ON os.order_id = oo.id
+         WHERE oo.internal_order_id = s.order_id
+           AND oo.status <> 'CANCELLED'
+           AND os.status <> 'CANCELLED'
+           AND NOT EXISTS (SELECT 1 FROM oligo.delivery d2 WHERE d2.shipment_id = s.id)
+      ) src
   ) q
   WHERE q.score > 0
   ORDER BY q.score DESC, q.code

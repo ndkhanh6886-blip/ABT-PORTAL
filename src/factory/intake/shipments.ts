@@ -10,6 +10,7 @@ import { parseInput } from "../core/records";
 import { runTransition } from "../core/stateMachine";
 import { createStockDocument, stockDocumentMachine } from "../inv/documents";
 import { enrichOligoShipmentLines, OLIGO_LINE_SEQUENCE_SQL } from "./oligoLineSequence";
+import { ensureInternalOrderLineKitSpecColumns } from "./kdEvents";
 import { orderMachine, visibleUnits } from "./orders";
 import { isVariantTwinItem, matchLotVariant } from "@/frontend/utils/lotVariant";
 
@@ -231,6 +232,7 @@ export async function listShipments(
   actor: AuthzActor,
   filters?: { orderId?: string | null; status?: string | null; moduleKey?: string | null }
 ) {
+  await ensureInternalOrderLineKitSpecColumns(tx);
   const units = await visibleUnits(tx, actor);
   if (units !== "ALL" && !units.length) return [];
   const orderId = filters?.orderId?.trim() || null;
@@ -269,9 +271,6 @@ export async function listShipments(
                   '_oligo_seq_name', oseq.seq_name,
                   '_oligo_base_count', oseq.base_count,
                   '_oligo_tube_count', oseq.tube_count,
-                  '_oligo_seq_price', oseq.seq_price,
-                  '_oligo_pricing_type', oseq.pricing_type,
-                  '_oligo_price_pct', oseq.price_percentage,
                   '_oligo_seq_str', COALESCE(oseq.normalized_sequence, oseq.raw_sequence),
                   '_oligo_scale', oseq.scale_code,
                   '_oligo_purification', oseq.purification,
@@ -284,8 +283,8 @@ export async function listShipments(
                   LEFT JOIN master.item i ON i.id = sl.item_id
                   LEFT JOIN inv.lot l ON l.id = sl.lot_id
                   LEFT JOIN master.location loc ON loc.id = sl.from_location_id
-                  -- Phiếu giao Oligo: lấy mã trình tự, NSX & đơn giá 1 trình tự theo công thức phần mềm
-                  LEFT JOIN LATERAL (${OLIGO_LINE_SEQUENCE_SQL}) oseq ON (sl.lot_id IS NULL OR s.kind = 'OLIGO' OR u.module_key = 'OLIGO')
+                  -- Phiếu giao Oligo: lấy mã trình tự, tên trình tự & NSX theo delivery/đơn Oligo liên kết
+                  LEFT JOIN LATERAL (${OLIGO_LINE_SEQUENCE_SQL}) oseq ON (s.kind = 'OLIGO' OR u.module_key = 'OLIGO')
                  WHERE sl.shipment_id = s.id
               ), '[]'::jsonb) AS lines
          FROM intake.shipment s

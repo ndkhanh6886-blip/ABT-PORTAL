@@ -512,9 +512,6 @@ export async function getOrder(tx: Tx, actor: AuthzActor, id: string) {
                     '_oligo_seq_name', oseq.seq_name,
                     '_oligo_base_count', oseq.base_count,
                     '_oligo_tube_count', oseq.tube_count,
-                    '_oligo_seq_price', oseq.seq_price,
-                    '_oligo_pricing_type', oseq.pricing_type,
-                    '_oligo_price_pct', oseq.price_percentage,
                     '_oligo_seq_str', COALESCE(oseq.normalized_sequence, oseq.raw_sequence),
                     '_oligo_scale', oseq.scale_code,
                     '_oligo_purification', oseq.purification,
@@ -527,7 +524,7 @@ export async function getOrder(tx: Tx, actor: AuthzActor, id: string) {
                     LEFT JOIN master.item i ON i.id = sl.item_id
                     LEFT JOIN inv.lot l ON l.id = sl.lot_id
                     LEFT JOIN master.location loc ON loc.id = sl.from_location_id
-                    LEFT JOIN LATERAL (${OLIGO_LINE_SEQUENCE_SQL}) oseq ON (sl.lot_id IS NULL OR s.kind = 'OLIGO' OR $2::boolean)
+                    LEFT JOIN LATERAL (${OLIGO_LINE_SEQUENCE_SQL}) oseq ON (s.kind = 'OLIGO' OR $2::boolean)
                    WHERE sl.shipment_id = s.id
                 ), '[]'::jsonb) AS lines
            FROM intake.shipment s
