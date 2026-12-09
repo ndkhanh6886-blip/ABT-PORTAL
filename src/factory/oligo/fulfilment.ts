@@ -132,7 +132,7 @@ export async function printLabels(tx: Tx, actor: AuthzActor, input: unknown) {
         labels.push({
           sequence_id: r.id, code: r.code, name: r.name, order_code: r.order_code, customer: r.customer_label, sequence: r.normalized_sequence, bases: r.base_count,
           mw: r.mw, tm: r.tm, scale: r.scale_label, purification: r.purification, format: r.format, modifications: r.modifications, tube: `${i}/${tubes}`,
-          od: r.od_total == null ? null : pyRound(r.od_total / tubes, 2), nmol: r.nmol == null ? null : pyRound(r.nmol / tubes, 1),
+          od: r.od_total == null ? null : pyRound(r.od_total / tubes, 2), nmol: r.nmol == null ? null : pyRound(r.nmol / tubes, 2),
           volume_ul: r.format === "LIQUID" && r.volume_ul ? pyRound(r.volume_ul / tubes, 1) : null, conc_um: r.format === "LIQUID" ? r.conc_um : null,
           released: r.eff_status === "COMPLETED", date: r.mfg_date || vnToday(), gc: r.gc_percent, preview: true,
           printable: LABEL_STATUSES.includes(r.eff_status) && r.od_total != null, printed: r.printed,
@@ -152,7 +152,7 @@ export async function printLabels(tx: Tx, actor: AuthzActor, input: unknown) {
       labels.push({
         sequence_id: r.id, code: r.code, name: r.name, order_code: r.order_code, customer: r.customer_label, sequence: r.normalized_sequence, bases: r.base_count,
         mw: r.mw, tm: r.tm, scale: r.scale_label, purification: r.purification, format: r.format, modifications: r.modifications,
-        tube: `${i}/${r.tube_count}`, od: pyRound(r.od_total / r.tube_count, 2), nmol: pyRound(r.nmol / r.tube_count, 1),
+        tube: `${i}/${r.tube_count}`, od: pyRound(r.od_total / r.tube_count, 2), nmol: pyRound(r.nmol / r.tube_count, 2),
         volume_ul: r.format === "LIQUID" && r.volume_ul ? pyRound(r.volume_ul / r.tube_count, 1) : null, conc_um: r.format === "LIQUID" ? r.conc_um : null,
         released: r.eff_status === "COMPLETED", date: r.mfg_date || vnToday(), gc: r.gc_percent,
       });

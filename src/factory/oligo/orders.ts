@@ -112,6 +112,7 @@ export async function createOligoOrder(
   }
   await oligoUnit(tx, data.org_unit_id);
   let due = data.due_date ?? null;
+  let hasConfirmedInitialDue = Boolean(due && !(options?.trustedSystem && actor.isSystem));
   let internalOrderId = data.internal_order_id ?? null;
   let customerLabel = data.customer_label?.trim() || null;
   let orderNotes = data.notes?.trim() || null;
@@ -129,6 +130,7 @@ export async function createOligoOrder(
     }
     const ioDate = io.committed_date ? String(io.committed_date).slice(0, 10) : io.requested_date ? String(io.requested_date).slice(0, 10) : null;
     due ??= ioDate;
+    if (io.committed_date) hasConfirmedInitialDue = true;
     const shipName = io.ship_to?.name ? String(io.ship_to.name).trim() : "";
     if (!customerLabel && shipName) {
       customerLabel = shipName;
@@ -193,16 +195,18 @@ export async function createOligoOrder(
       ]
     );
     internalOrderId = newIo.id;
+    hasConfirmedInitialDue = true;
     orderNotes ??= `Đơn nội bộ ${customerLabel}`;
   }
 
   if (due && due < vnToday()) throw invalid("Hạn giao không được trước hôm nay.");
+  const initialDue = hasConfirmedInitialDue ? due : null;
   const code = await nextNumber(tx, "OLIGO_ORDER");
   const order = (
     await tx.query(
       `INSERT INTO oligo.oligo_order (code, org_unit_id, internal_order_id, customer_label, due_date, initial_due_date, notes, created_by, updated_by)
-       VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $7) RETURNING *`,
-      [code, data.org_unit_id, internalOrderId, customerLabel, due, orderNotes, actor.userId]
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) RETURNING *`,
+      [code, data.org_unit_id, internalOrderId, customerLabel, due, initialDue, orderNotes, actor.userId]
     )
   ).rows[0];
   await writeAudit(tx, actor, { entityType: "oligo_order", entityId: order.id, action: "create", changes: { code: [null, code], internal_order_id: [null, internalOrderId] } });
@@ -492,6 +496,83 @@ export async function visibleOligoUnits(tx: Tx, actor: AuthzActor): Promise<stri
   return out;
 }
 
+async function hasExplicitHumanDateCommitment(
+  tx: Tx,
+  order: { id: string; due_date?: unknown; initial_due_date?: unknown; due_date_change_count?: unknown; created_by?: unknown },
+  linkedIo?: { id: string; committed_date?: unknown; due_date_change_count?: unknown } | null
+): Promise<boolean> {
+  if (Number(order.due_date_change_count || 0) > 0) return true;
+  if (linkedIo && Number(linkedIo.due_date_change_count || 0) > 0) return true;
+  if (linkedIo && !linkedIo.committed_date) return false;
+
+  // Nếu đơn Oligo được tạo thủ công trực tiếp bởi nhân viên (không gắn PO KD hoặc đã có initial_due_date khi tạo thủ công)
+  if (!linkedIo) {
+    return Boolean(order.initial_due_date);
+  }
+
+  const oligoDateAudit = await tx.query(
+    `SELECT 1
+       FROM core.audit_log al
+      WHERE al.entity_type = 'oligo_order'
+        AND al.entity_id::text = $1::text
+        AND COALESCE(al.user_id, 0) > 0
+        AND (
+          al.action = 'change_due_date'
+          OR (
+            al.action = 'update_meta'
+            AND al.changes ? 'due_date'
+            AND (al.changes->'due_date'->>1) IS NOT NULL
+          )
+        )
+      LIMIT 1`,
+    [order.id]
+  );
+  if (oligoDateAudit.rowCount) return true;
+
+  const ioDateAudit = await tx.query(
+    `SELECT 1
+       FROM core.audit_log al
+      WHERE al.entity_type = 'internal_order'
+        AND al.entity_id::text = $1::text
+        AND COALESCE(al.user_id, 0) > 0
+        AND al.action IN ('accept', 'change_date')
+      LIMIT 1`,
+    [linkedIo.id]
+  );
+  if (ioDateAudit.rowCount) {
+    const oDue = order.due_date ? String(order.due_date).slice(0, 10) : "";
+    const ioComm = linkedIo.committed_date ? String(linkedIo.committed_date).slice(0, 10) : "";
+    return Boolean(oDue && ioComm && oDue === ioComm);
+  }
+  return false;
+}
+
+async function syncPendingOligoDueDatesFromInternalOrders(tx: Tx): Promise<void> {
+  await tx.query(
+    `UPDATE oligo.oligo_order oo
+        SET due_date = io.committed_date,
+            initial_due_date = COALESCE(io.initial_committed_date, io.committed_date),
+            updated_at = now()
+       FROM intake.internal_order io
+      WHERE oo.internal_order_id = io.id
+        AND io.committed_date IS NOT NULL
+        AND oo.due_date_change_count = 0
+        AND COALESCE(io.due_date_change_count, 0) = 0
+        AND oo.due_date IS DISTINCT FROM io.committed_date
+        AND NOT EXISTS (
+          SELECT 1
+            FROM core.audit_log al
+           WHERE al.entity_type = 'oligo_order'
+             AND al.entity_id::text = oo.id::text
+             AND COALESCE(al.user_id, 0) > 0
+             AND (
+               al.action = 'change_due_date'
+               OR (al.action = 'update_meta' AND al.changes ? 'due_date' AND (al.changes->'due_date'->>1) IS NOT NULL)
+             )
+        )`
+  );
+}
+
 export async function updateOligoOrderMeta(tx: Tx, actor: AuthzActor, orderId: string, input: unknown) {
   const schema = z.object({
     notes: z.string().trim().max(2000).optional().nullable(),
@@ -507,12 +588,15 @@ export async function updateOligoOrderMeta(tx: Tx, actor: AuthzActor, orderId: s
 
   const nextIoId = data.internal_order_id !== undefined ? data.internal_order_id || null : order.internal_order_id;
   const linkedIo = nextIoId
-    ? (await tx.query("SELECT id, org_unit_id, status, committed_date FROM intake.internal_order WHERE id = $1", [nextIoId])).rows[0]
+    ? (await tx.query("SELECT id, org_unit_id, status, committed_date, due_date_change_count FROM intake.internal_order WHERE id = $1", [nextIoId])).rows[0]
     : null;
   if (data.internal_order_id && (!linkedIo || linkedIo.org_unit_id !== order.org_unit_id)) {
     throw invalid("Đơn nội bộ không thuộc Phòng Tổng hợp Oligo này.");
   }
-  const isInitialCommitment = Boolean(linkedIo && !linkedIo.committed_date && data.due_date);
+  const alreadyCommittedByHuman = data.due_date
+    ? await hasExplicitHumanDateCommitment(tx, order, linkedIo)
+    : true;
+  const isInitialCommitment = Boolean(data.due_date && (!alreadyCommittedByHuman || (linkedIo && !linkedIo.committed_date)));
 
   const oldDue = order.due_date ? String(order.due_date).slice(0, 10) : null;
   const newDue = data.due_date !== undefined ? data.due_date : oldDue;
@@ -600,6 +684,7 @@ export async function updateOligoOrderMeta(tx: Tx, actor: AuthzActor, orderId: s
 export async function listOligoOrders(tx: Tx, actor: AuthzActor, status?: string) {
   await ensureLegacyOligoDataSeeded(tx);
   await ensureOligoPricingSchema(tx);
+  await syncPendingOligoDueDatesFromInternalOrders(tx);
   const units = await visibleOligoUnits(tx, actor);
   if (units !== "ALL" && !units.length) return [];
   return (
@@ -703,10 +788,12 @@ function extractLabelAndSeqFromIoLine(specRaw: unknown, notesRaw: unknown, nameR
 export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
   await ensureLegacyOligoDataSeeded(tx);
   await ensureOligoPricingSchema(tx);
+  await syncPendingOligoDueDatesFromInternalOrders(tx);
   const order = (
     await tx.query(
       `SELECT o.*, o.price_percentage::float AS price_percentage, o.vat_rate::float AS vat_rate, o.total_price::float AS total_price,
-              io.code AS internal_order_code, io.kd_po_code, io.kd_so_code, io.requested_date, io.committed_date, io.notes AS internal_order_notes
+              io.code AS internal_order_code, io.kd_po_code, io.kd_so_code, io.requested_date, io.committed_date,
+              io.due_date_change_count AS io_due_date_change_count, io.notes AS internal_order_notes
          FROM oligo.oligo_order o
          LEFT JOIN intake.internal_order io ON io.id = o.internal_order_id
         WHERE o.id = $1`,
@@ -716,6 +803,17 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
   if (!order) throw notFound("đơn Oligo");
   const units = await visibleOligoUnits(tx, actor);
   if (units !== "ALL" && !units.includes(order.org_unit_id)) throw notFound("đơn Oligo");
+  const isInitialDateCommitment = !(await hasExplicitHumanDateCommitment(
+    tx,
+    order,
+    order.internal_order_id
+      ? {
+          id: order.internal_order_id,
+          committed_date: order.committed_date,
+          due_date_change_count: order.io_due_date_change_count,
+        }
+      : null
+  ));
   const sequences = (
     await tx.query(
       `SELECT s.id, s.code, s.line_no, s.name, s.raw_sequence, s.normalized_sequence, s.base_count, s.molecule_type, s.product_type,
@@ -821,6 +919,25 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
       const nonFragmentSeqCount = sequences.filter((x: any) => x.relation !== "FRAGMENT" && x.status !== "CANCELLED").length;
       const hasSharedPoLyo =
         sharedUnlabeledPre01Qty > 0 && (nonFragmentSeqCount <= 1 || sharedUnlabeledPre01Qty >= nonFragmentSeqCount);
+      const seqIdTexts = sequences.map((x: any) => String(x.id)).filter(Boolean);
+      const manuallyEditedFormatIds = new Set<string>(
+        seqIdTexts.length > 0
+          ? (
+              await tx.query(
+                `SELECT DISTINCT al.entity_id::text AS id
+                   FROM core.audit_log al
+                  WHERE al.entity_type = 'oligo_sequence'
+                    AND al.entity_id::text = ANY($1::text[])
+                    AND COALESCE(al.user_id, 0) > 0
+                    AND (
+                      al.action = 'edit_format'
+                      OR (al.action = 'edit' AND al.changes ? 'format')
+                    )`,
+                [seqIdTexts]
+              )
+            ).rows.map((r: any) => String(r.id))
+          : []
+      );
       let lazyPriceCfg: Awaited<ReturnType<typeof loadPriceConfig>> | null = null;
       let anyFormatHealed = false;
 
@@ -889,19 +1006,30 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
             }
             return false;
           });
-          if (relatedEntries.length > 0) {
+          if (relatedEntries.length > 0 || s.purification === "HPLC" || Boolean(resolvedNote)) {
             const relSkus = relatedEntries.map((e) => e.sku).filter(Boolean);
             const relText = [
               ...relatedEntries.flatMap((e) => [e.ln.kd_item_name, e.ln.specification, e.ln.line_notes]),
+              resolvedNote || "",
               soNoteBySeq.get(seqKey) || "",
             ]
               .filter(Boolean)
               .join(" | ");
-            const expectedFmt = inferOligoFormat(relSkus, relText, s.raw_sequence || s.normalized_sequence, hasSharedPoLyo);
+            const expectedFmt = inferOligoFormat(
+              relSkus,
+              relText,
+              s.raw_sequence || s.normalized_sequence,
+              hasSharedPoLyo,
+              s.purification
+            );
             s.po_expected_format = expectedFmt;
 
             const prePostStatuses = ["PENDING", "QUEUED", "SYNTHESIZING", "SYNTHESIZED"];
-            if (s.format === "LYOPHILIZED" && expectedFmt === "LIQUID" && prePostStatuses.includes(String(s.status || ""))) {
+            if (
+              !manuallyEditedFormatIds.has(String(s.id)) &&
+              s.format !== expectedFmt &&
+              prePostStatuses.includes(String(s.status || ""))
+            ) {
               if (!lazyPriceCfg) lazyPriceCfg = await loadPriceConfig(tx);
               const cls =
                 s.product_type === "AMPLICON_PLASMID"
@@ -913,7 +1041,7 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
                 sequenceStr: s.normalized_sequence || s.raw_sequence,
                 scale: s.scale_code,
                 purification: s.purification,
-                format: "LIQUID",
+                format: expectedFmt,
                 classification: cls,
                 config: lazyPriceCfg,
                 enforceLock: false,
@@ -922,11 +1050,11 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
               const newUnit = standardUnitPrice(pLines);
               await tx.query(
                 `UPDATE oligo.oligo_sequence
-                    SET format = 'LIQUID', unit_price = $2, price = $3, price_lines_json = $4::jsonb, updated_at = now()
+                    SET format = $2, unit_price = $3, price = $4, price_lines_json = $5::jsonb, updated_at = now()
                   WHERE id = $1`,
-                [s.id, newUnit, newTotal, JSON.stringify(pLines)]
+                [s.id, expectedFmt, newUnit, newTotal, JSON.stringify(pLines)]
               );
-              s.format = "LIQUID";
+              s.format = expectedFmt;
               s.unit_price = newUnit;
               s.price = newTotal;
               s.price_lines_json = pLines;
@@ -943,5 +1071,5 @@ export async function getOligoOrder(tx: Tx, actor: AuthzActor, id: string) {
     }
   }
 
-  return { ...order, sequences };
+  return { ...order, is_initial_date_commitment: isInitialDateCommitment, sequences };
 }

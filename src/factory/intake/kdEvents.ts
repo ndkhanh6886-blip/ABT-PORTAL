@@ -286,12 +286,12 @@ function countOligoBaseLen(rawSeq: string): number {
 
 function inferOligoPurification(skus: string[], text: string, rawSeq?: string): "DESALT" | "OPC" | "HPLC" | "PAGE" {
   const hasHplcSku = skus.some((s) =>
-    /^(PUR-02|[A-Za-z0-9-]+-Primer\.|FAM\.100|HEX\.100|TEX\.100|CY5\.100|Cy3-BHQ2\.|ROX-BHQ2\.|VIC-BHQ1\.|AF568-BHQ2\.|AF647-BHQ2\.|FAM-TAMRA\.|HEX-TAMRA\.|VIC-TAMRA\.|FAM-MGB\.|HEX-MGB\.|VIC-MGB\.)/i.test(
+    /^(PUR-02|PRI-05\.|[A-Za-z0-9-]+-Primer\.|FAM\.100|HEX\.100|TEX\.100|CY5\.100|Cy3-BHQ2\.|ROX-BHQ2\.|VIC-BHQ1\.|AF568-BHQ2\.|AF647-BHQ2\.|FAM-TAMRA\.|HEX-TAMRA\.|VIC-TAMRA\.|FAM-MGB\.|HEX-MGB\.|VIC-MGB\.)/i.test(
       s
     )
   );
   if (hasHplcSku || /\bHPLC\b/i.test(text)) return "HPLC";
-  if (skus.some((s) => /^(PUR-03|PRI-04\.|PRI-05\.)/i.test(s)) || /\bPAGE\b/i.test(text)) return "PAGE";
+  if (skus.some((s) => /^(PUR-03|PRI-04\.)/i.test(s)) || /\bPAGE\b/i.test(text)) return "PAGE";
   // Cartridge / Cartrige (PUR-01) và Long Primer 35–60 base (PRI-03.*) tương ứng phương pháp tinh sạch OPC
   if (
     skus.some((s) => /^(PUR-01|PRI-03\.)/i.test(s)) ||
@@ -315,31 +315,36 @@ const FLUOR_OR_QUENCHER_TAG_RE =
   /(?:\[|\/)(?:5'|3')?(?:6-)?(?:FAM|HEX|TET|JOE|VIC|ROX|TXR|TEX|TAMRA|CY3|CY5(?:\.5)?|CY7|AF\d{3}|BHQ[0-3]?|MGB)(?:\]|\/)/i;
 
 /**
- * Suy luận định dạng bàn giao Oligo (`LYOPHILIZED` = Đông khô | `LIQUID` = Dung dịch) từ danh sách mã SKU & mô tả PO:
- * - Theo bảng giá 130 mã Oligo ABT (`oligoCatalogPricing.ts`):
- *   + Primer thường (`PRI-01.*`..`PRI-05.*`), Primer gắn `BIOTIN.*` / `NH2.*` và Gene (`LinearDNA` / `CircleDNA`)
- *     mặc định là **Dung dịch (`LIQUID`)** — CHỈ **Đông khô (`LYOPHILIZED`)** khi PO có đặt mã **`PRE-01`** (hoặc ghi chú yêu cầu đông khô).
- *   + Dye Primer (`*-Primer.*`) và TaqMan Probe (`FAM.100`, `HEX.100`, `Cy3-BHQ2.*`...) đã bao gồm **Đông khô (`LYOPHILIZED`)** mặc định
- *     (trừ khi ghi chú yêu cầu giao dạng dung dịch / pha loãng).
+ * Suy luận định dạng bàn giao Oligo (`LYOPHILIZED` = Đông khô | `LIQUID` = Dung dịch) từ danh sách mã SKU, phương pháp tinh sạch & mô tả PO:
+ * - Mọi trình tự tinh sạch **HPLC** (`PUR-02`, `PRI-05.*`, Dye Primer `*-Primer.*`, TaqMan Probe...) mặc định bàn giao dạng **Đông khô (`LYOPHILIZED`)**
+ *   (trừ khi ghi chú yêu cầu rõ pha sẵn / dung dịch).
+ * - Primer không tinh sạch HPLC (`DESALT`, `OPC`/Cartridge, `PAGE`, Biotin/NH2 không HPLC...) mặc định là **Dung dịch (`LIQUID`)** —
+ *   CHỈ **Đông khô (`LYOPHILIZED`)** khi PO đặt mã **`PRE-01`** hoặc ghi chú yêu cầu đông khô.
  */
 export function inferOligoFormat(
   skus: string[],
   text: string,
   rawSeq?: string,
-  hasSharedPoLyoSku = false
+  hasSharedPoLyoSku = false,
+  resolvedPurification?: string | null
 ): "LYOPHILIZED" | "LIQUID" {
   const hasLyoSku = hasSharedPoLyoSku || skus.some((s) => /^PRE-01$/i.test(String(s || "").trim()));
   if (hasLyoSku) return "LYOPHILIZED";
 
   const explicitLiquid =
-    /\b(liquid|dung\s*dịch|dung\s*dich|pha\s*loãng|pha\s*loang|pha\s*sẵn|pha\s*san|dạng\s*nước|dang\s*nuoc)\b/i.test(text) &&
-    !/không\s*(?:pha|dung\s*dịch|dung\s*dich)/i.test(text);
+    /(?<![\p{L}\p{N}])(liquid|dung\s*dịch|dung\s*dich|pha\s*loãng|pha\s*loang|pha\s*sẵn|pha\s*san|dạng\s*nước|dang\s*nuoc)(?![\p{L}\p{N}])/iu.test(
+      text
+    ) && !/không\s*(?:pha|dung\s*dịch|dung\s*dich)/iu.test(text);
   if (explicitLiquid) return "LIQUID";
 
   const explicitLyo =
-    /\b(lyophili[sz]ed|đông\s*khô|dong\s*kho|sấy\s*khô|say\s*kho|dạng\s*khô|dang\s*kho)\b/i.test(text) &&
-    !/không\s*(?:đông\s*khô|dong\s*kho|lyophili[sz]ed)/i.test(text);
+    /(?<![\p{L}\p{N}])(lyophili[sz]ed|đông\s*khô|dong\s*kho|sấy\s*khô|say\s*kho|dạng\s*khô|dang\s*kho)(?![\p{L}\p{N}])/iu.test(
+      text
+    ) && !/không\s*(?:đông\s*khô|dong\s*kho|lyophili[sz]ed)/iu.test(text);
   if (explicitLyo) return "LYOPHILIZED";
+
+  const effPurif = String(resolvedPurification || "").trim().toUpperCase() || inferOligoPurification(skus, text, rawSeq);
+  if (effPurif === "HPLC") return "LYOPHILIZED";
 
   const isDyeOrProbeBySku = skus.some((s) => DYE_OR_PROBE_DEFAULT_LYO_SKU_RE.test(String(s || "").trim()));
   const isDyeOrProbeBySeq = Boolean(rawSeq && FLUOR_OR_QUENCHER_TAG_RE.test(rawSeq));
@@ -477,7 +482,7 @@ async function ensureDownstreamDepartmentOrder(
                   : undefined;
                 const scaleCode = matchedScale || defaultScale;
                 const purif = inferOligoPurification(g.skus, combined, g.rawSeq);
-                const format = inferOligoFormat(g.skus, combined, g.rawSeq, hasSharedPoLyo);
+                const format = inferOligoFormat(g.skus, combined, g.rawSeq, hasSharedPoLyo, purif);
                 const seqName = (g.label || g.fallbackName || `Oligo ${idx + 1}`).replace(/[;\t\r\n]+/g, " ").slice(0, 120);
                 const cleanSeq = g.rawSeq.replace(/[;\t\r\n]+/g, "");
                 return `${seqName}; ${cleanSeq}; ${scaleCode}; ${purif}; ${format}`;

@@ -706,11 +706,11 @@ export function OligoOrdersView({
                           <button
                             type="button"
                             onClick={() =>
-                              printOrderCoa(o.id, "PRIMER_PROBE_ONLY").catch((err) =>
+                              printOrderCoa(o.id, "ALL").catch((err) =>
                                 window.alert(err.message)
                               )
                             }
-                            title="Xuất COA Đơn hàng (chỉ gồm các trình tự Primer & Probe)"
+                            title="Xuất đầy đủ COA Đơn hàng (gồm cả Primer/Probe và trình tự dài / Amplicon)"
                             className="px-2 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-[11px] leading-tight cursor-pointer"
                           >
                             📜 COA

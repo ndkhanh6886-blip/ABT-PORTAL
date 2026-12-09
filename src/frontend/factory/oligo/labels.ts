@@ -29,11 +29,11 @@ export function labelHtml(labels: TubeLabel[], autoPrint = true) {
   const body = labels
     .map((l) => {
       const multiTube = !/^1\/1$/.test(String(l.tube || ""));
-      const vol100 = l.nmol == null ? null : Math.round(Number(l.nmol) * 10);
+      const vol100 = l.nmol == null ? null : Math.round(Number(l.nmol) * 10 * 10) / 10;
       const volLine =
         l.format === "LIQUID" && l.volume_ul
           ? `Vol: ${esc(num(l.volume_ul, 1))} uL @ ${esc(num(l.conc_um, 0))} uM`
-          : `Vol to 100 uM: ${vol100 == null ? "—" : esc(vol100)} uL`;
+          : `Vol to 100 uM: ${vol100 == null ? "—" : esc(num(vol100, 1))} uL`;
       const mark = l.preview ? "XEM TRƯỚC" : l.released ? "" : "CHƯA XUẤT XƯỞNG";
       return `<section>
   <div class="head">
@@ -43,7 +43,7 @@ export function labelHtml(labels: TubeLabel[], autoPrint = true) {
   <div class="name">${esc(l.name)}</div>
   <div class="seq">${esc(shortSequence(l.sequence))}</div>
   <div class="row"><span>Len: ${esc(l.bases)} nt | GC: ${esc(num(l.gc, 1))}%</span><span>MW: ${esc(num(l.mw, 2))}</span></div>
-  <div class="row"><span>${l.od == null ? "OD: — (chưa đo)" : `OD: ${esc(num(l.od, 2))} | nmol: ${esc(num(l.nmol, 1))}`}</span><span>Store -20°C</span></div>
+  <div class="row"><span>${l.od == null ? "OD: — (chưa đo)" : `OD: ${esc(num(l.od, 2))} | nmol: ${esc(num(l.nmol, 2))}`}</span><span>Store -20°C</span></div>
   <div class="row"><span>Tm: ${esc(num(l.tm, 1))}°C</span><span>Scale: ${esc(l.scale)}</span></div>
   <div class="foot"><span>${volLine}</span><span>MFG: ${esc(l.date)}</span></div>
   ${mark ? `<div class="hold">${mark}</div>` : ""}

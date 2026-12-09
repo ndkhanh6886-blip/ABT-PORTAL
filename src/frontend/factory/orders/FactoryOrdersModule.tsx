@@ -1416,10 +1416,10 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                         <button
                           type="button"
                           onClick={() =>
-                            printOrderCoa(oo.id, "PRIMER_PROBE_ONLY").catch((e) => window.alert(e.message))
+                            printOrderCoa(oo.id, "ALL").catch((e) => window.alert(e.message))
                           }
                           className="px-2 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] cursor-pointer"
-                          title="Xuất COA Đơn hàng (chỉ gồm Primer & Probe)"
+                          title="Xuất đầy đủ COA Đơn hàng (gồm cả Primer/Probe và trình tự dài / Amplicon)"
                         >
                           📜 COA Đơn hàng
                         </button>
@@ -4113,10 +4113,11 @@ export function FactoryOrdersModule() {
                             <div className="flex flex-wrap gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => printOrderCoa(oo.id, "PRIMER_PROBE_ONLY").catch((e) => window.alert(e.message))}
+                                onClick={() => printOrderCoa(oo.id, "ALL").catch((e) => window.alert(e.message))}
                                 className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] cursor-pointer"
+                                title="Xuất đầy đủ COA Đơn hàng (gồm cả Primer/Probe và trình tự dài / Amplicon)"
                               >
-                                📜 COA Đơn hàng (Primer/Probe)
+                                📜 COA Đơn hàng ({oo.sequence_count} chuỗi)
                               </button>
                               {Number(oo.amplicon_count) > 0 && (
                                 <button
@@ -4389,20 +4390,21 @@ export function FactoryOrdersModule() {
                   <td className="py-2 pr-1 w-[1%] whitespace-nowrap align-middle" onClick={(e) => e.stopPropagation()}>
                     <div className="flex flex-col items-end gap-1">
                       <div className="inline-flex items-center justify-end gap-1.5 flex-nowrap">
-                        {oligoLinks.length > 0 && (
+                        {oligoLinks.map((oo) => (
                           <button
+                            key={`coa-${oo.id}`}
                             type="button"
                             onClick={() =>
-                              printOrderCoa(oligoLinks[0].id, "PRIMER_PROBE_ONLY").catch((err) =>
+                              printOrderCoa(oo.id, "ALL").catch((err) =>
                                 window.alert(err.message)
                               )
                             }
-                            title="Xuất COA Đơn hàng Oligo (gồm các trình tự Primer & Probe)"
+                            title="Xuất đầy đủ COA Đơn hàng Oligo (gồm cả Primer/Probe và trình tự dài / Amplicon)"
                             className="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] cursor-pointer whitespace-nowrap"
                           >
-                            📜 COA Oligo
+                            📜 COA Oligo{oligoLinks.length > 1 ? ` (${oo.code})` : ""}
                           </button>
-                        )}
+                        ))}
                         <button
                           type="button"
                           className="px-2.5 py-1 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 font-bold text-[11px] cursor-pointer whitespace-nowrap"

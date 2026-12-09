@@ -60,7 +60,19 @@ export const orderMachine = defineMachine<OrderStatus, InternalOrder>({
         },
       ],
       patch: ({ payload }) => ({ committed_date: payload.committed_date, initial_committed_date: payload.committed_date }),
-      effects: async ({ tx, updated }) => {
+      effects: async ({ tx, actor, updated }) => {
+        if (updated.committed_date) {
+          await tx.query(
+            `UPDATE oligo.oligo_order
+                SET due_date = $2,
+                    initial_due_date = CASE WHEN due_date_change_count = 0 THEN $2 ELSE COALESCE(initial_due_date, $2) END,
+                    version = version + 1,
+                    updated_at = now(),
+                    updated_by = CASE WHEN $3::int > 0 THEN $3 ELSE updated_by END
+              WHERE internal_order_id = $1`,
+            [updated.id, updated.committed_date, actor.userId]
+          );
+        }
         await enqueueEvent(tx, "FactoryOrderAccepted", { kd_po_code: updated.kd_po_code, order_code: updated.code, committed_date: updated.committed_date }, "KD");
       },
     },

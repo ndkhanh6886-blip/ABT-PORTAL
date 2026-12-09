@@ -206,7 +206,12 @@ export async function editSequence(tx: Tx, actor: AuthzActor, id: string, input:
     normalized_sequence: a.normalized,
     scale_code: data.scale_code ?? cur.scale_code,
     purification: data.purification ?? cur.purification,
-    format: data.format ?? cur.format,
+    format:
+      data.purification === "HPLC" &&
+      cur.purification !== "HPLC" &&
+      (data.format === undefined || data.format === cur.format)
+        ? "LYOPHILIZED"
+        : data.format ?? cur.format,
     oligo_role: data.oligo_role ?? cur.oligo_role ?? inferOligoRole(nextName, a),
     target_pathogen: data.target_pathogen === undefined ? cur.target_pathogen : data.target_pathogen,
   };

@@ -37,6 +37,7 @@ interface OrderDetail {
   notes: string | null; internal_order_notes?: string | null;
   pricing_type?: string; price_percentage?: number; vat_rate?: number; total_price?: number;
   internal_order_id?: string | null; kd_po_code: string | null; internal_order_code: string | null; requested_date?: string | null; committed_date?: string | null;
+  is_initial_date_commitment?: boolean;
   sequences: Seq[];
 }
 
@@ -950,7 +951,12 @@ export function OligoSequenceRowsEditor({
                       <select
                         className={inputClass}
                         value={r.purification}
-                        onChange={(e) => updateRow(idx, { purification: e.target.value })}
+                        onChange={(e) =>
+                          updateRow(idx, {
+                            purification: e.target.value,
+                            ...(e.target.value === "HPLC" ? { format: "LYOPHILIZED" } : {}),
+                          })
+                        }
                         aria-label={`Tinh sạch dòng ${idx + 1}`}
                       >
                         {Object.entries(PURIFICATION).map(([k, v]) => (
@@ -1571,7 +1577,9 @@ export function OligoOrderPanel({
 
           {/* 3. Khung Xác Nhận Ngày Giao Dự Kiến (lần đầu) hoặc Cảnh Báo Thay Đổi Ngày Giao Hàng */}
           {editingDate && (() => {
-            const isInitialCommit = Boolean(o.internal_order_id && !o.committed_date);
+            const isInitialCommit = Boolean(
+              o.is_initial_date_commitment || (o.internal_order_id && !o.committed_date)
+            );
             if (isInitialCommit) {
               return (
                 <div className="p-3.5 rounded-xl bg-sky-50/90 dark:bg-sky-950/35 border-2 border-sky-300 dark:border-sky-800 space-y-2.5">
@@ -1740,15 +1748,30 @@ export function OligoOrderPanel({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
+                  {primerProbeSeqs.length > 0 && ampliconSeqs.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        printOrderCoa(o.id, "ALL").catch((e) => window.alert(e.message))
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-2xs cursor-pointer"
+                    >
+                      📜 COA Toàn bộ đơn ({activeSeqs.length} trình tự)
+                    </button>
+                  )}
                   {primerProbeSeqs.length > 0 && (
                     <button
                       type="button"
                       onClick={() =>
                         printOrderCoa(o.id, "PRIMER_PROBE_ONLY").catch((e) => window.alert(e.message))
                       }
-                      className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-2xs cursor-pointer"
+                      className={
+                        ampliconSeqs.length > 0
+                          ? "px-3 py-1.5 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 hover:bg-indigo-50 text-indigo-800 dark:text-indigo-300 font-bold text-xs cursor-pointer"
+                          : "px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-2xs cursor-pointer"
+                      }
                     >
-                      📜 COA Đơn hàng ({primerProbeSeqs.length} Primer/Probe)
+                      📜 COA Primer/Probe ({primerProbeSeqs.length})
                     </button>
                   )}
                   {ampliconSeqs.length > 0 && (
@@ -1986,7 +2009,13 @@ export function OligoOrderPanel({
                             <select
                               className={inputClass}
                               value={seqDraft.purification}
-                              onChange={(e) => setSeqDraft((d) => ({ ...d, purification: e.target.value }))}
+                              onChange={(e) =>
+                                setSeqDraft((d) => ({
+                                  ...d,
+                                  purification: e.target.value,
+                                  ...(e.target.value === "HPLC" ? { format: "LYOPHILIZED" } : {}),
+                                }))
+                              }
                             >
                               {Object.entries(PURIFICATION).map(([k, v]) => (
                                 <option key={k} value={k}>
