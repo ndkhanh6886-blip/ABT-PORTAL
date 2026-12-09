@@ -59,6 +59,7 @@ import { getIssueSlip, signIssueSlip } from "../issueSlip";
 import { saveSpecEvaluation } from "../../rd/projects";
 import { approveSpec, createSpecDraft, specMachine } from "../../qms/specs";
 import { qcTestMachine, qcTestOrgUnit, saveResults } from "../../qms/qcTests";
+import { vnToday } from "../../core/dates";
 import "../../modules";
 
 afterAll(closeFactoryPool);
@@ -516,6 +517,18 @@ describe("Phase 4c — Module Phòng Kỹ thuật – Công nghệ / Thiết b�
     // Independent QA signs qa_pass
     const u1QaPassed = await act(deviceUnitMachine, qaReleaser, u1.id, "qa_pass", signed);
     expect(u1QaPassed.status).toBe("QA_PASSED");
+    // QA giải phóng → máy tự nhập kho thành phẩm (lô = số serial, đã giải phóng) để giao được cho đơn nội bộ
+    const fg = (
+      await getFactoryPool().query(
+        `SELECT lo.code, lo.status, lo.mfg_date, b.qty_on_hand::float AS qty
+           FROM inv.stock_document d JOIN inv.stock_document_line l ON l.document_id = d.id
+           JOIN inv.lot lo ON lo.id = l.lot_id
+           JOIN inv.stock_balance b ON b.lot_id = lo.id AND b.qty_on_hand > 0
+          WHERE d.source_entity_type = 'DEVICE_UNIT' AND d.source_entity_id = $1 AND d.doc_type = 'RECEIPT' AND d.status = 'POSTED'`,
+        [u1.id]
+      )
+    ).rows;
+    expect(fg).toEqual([{ code: u1.serial_no, status: "RELEASED", mfg_date: vnToday(), qty: 1 }]);
 
     // Deliver unit 1 to customer -> sets warranty_start/warranty_end and creates 6-month preventive maintenance schedule
     const u1Delivered = await act(deviceUnitMachine, engineer, u1.id, "deliver", {
