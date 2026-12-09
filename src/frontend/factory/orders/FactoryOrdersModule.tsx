@@ -1710,10 +1710,15 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
               const hasKdFactor = Math.abs(kdFactor - 1) > 1e-6;
               const availInKdUnit = hasKdFactor ? Math.floor((availFg / kdFactor) * 1000) / 1000 : availFg;
               const hasEnoughStock = availInKdUnit >= remainingQty && remainingQty > 0;
+              const lineNoteText = String((l as any).line_notes ?? "")
+                .replace(/\s*\r?\n\s*/g, " · ")
+                .trim();
+              const cellPadClass = lineNoteText ? "pt-2 pb-1 pr-3" : "py-2 pr-3";
               return (
-                <tr key={l.id}>
-                  <td className="py-2 pr-3">{l.line_no}</td>
-                  <td className="py-2 pr-3">
+                <React.Fragment key={l.id}>
+                <tr>
+                  <td className={cellPadClass}>{l.line_no}</td>
+                  <td className={`${cellPadClass} min-w-[220px]`}>
                     <div className="font-mono font-bold text-slate-900 dark:text-white">
                       {l.kd_item_code}
                       {accSet ? <span className="text-indigo-700 dark:text-indigo-300">.{accSet.variant}</span> : null}
@@ -1739,20 +1744,14 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                         </span>
                       )}
                     </div>
-                    {(l as any).line_notes && (
-                      <div className="mt-1 inline-flex items-start gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-[11px] text-amber-900 dark:text-amber-200">
-                        <span className="shrink-0">📝</span>
-                        <span className="font-medium break-words">{String((l as any).line_notes)}</span>
-                      </div>
-                    )}
                   </td>
-                  <td className="py-2 pr-3 whitespace-nowrap">
+                  <td className={`${cellPadClass} whitespace-nowrap`}>
                     <div className="font-bold">
                       {fmtQty(l.qty)} {l.kd_unit}
                     </div>
                     <div className="text-[11px] text-slate-500">Đã giao: {fmtQty(l.qty_delivered)}</div>
                   </td>
-                  <td className="py-2 pr-3 whitespace-nowrap">
+                  <td className={`${cellPadClass} whitespace-nowrap`}>
                     {hasEnoughStock ? (
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
                         ✅ Sẵn kho: {hasKdFactor ? `${fmtQty(availInKdUnit)} ${l.kd_unit || "ĐV KD"} (${fmtQty(availFg)} ${l.base_uom})` : `${fmtQty(availFg)} ${l.base_uom}`}
@@ -1763,7 +1762,7 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                       </span>
                     )}
                   </td>
-                  <td className="py-2 pr-3">
+                  <td className={cellPadClass}>
                     {isForecast ? (() => {
                       const sku = String(l.item_code || l.kd_item_code || "").trim().toUpperCase();
                       const filterKey = accSet ? `${sku}.${accSet.variant}` : sku;
@@ -1806,7 +1805,7 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                       <span className="text-slate-400 italic">Chưa phát lệnh sản xuất</span>
                     )}
                   </td>
-                  <td className="py-2 pr-3 whitespace-nowrap">
+                  <td className={`${cellPadClass} whitespace-nowrap`}>
                     <div className="flex flex-wrap items-center gap-1.5">
                       {(() => {
                         if (isForecast) {
@@ -1937,6 +1936,18 @@ function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
                     </div>
                   </td>
                 </tr>
+                {lineNoteText && (
+                  <tr className="!border-t-0">
+                    <td className="py-0 pr-3" />
+                    <td colSpan={5} className="pt-0 pb-2.5 pr-3">
+                      <div className="flex items-start gap-1.5 px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11.5px] text-slate-700 dark:text-slate-200">
+                        <span className="shrink-0 text-slate-400">📝</span>
+                        <span className="font-medium break-words">{lineNoteText}</span>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                </React.Fragment>
               );
             })}
           </Table>
