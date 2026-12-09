@@ -14,7 +14,12 @@ export const OLIGO_LINE_SEQUENCE_SQL = `
            os.code,
            os.name AS seq_name,
            os.base_count::int AS base_count,
-           COALESCE(deliv.tube_count, os.tube_count, 1)::int AS tube_count,
+           COALESCE(
+             di.tube_count,
+             (SELECT pp2.tube_count FROM oligo.post_process pp2
+               WHERE pp2.sequence_id = os.id AND pp2.status <> 'VOID' ORDER BY pp2.id DESC LIMIT 1),
+             1
+           )::int AS tube_count,
            os.price::float AS seq_price,
            oo.pricing_type,
            oo.price_percentage::float AS price_percentage,
@@ -42,19 +47,15 @@ export const OLIGO_LINE_SEQUENCE_SQL = `
              ELSE 0
            END AS score
       FROM oligo.oligo_sequence os
-      JOIN oligo.oligo_order oo ON oo.id = os.order_id
-      LEFT JOIN (
-        SELECT di.sequence_id, di.tube_count
-          FROM oligo.delivery d
-          JOIN oligo.delivery_item di ON di.delivery_id = d.id
-         WHERE d.shipment_id = s.id
-      ) deliv ON deliv.sequence_id = os.id
-     WHERE deliv.sequence_id IS NOT NULL
+      LEFT JOIN oligo.oligo_order oo ON oo.id = os.order_id
+      LEFT JOIN oligo.delivery d ON d.shipment_id = s.id
+      LEFT JOIN oligo.delivery_item di ON di.delivery_id = d.id AND di.sequence_id = os.id
+     WHERE di.sequence_id IS NOT NULL
         OR (
-          oo.internal_order_id = s.order_id
+          d.id IS NULL
+          AND oo.internal_order_id = s.order_id
           AND oo.status <> 'CANCELLED'
           AND os.status <> 'CANCELLED'
-          AND NOT EXISTS (SELECT 1 FROM oligo.delivery d2 WHERE d2.shipment_id = s.id)
         )
   ) q
   WHERE q.score > 0
