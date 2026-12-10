@@ -445,6 +445,27 @@ describe("Phase 4b — Module Phòng Sản xuất Kit (kit schema)", () => {
     }
     await getFactoryPool().query("UPDATE kit.production_order SET status = 'IN_PROGRESS' WHERE id = $1", [order.id]);
 
+    // Gửi QC khi công đoạn cuối là bước QC chưa làm: bị chặn
+    await expect(act(productionOrderMachine, operator, order.id, "submit_qc")).rejects.toMatchObject({
+      code: "GUARD_FAILED",
+      details: [{ code: "EBR_INCOMPLETE" }],
+    });
+
+    // Công đoạn cuối không phải QC (bàn giao kho): gửi QC trước vẫn bắt đầu được khi Chờ QC / Chờ giải phóng, không khi Tạm giữ
+    await getFactoryPool().query("UPDATE kit.production_step SET is_qc = false WHERE id = $1", [step2.id]);
+    expect((await act(productionOrderMachine, operator, order.id, "submit_qc")).status).toBe("PENDING_QC");
+    for (const status of ["PENDING_QC", "PENDING_RELEASE"]) {
+      await getFactoryPool().query("UPDATE kit.production_order SET status = $2 WHERE id = $1", [order.id, status]);
+      expect((await act(productionStepMachine, operator, step2.id, "start")).status).toBe("IN_PROGRESS");
+      await getFactoryPool().query("UPDATE kit.production_step SET status = 'PENDING', started_at = NULL WHERE id = $1", [step2.id]);
+    }
+    await getFactoryPool().query("UPDATE kit.production_order SET status = 'ON_HOLD' WHERE id = $1", [order.id]);
+    await expect(act(productionStepMachine, operator, step2.id, "start")).rejects.toMatchObject({
+      details: [{ code: "ORDER_NOT_RUNNING" }],
+    });
+    await getFactoryPool().query("UPDATE kit.production_order SET status = 'IN_PROGRESS' WHERE id = $1", [order.id]);
+    await getFactoryPool().query("UPDATE kit.production_step SET is_qc = true WHERE id = $1", [step2.id]);
+
     // Step 2 is a QC step (`is_qc = true`): operator without QC permission cannot complete it
     await act(productionStepMachine, operator, step2.id, "start");
     await expect(
