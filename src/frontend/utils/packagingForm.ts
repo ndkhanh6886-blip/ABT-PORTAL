@@ -67,6 +67,7 @@ export const RP_CAPABLE_KIT_CODES = new Set<string>([
   "SQH-005",
   "SQH-006",
   "SQH-017",
+  "SQH-103",
 ]);
 
 export function isRpCapableKitCode(rawCode: any): boolean {

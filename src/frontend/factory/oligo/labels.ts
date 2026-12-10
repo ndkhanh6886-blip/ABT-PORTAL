@@ -20,7 +20,7 @@ const num = (v: number | null | undefined, digits = 2) => (v == null || !Number.
 
 /**
  * One 35 × 22 mm label per page (thermal label printer), laid out like the former OligoX tube label:
- * logo + code, name, short sequence, Len/GC/MW, OD/nmol/storage, Tm/scale, then the volume to reach 100 µM and the MFG date.
+ * logo + code, name, short sequence, Len/GC/MW, OD/nmol/storage, Tm/scale, then the MFG date and the volume: to reach 100 µM (lyophilised) or in the tube (liquid).
  * A tube not yet released by QC (or a preview) is marked as such.
  */
 export function labelHtml(labels: TubeLabel[], autoPrint = true) {
@@ -32,7 +32,7 @@ export function labelHtml(labels: TubeLabel[], autoPrint = true) {
       const vol100 = l.nmol == null ? null : Math.round(Number(l.nmol) * 10 * 10) / 10;
       const volLine =
         l.format === "LIQUID" && l.volume_ul
-          ? `Vol: ${esc(num(l.volume_ul, 1))} uL @ ${esc(num(l.conc_um, 0))} uM`
+          ? `Vol: ${esc(num(l.volume_ul, 1))} uL${l.conc_um ? ` (${esc(num(l.conc_um, 0))} uM)` : ""}`
           : `Vol to 100 uM: ${vol100 == null ? "—" : esc(num(vol100, 1))} uL`;
       const mark = l.preview ? "XEM TRƯỚC" : l.released ? "" : "CHƯA XUẤT XƯỞNG";
       return `<section>
