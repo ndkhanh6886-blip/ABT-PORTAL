@@ -932,6 +932,15 @@ async function syncMaterialReconciliationToLedger(tx: Tx, actor: AuthzActor, ord
 }
 
 /**
+ * Công đoạn cuối của lệnh, không phải bước QC (ví dụ "Bàn giao Kho thành phẩm"): được làm cả khi lệnh đã gửi QC
+ * thành phẩm hoặc chờ giải phóng. Nếu không, gửi QC sớm sẽ khóa bước này, mà giải phóng lô lại đòi đủ mọi bước.
+ * Dùng với bí danh `s` của kit.production_step.
+ */
+const FINAL_HANDOVER_STEP_SQL = `(s.is_qc = false
+  AND NOT EXISTS (SELECT 1 FROM kit.production_step n WHERE n.order_id = s.order_id AND n.seq > s.seq)
+  AND EXISTS (SELECT 1 FROM kit.production_step v WHERE v.order_id = s.order_id AND v.seq < s.seq))`;
+
+/**
  * Kit Production Order State Machine (docs/nha-may/02 §8.2 & §8.4):
  * DRAFT → CONFIRMED → IN_PROGRESS → PENDING_QC → PENDING_RELEASE → COMPLETED ✍
  *       ↘ CANCELLED 📝                        ↘ ON_HOLD 📝
@@ -1050,6 +1059,21 @@ export const productionOrderMachine = defineMachine<ProductionOrderStatus, Produ
       from: "IN_PROGRESS",
       to: "PENDING_QC",
       permission: "kit.ebr.execute",
+      guards: [
+        {
+          code: "EBR_INCOMPLETE",
+          message:
+            "Còn công đoạn chưa hoàn tất nên chưa gửi QC thành phẩm được. Hãy làm xong các công đoạn trước; riêng công đoạn cuối (ví dụ Bàn giao Kho thành phẩm) được làm trước hoặc sau khi gửi QC.",
+          check: async ({ tx, row }) => {
+            const open = await tx.query(
+              `SELECT 1 FROM kit.production_step s
+                WHERE s.order_id = $1 AND s.status NOT IN ('DONE', 'SKIPPED') AND NOT ${FINAL_HANDOVER_STEP_SQL} LIMIT 1`,
+              [row.id]
+            );
+            return (open.rowCount ?? 0) === 0;
+          },
+        },
+      ],
       effects: async ({ tx, actor, updated }) => {
         if (updated.lot_id) {
           await tx.query(
@@ -1661,7 +1685,10 @@ export const productionStepMachine = defineMachine<ProductionStepStatus, Product
             "Nguyên vật liệu đã xuất kho, nhưng lệnh sản xuất không còn ở trạng thái Đang sản xuất (đã gửi QC thành phẩm / chờ giải phóng & nhập kho, hoặc đang Tạm giữ) nên chưa bắt đầu được công đoạn này. Người có quyền quản lý lệnh sản xuất bấm \"Tạm giữ lô\" (nếu chưa giữ) rồi \"Mở giữ → Quay lại Sản xuất\", làm xong công đoạn còn lại; lệnh tự chuyển lại sang chờ QC để xác nhận Đạt và giải phóng.",
           check: async ({ tx, row }) => {
             const o = (await tx.query("SELECT status FROM kit.production_order WHERE id = $1", [row.order_id])).rows[0];
-            return ["CONFIRMED", "IN_PROGRESS"].includes(o?.status);
+            if (["CONFIRMED", "IN_PROGRESS"].includes(o?.status)) return true;
+            if (!["PENDING_QC", "PENDING_RELEASE"].includes(o?.status)) return false;
+            const last = await tx.query(`SELECT 1 FROM kit.production_step s WHERE s.id = $1 AND ${FINAL_HANDOVER_STEP_SQL}`, [row.id]);
+            return (last.rowCount ?? 0) > 0;
           },
         },
         {
