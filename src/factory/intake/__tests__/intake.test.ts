@@ -109,6 +109,36 @@ describe("internal orders from Kinh doanh", () => {
     expect((await orderOf(code)).status).toBe("CLOSED");
   });
 
+  it("ships one ordered line from several lots, never more than ordered in total", async () => {
+    const { site, item, head, code, kd } = await setup();
+    await handleKdEvent(poEvent(code, kd));
+    const order = await orderOf(code);
+    await accept(head, order.id);
+    const a = await stockedLot(site, item.id, 20, "2031-06-30");
+    const b = await stockedLot(site, item.id, 20, "2031-07-31");
+    const line = (await getFactoryPool().query("SELECT id FROM intake.internal_order_line WHERE order_id = $1", [order.id])).rows[0];
+    const ship = (qa: number, qb: number) =>
+      withTransaction((tx) =>
+        postShipment(tx, head, {
+          order_id: order.id,
+          warehouse_id: site.warehouse,
+          lines: [
+            { order_line_id: line.id, lot_id: a.id, from_location_id: site.shelf, qty: qa },
+            { order_line_id: line.id, lot_id: b.id, from_location_id: site.shelf, qty: qb },
+          ],
+        })
+      );
+    await expect(ship(2, 2)).rejects.toMatchObject({ code: "OVER_DELIVERY" });
+    await ship(2, 1);
+    expect((await orderOf(code)).status).toBe("DELIVERED");
+    await drain();
+    const ev = delivered.find((e) => e.event_type === "FactoryShipmentPosted" && e.payload.kd_po_code === code)!;
+    expect(ev.payload.lines).toMatchObject([
+      { line_index: 0, quantity: 2, lot_number: a.code },
+      { line_index: 0, quantity: 1, lot_number: b.code },
+    ]);
+  });
+
   it("blocks a lot whose accessory set (mã phụ) differs from the ordered line unless the substitution is confirmed", async () => {
     const { site, item, head, code, kd } = await setup();
     await handleKdEvent(poEvent(code, kd));
