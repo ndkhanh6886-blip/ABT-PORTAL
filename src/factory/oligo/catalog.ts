@@ -5,6 +5,7 @@ import { conflict, invalid, notFound } from "../core/errors";
 import { parseInput, updateRecord } from "../core/records";
 import { analyze, SequenceError, type Analysis, type CatalogEntry } from "./analyzer";
 import { ensureLegacyOligoDataSeeded } from "./legacySync";
+import { recalcSequencesUsing } from "./recalc";
 
 registerPermissions([
   { code: "oligo.view", description: "Xem phân hệ Tổng hợp Oligo, tính thông số trình tự" },
@@ -45,7 +46,11 @@ const updateSchema = z.object({
   amidite_item_id: z.string().uuid().nullable().optional(),
 });
 
-/** Parameter changes alter every later calculation: reason required and audited old → new; aliases must stay unambiguous. */
+/**
+ * Parameter changes alter every calculation, including the sequences already created but not delivered (recalculated on
+ * every save, so saving an entry again catches up those left on old values): reason required and audited old → new;
+ * aliases must stay unambiguous.
+ */
 export async function updateCatalogEntry(tx: Tx, actor: AuthzActor, id: string, input: unknown) {
   await authorizeAnywhere(tx, actor, "oligo.catalog.manage");
   const { version, reason, ...patch } = parseInput(updateSchema, input);
@@ -62,7 +67,9 @@ export async function updateCatalogEntry(tx: Tx, actor: AuthzActor, id: string, 
     if (clash.rowCount) throw conflict(`Tên gọi khác trùng với mục ${clash.rows[0].code}: mỗi tên chỉ được trỏ tới một mục.`, "ALIAS_CLASH");
     patch.aliases = [...new Set(patch.aliases.map((a) => a.toUpperCase()))];
   }
-  return updateRecord(tx, actor, "oligo.modification", "oligo_modification", id, version, patch, reason);
+  const entry = await updateRecord(tx, actor, "oligo.modification", "oligo_modification", id, version, patch, reason);
+  const recalculated = await recalcSequencesUsing(tx, actor, cur.code, await loadCatalog(tx), reason);
+  return { ...entry, recalculated };
 }
 
 export interface AnalysisRow {
