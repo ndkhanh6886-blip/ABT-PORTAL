@@ -5613,12 +5613,15 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
     const factoryOrderDraft = useFormDraft(`order_${draftOwner}`, isFactoryOrderModalOpen, !editingFactoryOrderId, {
         factoryOrderContractId, factoryOrderQuoteId, factoryOrderPlanId, factoryOrderCustomerName, factoryOrderDeliveryDate,
         factoryOrderNotes, factoryOrderFulfillmentSource, factoryOrderItems, isStockOrder,
+        factoryOrderContactPerson, factoryOrderContactPhone, factoryOrderDeliveryAddress,
     }, (d: any) => {
         setFactoryOrderContractId(d.factoryOrderContractId ?? ""); setFactoryOrderQuoteId(d.factoryOrderQuoteId ?? ""); setFactoryOrderPlanId(d.factoryOrderPlanId ?? "");
         setFactoryOrderCustomerName(d.factoryOrderCustomerName ?? ""); if (d.factoryOrderDeliveryDate) setFactoryOrderDeliveryDate(d.factoryOrderDeliveryDate);
         setFactoryOrderNotes(d.factoryOrderNotes ?? ""); if (d.factoryOrderFulfillmentSource) setFactoryOrderFulfillmentSource(d.factoryOrderFulfillmentSource);
         if (Array.isArray(d.factoryOrderItems)) setFactoryOrderItems(d.factoryOrderItems);
         setIsStockOrder(!!d.isStockOrder);
+        setFactoryOrderContactPerson(d.factoryOrderContactPerson ?? ""); setFactoryOrderContactPhone(d.factoryOrderContactPhone ?? "");
+        setFactoryOrderDeliveryAddress(d.factoryOrderDeliveryAddress ?? "");
     });
 
     const resetFactoryOrderInvoiceAndExtraStates = () => {
@@ -10307,6 +10310,41 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             .replace(/\s+/g, " ")
             .trim();
 
+    // Thông tin giao nhận mặc định của khách (hồ sơ CRM) để điền sẵn vào đơn SO
+    const getSoDeliveryDefaults = (custName: string) => {
+        const key = normalizeCustMatchName(custName);
+        const matches: any[] = key ? [...customers, ...salesNvkdCustomers].filter(c => normalizeCustMatchName(c?.name) === key) : [];
+        const contacts: any[] = matches.map(c => c.contacts).find(list => Array.isArray(list) && list.length > 0) || [];
+        const primary = contacts.find((ct: any) => ct?.is_primary) || contacts[0];
+        const pick = (field: string): string => matches.map(c => String(c[field] || "").trim()).find(Boolean) || "";
+        return {
+            found: matches.length > 0,
+            person: String(primary?.name || "") || pick("contact_person"),
+            phone: String(primary?.phone || "") || pick("phone"),
+            address: pick("delivery_address") || pick("address"),
+        };
+    };
+
+    // Lập SO mới: khách lấy từ hợp đồng / bản nháp, hoặc danh sách khách tải xong sau, vẫn điền sẵn các ô giao nhận còn trống.
+    // Mỗi khách chỉ điền một lần để người dùng xóa trắng ô thì ô vẫn trống.
+    const soDeliveryFilledFor = useRef("");
+    useEffect(() => {
+        if (!isFactoryOrderModalOpen || !factoryOrderCustomerName) {
+            soDeliveryFilledFor.current = "";
+            return;
+        }
+        if (editingFactoryOrderId || isStockOrder || soDeliveryFilledFor.current === factoryOrderCustomerName) return;
+        const d = getSoDeliveryDefaults(factoryOrderCustomerName);
+        if (!d.found) return;
+        soDeliveryFilledFor.current = factoryOrderCustomerName;
+        if (!factoryOrderContactPerson.trim() && !factoryOrderContactPhone.trim()) {
+            setFactoryOrderContactPerson(d.person);
+            setFactoryOrderContactPhone(d.phone);
+        }
+        if (!factoryOrderDeliveryAddress.trim()) setFactoryOrderDeliveryAddress(d.address);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isFactoryOrderModalOpen, factoryOrderCustomerName, editingFactoryOrderId, isStockOrder, customers, salesNvkdCustomers]);
+
     // Danh sách người liên hệ của 1 khách hàng (bảng contacts + người liên hệ chính cũ contact_person)
     const getQuoteCustomerContacts = (custId: string): { name: string; position?: string; phone?: string; email?: string; is_primary?: boolean }[] => {
         if (!custId) return [];
@@ -12461,7 +12499,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             const contactsList = Array.isArray(matchedCust.contacts) ? matchedCust.contacts : [];
             const primaryContact = contactsList.find((ct: any) => ct.is_primary) || contactsList[0];
             setFactoryOrderContactPerson(quote.contactPerson || primaryContact?.name || matchedCust.contact_person || "");
-            setFactoryOrderContactPhone(quote.contactPhone || primaryContact?.phone || matchedCust.phone || "");
+            setFactoryOrderContactPhone((quote.contactPerson ? quote.contactPhone : primaryContact?.phone || matchedCust.phone) || "");
             setFactoryOrderDeliveryAddress(matchedCust.delivery_address || matchedCust.address || "");
         }
         setFactoryOrderContractId("");
@@ -30823,10 +30861,8 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                     const newCustId = e.target.value;
                                     const prevCustId = quoteCustomerId;
                                     setQuoteCustomerId(newCustId);
-                                    // Tự chọn người liên hệ chính của khách hàng mới chọn
-                                    const contacts = getQuoteCustomerContacts(newCustId);
-                                    const primary = contacts.find(ct => ct.is_primary) || contacts[0];
-                                    setQuoteContactName(primary?.name || "");
+                                    // Không chọn sẵn người liên hệ: NVKD tự chọn trong danh sách liên hệ của khách
+                                    setQuoteContactName("");
                                     // Khi lập báo giá mới hoặc nhân bản báo giá sang khách hàng khác, đặt lại ghi chú về mặc định chuẩn để không mang ghi chú riêng của khách cũ
                                     if (!editingQuoteId && prevCustId && prevCustId !== newCustId) {
                                         setQuoteNoteTerms(defaultQuoteNoteTerms);
@@ -30982,7 +31018,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             <option value="">Khách hàng chưa có người liên hệ (thêm trong hồ sơ KH)</option>
                                         ) : (
                                             <>
-                                                <option value="">-- Không chọn người liên hệ --</option>
+                                                <option value="">-- Chọn người liên hệ --</option>
                                                 {hasLegacy && <option value={quoteContactName}>{quoteContactName}</option>}
                                                 {contacts.map((ct, idx) => (
                                                     <option key={`${ct.name}-${idx}`} value={ct.name}>
@@ -33540,12 +33576,10 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                             setVatTaxCode("");
                                             setVatAddress("");
                                             setVatEmail("");
-                                            const matchedC = customers.find(c => c.name === val) || salesNvkdCustomers.find(c => c.name === val);
-                                            const cContacts = Array.isArray((matchedC as any)?.contacts) ? (matchedC as any).contacts : [];
-                                            const primContact = cContacts.find((ct: any) => ct.is_primary) || cContacts[0];
-                                            setFactoryOrderContactPerson(primContact?.name || matchedC?.contact_person || "");
-                                            setFactoryOrderContactPhone(primContact?.phone || matchedC?.phone || "");
-                                            setFactoryOrderDeliveryAddress((matchedC as any)?.delivery_address || matchedC?.address || "");
+                                            const d = getSoDeliveryDefaults(val);
+                                            setFactoryOrderContactPerson(d.person);
+                                            setFactoryOrderContactPhone(d.phone);
+                                            setFactoryOrderDeliveryAddress(d.address);
                                         }
 
                                         // Chốt chặn logic an toàn: Tránh "râu ông nọ cắm cằm bà kia"
@@ -33991,8 +34025,8 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                                                                 const matchedC = customers.find(c => c.name === q.customerName) || salesNvkdCustomers.find(c => c.name === q.customerName);
                                                                 const cContacts = Array.isArray((matchedC as any)?.contacts) ? (matchedC as any).contacts : [];
                                                                 const primContact = cContacts.find((ct: any) => ct.is_primary) || cContacts[0];
-                                                                setFactoryOrderContactPerson(q.receiverName || primContact?.name || matchedC?.contact_person || "");
-                                                                setFactoryOrderContactPhone(q.receiverPhone || primContact?.phone || matchedC?.phone || "");
+                                                                setFactoryOrderContactPerson(q.contactPerson || primContact?.name || matchedC?.contact_person || "");
+                                                                setFactoryOrderContactPhone((q.contactPerson ? q.contactPhone : primContact?.phone || matchedC?.phone) || "");
                                                                 setFactoryOrderDeliveryAddress((matchedC as any)?.delivery_address || q.customerAddress || matchedC?.address || "");
                                                             }
                                                             // Auto-fill SO items from quotation items
