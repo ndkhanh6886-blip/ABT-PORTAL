@@ -4428,23 +4428,33 @@ export const UnifiedWorkspace: React.FC = () => {
     description: ""
   });
 
-  const persistFunctionalGroups = useCallback(async (nextGroups: CustomFunctionalGroup[]) => {
-    setFunctionalGroups(nextGroups);
+  // Thay đổi được áp lên danh sách mới nhất trên máy chủ (không phải bản đang hiện trên tab, có thể đã cũ).
+  // Trả về false khi không lưu được.
+  const persistFunctionalGroups = useCallback(async (change: (groups: CustomFunctionalGroup[]) => CustomFunctionalGroup[]): Promise<boolean> => {
     try {
-      if (typeof window !== "undefined") {
-        localStorage.setItem("unified_functional_groups", JSON.stringify(nextGroups));
-      }
-      await fetch("/api/storage?key=unified_functional_groups", {
+      const cur = await fetch("/api/storage?key=unified_functional_groups", { headers: { "x-no-cache": "1" } });
+      if (!cur.ok) throw new Error(`Không tải được danh sách Ban / Nhóm (${cur.status})`);
+      const json = await cur.json();
+      const nextGroups = change(Array.isArray(json?.data) ? json.data : functionalGroups);
+      const res = await fetch("/api/storage?key=unified_functional_groups", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(nextGroups)
       });
-    } catch (err) {
-      console.warn("Could not save functional groups:", err);
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error(err?.error || `Lỗi máy chủ (${res.status})`);
+      }
+      setFunctionalGroups(nextGroups);
+      try { localStorage.setItem("unified_functional_groups", JSON.stringify(nextGroups)); } catch {}
+      return true;
+    } catch (err: any) {
+      showToast(`Chưa lưu được Ban / Nhóm: ${err?.message || "lỗi kết nối"}`, "error");
+      return false;
     }
-  }, []);
+  }, [functionalGroups, showToast]);
 
-  const handleQuickCreateFunctionalGroup = useCallback((rawName: string) => {
+  const handleQuickCreateFunctionalGroup = useCallback(async (rawName: string) => {
     const cleanId = String(rawName || "").trim();
     if (!cleanId) return;
     if (
@@ -4465,8 +4475,10 @@ export const UnifiedWorkspace: React.FC = () => {
       createdBy: currentStaffName,
       updatedAt: new Date().toISOString()
     };
-    const next = [...functionalGroups, newGroup];
-    persistFunctionalGroups(next);
+    const saved = await persistFunctionalGroups((groups) =>
+      groups.some((g) => g.id.toLowerCase() === cleanId.toLowerCase()) ? groups : [...groups, newGroup]
+    );
+    if (!saved) return;
     showToast(`🏛️ Đã tạo Ban / Nhóm chức năng "${cleanId}"!`, "success");
   }, [functionalGroups, currentStaffName, persistFunctionalGroups, showToast]);
 
@@ -4756,7 +4768,7 @@ export const UnifiedWorkspace: React.FC = () => {
 
         // Load persistent custom functional groups (Ban ISO, Ban Đào Tạo, Tổ hợp phòng ban...)
         try {
-          if (Array.isArray(batchStorageData.unified_functional_groups) && batchStorageData.unified_functional_groups.length > 0) {
+          if (Array.isArray(batchStorageData.unified_functional_groups)) {
             setFunctionalGroups(batchStorageData.unified_functional_groups);
             if (typeof window !== "undefined") {
               localStorage.setItem("unified_functional_groups", JSON.stringify(batchStorageData.unified_functional_groups));
@@ -5377,13 +5389,13 @@ export const UnifiedWorkspace: React.FC = () => {
       updatedAt: new Date().toISOString()
     };
 
-    const nextGroups = editingFunctionalGroupId
-      ? functionalGroups.map((g) => (g.id === editingFunctionalGroupId ? newGroup : g))
-      : functionalGroups.some((g) => g.id.toLowerCase() === cleanId.toLowerCase())
-      ? functionalGroups.map((g) => (g.id.toLowerCase() === cleanId.toLowerCase() ? newGroup : g))
-      : [...functionalGroups, newGroup];
-
-    await persistFunctionalGroups(nextGroups);
+    const saved = await persistFunctionalGroups((groups) => {
+      const replaceId = (editingFunctionalGroupId || cleanId).toLowerCase();
+      return groups.some((g) => g.id.toLowerCase() === replaceId)
+        ? groups.map((g) => (g.id.toLowerCase() === replaceId ? newGroup : g))
+        : [...groups, newGroup];
+    });
+    if (!saved) return;
     showToast(
       editingFunctionalGroupId
         ? `🏛️ Đã cập nhật Ban / Nhóm chức năng "${cleanId}"!`
@@ -5442,8 +5454,7 @@ export const UnifiedWorkspace: React.FC = () => {
       members: target.lead ? [...(target.members || []), cleanName] : [...(target.members || [])],
       updatedAt: new Date().toISOString(),
     };
-    const nextGroups = functionalGroups.map((g) => (g.id === groupId ? nextGroup : g));
-    await persistFunctionalGroups(nextGroups);
+    if (!(await persistFunctionalGroups((groups) => groups.map((g) => (g.id === groupId ? nextGroup : g))))) return;
     showToast(`Đã thêm ${cleanName} vào nhóm "${target.name}"`, "success");
   };
 
@@ -5461,14 +5472,12 @@ export const UnifiedWorkspace: React.FC = () => {
       members: remainingMembers,
       updatedAt: new Date().toISOString(),
     };
-    const nextGroups = functionalGroups.map((g) => (g.id === groupId ? nextGroup : g));
-    await persistFunctionalGroups(nextGroups);
+    if (!(await persistFunctionalGroups((groups) => groups.map((g) => (g.id === groupId ? nextGroup : g))))) return;
     showToast(`Đã xóa ${memberName} khỏi nhóm "${target.name}"`, "info");
   };
 
   const handleDeleteFunctionalGroup = async (groupId: string) => {
-    const next = functionalGroups.filter((g) => g.id !== groupId);
-    await persistFunctionalGroups(next);
+    if (!(await persistFunctionalGroups((groups) => groups.filter((g) => g.id !== groupId)))) return;
     if (selectedDept === groupId) setSelectedDept("all");
     if (viewingFunctionalGroupId === groupId) setViewingFunctionalGroupId(null);
     showToast(`Đã xóa Ban / Nhóm chức năng "${groupId}"`, "info");
