@@ -26,7 +26,7 @@ const KIND: Record<string, string> = {
 };
 const POSITION: Record<string, string> = { ANY: "Bất kỳ", "5PRIME": "Đầu 5'", "3PRIME": "Đầu 3'", INTERNAL: "Bên trong" };
 
-function EditRow({ e, onDone }: { e: Entry; onDone: () => void }) {
+function EditRow({ e, onDone }: { e: Entry; onDone: (recalculated?: string[]) => void }) {
   const qc = useQueryClient();
   const [form, setForm] = useState({
     name: e.name,
@@ -39,7 +39,7 @@ function EditRow({ e, onDone }: { e: Entry; onDone: () => void }) {
   });
   const save = useMutation({
     mutationFn: () =>
-      api(`/api/factory/oligo/modifications/${e.id}`, {
+      api<{ recalculated: string[] }>(`/api/factory/oligo/modifications/${e.id}`, {
         method: "PATCH",
         json: {
           version: e.version,
@@ -51,9 +51,10 @@ function EditRow({ e, onDone }: { e: Entry; onDone: () => void }) {
           position_type: form.position_type,
         },
       }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["factory", "oligo-catalog"] });
-      onDone();
+    onSuccess: (r) => {
+      // the recalculated sequences show on many oligo screens (post-processing, labels, orders, COA)
+      qc.invalidateQueries({ queryKey: ["factory"] });
+      onDone(r.recalculated);
     },
   });
   return (
@@ -75,7 +76,7 @@ function EditRow({ e, onDone }: { e: Entry; onDone: () => void }) {
           <Field label="Tên gọi khác"><input className={inputClass} value={form.aliases} onChange={(x) => setForm({ ...form, aliases: x.target.value })} /></Field>
           <Field label="Lý do thay đổi *"><input className={inputClass} value={form.reason} onChange={(x) => setForm({ ...form, reason: x.target.value })} required /></Field>
           <div className="lg:col-span-6 flex gap-2 justify-end">
-            <Button type="button" variant="ghost" onClick={onDone}>Hủy</Button>
+            <Button type="button" variant="ghost" onClick={() => onDone()}>Hủy</Button>
             <Button type="submit" disabled={save.isPending}>Lưu</Button>
           </div>
           <div className="lg:col-span-6"><ErrorNote error={save.error} /></div>
@@ -89,17 +90,25 @@ function EditRow({ e, onDone }: { e: Entry; onDone: () => void }) {
 export function CatalogView({ canManage }: { canManage: boolean }) {
   const list = useQuery({ queryKey: ["factory", "oligo-catalog"], queryFn: () => api<Entry[]>("/api/factory/oligo/modifications") });
   const [editing, setEditing] = useState<string | null>(null);
+  const [recalculated, setRecalculated] = useState<{ code: string; codes: string[] } | null>(null);
   return (
     <Card title="Danh mục base và modification">
       <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-        Thông số khởi tạo bằng giá trị hiệu dụng của OligoFlow cũ. Sửa thông số ảnh hưởng mọi phép tính sau đó, phải ghi lý do và được lưu vào nhật ký kiểm tra.
+        Thông số khởi tạo bằng giá trị hiệu dụng của OligoFlow cũ. Khi lưu, các trình tự chưa giao có dùng mục này được tính lại MW, ε260, nmol (OD đã đo giữ nguyên), nên nhãn và COA theo số mới. Phải ghi lý do và được lưu vào nhật ký kiểm tra.
       </p>
+      {recalculated && (
+        <p className="text-xs mb-3 p-2 rounded-lg bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+          {recalculated.codes.length
+            ? `Đã lưu ${recalculated.code} và tính lại ${recalculated.codes.length} trình tự chưa giao: ${recalculated.codes.slice(0, 20).join(", ")}${recalculated.codes.length > 20 ? "…" : ""}. Nhãn đã in cần in lại.`
+            : `Đã lưu ${recalculated.code}. Không có trình tự chưa giao nào phải tính lại.`}
+        </p>
+      )}
       <ErrorNote error={list.error} />
       {list.data && (
         <Table head={["Mã", "Tên", "Loại", "MW", "ε260", "Vị trí", "Tên gọi khác", ""]}>
           {list.data.map((e) =>
             editing === e.id ? (
-              <EditRow key={e.id} e={e} onDone={() => setEditing(null)} />
+              <EditRow key={e.id} e={e} onDone={(codes) => { setEditing(null); if (codes) setRecalculated({ code: e.code, codes }); }} />
             ) : (
               <tr key={e.id}>
                 <td className="py-2 pr-3 font-mono font-semibold">{e.code}</td>
