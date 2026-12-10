@@ -151,6 +151,7 @@ export const FACTORY_DEPTS: { key: string; short: string; name: string; modules:
   { key: "wh", short: "Kho Nhà máy (P-KHO)", name: "Kho NVL, Hóa chất, BTP & Thành phẩm SX (Khối Kỹ thuật)", modules: ["inv", "master"], unit: "WH", block: "technical" },
   { key: "purchase", short: "Cung ứng Kỹ thuật (P-KHO)", name: "Mua sắm NVL / Hóa chất Sản xuất & NCC Kỹ thuật", modules: ["purchase"], unit: null, block: "technical" },
   { key: "intake", short: "Đơn Nội Bộ (KD ↔ NM)", name: "Tiếp nhận & Điều phối Đơn đặt hàng nội bộ", modules: ["intake"], unit: null, block: "technical" },
+  { key: "analytics", short: "Báo cáo Nhà máy", name: "Báo cáo Tổng hợp Nhà máy, Phân tích SPC & Dự báo 30/60/90 ngày", modules: ["analytics"], unit: null, block: "technical" },
   { key: "core", short: "Quản trị Nhà máy", name: "Vai trò 21 CFR Part 11, Ủy quyền & Nhật ký kiểm toán", modules: ["core"], unit: null, block: "technical" },
 ];
 
