@@ -12,6 +12,7 @@ import {
   hasKitSpec,
   isDemoLot,
   isNonQpcrKitCode,
+  isRpCapableKitCode,
   isPcrKitProduct,
   kitSpecMismatches,
   kitSpecOf,
@@ -151,6 +152,13 @@ describe("Mã phụ kit tách chiết máy", () => {
     expect(lotMatchesKitSpec("B2611001.C.IC.T02", stdSoSpec)).toBe(true);
     expect(lotMatchesKitSpec("B2611001.C.IC.T02.DM25", stdSoSpec)).toBe(false);
     expect(kitSpecMismatches("B2611001.C.IC.T02.DM25", stdSoSpec)[0]).toMatch(/Hàng Demo/);
+  });
+
+  it("SQH-103 chọn được quy cách IC nội sinh RP", () => {
+    expect(isRpCapableKitCode("SQH-103")).toBe(true);
+    expect(isRpCapableKitCode("sqh-103.A")).toBe(true);
+    expect(isPcrKitProduct({ code: "SQH-103", category: "PCR Kit", brand: "ABT" })).toBe(true);
+    expect(isRpCapableKitCode("SQH-105")).toBe(false);
   });
 
   it("loại trừ SQH-139, SQH-018, SQH-011, SQH-137 khỏi diện phải chọn quy cách Kit qPCR", () => {
