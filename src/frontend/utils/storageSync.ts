@@ -781,6 +781,10 @@ function installLocalStorageGuards() {
       key !== "workspace_proposals" &&
       key !== "workspace_proposal_templates" &&
       key !== "unified_weekly_schedule" &&
+      // Hai khối này màn hình tự lưu thẳng lên máy chủ; bản ghi vào localStorage khi tải trang có thể là bản đệm cũ,
+      // gửi ngược lên sẽ làm nhóm đã xóa hiện lại và mất nhóm mới tạo
+      key !== "unified_functional_groups" &&
+      key !== "unified_company_resources" &&
       !suppressMirror
     ) {
       scheduleMirror(key, String(value));
