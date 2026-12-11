@@ -41,6 +41,7 @@ import {
   ArrowDown
 } from "lucide-react";
 import { Modal } from "@/frontend/components/Modal";
+import { CustomerDevicesView } from "@/frontend/components/CustomerDevicesView";
 import { useNotification } from "@/frontend/contexts/NotificationContext";
 import { useAuth } from "@/frontend/contexts/AuthContext";
 import { usePersonnel, filterPersonnelByDept } from "@/frontend/utils/usePersonnel";
@@ -272,7 +273,7 @@ export const CustomerEquipmentService: React.FC = () => {
   const personnel = usePersonnel();
   const engineers = useMemo(() => filterPersonnelByDept(personnel, ["application", "ứng dụng", "kỹ thuật", "fse", "kỹ sư"]), [personnel]);
 
-  const [activeSubTab, setActiveSubTab] = useState<"pm_schedule" | "breakfix" | "installed_base" | "sop_config">("pm_schedule");
+  const [activeSubTab, setActiveSubTab] = useState<"by_customer" | "pm_schedule" | "breakfix" | "installed_base" | "sop_config">("by_customer");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -579,9 +580,10 @@ export const CustomerEquipmentService: React.FC = () => {
   });
   const [newDeviceForm, setNewDeviceForm] = useState(buildDefaultNewDeviceForm);
 
-  const openCreateDeviceModal = () => {
+  const openCreateDeviceModal = (customer = "", department = "") => {
     setEditingDeviceId(null);
-    setNewDeviceForm(buildDefaultNewDeviceForm());
+    const base = buildDefaultNewDeviceForm();
+    setNewDeviceForm(customer ? { ...base, hospitalName: customer, department: department || base.department } : base);
     setIsNewDeviceModalOpen(true);
   };
 
@@ -1146,7 +1148,19 @@ export const CustomerEquipmentService: React.FC = () => {
 
       {/* Navigation Sub-Tabs & Actions Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-3">
-        <div className="flex items-center gap-2 overflow-x-auto">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setActiveSubTab("by_customer")}
+            className={`px-4 py-2 rounded-xl font-bold text-xs transition-all flex items-center gap-2 cursor-pointer ${
+              activeSubTab === "by_customer"
+                ? "bg-blue-600 text-white shadow-md shadow-blue-600/20"
+                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+            }`}
+          >
+            <Building2 className="w-4 h-4" />
+            <span>Theo Khách Hàng</span>
+          </button>
+
           <button
             onClick={() => setActiveSubTab("pm_schedule")}
             className={`px-4 py-2 rounded-xl font-bold text-xs transition-all flex items-center gap-2 cursor-pointer ${
@@ -1207,6 +1221,15 @@ export const CustomerEquipmentService: React.FC = () => {
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2">
+          {activeSubTab === "by_customer" && (
+            <button
+              onClick={() => openCreateDeviceModal()}
+              className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl shadow-md shadow-blue-600/20 transition-all cursor-pointer"
+            >
+              <span className="whitespace-nowrap">+ Thêm thiết bị</span>
+            </button>
+          )}
+
           {activeSubTab === "pm_schedule" && (
             <button
               onClick={() => openNewPMModal()}
@@ -1229,7 +1252,7 @@ export const CustomerEquipmentService: React.FC = () => {
 
           {activeSubTab === "installed_base" && (
             <button
-              onClick={openCreateDeviceModal}
+              onClick={() => openCreateDeviceModal()}
               className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl shadow-md shadow-blue-600/20 transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
@@ -1287,7 +1310,7 @@ export const CustomerEquipmentService: React.FC = () => {
             ))}
           </select>
 
-          {activeSubTab !== "installed_base" && (
+          {activeSubTab !== "installed_base" && activeSubTab !== "by_customer" && (
             <select
               value={statusFilter}
               onChange={e => setStatusFilter(e.target.value)}
@@ -1301,6 +1324,28 @@ export const CustomerEquipmentService: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* VIEW 0: THEO KHÁCH HÀNG (khách hàng -> danh mục thiết bị -> máy) */}
+      {activeSubTab === "by_customer" && (
+        <CustomerDevicesView
+          devices={filteredDevices}
+          allDevices={installedDevices}
+          services={services}
+          filtering={Boolean(searchQuery.trim()) || categoryFilter !== "all"}
+          search={searchQuery}
+          engineers={engineers.map((e) => e.full_name)}
+          userName={user?.name || ""}
+          categoryOf={(d) => {
+            const key = getCategoryForDevice(d.category, d.deviceName, categoryConfigs);
+            const cfg = getCatConfig(key);
+            return { key, name: cfg.name, badge: cfg.badgeColor };
+          }}
+          saveDevices={saveInstalledDevices}
+          onAddDevice={openCreateDeviceModal}
+          onEditDevice={openEditDeviceModal}
+          onReportFault={openNewBreakfixModal}
+        />
+      )}
 
       {/* VIEW 1: PM SCHEDULE & BREAKFIX TICKETS */}
       {(activeSubTab === "pm_schedule" || activeSubTab === "breakfix") && (
@@ -2168,7 +2213,13 @@ export const CustomerEquipmentService: React.FC = () => {
                   placeholder="Ví dụ: Bệnh Viện Chợ Rẫy"
                   className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white"
                   required
+                  list="fse-known-customers"
                 />
+                <datalist id="fse-known-customers">
+                  {Array.from(new Set(installedDevices.map((d) => d.hospitalName).filter(Boolean))).map((n) => (
+                    <option key={n} value={n} />
+                  ))}
+                </datalist>
               </div>
 
               <div className="space-y-1">
