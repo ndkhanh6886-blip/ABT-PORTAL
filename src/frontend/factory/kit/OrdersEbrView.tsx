@@ -758,7 +758,7 @@ export function OrdersEbrView({
     <div class="sign-box"><b>THỦ KHO XUẤT NVL</b><br/><span style="font-size:10px;color:#475569">(Ký, ghi rõ họ tên &amp; ngày xuất)</span></div>
     <div class="sign-box"><b>TỔ TRƯỞNG / NGƯỜI PHA CHẾ</b><br/><span style="font-size:10px;color:#475569">${o.team_lead_name || o.bom_responsible_person_name || "(Ký, ghi rõ họ tên)"}</span></div>
     <div class="sign-box"><b>KIỂM SOÁT VIÊN IPQC</b><br/><span style="font-size:10px;color:#475569">${o.qa_assignee_name || o.bom_qc_assignee_name || "(Ký xác nhận thông qua)"}</span></div>
-    <div class="sign-box"><b>TRƯỞNG PHÒNG QA/QC</b><br/><span style="font-size:10px;color:#475569">(Phê duyệt Hồ sơ lô BMR)</span></div>
+    <div class="sign-box"><b>TRƯỞNG PHÒNG SẢN XUẤT</b><br/><span style="font-size:10px;color:#475569">(Phê duyệt Hồ sơ lô BMR)</span></div>
   </div>
 </body>
 </html>`);
