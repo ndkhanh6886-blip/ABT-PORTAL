@@ -174,10 +174,38 @@ function isSharedOligoAddonSku(skuCode: string, itemName: string): boolean {
 export async function enrichOligoShipmentLines<
   T extends { module_key?: string | null; kind?: string | null; lines?: any[]; item_lines?: any[] }
 >(
-  _tx: Tx,
+  tx: Tx,
   shipments: T[],
   defaultModuleKey?: string | null
 ): Promise<T[]> {
+  // Trình tự thực giao trên phiếu: phiếu theo trình tự phải liệt kê đủ, kể cả khi đơn chỉ có một dòng chung "OLIGO"
+  const deliveredByShipment = new Map<string, any[]>();
+  const shipmentIds = shipments.map((s) => String((s as any).id ?? "")).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+  if (shipmentIds.length) {
+    const delivered = (
+      await tx.query(
+        `SELECT d.shipment_id, os.id, os.code, os.name, os.base_count::int AS base_count, di.tube_count,
+                COALESCE(os.normalized_sequence, os.raw_sequence) AS seq_str, os.product_type,
+                COALESCE(
+                  (SELECT pp.mfg_date FROM oligo.post_process pp
+                    WHERE pp.sequence_id = os.id AND pp.status <> 'VOID' AND pp.mfg_date IS NOT NULL ORDER BY pp.id DESC LIMIT 1),
+                  (SELECT mpp.mfg_date FROM oligo.oligo_pool pl JOIN oligo.post_process mpp ON mpp.sequence_id = pl.master_sequence_id
+                    WHERE pl.id = os.pool_id AND mpp.status <> 'VOID' AND mpp.mfg_date IS NOT NULL ORDER BY mpp.id DESC LIMIT 1)
+                )::text AS mfg_date
+           FROM oligo.delivery d
+           JOIN oligo.delivery_item di ON di.delivery_id = d.id
+           JOIN oligo.oligo_sequence os ON os.id = di.sequence_id
+          WHERE d.shipment_id = ANY($1::uuid[])
+          ORDER BY os.line_no NULLS LAST, os.code`,
+        [shipmentIds]
+      )
+    ).rows;
+    for (const r of delivered) {
+      if (!deliveredByShipment.has(r.shipment_id)) deliveredByShipment.set(r.shipment_id, []);
+      deliveredByShipment.get(r.shipment_id)!.push(r);
+    }
+  }
+
   for (const s of shipments) {
     const rawLines = Array.isArray(s.lines) ? s.lines : [];
     const isOligo = (s.module_key ?? defaultModuleKey) === "OLIGO" || s.kind === "OLIGO";
@@ -196,6 +224,7 @@ export async function enrichOligoShipmentLines<
       totalAmount: number;
       isAmplicon: boolean;
       rawSeqForDisplay: string;
+      seqId: string | null;
     };
     const seqEntries: SeqAccumulator[] = [];
     const seqEntryByKey = new Map<string, SeqAccumulator>();
@@ -291,9 +320,40 @@ export async function enrichOligoShipmentLines<
         totalAmount: itemAmount,
         isAmplicon,
         rawSeqForDisplay,
+        seqId,
       };
       seqEntries.push(entry);
       if (dedupeKey) seqEntryByKey.set(dedupeKey, entry);
+    }
+
+    // Bổ sung trình tự đã giao nhưng không khớp dòng đặt nào; chúng thay cho các dòng chung chưa rõ trình tự
+    // (tiền của các dòng chung đó chia theo số ống nên tổng tiền không đổi).
+    const matchedIds = new Set(seqEntries.map((e) => e.seqId).filter(Boolean));
+    const missing = (deliveredByShipment.get(String((s as any).id)) ?? []).filter((q) => !matchedIds.has(q.id));
+    if (missing.length) {
+      const generic = seqEntries.filter((e) => !e.seqId);
+      const genericAmount = generic.reduce((sum, e) => sum + e.totalAmount, 0);
+      const kept = seqEntries.filter((e) => e.seqId);
+      const missingTubes = missing.reduce((sum, q) => sum + Math.max(1, Number(q.tube_count) || 1), 0);
+      seqEntries.splice(
+        0,
+        seqEntries.length,
+        ...kept,
+        ...missing.map((q) => {
+          const tubes = Math.max(1, Number(q.tube_count) || 1);
+          const name = cleanOligoSeqName(q.name);
+          return {
+            line: { id: q.id, item_name: name, lot_code: q.code, mfg_date: q.mfg_date, expiry_date: null, location_code: null, unit: "Ống" },
+            cleanedSeqName: name,
+            baseCount: Number(q.base_count) || 0,
+            tubeQty: tubes,
+            totalAmount: (genericAmount * tubes) / missingTubes,
+            isAmplicon: q.product_type === "AMPLICON_LINEAR" || q.product_type === "AMPLICON_PLASMID",
+            rawSeqForDisplay: String(q.seq_str || ""),
+            seqId: q.id as string,
+          };
+        })
+      );
     }
 
     // Nếu phiếu có dòng phụ phí dịch vụ dùng chung (PRE-01 / PUR-*) chưa gắn mã trình tự cụ thể,
@@ -314,6 +374,7 @@ export async function enrichOligoShipmentLines<
           totalAmount: Number(il.qty || 0) * Number(il.transfer_price || 0),
           isAmplicon: false,
           rawSeqForDisplay: "",
+          seqId: null,
         });
       }
     }

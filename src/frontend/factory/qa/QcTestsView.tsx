@@ -2907,11 +2907,17 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                           setFormsConfig({ ...formsConfig, staff_signatures: next });
                         }}
                       />
-                      {sig.title_vi && (
-                        <div className="text-[11px] text-slate-500 px-0.5 truncate" title={sig.title_vi}>
-                          Chức vụ: <span className="font-medium text-slate-700 dark:text-slate-300">{sig.title_vi}</span>
-                        </div>
-                      )}
+                      <input
+                        className={`${inputClass} !text-xs`}
+                        placeholder="Chức vụ (VD: Trưởng phòng Tổng hợp Oligo)"
+                        title='Chức vụ "Trưởng phòng Tổng hợp Oligo" sẽ được ký trên COA đơn Oligo'
+                        value={sig.title_vi}
+                        onChange={(e) => {
+                          const next = [...formsConfig.staff_signatures];
+                          next[idx] = { ...next[idx], title_vi: e.target.value };
+                          setFormsConfig({ ...formsConfig, staff_signatures: next });
+                        }}
+                      />
                     </div>
 
                     <div className="h-16 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center p-1">

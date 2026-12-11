@@ -6,7 +6,9 @@ import { barcode128SvgMarkup } from "./barcodeSvg";
 import {
   normalizeQcFormsConfig,
   resolveCoaTemplate,
+  resolveOligoHeadSignature,
   resolveQcSignature,
+  stripVnAccents,
   type CoaCustomFields,
   type CoaExportLang,
   type CoaTemplateVariant,
@@ -1583,6 +1585,10 @@ export async function downloadKitCoaPdf(
  * - 1 Consolidated COA for all Primer & Probe sequences in the order ("COA Chung cho tất cả Primer / Probe").
  * - 1 Separate, dedicated COA page per Amplicon sequence ("COA Riêng cho từng Amplicon").
  */
+/** Chữ ký mẫu trên COA đơn Oligo (tách từ COA OL2612-0009 đã ký): Tổ trưởng / Trưởng phòng Tổng hợp Oligo. */
+const OLIGO_LEAD_SIGNATURE_URL = "/signatures/oligo/to-truong-oligo.png";
+const OLIGO_HEAD_SIGNATURE_URL = "/signatures/oligo/truong-phong-oligo.png";
+
 export type OrderCoaMode = "ALL" | "PRIMER_PROBE_ONLY" | "AMPLICONS_ONLY";
 
 export async function printOrderCoa(
@@ -1649,6 +1655,19 @@ export async function printOrderCoa(
       </tr>
     </table>
   `;
+
+  // Ảnh chữ ký chỉ chèn khi mọi trình tự đã hoàn tất duyệt QC (bản nháp để trống)
+  const signatureSpace = (url: string | null | undefined) =>
+    url && !c.quarantine_watermark
+      ? `<br><img src="${esc(url)}" alt="Chữ ký" style="height:46pt;max-width:130pt;object-fit:contain;" /><br>`
+      : "<br><br><br>";
+  const signerImage = (name: string | null | undefined) => {
+    if (!name) return null;
+    const found = resolveQcSignature(name, "MANAGER", c.qc_forms_config);
+    // đúng người đã ký điện tử mới chèn, không dùng chữ ký mặc định của người khác
+    return stripVnAccents(name).includes(stripVnAccents(found.displayName)) ? found.signatureUrl : null;
+  };
+  const oligoHead = c.quarantine_watermark ? null : resolveOligoHeadSignature(c.qc_forms_config);
 
   const sections: string[] = [];
 
@@ -1751,13 +1770,13 @@ export async function printOrderCoa(
           <tr>
             <td style="width:50%;text-align:center;">
               <b>BỘ PHẬN HẬU TỔNG HỢP &amp; QC OLIGO</b><br>
-              <span style="font-size:8.5pt;color:#475569;">(Đã kiểm tra định lượng OD260, hiệu suất thu hồi &amp; tinh sạch)</span><br><br><br>
+              <span style="font-size:8.5pt;color:#475569;">(Đã kiểm tra định lượng OD260, hiệu suất thu hồi &amp; tinh sạch)</span>${signatureSpace(ppReviewerSig ? signerImage(ppReviewerSig.signer_name) : OLIGO_LEAD_SIGNATURE_URL)}
               <b>${ppReviewerSig ? esc(ppReviewerSig.signer_name) : "Tổ trưởng Tổng hợp Oligo"}</b>
             </td>
             <td style="width:50%;text-align:center;">
               <b>PHÒNG TỔNG HỢP OLIGO PHÊ DUYỆT</b><br>
-              <span style="font-size:8.5pt;color:#475569;">(Xác nhận xuất xưởng đạt cam kết thang tổng hợp)</span><br><br><br>
-              <b>Trưởng phòng Tổng hợp Oligo</b>
+              <span style="font-size:8.5pt;color:#475569;">(Xác nhận xuất xưởng đạt cam kết thang tổng hợp)</span>${signatureSpace(oligoHead ? oligoHead.signature_url : OLIGO_HEAD_SIGNATURE_URL)}
+              <b>${oligoHead ? esc(oligoHead.full_name) : "Trưởng phòng Tổng hợp Oligo"}</b>
             </td>
           </tr>
         </table>
@@ -1879,7 +1898,7 @@ export async function printOrderCoa(
                 <b>TRƯỞNG BỘ PHẬN QA/QC PHÊ DUYỆT</b><br>
                 <span style="font-size:8.5pt;color:#475569;">${
                   amp.qc?.signature ? sig(amp.qc.signature) : "Chưa có chữ ký phê duyệt QC"
-                }</span><br><br><br>
+                }</span>${signatureSpace(signerImage(amp.qc?.signature?.signer_name))}
                 <b>${amp.qc?.signature ? esc(amp.qc.signature.signer_name) : "Phòng Đảm Bảo Chất Lượng (QA/QC)"}</b>
               </td>
             </tr>

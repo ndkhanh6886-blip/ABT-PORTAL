@@ -653,6 +653,16 @@ export function resolveQcSignature(
  * Merges database `qms.coa_template_config` and `core.setting['qms.qc_forms_config']`
  * with `DEFAULT_QC_FORMS_CONFIG` so partial or legacy records always yield a complete config.
  */
+/** Chữ ký Trưởng phòng Tổng hợp Oligo: người có chức vụ "Trưởng / Phó phòng ... Oligo" trong danh sách chữ ký. */
+export function resolveOligoHeadSignature(config?: Partial<QcFormsConfig> | null): QcStaffSignatureEntry | null {
+  const heads = (config?.staff_signatures ?? []).filter((s) => {
+    const title = stripVnAccents(s.title_vi ?? "");
+    return s.active !== false && title.includes("oligo") && /truong (phong|bo phan)|pho phong/.test(title);
+  });
+  const rank = (s: QcStaffSignatureEntry) => (stripVnAccents(s.title_vi).includes("pho") ? 1 : 0);
+  return heads.sort((a, b) => rank(a) - rank(b))[0] ?? null;
+}
+
 function findMatchingSignatureIndex(
   list: QcStaffSignatureEntry[],
   candidate: { id?: string; emp_code?: string; full_name?: string }

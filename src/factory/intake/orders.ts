@@ -499,6 +499,7 @@ export async function getOrder(tx: Tx, actor: AuthzActor, id: string) {
       await tx.query(
         `SELECT s.id, s.code, s.order_id, s.kind, s.status, s.ship_mode, s.created_at, s.delivered_at,
                 s.kd_acknowledged_at, s.kd_inbound_code, s.notes, s.version,
+              (SELECT d.recipient FROM oligo.delivery d WHERE d.shipment_id = s.id LIMIT 1) AS delivery_recipient,
                 s.warehouse_id, w.code AS warehouse_code, w.name AS warehouse_name,
                 s.stock_document_id, sd.code AS stock_doc_code,
                 up.display_name AS created_by_name,

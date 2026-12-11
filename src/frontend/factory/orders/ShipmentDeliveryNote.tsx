@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { writeSafePrintDocument } from "@/frontend/utils/safePrint";
+import { internalShipmentReceiver } from "@/frontend/utils/internalOrder";
 import { fmtDate, fmtDateTime, fmtQty } from "../api";
 import { Button, Table } from "../ui";
 
@@ -49,6 +50,8 @@ export interface ShipmentRecord {
   order_code?: string | null;
   kd_po_code?: string | null;
   kd_so_code?: string | null;
+  /** Nơi nhận khi phòng Oligo bàn giao / nhập kho cho phòng ban nội bộ. */
+  delivery_recipient?: string | null;
   ship_to?: { name?: string; address?: string; receiver?: string; phone?: string } | null;
   requested_date?: string | null;
   committed_date?: string | null;
@@ -69,6 +72,12 @@ export const SHIPMENT_STATUS_LABELS: Record<string, string> = {
   DELIVERED: "Đã giao khách",
   ACKNOWLEDGED: "KD đã xác nhận nhận hàng",
 };
+
+/** Nhãn trạng thái phiếu: phiếu giao phòng ban nội bộ không qua Kinh doanh. */
+export function shipmentStatusLabel(s: ShipmentRecord): string {
+  if (s.status === "ACKNOWLEDGED" && internalShipmentReceiver(s)) return "Đã bàn giao nội bộ";
+  return SHIPMENT_STATUS_LABELS[s.status] || s.status;
+}
 
 function escHtml(v: unknown): string {
   return String(v ?? "")
@@ -103,9 +112,10 @@ function buildShipmentDeliveryNoteHtml(
   );
 
   const isDropShip = s.ship_mode === "DROP_SHIP";
+  const internalReceiver = internalShipmentReceiver(s);
   const receiverTitle = isDropShip
     ? s.ship_to?.name || "Khách hàng (Giao thẳng)"
-    : "Kho Kinh Doanh — Khối Kinh Doanh ABT";
+    : internalReceiver || "Kho Kinh Doanh — Khối Kinh Doanh ABT";
   const receiverMeta = isDropShip
     ? [
         s.ship_to?.receiver ? `Người nhận: ${s.ship_to.receiver}` : "",
@@ -114,7 +124,9 @@ function buildShipmentDeliveryNoteHtml(
       ]
         .filter(Boolean)
         .join(" · ")
-    : "Giao nhận nội bộ từ Kho Thành phẩm Nhà máy sang Kho Kinh doanh";
+    : internalReceiver
+      ? `Giao nhận nội bộ giữa ${s.org_unit_name || "Nhà máy"} và nơi nhận`
+      : "Giao nhận nội bộ từ Kho Thành phẩm Nhà máy sang Kho Kinh doanh";
 
   const colCount = (bySequence ? 6 : 7) + (hidePrices ? 0 : 2);
   const rowsHtml =
@@ -321,7 +333,7 @@ function buildShipmentDeliveryNoteHtml(
     <div class="title">
       <h1>${isDropShip ? "PHIẾU XUẤT KHO KIÊM BIÊN BẢN GIAO HÀNG" : "PHIẾU XUẤT KHO KIÊM BIÊN BẢN GIAO HÀNG NỘI BỘ"}</h1>
       <div class="sub">
-        Trạng thái: <b>${escHtml(SHIPMENT_STATUS_LABELS[s.status] || s.status)}</b>
+        Trạng thái: <b>${escHtml(shipmentStatusLabel(s))}</b>
         ${s.kd_inbound_code ? ` · Mã nhập Kho KD: <b class="mono">${escHtml(s.kd_inbound_code)}</b>` : ""}
       </div>
     </div>
@@ -330,7 +342,7 @@ function buildShipmentDeliveryNoteHtml(
       <div><span class="meta-label">Đơn nội bộ:</span> <b class="mono">${escHtml(s.order_code || "—")}</b></div>
       <div><span class="meta-label">PO Kinh doanh:</span> <b class="mono">${escHtml(s.kd_po_code || "—")}</b>${s.kd_so_code ? ` (SO: <span class="mono">${escHtml(s.kd_so_code)}</span>)` : ""}</div>
       <div><span class="meta-label">Kho xuất hàng:</span> <b class="mono">${escHtml(s.warehouse_code || "—")}</b>${s.warehouse_name ? ` — ${escHtml(s.warehouse_name)}` : ""}</div>
-      <div><span class="meta-label">Hình thức giao:</span> <b>${isDropShip ? "Giao thẳng Khách hàng (DROP_SHIP)" : "Giao về Kho Kinh Doanh (TO_KD)"}</b></div>
+      <div><span class="meta-label">Hình thức giao:</span> <b>${isDropShip ? "Giao thẳng Khách hàng (DROP_SHIP)" : internalReceiver ? "Giao nội bộ phòng ban" : "Giao về Kho Kinh Doanh (TO_KD)"}</b></div>
       <div class="full"><span class="meta-label">Đơn vị / Người nhận:</span> <b>${escHtml(receiverTitle)}</b>${receiverMeta ? `<div style="font-size:11px;color:#475569;margin-top:2px">${escHtml(receiverMeta)}</div>` : ""}</div>
       ${s.committed_date ? `<div><span class="meta-label">Ngày cam kết giao:</span> <b>${escHtml(fmtDate(s.committed_date))}</b></div>` : ""}
       ${s.created_by_name ? `<div><span class="meta-label">Người lập phiếu:</span> <b>${escHtml(s.created_by_name)}</b></div>` : ""}
@@ -529,7 +541,7 @@ export function ShipmentDetailModal({
                 <span className="font-mono text-sky-700 dark:text-sky-400">{shipment.code}</span>
               </span>
               <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
-                {SHIPMENT_STATUS_LABELS[shipment.status] || shipment.status}
+                {shipmentStatusLabel(shipment)}
               </span>
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -614,7 +626,7 @@ export function ShipmentDetailModal({
               <div className="font-semibold text-slate-900 dark:text-slate-100">
                 {isDropShip
                   ? `Giao thẳng: ${shipment.ship_to?.name || "Khách hàng"}`
-                  : "Giao về Kho Kinh Doanh (TO_KD)"}
+                  : internalShipmentReceiver(shipment) || "Giao về Kho Kinh Doanh (TO_KD)"}
               </div>
               {shipment.kd_inbound_code && (
                 <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-mono font-semibold">
