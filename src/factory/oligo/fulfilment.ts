@@ -17,6 +17,7 @@ import { analyze, pyRound } from "./analyzer";
 import { loadCatalog } from "./catalog";
 import { insertSequence, recomputeOrdersOf, visibleOligoUnits } from "./orders";
 import { openRecord } from "./postProcess";
+import { recalcSequencesForLabels } from "./recalc";
 import { sequenceMachine } from "./sequences";
 
 registerPermissions([{ code: "oligo.delivery.manage", description: "In nhãn ống Oligo, giao Oligo cho Kinh doanh / bàn giao nội bộ" }]);
@@ -103,6 +104,7 @@ export async function printLabels(tx: Tx, actor: AuthzActor, input: unknown) {
     }),
     input
   );
+  await recalcSequencesForLabels(tx, actor, data.sequence_ids, await loadCatalog(tx));
   const rows = (
     await tx.query(
       `SELECT s.id, s.code, s.name, s.org_unit_id, s.status, s.normalized_sequence, s.base_count, s.mw::float AS mw, s.tm::float AS tm, s.gc_percent::float AS gc_percent, s.scale_code, s.purification, s.format,

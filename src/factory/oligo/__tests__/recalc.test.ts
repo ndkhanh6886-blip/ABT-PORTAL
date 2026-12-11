@@ -61,6 +61,14 @@ describe("correcting a catalogue entry", () => {
       expect((await save(original.ext + 30000, "Tính lại nhãn")).recalculated).toContain(p1.code);
       expect((await label(p1.id)).nmol).toBe(pyRound(8.16 * n1.f, 2));
       expect((await save(original.ext + 30000, "Tính lại nhãn")).recalculated).not.toContain(p1.code);
+
+      // not saved again: the label itself follows the catalogue, whichever of the two records was left behind
+      await db().query("UPDATE oligo.oligo_sequence SET nmol_per_od = $2 WHERE id = $1", [p1.id, p1.f]);
+      await db().query("UPDATE oligo.post_process SET nmol = $2 WHERE sequence_id = $1", [p1.id, pyRound(8.16 * p1.f, 2)]);
+      expect((await label(p1.id)).nmol).toBe(pyRound(8.16 * n1.f, 2));
+      await db().query("UPDATE oligo.post_process SET nmol = $2 WHERE sequence_id = $1", [p1.id, pyRound(8.16 * p1.f, 2)]);
+      expect((await label(p1.id)).nmol).toBe(pyRound(8.16 * n1.f, 2));
+      expect((await seqs())[1].f).toBe(p2.f);
     } finally {
       await save(original.ext, "Trả lại giá trị gốc");
     }
