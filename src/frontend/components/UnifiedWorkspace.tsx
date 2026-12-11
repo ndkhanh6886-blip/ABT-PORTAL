@@ -3867,7 +3867,10 @@ export const UnifiedWorkspace: React.FC = () => {
     defaultEventType: "WORK" | "MEETING" | "RESOURCE" = "WORK",
     preselectedResourceId?: string
   ) => {
-    const defaultActor = selectedAssignee !== "all" && selectedAssignee !== "__UNASSIGNED__"
+    // Nhân viên chỉ tạo lịch cho chính mình, kể cả khi đang lọc xem lịch của người khác
+    const defaultActor = rolePerspective === "staff" && currentStaffName
+      ? currentStaffName
+      : selectedAssignee !== "all" && selectedAssignee !== "__UNASSIGNED__"
       ? selectedAssignee
       : (currentStaffName || departmentStaffList[0]?.full_name || "");
     const actorRealDept = resolveStaffDept(defaultActor);
@@ -10523,8 +10526,9 @@ export const UnifiedWorkspace: React.FC = () => {
       title: entry.title,
       actor: combinedActorDisplay,
       coActors: coActorsList,
-      createdBy: currentStaffName,
-      createdByDept: userDept,
+      // sửa lịch không đổi người tạo
+      createdBy: existingForEdit?.createdBy || currentStaffName,
+      createdByDept: existingForEdit?.createdBy ? existingForEdit.createdByDept || "" : userDept,
       location: matchedCompanyResource ? matchedCompanyResource.name : entry.location,
       resourceId: matchedCompanyResource ? matchedCompanyResource.id : (scheduleForm.resourceId || ""),
       resourceName: matchedCompanyResource ? matchedCompanyResource.name : (scheduleForm.resourceName || ""),
@@ -24834,7 +24838,18 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
         {(() => {
           const isMeetingMode = scheduleForm.eventType === "MEETING";
           const isResourceMode = scheduleForm.eventType === "RESOURCE";
-          const activeActorName = rolePerspective === "staff" ? currentStaffName : (scheduleForm.actor || currentStaffName);
+          // Người chủ trì là dữ liệu của lịch, không phải người đang mở: ai bấm vào cũng phải thấy cùng một tên
+          const activeActorName = scheduleForm.actor || currentStaffName;
+          const editingOriginal = editingScheduleId ? weeklyScheduleRef.current.find((s) => s.id === editingScheduleId) : undefined;
+          // Nhân viên chỉ đổi được người chủ trì của cuộc họp do mình tạo hoặc chủ trì
+          const canPickHost =
+            rolePerspective !== "staff" ||
+            Boolean(
+              isMeetingMode &&
+                editingOriginal &&
+                (sameStaffName(editingOriginal.createdBy || "", currentStaffName) ||
+                  sameStaffName(String(editingOriginal.actor || "").split(/[,;\n]+/)[0].trim(), currentStaffName))
+            );
           const selectedModalDept =
             !isMeetingMode &&
             scheduleForm.category &&
@@ -24847,7 +24862,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             : [];
           const staffSourceList = selectedModalDept
             ? modalDeptStaff
-            : (departmentStaffList && departmentStaffList.length > 0 ? departmentStaffList : personnelList);
+            : (rolePerspective !== "staff" && departmentStaffList && departmentStaffList.length > 0 ? departmentStaffList : personnelList);
 
           // Danh sách phòng ban phục vụ chọn nhanh thành viên họp theo phòng
           const allDeptGroups = Array.from(
@@ -25486,13 +25501,13 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                   <div>
                     <label className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
                       {isMeetingMode ? "1. Người chủ trì cuộc họp *" : "1. Nhân viên phụ trách chính *"}
-                      {rolePerspective === "staff" && <span className="text-emerald-600 dark:text-emerald-400 text-[10px] ml-1 font-semibold">(Cá nhân)</span>}
+                      {rolePerspective === "staff" && sameStaffName(activeActorName, currentStaffName) && <span className="text-emerald-600 dark:text-emerald-400 text-[10px] ml-1 font-semibold">(Cá nhân)</span>}
                     </label>
-                    {rolePerspective === "staff" ? (
+                    {!canPickHost ? (
                       <input
                         type="text"
                         disabled
-                        value={currentStaffName}
+                        value={activeActorName}
                         className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 text-slate-500 font-bold cursor-not-allowed"
                       />
                     ) : (
@@ -25527,6 +25542,10 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                             ? `-- Chọn nhân sự thuộc ${selectedModalDept} (${staffSourceList.length} người) --`
                             : "-- Chọn người chủ trì / phụ trách --"}
                         </option>
+                        {/* người chủ trì hiện tại ngoài danh sách (phòng khác): vẫn phải hiện đúng tên */}
+                        {scheduleForm.actor && !staffSourceList.some((p: any) => (p.full_name || p) === scheduleForm.actor) && (
+                          <option value={scheduleForm.actor}>{scheduleForm.actor}</option>
+                        )}
                         {staffSourceList.map((p: any) => {
                           const name = p.full_name || p;
                           const code = p.employee_code ? ` (${p.employee_code})` : "";

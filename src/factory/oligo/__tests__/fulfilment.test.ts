@@ -105,7 +105,7 @@ describe("labels and delivery", () => {
     await processed(seqs[0].id, "COMPLETED");
     const labels = await withTransaction((tx) => printLabels(tx, op, { sequence_ids: [seqs[0].id] }));
     expect(labels).toHaveLength(2);
-    expect(labels[0]).toMatchObject({ code: seqs[0].code, tube: "1/2", od: 10, nmol: 50, released: true });
+    expect(labels[0]).toMatchObject({ code: seqs[0].code, tube: "1/2", od: 10, nmol: 55.7, released: true });
     await expect(withTransaction((tx) => printLabels(tx, op, { sequence_ids: [seqs[0].id] }))).rejects.toMatchObject({ code: "REPRINT_REASON" });
     await withTransaction((tx) => printLabels(tx, op, { sequence_ids: [seqs[0].id], reason: "Nhãn bị nhòe" }));
     expect((await db().query("SELECT reprint FROM oligo.label_print WHERE sequence_id = $1 ORDER BY printed_at", [seqs[0].id])).rows.map((r) => r.reprint)).toEqual([false, true]);

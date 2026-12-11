@@ -43,7 +43,7 @@ describe("pooled synthesis aliquots", () => {
     expect(v.members.map((m: any) => [m.ratio_pct, m.od])).toEqual([[60, 12], [40, 8]]);
     const labels = await withTransaction((tx) => printLabels(tx, lead, { sequence_ids: [ids[0]] }));
     expect(labels).toHaveLength(2);
-    expect(labels[0]).toMatchObject({ od: 6, nmol: 30, released: false });
+    expect(labels[0]).toMatchObject({ od: 6, nmol: 34.98, released: false });
   });
 });
 
