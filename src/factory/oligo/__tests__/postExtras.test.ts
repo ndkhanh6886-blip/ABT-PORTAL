@@ -7,7 +7,7 @@ import { printLabels } from "../fulfilment";
 import { addSequences, createOligoOrder } from "../orders";
 import { aliquotPool, correctStep } from "../poolAliquot";
 import { startPostProcess } from "../postProcess";
-import { logStep, saveMethod, saveWorkflow } from "../postSop";
+import { columnChemistry, logStep, saveMethod, saveWorkflow } from "../postSop";
 import { poolSequences } from "../sequences";
 import "../../modules";
 
@@ -44,6 +44,18 @@ describe("pooled synthesis aliquots", () => {
     const labels = await withTransaction((tx) => printLabels(tx, lead, { sequence_ids: [ids[0]] }));
     expect(labels).toHaveLength(2);
     expect(labels[0]).toMatchObject({ od: 6, nmol: 34.98, released: false });
+  });
+});
+
+describe("column chemistry", () => {
+  it("is RNA only for RNA or 2'-OMe bases, not for the M of MGB, a degenerate M or 5mC", () => {
+    const of = (normalized_sequence: string, molecule_type = "DNA", raw_sequence = normalized_sequence) => columnChemistry({ normalized_sequence, molecule_type, raw_sequence });
+    expect(of("/FAM/TTNACGTAC/MGB/")).toBe("DNA");
+    expect(of("/FAM/ACMGTACMA/BHQ1/")).toBe("DNA");
+    expect(of("AC5mCGTA")).toBe("DNA");
+    expect(of("ACGT", "DNA", "acmgt")).toBe("DNA");
+    expect(of("ACmGTA")).toBe("RNA");
+    expect(of("ACGU", "RNA")).toBe("RNA");
   });
 });
 

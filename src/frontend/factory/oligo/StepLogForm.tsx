@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { api, fmtDate } from "../api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, ApiError, fmtDate } from "../api";
 import { Button, ErrorNote, Field, inputClass, Table } from "../ui";
 import { inferEquipmentGroup, type StepField } from "./SopConfigView";
 
@@ -209,6 +209,17 @@ export function StepLogForm({ step, sequenceIds, odReady, onDone }: { step: Froz
       }),
     onSuccess: onDone,
   });
+  const qc = useQueryClient();
+  const columnField = step.fields.find((f) => f.type === "COLUMN" && values[f.key]);
+  const columnId = columnField ? values[columnField.key] : "";
+  const needsCleaning = log.error instanceof ApiError && log.error.code === "COLUMN_CLEANING_REQUIRED";
+  const clean = useMutation({
+    mutationFn: () => api(`/api/factory/assets/columns/${columnId}/clean`, { method: "POST", json: { notes: `Rửa / tái sinh cột trước bước "${step.name}"` } }),
+    onSuccess: () => {
+      log.reset();
+      qc.invalidateQueries({ queryKey: ["factory", "lc-columns"] });
+    },
+  });
   return (
     <form className="flex flex-col gap-2 p-3 rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50/60 dark:bg-sky-950/30" onSubmit={(e) => { e.preventDefault(); log.mutate(); }}>
       <div className="text-xs font-bold">
@@ -297,6 +308,25 @@ export function StepLogForm({ step, sequenceIds, odReady, onDone }: { step: Froz
       </div>
       <div><Button type="submit" disabled={log.isPending || (step.kind === "QUANTIFICATION" && !odReady)}>Xác nhận hoàn tất bước</Button></div>
       <ErrorNote error={log.error} />
+      {needsCleaning && columnId && (
+        <div className="flex flex-col gap-1.5 text-[11px]">
+          <p>Rửa / tái sinh cột trên máy HPLC xong thì bấm nút dưới đây rồi xác nhận lại bước. Nếu đang chọn cả trình tự DNA lẫn RNA thì xác nhận riêng từng nhóm.</p>
+          <div>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={clean.isPending}
+              onClick={() => {
+                if (window.confirm("Xác nhận cột này đã được rửa / tái sinh? Thao tác được ghi vào nhật ký kèm tên bạn.")) clean.mutate();
+              }}
+            >
+              🧼 Xác nhận đã rửa / tái sinh cột
+            </Button>
+          </div>
+          <ErrorNote error={clean.error} />
+        </div>
+      )}
+      {clean.isSuccess && !log.error && <p className="text-[11px] text-emerald-700 dark:text-emerald-400">Đã ghi nhận rửa cột. Bấm &ldquo;Xác nhận hoàn tất bước&rdquo; lại.</p>}
     </form>
   );
 }

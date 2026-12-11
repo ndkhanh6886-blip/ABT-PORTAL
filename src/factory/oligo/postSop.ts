@@ -754,6 +754,16 @@ async function cleanValues(tx: Tx, step: FrozenStep, values: Record<string, unkn
 }
 
 /**
+ * RNA or DNA chemistry of a sequence on a purification column: RNA also when it carries 2'-OMe bases (mA, mC, mG, mU).
+ * Read from the normalised sequence without its /modifications/: the M of /MGB/, a degenerate base M or 5mC is still DNA.
+ */
+export function columnChemistry(s: { raw_sequence?: string | null; normalized_sequence?: string | null; molecule_type?: string | null }): string | null {
+  const bases = String(s.normalized_sequence ?? "").replace(/\/[^/]*\//g, " ");
+  if (/\[r[ACGU]\]/.test(String(s.raw_sequence ?? "")) || /(?<!5)m[ACGU]/.test(bases)) return "RNA";
+  return s.molecule_type ?? null;
+}
+
+/**
  * Records a step for one or several sequences (as OligoFlow's batch step logging): only the next step of each
  * record, in order. Reagent fields are issued from stock (FEFO) for every sequence; equipment must be usable;
  * the OD step needs the measurement saved first. The last step completes the SOP.
@@ -767,7 +777,7 @@ export async function logStep(tx: Tx, actor: AuthzActor, input: unknown) {
   for (const seqId of ids) {
     const s = (
       await tx.query(
-        "SELECT id, code, name, order_id, org_unit_id, status, molecule_type, product_type, raw_sequence, parent_sequence_id, relation FROM oligo.oligo_sequence WHERE id = $1 FOR UPDATE",
+        "SELECT id, code, name, order_id, org_unit_id, status, molecule_type, product_type, raw_sequence, normalized_sequence, parent_sequence_id, relation FROM oligo.oligo_sequence WHERE id = $1 FOR UPDATE",
         [seqId]
       )
     ).rows[0];
@@ -796,9 +806,7 @@ export async function logStep(tx: Tx, actor: AuthzActor, input: unknown) {
     if (step.kind === "QUANTIFICATION" && !(Number(rec.od_total) > 0)) throw invalid(`${s.code}: lưu kết quả đo OD trước khi xác nhận bước "${step.name}".`, undefined, "OD_MISSING");
     const values = await cleanValues(tx, step, data.values);
     const docId = await issueStepReagents(tx, actor, s, rec.id, step, values);
-    const seqMoleculeType = /\[r[ACGU]\]|m[ACGU]/i.test(String(s.raw_sequence || ""))
-      ? "RNA"
-      : (s.molecule_type ?? null);
+    const seqMoleculeType = columnChemistry(s);
     for (const f of step.fields.filter((x) => x.type === "COLUMN" && values[x.key])) {
       await recordColumnRun(tx, actor, String(values[f.key]), {
         post_process_id: rec.id,
