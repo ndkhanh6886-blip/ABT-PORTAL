@@ -8,6 +8,7 @@ import {
   FileCog,
   FlaskConical,
   Hammer,
+  PackagePlus,
   ShoppingCart,
   Wrench,
 } from "lucide-react";
@@ -17,6 +18,7 @@ import { DeviceRdTransferView } from "./DeviceRdTransferView";
 import { ModelsEcoView } from "./ModelsEcoView";
 import { DevicePoMrpView } from "./DevicePoMrpView";
 import { AssemblyDhrView } from "./AssemblyDhrView";
+import { StockIntakeView } from "./StockIntakeView";
 import { SubcontractView } from "./SubcontractView";
 import { ServiceTicketsView } from "./ServiceTicketsView";
 import { IncidentsView } from "../qa/IncidentsView";
@@ -29,6 +31,7 @@ type TabKey =
   | "po_mrp"
   | "forecast"
   | "assembly"
+  | "stock_in"
   | "subcontract"
   | "service"
   | "incidents";
@@ -49,7 +52,7 @@ export function FactoryDeviceModule() {
       setInitialPoId(pendingPoId);
       setTab("po_mrp");
     }
-    const validSubTabs: TabKey[] = ["rd_transfer", "models", "po_mrp", "forecast", "assembly", "subcontract", "service", "incidents"];
+    const validSubTabs: TabKey[] = ["rd_transfer", "models", "po_mrp", "forecast", "assembly", "stock_in", "subcontract", "service", "incidents"];
     const applyPayload = (payload: any) => {
       if (!payload || (payload.tab && payload.tab !== "factory-device")) return;
       let nextSub = String(payload.subTab || "").trim() as TabKey;
@@ -107,6 +110,7 @@ export function FactoryDeviceModule() {
     { key: "po_mrp", label: "Đơn PO & Tách PR", icon: ShoppingCart },
     { key: "forecast", label: "Forecast & Dự trù NVL", icon: BarChart3 },
     { key: "assembly", label: "Lệnh lắp ráp & DHR", icon: Cpu },
+    { key: "stock_in", label: "Nhập máy tồn / trả về", icon: PackagePlus },
     { key: "subcontract", label: "Gia công ngoài & IQC", icon: Hammer },
     { key: "service", label: "Bảo hành & Bảo trì", icon: Wrench },
     { key: "incidents", label: "Sự cố & NCR", icon: AlertTriangle },
@@ -147,6 +151,12 @@ export function FactoryDeviceModule() {
         <DepartmentForecastView moduleKey="DEVICE" deptLabel="Phòng Kỹ thuật – Thiết bị" />
       )}
       {tab === "assembly" && <AssemblyDhrView focusId={focusItemId} focusCode={focusItemCode} />}
+      {tab === "stock_in" && (
+        <StockIntakeView
+          canExisting={perms.has("device.order.manage")}
+          canReturn={perms.has("device.order.manage") || perms.has("device.service.manage")}
+        />
+      )}
       {tab === "subcontract" && <SubcontractView focusId={focusItemId} focusCode={focusItemCode} />}
       {tab === "service" && <ServiceTicketsView focusId={focusItemId} focusCode={focusItemCode} />}
       {tab === "incidents" && <IncidentsView moduleKey="DEVICE" canReport={perms.has("qms.deviation.report")} focusId={focusItemId} focusCode={focusItemCode} />}

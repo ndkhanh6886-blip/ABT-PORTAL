@@ -12,7 +12,20 @@ if (releaseTransition) {
 /** Receipts are checked against the receiving (IQC) spec first, then the general item spec. */
 async function specForLot(tx: Tx, lot: Lot) {
   const origin = (await tx.query("SELECT origin FROM inv.lot WHERE id = $1", [lot.id])).rows[0]?.origin;
-  return findEffectiveSpec(tx, lot.item_id, origin === "PURCHASE" ? ["RECEIPT", "ITEM"] : ["ITEM", "PRODUCT"]);
+  const spec = await findEffectiveSpec(tx, lot.item_id, origin === "PURCHASE" ? ["RECEIPT", "ITEM"] : ["ITEM", "PRODUCT"]);
+  if (spec || origin !== "RETURN") return spec;
+  // a machine returned by a customer is checked against the FQC spec of its model
+  return (
+    (
+      await tx.query(
+        `SELECT s.* FROM qms.qc_spec s
+           JOIN device.device_model m ON m.fqc_spec_id = s.id
+           JOIN master.item i ON i.id = m.item_id OR upper(i.code) = upper(m.code)
+          WHERE i.id = $1 AND s.status = 'EFFECTIVE' ORDER BY (m.item_id = i.id) DESC NULLS LAST LIMIT 1`,
+        [lot.item_id]
+      )
+    ).rows[0] ?? null
+  );
 }
 
 async function latestReviewed(tx: Tx, lotId: string) {

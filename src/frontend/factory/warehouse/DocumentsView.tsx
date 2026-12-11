@@ -17,6 +17,7 @@ export const DOC_TYPE: Record<string, string> = {
 
 export const REASON_VI_LABEL: Record<string, string> = {
   INITIAL_BALANCE: "📦 Tồn kho đầu kỳ",
+  CUSTOMER_RETURN: "↩️ Khách trả về",
   PURCHASE_RECEIPT: "📥 Nhập mua hàng (NCC)",
   PO_RECEIPT: "📥 Nhập mua hàng (PO)",
   GOODS_RECEIPT: "📥 Nhập hàng mua về",
