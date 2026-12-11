@@ -10,12 +10,18 @@ import { ORDER_STATUS, PURIFICATION } from "./shared";
 interface QueueRow { id: string; code: string; customer_label: string | null; due_date: string | null; status: string; kd_po_code: string | null; ready: number; delivered: number; total: number }
 interface Options {
   order: { id: string; code: string; customer_label: string | null };
-  internal_order: { code: string; kd_po_code: string; ship_mode: string; status: string } | null;
+  internal_order: { code: string; kd_po_code: string; ship_mode: string; status: string; dept_order?: boolean; ship_to?: { name?: string } | null } | null;
   lines: { id: string; line_no: number; kd_item_code: string; kd_item_name: string | null; kd_unit: string | null; qty: number; qty_delivered: number }[];
   warehouses?: { id: string; code: string; name: string }[];
   sequences: { id: string; code: string; name: string; status: string; base_count: number; scale_code: string; purification: string; tube_count: number; labelled: boolean }[];
   deliveries: { id: string; code: string; recipient: string | null; created_at: string; shipment_status: string | null; sequences: number }[];
 }
+
+type DeliveryMode = "TO_KD" | "TO_WAREHOUSE" | "INTERNAL_HANDOVER";
+
+/** Kho nhận gợi ý: kho ghi kèm tên phòng đề nghị (VD "Phòng Sản xuất Kit (KHO-KIT)"), không có thì kho đầu danh sách. */
+const suggestWarehouse = (list: Options["warehouses"], deptName: string) =>
+  (list?.find((w) => deptName.includes(`(${w.code})`)) ?? (deptName ? undefined : list?.[0]))?.id ?? "";
 
 /** Suggested quantity for a PO line: bases when Kinh doanh sells per base, otherwise one per sequence. */
 const suggest = (unit: string | null, picked: Options["sequences"]) => (/base|nu|mer/i.test(unit ?? "") ? picked.reduce((n, s) => n + s.base_count, 0) : picked.length);
@@ -24,10 +30,14 @@ function DeliveryPanel({ orderId, onClose }: { orderId: string; onClose: () => v
   const qc = useQueryClient();
   const opts = useQuery({ queryKey: ["factory", "oligo-delivery", orderId], queryFn: () => api<Options>(`/api/factory/oligo/deliveries/options?order_id=${orderId}`) });
   const [picked, setPicked] = useState<string[]>([]);
-  const [deliveryMode, setDeliveryMode] = useState<"TO_KD" | "TO_WAREHOUSE">("TO_KD");
+  const [modeChoice, setDeliveryMode] = useState<DeliveryMode | null>(null);
+  // Đơn phòng ban đặt nội bộ (PR): giao lại phòng ban, không về kho Kinh doanh
+  const deptOrder = Boolean(opts.data?.internal_order?.dept_order);
+  const deptName = (deptOrder && opts.data?.internal_order?.ship_to?.name) || "";
+  const deliveryMode: DeliveryMode = modeChoice ?? (deptOrder ? "INTERNAL_HANDOVER" : "TO_KD");
   const [warehouseId, setWarehouseId] = useState<string>("");
   const [qty, setQty] = useState<Record<string, string>>({});
-  const [recipient, setRecipient] = useState("");
+  const [recipient, setRecipient] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const refresh = () => ["oligo-delivery", "oligo-deliveries", "oligo-orders", "oligo-order", "stock", "lot"].forEach((k) => qc.invalidateQueries({ queryKey: ["factory", k] }));
   const print = useMutation({ mutationFn: (ids: string[]) => printWithReprint(ids), onSuccess: refresh });
@@ -40,9 +50,9 @@ function DeliveryPanel({ orderId, onClose }: { orderId: string; onClose: () => v
           order_id: orderId,
           sequence_ids: picked,
           delivery_mode: deliveryMode,
-          warehouse_id: deliveryMode === "TO_WAREHOUSE" ? (warehouseId || opts.data?.warehouses?.[0]?.id || null) : null,
-          lines: Object.entries(qty).filter(([, v]) => Number(v) > 0).map(([order_line_id, v]) => ({ order_line_id, qty: Number(v) })),
-          recipient: recipient || null,
+          warehouse_id: deliveryMode === "TO_WAREHOUSE" ? (warehouseId || suggestWarehouse(opts.data?.warehouses, deptName) || null) : null,
+          lines: deptOrder ? [] : Object.entries(qty).filter(([, v]) => Number(v) > 0).map(([order_line_id, v]) => ({ order_line_id, qty: Number(v) })),
+          recipient: deliveryMode === "INTERNAL_HANDOVER" ? (recipient ?? deptName) || null : recipient || null,
           notes: notes || null,
         },
       }),
@@ -67,7 +77,7 @@ function DeliveryPanel({ orderId, onClose }: { orderId: string; onClose: () => v
         <div className="flex flex-col gap-3">
           <p className="text-xs text-slate-600 dark:text-slate-300">
             {d.internal_order
-              ? `Đơn nội bộ ${d.internal_order.code} · PO Kinh doanh ${d.internal_order.kd_po_code} · ${d.internal_order.ship_mode === "DROP_SHIP" ? "giao thẳng khách (chứng từ qua Kinh doanh)" : "giao về Kinh doanh"}`
+              ? `Đơn nội bộ ${d.internal_order.code} · PO Kinh doanh ${d.internal_order.kd_po_code} · ${deptOrder ? "giao nội bộ phòng ban" : d.internal_order.ship_mode === "DROP_SHIP" ? "giao thẳng khách (chứng từ qua Kinh doanh)" : "giao về Kinh doanh"}`
               : "Không gắn PO Kinh doanh: bàn giao nội bộ."}
           </p>
           {d.sequences.length === 0 && <Empty>Không còn trình tự nào đã đạt QC chờ giao.</Empty>}
@@ -95,14 +105,14 @@ function DeliveryPanel({ orderId, onClose }: { orderId: string; onClose: () => v
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setDeliveryMode("TO_KD")}
+                    onClick={() => setDeliveryMode(deptOrder ? "INTERNAL_HANDOVER" : "TO_KD")}
                     className={`px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
-                      deliveryMode === "TO_KD"
+                      deliveryMode !== "TO_WAREHOUSE"
                         ? "bg-sky-700 text-white border-sky-700"
                         : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700"
                     }`}
                   >
-                    🚚 Giao Kinh doanh (Giao Khách)
+                    {deptOrder ? "🏭 Bàn giao phòng ban nội bộ" : "🚚 Giao Kinh doanh (Giao Khách)"}
                   </button>
                   <button
                     type="button"
@@ -122,10 +132,11 @@ function DeliveryPanel({ orderId, onClose }: { orderId: string; onClose: () => v
                 <Field label="Chọn Kho nhận Oligo (Tự động tạo Lô inv.lot & Phiếu nhập kho RECEIPT) *">
                   <select
                     className={inputClass}
-                    value={warehouseId || d.warehouses?.[0]?.id || ""}
+                    value={warehouseId || suggestWarehouse(d.warehouses, deptName)}
                     onChange={(e) => setWarehouseId(e.target.value)}
                     required
                   >
+                    <option value="">-- Chọn kho nhận --</option>
                     {(d.warehouses ?? []).map((w) => (
                       <option key={w.id} value={w.id}>
                         {w.code} — {w.name}
@@ -133,7 +144,7 @@ function DeliveryPanel({ orderId, onClose }: { orderId: string; onClose: () => v
                     ))}
                   </select>
                 </Field>
-              ) : d.internal_order ? (
+              ) : d.internal_order && !deptOrder ? (
                 <Table head={["Dòng PO", "Mã hàng KD", "Đặt", "Đã giao", "Giao lần này"]}>
                   {d.lines.map((l) => (
                     <tr key={l.id}>
@@ -146,12 +157,12 @@ function DeliveryPanel({ orderId, onClose }: { orderId: string; onClose: () => v
                   ))}
                 </Table>
               ) : (
-                <Field label="Người / bộ phận nhận *"><input className={inputClass} value={recipient} onChange={(e) => setRecipient(e.target.value)} required /></Field>
+                <Field label="Người / bộ phận nhận *"><input className={inputClass} value={recipient ?? deptName} onChange={(e) => setRecipient(e.target.value)} required /></Field>
               )}
               <Field label="Ghi chú"><input className={inputClass} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
               <div>
                 <Button type="submit" disabled={deliver.isPending}>
-                  {deliver.isPending ? "Đang lưu…" : deliveryMode === "TO_WAREHOUSE" ? "📦 Xác nhận Nhập Kho Oligo" : "🚚 Lập phiếu giao Kinh doanh"}
+                  {deliver.isPending ? "Đang lưu…" : deliveryMode === "TO_WAREHOUSE" ? "📦 Xác nhận Nhập Kho Oligo" : deptOrder ? "🏭 Lập phiếu giao nội bộ" : "🚚 Lập phiếu giao Kinh doanh"}
                 </Button>
               </div>
               <ErrorNote error={deliver.error} />
@@ -183,10 +194,14 @@ export function OrderDeliverySection({ orderId, canDeliver }: { orderId: string;
     enabled: canDeliver,
   });
   const [picked, setPicked] = useState<string[]>([]);
-  const [deliveryMode, setDeliveryMode] = useState<"TO_KD" | "TO_WAREHOUSE">("TO_KD");
+  const [modeChoice, setDeliveryMode] = useState<DeliveryMode | null>(null);
+  // Đơn phòng ban đặt nội bộ (PR): giao lại phòng ban, không về kho Kinh doanh
+  const deptOrder = Boolean(opts.data?.internal_order?.dept_order);
+  const deptName = (deptOrder && opts.data?.internal_order?.ship_to?.name) || "";
+  const deliveryMode: DeliveryMode = modeChoice ?? (deptOrder ? "INTERNAL_HANDOVER" : "TO_KD");
   const [warehouseId, setWarehouseId] = useState<string>("");
   const [qty, setQty] = useState<Record<string, string>>({});
-  const [recipient, setRecipient] = useState("");
+  const [recipient, setRecipient] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const refresh = () => ["oligo-delivery", "oligo-deliveries", "oligo-orders", "oligo-order", "stock", "lot"].forEach((k) => qc.invalidateQueries({ queryKey: ["factory", k] }));
   const print = useMutation({ mutationFn: (ids: string[]) => printWithReprint(ids), onSuccess: refresh });
@@ -199,9 +214,9 @@ export function OrderDeliverySection({ orderId, canDeliver }: { orderId: string;
           order_id: orderId,
           sequence_ids: picked,
           delivery_mode: deliveryMode,
-          warehouse_id: deliveryMode === "TO_WAREHOUSE" ? (warehouseId || opts.data?.warehouses?.[0]?.id || null) : null,
-          lines: Object.entries(qty).filter(([, v]) => Number(v) > 0).map(([order_line_id, v]) => ({ order_line_id, qty: Number(v) })),
-          recipient: recipient || null,
+          warehouse_id: deliveryMode === "TO_WAREHOUSE" ? (warehouseId || suggestWarehouse(opts.data?.warehouses, deptName) || null) : null,
+          lines: deptOrder ? [] : Object.entries(qty).filter(([, v]) => Number(v) > 0).map(([order_line_id, v]) => ({ order_line_id, qty: Number(v) })),
+          recipient: deliveryMode === "INTERNAL_HANDOVER" ? (recipient ?? deptName) || null : recipient || null,
           notes: notes || null,
         },
       }),
@@ -239,7 +254,7 @@ export function OrderDeliverySection({ orderId, canDeliver }: { orderId: string;
           </span>
           <span className="text-xs text-slate-600 dark:text-slate-300">
             {d.internal_order
-              ? `Đơn nội bộ ${d.internal_order.code} · PO Kinh doanh ${d.internal_order.kd_po_code} · ${d.internal_order.ship_mode === "DROP_SHIP" ? "giao thẳng khách (chứng từ qua Kinh doanh)" : "giao về Kinh doanh"}`
+              ? `Đơn nội bộ ${d.internal_order.code} · PO Kinh doanh ${d.internal_order.kd_po_code} · ${deptOrder ? "giao nội bộ phòng ban" : d.internal_order.ship_mode === "DROP_SHIP" ? "giao thẳng khách (chứng từ qua Kinh doanh)" : "giao về Kinh doanh"}`
               : "Không gắn PO Kinh doanh: bàn giao nội bộ."}
           </span>
         </div>
@@ -284,14 +299,14 @@ export function OrderDeliverySection({ orderId, canDeliver }: { orderId: string;
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
-                onClick={() => setDeliveryMode("TO_KD")}
+                onClick={() => setDeliveryMode(deptOrder ? "INTERNAL_HANDOVER" : "TO_KD")}
                 className={`px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
-                  deliveryMode === "TO_KD"
+                  deliveryMode !== "TO_WAREHOUSE"
                     ? "bg-sky-700 text-white border-sky-700"
                     : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700"
                 }`}
               >
-                🚚 Giao Kinh doanh (Để giao Khách)
+                {deptOrder ? "🏭 Bàn giao phòng ban nội bộ" : "🚚 Giao Kinh doanh (Để giao Khách)"}
               </button>
               <button
                 type="button"
@@ -311,10 +326,11 @@ export function OrderDeliverySection({ orderId, canDeliver }: { orderId: string;
             <Field label="Chọn Kho nhận Oligo (Tự động sinh Số Lô inv.lot & Phiếu nhập kho RECEIPT) *">
               <select
                 className={inputClass}
-                value={warehouseId || d.warehouses?.[0]?.id || ""}
+                value={warehouseId || suggestWarehouse(d.warehouses, deptName)}
                 onChange={(e) => setWarehouseId(e.target.value)}
                 required
               >
+                <option value="">-- Chọn kho nhận --</option>
                 {(d.warehouses ?? []).map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.code} — {w.name}
@@ -322,7 +338,7 @@ export function OrderDeliverySection({ orderId, canDeliver }: { orderId: string;
                 ))}
               </select>
             </Field>
-          ) : d.internal_order ? (
+          ) : d.internal_order && !deptOrder ? (
             <Table head={["Dòng PO", "Mã hàng KD", "Đặt", "Đã giao", "Giao lần này"]}>
               {d.lines.map((l) => (
                 <tr key={l.id}>
@@ -335,12 +351,12 @@ export function OrderDeliverySection({ orderId, canDeliver }: { orderId: string;
               ))}
             </Table>
           ) : (
-            <Field label="Người / bộ phận nhận *"><input className={inputClass} value={recipient} onChange={(e) => setRecipient(e.target.value)} required /></Field>
+            <Field label="Người / bộ phận nhận *"><input className={inputClass} value={recipient ?? deptName} onChange={(e) => setRecipient(e.target.value)} required /></Field>
           )}
           <Field label="Ghi chú"><input className={inputClass} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
           <div>
             <Button type="submit" disabled={deliver.isPending}>
-              {deliver.isPending ? "Đang lưu…" : deliveryMode === "TO_WAREHOUSE" ? "📦 Xác nhận Nhập Kho Oligo" : "🚚 Lập phiếu giao Kinh doanh"}
+              {deliver.isPending ? "Đang lưu…" : deliveryMode === "TO_WAREHOUSE" ? "📦 Xác nhận Nhập Kho Oligo" : deptOrder ? "🏭 Lập phiếu giao nội bộ" : "🚚 Lập phiếu giao Kinh doanh"}
             </Button>
           </div>
           <ErrorNote error={deliver.error} />

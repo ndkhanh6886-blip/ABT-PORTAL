@@ -11,6 +11,7 @@ import { runTransition } from "../core/stateMachine";
 import { createStockDocument, stockDocumentMachine } from "../inv/documents";
 import { createLot } from "../inv/lots";
 import { syncOrderStatus } from "../intake/shipments";
+import { isDeptInternalOrder } from "@/frontend/utils/internalOrder";
 import { registerNcrSubject, type Ncr } from "../qms/ncr";
 import { analyze, pyRound } from "./analyzer";
 import { loadCatalog } from "./catalog";
@@ -222,7 +223,7 @@ export async function deliveryOptions(tx: Tx, actor: AuthzActor, orderId: string
         )
       ).rows
     : [];
-  const internal = o.internal_order_id ? (await tx.query("SELECT code, kd_po_code, ship_mode, status FROM intake.internal_order WHERE id = $1", [o.internal_order_id])).rows[0] : null;
+  const internal = o.internal_order_id ? (await tx.query("SELECT code, kd_po_code, kd_so_code, ship_to, ship_mode, status FROM intake.internal_order WHERE id = $1", [o.internal_order_id])).rows[0] : null;
   const deliveries = (
     await tx.query(
       `SELECT d.id, d.code, d.recipient, d.created_at, s.status AS shipment_status, (SELECT count(*)::int FROM oligo.delivery_item i WHERE i.delivery_id = d.id) AS sequences
@@ -240,12 +241,31 @@ export async function deliveryOptions(tx: Tx, actor: AuthzActor, orderId: string
   ).rows;
   return {
     order: { id: o.id, code: o.code, customer_label: o.customer_label },
-    internal_order: internal,
+    internal_order: internal && { ...internal, dept_order: isDeptInternalOrder(internal) },
     lines,
     warehouses,
     sequences: await deliverable(tx, orderId),
     deliveries,
   };
+}
+
+const DEPT_DELIVERABLE = ["ACCEPTED", "IN_PRODUCTION", "READY", "PARTIALLY_DELIVERED"];
+
+/**
+ * Đơn nội bộ của phòng ban: số lượng dòng đặt không nhất thiết bằng số trình tự (thường 1 dòng chung "OLIGO"),
+ * nên khi mọi đơn Oligo của đơn nội bộ đã giao hết thì tính các dòng là đã giao đủ, gắn vào phiếu giao cuối.
+ */
+async function settleDeptOrder(tx: Tx, actor: AuthzActor, internalOrderId: string, shipmentId: string) {
+  const open = await tx.query("SELECT 1 FROM oligo.oligo_order WHERE internal_order_id = $1 AND status NOT IN ('DELIVERED', 'CANCELLED') LIMIT 1", [internalOrderId]);
+  if (open.rowCount) return;
+  await tx.query(
+    `INSERT INTO intake.shipment_line (shipment_id, order_line_id, item_id, qty)
+     SELECT $2, l.id, l.item_id, l.qty - l.qty_delivered FROM intake.internal_order_line l
+      WHERE l.order_id = $1 AND l.qty > l.qty_delivered ORDER BY l.line_no`,
+    [internalOrderId, shipmentId]
+  );
+  await tx.query("UPDATE intake.internal_order_line SET qty_delivered = qty WHERE order_id = $1 AND qty > qty_delivered", [internalOrderId]);
+  await syncOrderStatus(tx, actor, internalOrderId);
 }
 
 const deliverySchema = z.object({
@@ -264,6 +284,8 @@ const deliverySchema = z.object({
  *   released `inv.lot` (`LOT-<seq_code>`) and posts a `RECEIPT` stock document into the chosen warehouse.
  * - Mode 2 (`TO_KD`): Synthesized Oligo for commercial customer -> creates shipment to Kinh doanh (`intake.shipment`).
  * - Mode 3 (`INTERNAL_HANDOVER`): Direct handover to a named recipient.
+ * An order placed by a department (`isDeptInternalOrder`) uses modes 1 / 3: Kinh doanh has no PO for it, so a shipment
+ * is recorded for the printed delivery note and the internal order's status, without any message to Kinh doanh.
  */
 export async function createDelivery(tx: Tx, actor: AuthzActor, input: unknown) {
   const data = parseInput(deliverySchema, input);
@@ -282,11 +304,23 @@ export async function createDelivery(tx: Tx, actor: AuthzActor, input: unknown) 
 
   const code = await nextNumber(tx, "DELIVERY_NOTE");
   let shipmentId: string | null = null;
-  let recipientLabel: string | null = data.recipient ?? null;
+  let recipientLabel: string | null = data.recipient || null;
+  let deptShipment: any = null;
+  const ioHead = o.internal_order_id
+    ? (await tx.query("SELECT * FROM intake.internal_order WHERE id = $1 FOR UPDATE", [o.internal_order_id])).rows[0]
+    : null;
+  const deptOrder = isDeptInternalOrder(ioHead);
 
   const mode =
     data.delivery_mode ??
     (data.warehouse_id ? "TO_WAREHOUSE" : o.internal_order_id ? "TO_KD" : "INTERNAL_HANDOVER");
+
+  if (mode === "TO_KD" && deptOrder) {
+    throw invalid("Đơn do phòng ban đặt nội bộ: chọn Bàn giao phòng ban hoặc Nhập kho, không giao về Kinh doanh.");
+  }
+  if (mode === "INTERNAL_HANDOVER" && ioHead && !deptOrder) {
+    throw invalid("Đơn của Kinh doanh phải giao qua Kinh doanh.");
+  }
 
   if (mode === "TO_WAREHOUSE") {
     if (!data.warehouse_id) throw invalid("Vui lòng chọn Kho nhận để nhập kho các trình tự Oligo.");
@@ -473,9 +507,20 @@ export async function createDelivery(tx: Tx, actor: AuthzActor, input: unknown) 
     throw invalid("Vui lòng nhập người / bộ phận nhận (hoặc chọn chế độ Nhập kho / Giao Kinh doanh).");
   }
 
+  if (deptOrder && mode !== "TO_KD" && DEPT_DELIVERABLE.includes(ioHead.status)) {
+    deptShipment = (
+      await tx.query(
+        `INSERT INTO intake.shipment (code, order_id, kind, ship_mode, status, notes, created_by, updated_by)
+         VALUES ($1, $2, 'OLIGO', 'TO_KD', 'ACKNOWLEDGED', $3, $4, $4) RETURNING id`,
+        [code, ioHead.id, data.notes ?? null, actor.userId]
+      )
+    ).rows[0];
+    shipmentId = deptShipment.id;
+  }
+
   const d = (
     await tx.query("INSERT INTO oligo.delivery (code, order_id, shipment_id, recipient, notes, created_by) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *", [
-      code, o.id, shipmentId, shipmentId ? null : recipientLabel, data.notes ?? null, actor.userId,
+      code, o.id, shipmentId, shipmentId && !deptShipment ? null : recipientLabel, data.notes ?? null, actor.userId,
     ])
   ).rows[0];
   for (const s of picked) {
@@ -483,6 +528,7 @@ export async function createDelivery(tx: Tx, actor: AuthzActor, input: unknown) 
     await move(tx, actor, s!, "deliver");
   }
   await recomputeOrdersOf(tx, actor, ids);
+  if (deptShipment) await settleDeptOrder(tx, actor, ioHead.id, deptShipment.id);
   await writeAudit(tx, actor, { entityType: "oligo_delivery", entityId: d.id, action: "create", changes: { code: [null, code], sequences: [null, picked.length] } });
   return d;
 }

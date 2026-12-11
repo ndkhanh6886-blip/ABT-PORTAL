@@ -210,4 +210,56 @@ describe("labels and delivery", () => {
     expect(detail.shipments).toHaveLength(1);
     expect(detail.shipments[0].item_lines.map((l: any) => l.sequence_name)).toEqual(["S_16", "F_16_Tailed"]);
   });
+
+  const deptOrder = async (prefix: string) => {
+    const io = (
+      await db().query(
+        `INSERT INTO intake.internal_order (code, kd_po_id, kd_po_code, kd_so_code, org_unit_id, ship_mode, ship_to, status)
+         VALUES ($1, 1, $2, 'PR2612-0013', $3, 'TO_KD', '{"name":"Phòng Sản xuất Kit (KHO-KIT)"}', 'ACCEPTED') RETURNING id`,
+        [`DN-P${Math.random().toString(36).slice(2, 8)}`, `${prefix}${Math.random().toString(36).slice(2, 8)}-OLIGO`, dept]
+      )
+    ).rows[0];
+    const line = (
+      await db().query("INSERT INTO intake.internal_order_line (order_id, line_no, kd_line_index, kd_item_code, kd_item_name, kd_unit, qty, transfer_price) VALUES ($1, 1, 0, 'OLIGO', 'OLIGO', 'Ống', 1, 0) RETURNING id", [io.id])
+    ).rows[0];
+    const made = await order(io.id, "PV51-1; ACGTACGTACGTAAAT\nPV51-2; GGCCTTAAGGCCTTAA\nPV52; TTGGCCAATTGGCCAA");
+    for (const s of made.seqs) await processed(s.id, "COMPLETED");
+    await withTransaction((tx) => printLabels(tx, op, { sequence_ids: made.seqs.map((s: any) => s.id) }));
+    return { io, line, ...made };
+  };
+
+  it("đơn phòng ban đặt (PR): bàn giao nội bộ, phiếu giao đủ trình tự, không gửi Kinh doanh và đơn nội bộ đóng lại", async () => {
+    const { io, line, o, seqs } = await deptOrder("PO-PR2612-");
+    const ids = seqs.map((s: any) => s.id);
+    const deliver = (sequence_ids: string[], extra: object) => withTransaction((tx) => createDelivery(tx, op, { order_id: o.id, sequence_ids, ...extra }));
+    await expect(deliver(ids, { delivery_mode: "TO_KD", lines: [{ order_line_id: line.id, qty: 1 }] })).rejects.toThrow(/phòng ban/);
+    const first = await deliver(ids.slice(0, 1), { delivery_mode: "INTERNAL_HANDOVER", recipient: "Phòng Sản xuất Kit" });
+    const ioStatus = async () => (await db().query("SELECT status FROM intake.internal_order WHERE id = $1", [io.id])).rows[0].status;
+    expect(await ioStatus()).toBe("ACCEPTED");
+    const d = await deliver(ids.slice(1), { delivery_mode: "INTERNAL_HANDOVER", recipient: "Phòng Sản xuất Kit" });
+    expect(await ioStatus()).toBe("CLOSED");
+    const sent = await db().query("SELECT 1 FROM core.outbox_event WHERE event_type = 'FactoryShipmentPosted' AND payload->>'shipment_id' = ANY($1::text[])", [[first.shipment_id, d.shipment_id]]);
+    expect(sent.rowCount).toBe(0);
+    await grant(op, ["intake.order.view"], dept);
+    const list: any[] = await withTransaction((tx) => listShipments(tx, op, { orderId: io.id }));
+    const note = (id: string) => list.find((s) => s.id === id)!;
+    expect(note(first.shipment_id).lines.map((l: any) => l.lot_code)).toEqual([seqs[0].code]);
+    expect(note(d.shipment_id).lines.map((l: any) => [l.lot_code, l.qty])).toEqual([[seqs[1].code, 2], [seqs[2].code, 2]]);
+    expect(note(d.shipment_id).delivery_recipient).toBe("Phòng Sản xuất Kit");
+  });
+
+  it("PGH Oligo: đơn chỉ có một dòng chung vẫn in đủ mọi trình tự đã giao, tổng tiền không đổi", async () => {
+    const { io, line, o, seqs } = await deptOrder("PO-KD-");
+    await db().query("UPDATE intake.internal_order SET kd_so_code = 'SO26-0001' WHERE id = $1", [io.id]);
+    await db().query("UPDATE intake.internal_order_line SET transfer_price = 600 WHERE id = $1", [line.id]);
+    const d = await withTransaction((tx) =>
+      createDelivery(tx, op, { order_id: o.id, sequence_ids: seqs.map((s: any) => s.id), lines: [{ order_line_id: line.id, qty: 1 }] })
+    );
+    await grant(op, ["intake.order.view"], dept);
+    const list: any[] = await withTransaction((tx) => listShipments(tx, op, { orderId: io.id }));
+    const lines = list.find((s) => s.id === d.shipment_id)!.lines;
+    expect(lines.map((l: any) => l.lot_code)).toEqual(seqs.map((s: any) => s.code));
+    expect(lines.map((l: any) => l.qty)).toEqual([2, 2, 2]);
+    expect(lines.reduce((sum: number, l: any) => sum + l.qty * l.transfer_price, 0)).toBeCloseTo(600);
+  });
 });
