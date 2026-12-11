@@ -5,6 +5,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtQty, useDebouncedValue } from "../api";
 import { Button, Card, DetailModal, Empty, ErrorNote, Field, inputClass, Pager, StatusBadge, Table } from "../ui";
+import { renderHtmlToPrintWindow } from "../coa";
+import { buildStockDocPrintHtml, type PrintableStockDoc } from "./stockDocPrint";
 
 export const DOC_TYPE: Record<string, string> = {
   RECEIPT: "📥 Phiếu Nhập",
@@ -396,28 +398,16 @@ function NewDocumentForm({
   );
 }
 
-interface DocDetail {
+interface DocDetail extends PrintableStockDoc {
   id: string;
-  code: string;
-  doc_type: string;
   reason_code: string;
-  status: string;
   version: number;
-  warehouse_code: string;
-  notes: string | null;
   reversal_of_id: string | null;
-  lines: {
-    line_no: number;
-    item_code: string;
-    item_name: string;
-    lot_code: string | null;
-    from_code: string | null;
-    to_code: string | null;
-    qty: string;
-    uom: string;
-  }[];
   actions: AllowedAction[];
 }
+
+const printDoc = (d: DocDetail, win?: Window | null) =>
+  renderHtmlToPrintWindow(buildStockDocPrintHtml(d, REASON_VI_LABEL[d.reason_code] ?? d.reason_code), win);
 
 export function DocumentDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const qc = useQueryClient();
@@ -434,9 +424,12 @@ export function DocumentDetail({ id, onClose }: { id: string; onClose: () => voi
           : "Phiếu kho"
       }
       actions={
-        <Button variant="ghost" onClick={onClose}>
-          Đóng
-        </Button>
+        <div className="flex gap-2">
+          {d && <Button onClick={() => printDoc(d)}>🖨️ In phiếu</Button>}
+          <Button variant="ghost" onClick={onClose}>
+            Đóng
+          </Button>
+        </div>
       }
     >
       <ErrorNote error={doc.error} />
@@ -700,6 +693,19 @@ export function DocumentsView({
   const total = list.isPlaceholderData ? rows.length : list.data?.total ?? rows.length;
   const isSwitchingTab = list.isFetching && list.isPlaceholderData;
 
+  const printRow = useMutation({
+    mutationFn: async (id: string) => {
+      // opened while the click is being handled: popup blockers refuse a window opened after the request
+      const win = window.open("", "_blank", "width=1020,height=860");
+      try {
+        printDoc(await api<DocDetail>(`/api/factory/inv/documents/${id}`), win);
+      } catch (e) {
+        win?.close();
+        throw e;
+      }
+    },
+  });
+
   const openItemTrace = (itemId: string, label: string) => {
     setFocusedItemId(itemId);
     setFocusedItemLabel(label);
@@ -882,7 +888,7 @@ export function DocumentsView({
             ) : undefined
           }
         >
-          <ErrorNote error={list.error} />
+          <ErrorNote error={list.error ?? printRow.error} />
           {list.isFetching && rows.length === 0 && (
             <Empty>⏳ Đang tải dữ liệu phiếu kho…</Empty>
           )}
@@ -913,6 +919,17 @@ export function DocumentsView({
                     >
                       <td className="py-2.5 pr-3 font-mono font-bold text-xs text-sky-700 dark:text-sky-400 whitespace-nowrap">
                         {d.code}
+                        <button
+                          type="button"
+                          disabled={printRow.isPending}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            printRow.mutate(d.id);
+                          }}
+                          className="mt-1 block font-sans text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:underline cursor-pointer"
+                        >
+                          🖨️ In phiếu
+                        </button>
                       </td>
                       <td className="py-2.5 pr-3 text-xs">
                         <div className="font-bold text-slate-900 dark:text-slate-100">
