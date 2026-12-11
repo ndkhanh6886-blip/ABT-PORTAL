@@ -514,12 +514,15 @@ async function listStockLedgerAndTrace(
 }
 
 export async function getDocumentDetail(tx: Tx, actor: AuthzActor, id: string) {
-  const doc = (await tx.query("SELECT d.*, w.code AS warehouse_code FROM inv.stock_document d JOIN master.warehouse w ON w.id = d.warehouse_id WHERE d.id = $1", [id])).rows[0];
+  const doc = (await tx.query(`SELECT d.*, w.code AS warehouse_code, w.name AS warehouse_name, cp.display_name AS created_by_name, pp.display_name AS posted_by_name
+         FROM inv.stock_document d JOIN master.warehouse w ON w.id = d.warehouse_id
+         LEFT JOIN core.user_profile cp ON cp.user_id = d.created_by LEFT JOIN core.user_profile pp ON pp.user_id = d.posted_by
+        WHERE d.id = $1`, [id])).rows[0];
   if (!doc) throw notFound("phiếu kho");
   if (!(await viewableWarehouses(tx, actor)).some((w) => w.id === doc.warehouse_id)) throw forbidden("Bạn không có quyền xem kho này.");
   const lines = (
     await tx.query(
-      `SELECT l.line_no, i.code AS item_code, i.name AS item_name, lot.code AS lot_code,
+      `SELECT l.line_no, i.code AS item_code, i.name AS item_name, lot.code AS lot_code, lot.expiry_date::text AS expiry_date,
               CASE WHEN fw.id IS NOT NULL AND fw.id <> $2 THEN fw.code || ' · ' || fl.code ELSE fl.code END AS from_code,
               CASE WHEN tw.id IS NOT NULL AND tw.id <> $2 THEN tw.code || ' · ' || tl.code ELSE tl.code END AS to_code,
               l.qty::text AS qty, l.uom, l.qty_base::text AS qty_base, i.base_uom
