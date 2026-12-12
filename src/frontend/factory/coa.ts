@@ -1645,14 +1645,16 @@ export async function printOrderCoa(
       </tr>
       <tr>
         <td style="width:1%;white-space:nowrap;font-weight:bold;padding-right:6pt;vertical-align:middle;">Khách hàng / Đơn vị:</td>
-        <td ${o.notes ? 'style="width:49%;vertical-align:middle;"' : 'colspan="3" style="vertical-align:middle;"'}><b>${esc(cleanUnitOrCustomer)}</b></td>
-        ${
-          o.notes
-            ? `<td style="width:1%;white-space:nowrap;font-weight:bold;padding-right:6pt;vertical-align:middle;">Ghi chú đơn hàng:</td>
-               <td style="width:49%;vertical-align:middle;">${esc(o.notes)}</td>`
-            : ""
-        }
+        <td colspan="3" style="vertical-align:middle;"><b>${esc(cleanUnitOrCustomer)}</b></td>
       </tr>
+      ${
+        o.notes
+          ? `<tr>
+               <td style="width:1%;white-space:nowrap;font-weight:bold;padding-right:6pt;vertical-align:top;">Ghi chú đơn hàng:</td>
+               <td colspan="3" style="vertical-align:top;">${esc(o.notes)}</td>
+             </tr>`
+          : ""
+      }
     </table>
   `;
 
