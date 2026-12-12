@@ -3603,9 +3603,9 @@ export function FactoryOrdersModule() {
       <SubTabBar
         items={[
           { key: "ORDERS", label: "Đơn Nội Bộ", badge: realOrderRows.length },
-          { key: "FORECAST", label: "Forecast Quý & Dự trù NVL", badge: forecastOrderRows.length },
           { key: "SHIPMENTS", label: "Phiếu Giao Hàng", icon: Truck, badge: allShipments.length },
           { key: "INCIDENTS", label: "🚨 Sự cố & Khiếu nại KH" },
+          { key: "FORECAST", label: "Forecast Quý & Dự trù NVL", badge: forecastOrderRows.length },
         ]}
         active={mainView}
         onChange={(next) => {
