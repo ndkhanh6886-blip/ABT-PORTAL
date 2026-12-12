@@ -5,6 +5,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ActionBar, type AllowedAction } from "../actions";
 import { api, fmtQty, useDebouncedValue } from "../api";
 import { Button, Card, DetailModal, Empty, ErrorNote, Field, inputClass, Pager, StatusBadge, Table } from "../ui";
+import { ManualReceiptForm } from "./ManualReceiptForm";
 import { renderHtmlToPrintWindow } from "../coa";
 import { buildStockDocPrintHtml, type PrintableStockDoc } from "./stockDocPrint";
 
@@ -41,6 +42,7 @@ export const REASON_VI_LABEL: Record<string, string> = {
   COUNT_DIFF: "⚖️ Chênh lệch kiểm đếm",
   DAMAGE: "⚠️ Hư hỏng / Hao hụt",
   REVERSAL: "⏪ Đảo phiếu kho",
+  MANUAL_RECEIPT: "📥 Nhập tay vào biệt trữ (chờ QC)",
   OTHER: "📝 Lý do khác",
 };
 
@@ -132,7 +134,7 @@ function NewDocumentForm({
     warehouses[0]?.id ||
     "";
   const [whId, setWhId] = useState(defaultWh);
-  const [type, setType] = useState<"ISSUE" | "TRANSFER" | "ADJUSTMENT">("TRANSFER");
+  const [type, setType] = useState<"ISSUE" | "TRANSFER" | "ADJUSTMENT" | "RECEIPT">("TRANSFER");
   const [reason, setReason] = useState("DEPT_SUPPLY");
   const [notes, setNotes] = useState("");
   const [q, setQ] = useState("");
@@ -199,6 +201,21 @@ function NewDocumentForm({
   });
   const setL = (i: number, p: Partial<DraftLine>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...p } : l)));
 
+  if (type === "RECEIPT") {
+    return (
+      <ManualReceiptForm
+        warehouses={warehouses}
+        initialWarehouseId={whId}
+        onDone={onDone}
+        onSwitchType={(t) => {
+          setType(t);
+          setReason(Object.keys(REASONS[t])[0]);
+          setLines([]);
+        }}
+      />
+    );
+  }
+
   return (
     <Card title="Lập Phiếu Kho Mới (Xuất kho / Cấp phát Liên kho / Put-Away / Điều chỉnh)">
       <form
@@ -231,12 +248,13 @@ function NewDocumentForm({
               className={inputClass}
               value={type}
               onChange={(e) => {
-                const t = e.target.value as typeof type;
+                const t = e.target.value as "ISSUE" | "TRANSFER" | "ADJUSTMENT" | "RECEIPT";
                 setType(t);
-                setReason(Object.keys(REASONS[t])[0]);
+                if (t !== "RECEIPT") setReason(Object.keys(REASONS[t])[0]);
                 setLines([]);
               }}
             >
+              <option value="RECEIPT">📥 Phiếu nhập tay (biệt trữ, chờ QC)</option>
               <option value="TRANSFER">Điều chuyển / Cấp phát kho</option>
               <option value="ISSUE">Xuất tiêu hao</option>
               <option value="ADJUSTMENT">Điều chỉnh kiểm kê</option>

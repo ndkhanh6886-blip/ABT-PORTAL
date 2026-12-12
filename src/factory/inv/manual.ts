@@ -1,8 +1,10 @@
 import { z } from "zod/v3";
 import type { Tx } from "../core/db";
-import type { AuthzActor } from "../core/authz";
+import { authorize, type AuthzActor } from "../core/authz";
 import { forbidden, invalid, notFound } from "../core/errors";
 import { parseInput } from "../core/records";
+import { writeAudit } from "../core/audit";
+import { createLot } from "./lots";
 import { createStockDocument, postStockDocument, stockDocumentMachine, type StockDocument } from "./documents";
 import { viewableWarehouses } from "./queries";
 import { stockLineSchema } from "./schemas";
@@ -41,6 +43,88 @@ export async function createManualDocument(tx: Tx, actor: AuthzActor, input: unk
   const { post, ...doc } = data;
   const created = await createStockDocument(tx, actor, { ...doc, lines: doc.lines.map((l) => ({ ...l, unit_cost: null })) });
   return post ? postStockDocument(tx, actor, created.id, created.version) : created;
+}
+
+export const MANUAL_RECEIPT_REASON = "MANUAL_RECEIPT";
+
+const manualReceiptSchema = z.object({
+  warehouse_id: z.string().uuid(),
+  source_ref: z.string().trim().min(2, "ghi chứng từ gốc (số phiếu giao, PO, biên bản…)").max(200),
+  notes: z.string().trim().min(5, "ghi lý do nhập tay").max(2000),
+  lines: z
+    .array(
+      z.object({
+        item_id: z.string().uuid(),
+        qty: z.coerce.number().positive("số lượng phải lớn hơn 0").max(1e9),
+        uom: z.string().trim().min(1),
+        lot_code: z.string().trim().max(60).optional().nullable(),
+        mfr_lot_no: z.string().trim().max(100).optional().nullable(),
+        mfg_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().or(z.literal("")),
+        expiry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().or(z.literal("")),
+      })
+    )
+    .min(1, "phiếu cần ít nhất một dòng")
+    .max(200),
+});
+
+/**
+ * Phiếu nhập tay (hàng đã nhận nhưng không có đường nhập nào khác, ví dụ ống Oligo giao trước khi có luồng Cung ứng):
+ * chỉ vào khu biệt trữ, mỗi dòng một lô mới ở trạng thái chờ QC; QC đạt mới cất kệ / cấp phát được.
+ * Lô trùng mã trình tự Oligo được gắn với trình tự đó để QC truy được nguồn gốc.
+ */
+export async function createManualReceipt(tx: Tx, actor: AuthzActor, input: unknown): Promise<StockDocument> {
+  const d = parseInput(manualReceiptSchema, input);
+  const wh = (await tx.query("SELECT id, code, owner_org_unit_id FROM master.warehouse WHERE id = $1 AND status = 'ACTIVE'", [d.warehouse_id])).rows[0];
+  if (!wh) throw notFound("kho");
+  await authorize(tx, actor, "inv.document.post", wh.owner_org_unit_id);
+  const bt = (
+    await tx.query("SELECT id FROM master.location WHERE warehouse_id = $1 AND is_quarantine AND status = 'ACTIVE' ORDER BY code LIMIT 1", [wh.id])
+  ).rows[0];
+  if (!bt) throw invalid(`Kho ${wh.code} chưa có vị trí biệt trữ. Vào Kho & Vị trí để thêm vị trí biệt trữ trước.`);
+  const seen = new Set<string>();
+  const lines = [];
+  for (const [i, l] of d.lines.entries()) {
+    const n = i + 1;
+    const item = (await tx.query("SELECT id, code, tracking FROM master.item WHERE id = $1 AND status = 'ACTIVE'", [l.item_id])).rows[0];
+    if (!item) throw invalid(`Dòng ${n}: vật tư không tồn tại hoặc đã ngừng dùng.`);
+    let lotId: string | null = null;
+    if (item.tracking !== "NONE") {
+      const code = l.lot_code?.trim() || null;
+      if (code) {
+        const key = `${item.id}|${code.toLowerCase()}`;
+        if (seen.has(key)) throw invalid(`Dòng ${n}: lô ${code} nhập hai lần trong phiếu.`);
+        seen.add(key);
+        if ((await tx.query("SELECT 1 FROM inv.lot WHERE lower(code) = lower($1)", [code])).rowCount) {
+          throw invalid(`Dòng ${n}: mã lô ${code} đã có trong hệ thống. Đặt mã khác hoặc để trống để tự sinh.`);
+        }
+      }
+      const seq = code
+        ? (await tx.query("SELECT id FROM oligo.oligo_sequence WHERE lower(code) = lower($1) LIMIT 1", [code])).rows[0]
+        : null;
+      const lot = await createLot(tx, actor, {
+        item_id: item.id,
+        origin: seq ? "SYNTHESIS" : "OPENING",
+        code: code ?? undefined,
+        mfr_lot_no: l.mfr_lot_no || null,
+        mfg_date: l.mfg_date || null,
+        expiry_date: l.expiry_date || null,
+        origin_entity_type: seq ? "OLIGO_SEQUENCE" : null,
+        origin_entity_id: seq?.id ?? null,
+      });
+      lotId = lot.id;
+    }
+    lines.push({ item_id: item.id, lot_id: lotId, to_location_id: bt.id, qty: l.qty, uom: l.uom });
+  }
+  const doc = await createStockDocument(tx, actor, {
+    doc_type: "RECEIPT",
+    reason_code: MANUAL_RECEIPT_REASON,
+    warehouse_id: wh.id,
+    notes: `[Chứng từ: ${d.source_ref}] ${d.notes}`,
+    lines,
+  });
+  const posted = await postStockDocument(tx, actor, doc.id, doc.version);
+  await writeAudit(tx, actor, { entityType: "stock_document", entityId: doc.id, action: "manual_receipt", changes: { source_ref: [null, d.source_ref] } });
+  return posted;
 }
 
 /**
