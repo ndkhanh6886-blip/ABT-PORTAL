@@ -4,12 +4,16 @@ import React from "react";
 
 /** Small shared building blocks so every factory screen looks the same. */
 
-export function Card({ title, actions, children }: { title?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode }) {
+/** `hint`: explanatory text behind an ⓘ button next to the title, instead of a paragraph in the card body. */
+export function Card({ title, hint, actions, children }: { title?: React.ReactNode; hint?: string; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
       {(title || actions) && (
         <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-line/70">
-          <h2 className="text-[13px] font-bold tracking-tight text-fg">{title}</h2>
+          <h2 className="flex items-center gap-1.5 text-[13px] font-bold tracking-tight text-fg">
+            {title}
+            {hint && <InfoHint text={hint} />}
+          </h2>
           <div className="flex flex-wrap items-center gap-1.5">{actions}</div>
         </header>
       )}
@@ -243,12 +247,17 @@ export function DetailModal({
   }, [onClose]);
   const backdrop = useBackdropClose(onClose);
 
+  // Slide-over panel from the right (list stays visible on the left) instead of a centered modal.
   return (
-    <div
-      className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-[2px] flex items-start justify-center overflow-y-auto p-3 sm:p-6"
-      {...backdrop}
-    >
-      <div className={`w-full ${maxWidth} my-2 sm:my-4`}>{children}</div>
+    // Inline colour: the light-mode overrides in globals.css repaint bg-slate-950/* classes white.
+    <div className="fixed inset-0 z-50 flex justify-end" style={{ backgroundColor: "rgba(2, 6, 23, 0.32)" }} {...backdrop}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        className={`abt-v2-drawer h-full w-full ${maxWidth} overflow-y-auto bg-canvas border-l border-line shadow-2xl p-3 sm:p-4`}
+      >
+        {children}
+      </div>
     </div>
   );
 }

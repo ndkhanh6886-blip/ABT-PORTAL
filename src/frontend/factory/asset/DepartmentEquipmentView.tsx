@@ -586,7 +586,7 @@ export function DepartmentEquipmentView({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className={overdueCount > 0 ? "font-bold text-rose-900 dark:text-rose-200" : "font-bold text-amber-900 dark:text-amber-200"}>
-                ⏰ Cảnh báo: Có {dueList.length} thiết bị đến hạn / sắp đến hạn hiệu chuẩn (trong 30 ngày tới)
+                Cảnh báo: Có {dueList.length} thiết bị đến hạn / sắp đến hạn hiệu chuẩn (trong 30 ngày tới)
               </span>
               {overdueCount > 0 && (
                 <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200">
@@ -744,7 +744,7 @@ export function DepartmentEquipmentView({
                       </div>
                       {ev.out_of_service && (
                         <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">
-                          🚨 Báo hỏng ngừng máy
+                          Báo hỏng ngừng máy
                         </span>
                       )}
                     </td>
@@ -762,12 +762,12 @@ export function DepartmentEquipmentView({
                       )}
                       {ev.spare_parts && (
                         <div className="text-indigo-700 dark:text-indigo-300 font-semibold mt-0.5">
-                          🔩 Phụ tùng thay thế: {ev.spare_parts}
+                          Phụ tùng thay thế: {ev.spare_parts}
                         </div>
                       )}
                       {Number(ev.cost_vnd) > 0 && (
                         <div className="text-amber-700 dark:text-amber-400 font-mono font-bold mt-0.5">
-                          💰 Chi phí: {fmtVnd(Number(ev.cost_vnd))}
+                          Chi phí: {fmtVnd(Number(ev.cost_vnd))}
                         </div>
                       )}
                       <EventAttachmentsBar eventId={ev.id} initialFiles={ev.attachments} />
@@ -814,7 +814,7 @@ export function DepartmentEquipmentView({
                           >
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
-                                🛠️ Nghiệm thu &amp; Hoàn thành Bảo trì / Hiệu chuẩn / Sửa chữa phiếu {ev.code} — Máy {ev.asset_code} ({ev.owner_name})
+                                Nghiệm thu &amp; Hoàn thành Bảo trì / Hiệu chuẩn / Sửa chữa phiếu {ev.code} — Máy {ev.asset_code} ({ev.owner_name})
                               </span>
                               <Button type="button" variant="ghost" onClick={() => setCompleteEvent(null)}>
                                 Đóng
@@ -886,13 +886,13 @@ export function DepartmentEquipmentView({
                               </Field>
                               <div className="sm:col-span-2">
                                 <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                                  📎 Đính kèm Hình ảnh sửa chữa / Biên bản hiệu chuẩn / Hóa đơn:
+                                  Đính kèm Hình ảnh sửa chữa / Biên bản hiệu chuẩn / Hóa đơn:
                                 </div>
                                 <EventAttachmentsBar eventId={ev.id} initialFiles={ev.attachments} />
                               </div>
                               <div className="sm:col-span-2 flex justify-end">
                                 <Button type="submit" disabled={completeMut.isPending}>
-                                  ✓ Xác nhận Hoàn thành &amp; Lưu Hồ sơ
+                                  Xác nhận Hoàn thành &amp; Lưu Hồ sơ
                                 </Button>
                               </div>
                             </div>
@@ -903,7 +903,7 @@ export function DepartmentEquipmentView({
                           <div className="pt-2 border-t border-emerald-200 dark:border-emerald-800/70 space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                                🔩 Thêm Phụ tùng / Linh kiện thay thế vào phiếu {ev.code} (Hỗ trợ tự động trừ tồn Kho hoặc ghi nhận mua ngoài):
+                                Thêm Phụ tùng / Linh kiện thay thế vào phiếu {ev.code} (Hỗ trợ tự động trừ tồn Kho hoặc ghi nhận mua ngoài):
                               </span>
                               <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-800 dark:text-sky-300 cursor-pointer">
                                 <input
@@ -918,7 +918,7 @@ export function DepartmentEquipmentView({
                                     })
                                   }
                                 />
-                                📦 Xuất trừ tồn trực tiếp từ Kho linh kiện (FEFO/FIFO)
+                                Xuất trừ tồn trực tiếp từ Kho linh kiện (FEFO/FIFO)
                               </label>
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 items-end">
@@ -1029,7 +1029,7 @@ export function DepartmentEquipmentView({
 
       {/* Bảng 2: Danh mục Thiết bị Phòng Lab / Sản xuất */}
       <Card
-        title={`🗂️ Danh mục Thiết bị (${assets.length} máy)`}
+        title={`Danh mục Thiết bị (${assets.length} máy)`}
         actions={
           <Button variant="ghost" onClick={() => setShowAddAsset((v) => !v)}>
             {showAddAsset ? "Đóng form thêm máy" : "+ Khai báo Thiết bị mới"}
@@ -1237,7 +1237,7 @@ export function DepartmentEquipmentView({
                         <option value="ALL">📍 Mọi vị trí phòng ({assets.length})</option>
                         {uniqueLocations.map((loc) => (
                           <option key={loc} value={loc}>
-                            📍 {loc} ({assets.filter((x: any) => x.location === loc).length})
+                            {loc} ({assets.filter((x: any) => x.location === loc).length})
                           </option>
                         ))}
                       </select>
@@ -1342,7 +1342,7 @@ export function DepartmentEquipmentView({
                             <div className="font-medium text-slate-800 dark:text-slate-200">{a.owner_name}</div>
                             {a.location && (
                               <div className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400 mt-0.5">
-                                📍 {a.location}
+                                {a.location}
                               </div>
                             )}
                           </td>
@@ -1389,7 +1389,7 @@ export function DepartmentEquipmentView({
                             )}
                             {Number(a.total_maintenance_cost_vnd) > 0 && (
                               <div className="text-[10.5px] font-mono text-amber-700 dark:text-amber-400 mt-0.5">
-                                🔧 Phí BT lũy kế: {fmtVnd(Number(a.total_maintenance_cost_vnd))}
+                                Phí BT lũy kế: {fmtVnd(Number(a.total_maintenance_cost_vnd))}
                               </div>
                             )}
                           </td>
@@ -1404,7 +1404,7 @@ export function DepartmentEquipmentView({
                                 title="Xem Sổ lý lịch máy 360° (Lịch sử bảo trì, sửa chữa, phụ tùng thay thế, hình ảnh & khấu hao)"
                                 onClick={() => setLogbookAsset(isLogbookRow ? null : a)}
                               >
-                                📖 Lý lịch ({Number(a.completed_event_count || 0) + Number(a.open_event_count || 0)})
+                                Lý lịch ({Number(a.completed_event_count || 0) + Number(a.open_event_count || 0)})
                               </Button>
                               {canManageAsset && (
                                 <>
@@ -1457,7 +1457,7 @@ export function DepartmentEquipmentView({
                                       }
                                     }}
                                   >
-                                    🗑️ Xóa
+                                    Xóa
                                   </Button>
                                 </>
                               )}
@@ -1480,7 +1480,7 @@ export function DepartmentEquipmentView({
                                   });
                                 }}
                               >
-                                🔧 Bảo trì/HC
+                                Bảo trì/HC
                               </Button>
                               <Button
                                 variant={isRequestingRow && reqForm.out_of_service ? "danger" : "ghost"}
@@ -1501,7 +1501,7 @@ export function DepartmentEquipmentView({
                                   });
                                 }}
                               >
-                                🚨 Báo hỏng
+                                Báo hỏng
                               </Button>
                             </div>
                           </td>
@@ -1690,7 +1690,7 @@ export function DepartmentEquipmentView({
                                       }
                                     }}
                                   >
-                                    🗑️ Xóa thiết bị
+                                    Xóa thiết bị
                                   </Button>
                                 </div>
                                 <ErrorNote error={updateAssetMut.error ?? deleteAssetMut.error} />
@@ -1706,7 +1706,7 @@ export function DepartmentEquipmentView({
                                   <div className="text-xs font-extrabold text-indigo-950 dark:text-indigo-200 flex items-center gap-2">
                                     <BookOpen className="w-4 h-4 text-indigo-600" />
                                     <span>
-                                      📖 Sổ Lý Lịch Thiết Bị 360° (ISO 13485 Equipment Logbook) — {a.code} · {a.name}
+                                      Sổ Lý Lịch Thiết Bị 360° (ISO 13485 Equipment Logbook) — {a.code} · {a.name}
                                     </span>
                                   </div>
                                   <div className="flex items-center gap-2">
@@ -1717,7 +1717,7 @@ export function DepartmentEquipmentView({
                                         openAssetLogbookPrintWindow(a, logbookEventsQuery.data?.events ?? [])
                                       }
                                     >
-                                      🖨 In Sổ Lý Lịch &amp; Khấu Hao (A4)
+                                      In Sổ Lý Lịch &amp; Khấu Hao (A4)
                                     </Button>
                                     <Button type="button" variant="ghost" onClick={() => setLogbookAsset(null)}>
                                       Đóng
@@ -1800,7 +1800,7 @@ export function DepartmentEquipmentView({
                                             )}
                                             {ev.spare_parts && (
                                               <div className="text-indigo-700 dark:text-indigo-300 font-semibold">
-                                                🔩 Phụ tùng đã thay: {ev.spare_parts}
+                                                Phụ tùng đã thay: {ev.spare_parts}
                                               </div>
                                             )}
                                             <EventAttachmentsBar eventId={ev.id} initialFiles={ev.attachments} />
@@ -1824,7 +1824,7 @@ export function DepartmentEquipmentView({
                           <tr>
                             <td colSpan={8} className="py-2 pr-3">
                               <Card
-                                title={`🔧 Gửi Đề xuất Bảo trì / Hiệu chuẩn / Báo hỏng tới Phòng Kỹ thuật – Thiết bị: ${a.code} — ${a.name}`}
+                                title={`Gửi Đề xuất Bảo trì / Hiệu chuẩn / Báo hỏng tới Phòng Kỹ thuật – Thiết bị: ${a.code} — ${a.name}`}
                                 actions={
                                   <Button variant="ghost" onClick={() => setRequestAsset(null)}>
                                     Đóng
@@ -1891,10 +1891,10 @@ export function DepartmentEquipmentView({
                                         checked={reqForm.out_of_service}
                                         onChange={(e) => setReqForm({ ...reqForm, out_of_service: e.target.checked })}
                                       />
-                                      🚨 Báo hỏng: Ngừng máy ngay
+                                      Báo hỏng: Ngừng máy ngay
                                     </label>
                                     <Button type="submit" disabled={createRequestMut.isPending}>
-                                      📤 Gửi sang Phòng Kỹ thuật
+                                      Gửi sang Phòng Kỹ thuật
                                     </Button>
                                   </div>
                                 </form>

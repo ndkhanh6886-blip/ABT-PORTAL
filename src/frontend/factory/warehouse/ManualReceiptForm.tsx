@@ -73,7 +73,7 @@ export function ManualReceiptForm({
   const ready = lines.some((l) => l.item && Number(l.qty.replace(",", ".")) > 0);
 
   return (
-    <Card title="Lập Phiếu Kho Mới · 📥 Phiếu nhập tay (vào khu biệt trữ, chờ QC)">
+    <Card title="Phiếu nhập tay (biệt trữ, chờ QC)">
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {

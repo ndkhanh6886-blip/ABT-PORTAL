@@ -1088,7 +1088,7 @@ Hệ thống Quản trị R&D & Biobank ABT - Xác nhận điện tử.`;
                         <td className="px-4 py-4">
                           <span className="font-bold text-slate-200">{sample.target}</span>
                           <div className="text-[10px] text-slate-500 mt-0.5 truncate max-w-[180px]" title={sample.location}>
-                            📍 {sample.location}
+                            {sample.location}
                           </div>
                         </td>
 
@@ -1154,7 +1154,7 @@ Hệ thống Quản trị R&D & Biobank ABT - Xác nhận điện tử.`;
                                   }`}
                                   title="Số lần rã đông"
                                 >
-                                  ❄️ {sample.freezeThawCount}/{sample.maxFreezeThaw}
+                                  {sample.freezeThawCount}/{sample.maxFreezeThaw}
                                 </span>
                               )}
                             </div>
@@ -1429,7 +1429,7 @@ Hệ thống Quản trị R&D & Biobank ABT - Xác nhận điện tử.`;
                       }}
                       className="px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 rounded-lg text-[10px] font-bold transition-all cursor-pointer"
                     >
-                      ✨ Sinh nhanh 5 mẫu thử
+                      Sinh nhanh 5 mẫu thử
                     </button>
                   </div>
 
@@ -1711,7 +1711,7 @@ Hệ thống Quản trị R&D & Biobank ABT - Xác nhận điện tử.`;
                             : "bg-slate-800 text-slate-300 border-slate-700"
                         }`}
                       >
-                        ❄️ Rã đông: {activeSampleDetail.freezeThawCount}/{activeSampleDetail.maxFreezeThaw} ({activeSampleDetail.biosafetyLevel})
+                        Rã đông: {activeSampleDetail.freezeThawCount}/{activeSampleDetail.maxFreezeThaw} ({activeSampleDetail.biosafetyLevel})
                       </span>
                     </div>
                   </div>
@@ -2573,7 +2573,7 @@ Hệ thống Quản trị R&D & Biobank ABT - Xác nhận điện tử.`;
                   className="px-3 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  ✨ Tạo nhanh 10 mẫu thử
+                  Tạo nhanh 10 mẫu thử
                 </button>
               </div>
 

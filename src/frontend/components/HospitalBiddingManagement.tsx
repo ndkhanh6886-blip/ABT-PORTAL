@@ -2155,7 +2155,7 @@ export const HospitalBiddingManagement: React.FC = () => {
             setIsWinTenderModalOpen(false);
             setSelectedTenderForWin(null);
           }}
-          title={`🏆 Ghi Nhận Kết Quả Trúng Thầu: ${selectedTenderForWin.bidCode}`}
+          title={`Ghi Nhận Kết Quả Trúng Thầu: ${selectedTenderForWin.bidCode}`}
           size="2xl"
         >
           <form onSubmit={handleConfirmWinTender} className="space-y-4">

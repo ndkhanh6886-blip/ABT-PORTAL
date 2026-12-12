@@ -18769,10 +18769,10 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
         const hasRemaining = Object.values(progress).some(p => p.remaining > 0);
         const canConfirm = canConfirmDeliveryForOrder(ord);
         const stepMeta: Record<string, { label: string; cls: string }> = {
-            PENDING_DELIVERY: { label: "⏳ 1. Chờ giao (Chưa ra khỏi kho)", cls: "bg-amber-950/60 text-amber-300 border-amber-600/50" },
-            WAREHOUSE_DELIVERED: { label: "🚚 2. Đã giao hàng (Kho đã giao)", cls: "bg-sky-950/60 text-sky-300 border-sky-500/50" },
-            DELIVERED: { label: "✅ 3. Đã nhận (Hoàn tất)", cls: "bg-emerald-950/60 text-emerald-300 border-emerald-600/50" },
-            CANCELLED: { label: "✖ Đã hủy", cls: "bg-slate-800 text-slate-400 border-slate-600 line-through" }
+            PENDING_DELIVERY: { label: "1. Chờ giao (Chưa ra khỏi kho)", cls: "bg-amber-950/60 text-amber-300 border-amber-600/50" },
+            WAREHOUSE_DELIVERED: { label: "2. Đã giao hàng (Kho đã giao)", cls: "bg-sky-950/60 text-sky-300 border-sky-500/50" },
+            DELIVERED: { label: "3. Đã nhận (Hoàn tất)", cls: "bg-emerald-950/60 text-emerald-300 border-emerald-600/50" },
+            CANCELLED: { label: "Đã hủy", cls: "bg-slate-800 text-slate-400 border-slate-600 line-through" }
         };
         const activeOrderSlips = slips.filter(s => getSlipStatus(s, fo) !== "CANCELLED");
         const ordCodeForRma = String(ord?.order_code || ord?.raw_code || ord?.linkedSalesOrderId || ord?.id || fo?.linkedSalesOrderId || fo?.id || "").trim();
@@ -32191,7 +32191,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             <Modal
                 isOpen={isStaffContactModalOpen}
                 onClose={() => setIsStaffContactModalOpen(false)}
-                title="CẤU HÌNH NHÂN SỰ & PHÂN QUYỀN VỊ TRÍ PHÒNG KINH DOANH"
+                title="Nhân sự & phân quyền Kinh doanh"
                 size="5xl"
             >{() => (<>
                 <div className="space-y-4 p-2 text-slate-100">
@@ -34950,7 +34950,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             <Modal
                 isOpen={isCombineOrderModalOpen}
                 onClose={() => setIsCombineOrderModalOpen(false)}
-                title="XÁC NHẬN GỘP ĐƠN & PHÂN LUỒNG ĐẶT HÀNG (ĐẶT HÃNG / MUA NGOÀI)"
+                title="Gộp đơn & phân luồng đặt hàng"
                 size="5xl"
             >{() => (<>
                 {(() => {
@@ -35258,7 +35258,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             <Modal
                 isOpen={singleMfgTargetOrder !== null}
                 onClose={() => setSingleMfgTargetOrder(null)}
-                title="TẠO ĐỀ XUẤT MUA HÀNG PHÂN PHỐI HÃNG (PR)"
+                title="Đề xuất mua hàng phân phối (PR)"
                 size="4xl"
             >{() => (<>
                 {singleMfgTargetOrder && (() => {
@@ -37043,7 +37043,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             <Modal
                 isOpen={singleProcureTargetOrder !== null}
                 onClose={() => setSingleProcureTargetOrder(null)}
-                title="TẠO ĐỀ XUẤT MUA HÀNG (PR - PURCHASE REQUEST)"
+                title="Đề xuất mua hàng (PR)"
                 size="4xl"
             >{() => (<>
                 {singleProcureTargetOrder && (() => {
@@ -39176,7 +39176,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             <Modal
                 isOpen={!!batchCustomerPaymentItems && batchCustomerPaymentItems.length > 0}
                 onClose={() => setBatchCustomerPaymentItems(null)}
-                title={`💰 GHI NHẬN THU TIỀN NHIỀU PHIẾU GIAO HÀNG / NHIỀU ĐƠN SO (${batchCustomerPaymentItems?.length || 0} PHIẾU)`}
+                title={`Thu tiền · ${batchCustomerPaymentItems?.length || 0} phiếu`}
                 size="2xl"
             >{() => (<>
                 {batchCustomerPaymentItems && batchCustomerPaymentItems.length > 0 && (() => {
@@ -39834,7 +39834,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             <Modal
                 isOpen={isPodLightboxOpen}
                 onClose={() => setIsPodLightboxOpen(false)}
-                title={`📸 BẰNG CHỨNG NHẬN HÀNG (POD) - ${podLightboxData?.orderCode || ""}`}
+                title={`BẰNG CHỨNG NHẬN HÀNG (POD) - ${podLightboxData?.orderCode || ""}`}
                 size="xl"
             >{() => (<>
                 {podLightboxData && (
@@ -39969,7 +39969,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             </>)}</Modal>
 
             {/* 9. TARGET MODAL */}
-            <Modal isOpen={isTargetModalOpen} onClose={() => setIsTargetModalOpen(false)} title="PHÂN BỔ CHỈ TIÊU DOANH SỐ" size="xl">{() => (<>
+            <Modal isOpen={isTargetModalOpen} onClose={() => setIsTargetModalOpen(false)} title="Phân bổ chỉ tiêu doanh số" size="xl">{() => (<>
                 <form onSubmit={handleSetSalesTarget} className="space-y-4 p-2 text-slate-100">
                     {/* Mode Switcher: Single vs Bulk */}
                     <div className="flex items-center gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
@@ -40280,7 +40280,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             </>)}</Modal>
 
             {/* COMPANY & CONTRACT TEMPLATE CONFIG MODAL */}
-            <Modal isOpen={isCompanyConfigModalOpen} onClose={() => setIsCompanyConfigModalOpen(false)} title="CẤU HÌNH DOANH NGHIỆP & MẪU HỢP ĐỒNG / BÁO GIÁ (IN ẤN)" size="3xl">{() => (<>
+            <Modal isOpen={isCompanyConfigModalOpen} onClose={() => setIsCompanyConfigModalOpen(false)} title="Mẫu in hợp đồng / báo giá" size="3xl">{() => (<>
                 <form onSubmit={handleSaveCompanyConfig} className="space-y-4 p-2 text-slate-100">
                     <p className="text-xs text-slate-400">
                         Thông tin doanh nghiệp và các điều khoản giao hàng, thanh toán, điều khoản chung (Điều 6) tại đây được lưu làm <strong>Mẫu Chuẩn</strong> cố định, tự động áp dụng khi tạo và in ấn Hợp đồng / Báo giá. Khi cần thay đổi mẫu hợp đồng, bạn có thể chỉnh sửa trực tiếp tại đây.
@@ -40567,7 +40567,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             </>)}</Modal>
 
             {/* 10. SPECIALIZED PLAN MODAL */}
-            <Modal isOpen={isSpecializedPlanModalOpen} onClose={() => setIsSpecializedPlanModalOpen(false)} title="LẬP KẾ HOẠCH CHUYÊN ĐỀ" size="4xl">{() => (<>
+            <Modal isOpen={isSpecializedPlanModalOpen} onClose={() => setIsSpecializedPlanModalOpen(false)} title="Lập kế hoạch chuyên đề" size="4xl">{() => (<>
                 <form onSubmit={handleCreateSpecializedPlan} className="space-y-4 p-2 text-slate-100">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
@@ -41040,7 +41040,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             </>)}</Modal>
 
             {/* 11. PLAN PROGRESS TRACKING MODAL */}
-            <Modal isOpen={!!selectedPlanForProgress} onClose={() => setSelectedPlanForProgress(null)} title="TIẾN ĐỘ THỰC HIỆN KẾ HOẠCH CHUYÊN ĐỀ" size="7xl">{() => (<>
+            <Modal isOpen={!!selectedPlanForProgress} onClose={() => setSelectedPlanForProgress(null)} title="Tiến độ kế hoạch chuyên đề" size="7xl">{() => (<>
                 {selectedPlanForProgress && (() => {
                     const plan = selectedPlanForProgress;
                     const isForm1 = plan.type === "MarketDevelopment";
@@ -42300,7 +42300,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             </>)}</Modal>
 
             {/* 2. WEEKLY PLANNER MODAL */}
-            <Modal isOpen={isPlanModalOpen} onClose={() => setIsPlanModalOpen(false)} title={`THÊM LỊCH TRÌNH TUẦN ${selectedWeek}`} size="3xl">{() => (<>
+            <Modal isOpen={isPlanModalOpen} onClose={() => setIsPlanModalOpen(false)} title={`Thêm lịch trình tuần ${selectedWeek}`} size="3xl">{() => (<>
                 <form onSubmit={handleSavePlan} className="space-y-4 p-2 text-slate-100">
 
                     {/* 1. NGƯỜI THỰC HIỆN KẾ HOẠCH */}
@@ -42716,7 +42716,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             </>)}</Modal>
 
             {/* 3. DAILY LOG MODAL */}
-            <Modal isOpen={isLogModalOpen} onClose={() => setIsLogModalOpen(false)} title="BÁO CÁO NHẬT KÝ DAILY" size="xl">{() => (<>
+            <Modal isOpen={isLogModalOpen} onClose={() => setIsLogModalOpen(false)} title="Nhật ký ngày" size="xl">{() => (<>
                 <form onSubmit={handleSaveLog} className="space-y-4 p-2 text-slate-100">
 
                     <div className="bg-slate-900/90 border border-slate-800 rounded-lg p-3 flex items-center justify-between">
@@ -43700,7 +43700,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             <Modal
                 isOpen={Boolean(viewingProductComponents)}
                 onClose={() => setViewingProductComponents(null)}
-                title="CHI TIẾT PHỤ KIỆN / BOM & ĐIỀU KIỆN BẢO QUẢN"
+                title="Phụ kiện, BOM & bảo quản"
                 size="4xl"
             >{() => (<>
                 {viewingProductComponents && (() => {
@@ -44250,7 +44250,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             </>)}</Modal>
 
             {/* Modal Bàn giao Stock cho NVKD */}
-            <Modal isOpen={isGiveStockModalOpen} onClose={() => setIsGiveStockModalOpen(false)} title="BÀN GIAO STOCK KÝ GỬI CHO NVKD" size="xl">{() => (<>
+            <Modal isOpen={isGiveStockModalOpen} onClose={() => setIsGiveStockModalOpen(false)} title="Bàn giao hàng ký gửi cho NVKD" size="xl">{() => (<>
                 <form onSubmit={handleGiveStock} className="space-y-4 p-2 text-slate-100">
                     <div>
                         <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Nhân viên nhận hàng *</label>
@@ -44388,7 +44388,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             </>)}</Modal>
 
             {/* Modal Báo cáo Bán lẻ mới (Nhiều sản phẩm + Chọn khách từ CRM) */}
-            <Modal isOpen={isRetailSaleModalOpen} onClose={() => setIsRetailSaleModalOpen(false)} title="BÁO CÁO GIAO KHÁCH LẺ THỰC TẾ" size="3xl">{() => (<>
+            <Modal isOpen={isRetailSaleModalOpen} onClose={() => setIsRetailSaleModalOpen(false)} title="Báo cáo giao khách lẻ" size="3xl">{() => (<>
                 <form onSubmit={handleRetailSale} className="space-y-4 p-2 text-slate-100">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4 border-b border-slate-800">
                         <div>
@@ -44918,7 +44918,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
             <Modal
                 isOpen={isAppRequestModalOpen}
                 onClose={() => setIsAppRequestModalOpen(false)}
-                title="TẠO PHIẾU YÊU CẦU PHỐI HỢP APPLICATION (TAB 7)"
+                title="Yêu cầu phối hợp Application"
                 size="3xl"
             >{() => (<>
                 <form onSubmit={handleSaveAppRequest} className="space-y-4 p-2 text-slate-200">
@@ -45188,7 +45188,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 <Modal
                     isOpen={!!selectedAppRequestDetail}
                     onClose={() => setSelectedAppRequestDetail(null)}
-                    title={`PHIẾU YÊU CẦU PHỐI HỢP: ${selectedAppRequestDetail.id}`}
+                    title={`Yêu cầu phối hợp ${selectedAppRequestDetail.id}`}
                     size="3xl"
                 >{() => (<>
                     <div className="space-y-6 p-2 text-slate-200">
@@ -45329,7 +45329,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 <Modal
                     isOpen={!!unblockingOrder}
                     onClose={() => setUnblockingOrder(null)}
-                    title={`MỞ KHÓA ĐƠN HÀNG DO CÔNG NỢ - ${unblockingOrder.id}`}
+                    title={`Mở khóa đơn công nợ · ${unblockingOrder.id}`}
                     size="lg"
                 >{() => (<>
                     <div className="space-y-4 p-2 text-slate-100">
@@ -45428,7 +45428,7 @@ const VIETNAM_PROVINCES: { province: string; region: string }[] = [
                 <Modal
                     isOpen={isReservationsModalOpen}
                     onClose={() => setIsReservationsModalOpen(false)}
-                    title="QUẢN LÝ GIỮ CHỖ HÀNG CHO SALES (INVENTORY RESERVATIONS & ATP)"
+                    title="Giữ chỗ hàng (ATP)"
                     size="4xl"
                 >{() => (<>
                     <div className="space-y-4 p-2 text-slate-100">

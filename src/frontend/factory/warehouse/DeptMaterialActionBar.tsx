@@ -941,7 +941,7 @@ export function DeptMaterialActionBar({
                           }}
                           className="text-indigo-600 dark:text-indigo-400 font-bold hover:underline cursor-pointer"
                         >
-                          📜 Lịch sử
+                          Lịch sử
                         </button>
                       </td>
                     </tr>
@@ -962,7 +962,7 @@ export function DeptMaterialActionBar({
             </DetailModal>
           )}
           <Card
-            title={`📜 Phiếu Nhập / Xuất & Lịch sử Cấp phát Kho — ${deptLabel}`}
+            title={`Phiếu Nhập / Xuất & Lịch sử Cấp phát Kho — ${deptLabel}`}
             actions={<Button variant="ghost" onClick={() => setPanel("none")}>Đóng</Button>}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -976,7 +976,7 @@ export function DeptMaterialActionBar({
                       : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                   }`}
                 >
-                  📋 Tất cả giao dịch
+                  Tất cả giao dịch
                 </button>
                 <button
                   type="button"
@@ -987,7 +987,7 @@ export function DeptMaterialActionBar({
                       : "bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800"
                   }`}
                 >
-                  🚚 Lịch sử Cấp phát (Kho Tổng ➔ Kho Phòng)
+                  Lịch sử Cấp phát (Kho Tổng ➔ Kho Phòng)
                 </button>
                 <button
                   type="button"
@@ -998,7 +998,7 @@ export function DeptMaterialActionBar({
                       : "bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
                   }`}
                 >
-                  📥 Nhập mua hàng / Pha chế mới
+                  Nhập mua hàng / Pha chế mới
                 </button>
                 <button
                   type="button"
@@ -1009,7 +1009,7 @@ export function DeptMaterialActionBar({
                       : "bg-white dark:bg-slate-800 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
                   }`}
                 >
-                  📤 Phiếu Xuất tiêu hao tại phòng
+                  Phiếu Xuất tiêu hao tại phòng
                 </button>
               </div>
             </div>
@@ -1109,7 +1109,7 @@ export function DeptMaterialActionBar({
       {/* 2A. Quick Inter-Warehouse Material Transfer Drawer (Kho Trung Tâm KHO-TONG -> Kho Phòng Ban) */}
       {panel === "transfer" && (
         <Card
-          title={`🚚 Đề xuất chuyển nguyên vật liệu từ Kho Trung Tâm về Kho ${deptLabel} (Chờ Thủ kho / Trưởng phòng Cung ứng duyệt)`}
+          title={`Đề xuất chuyển nguyên vật liệu từ Kho Trung Tâm về Kho ${deptLabel} (Chờ Thủ kho / Trưởng phòng Cung ứng duyệt)`}
           actions={<Button variant="ghost" onClick={() => setPanel("none")}>Đóng</Button>}
         >
           <form
@@ -1130,7 +1130,7 @@ export function DeptMaterialActionBar({
                   onClick={() => setPanel("requisition")}
                   className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 cursor-pointer"
                 >
-                  📤 Chuyển sang Xuất tiêu hao tại kho
+                  Chuyển sang Xuất tiêu hao tại kho
                 </button>
                 <button
                   type="button"
@@ -1144,7 +1144,7 @@ export function DeptMaterialActionBar({
                   }}
                   className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-50 cursor-pointer"
                 >
-                  🛒 Kho Tổng hết hàng? Lập Đề nghị mua (PR)
+                  Kho Tổng hết hàng? Lập Đề nghị mua (PR)
                 </button>
               </div>
             </div>
@@ -1153,7 +1153,7 @@ export function DeptMaterialActionBar({
               <div className="p-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-amber-900 dark:text-amber-200 text-xs">
-                    ⏳ Phiếu yêu cầu chuyển kho từ Kho Tổng đang chờ Thủ kho / Trưởng phòng Cung ứng duyệt ({deptPendingTransfers.length} phiếu)
+                    Phiếu yêu cầu chuyển kho từ Kho Tổng đang chờ Thủ kho / Trưởng phòng Cung ứng duyệt ({deptPendingTransfers.length} phiếu)
                   </span>
                   {!hubTransferOverview.data?.can_approve_transfer && (
                     <span className="text-[11px] text-amber-700 dark:text-amber-300">
@@ -1179,7 +1179,7 @@ export function DeptMaterialActionBar({
                               onClick={() => approveTransferMut.mutate(t.id)}
                               disabled={approveTransferMut.isPending}
                             >
-                              ✅ Duyệt &amp; Xuất kho
+                              Duyệt &amp; Xuất kho
                             </Button>
                           )}
                           <Button
@@ -1188,7 +1188,7 @@ export function DeptMaterialActionBar({
                             onClick={() => rejectTransferMut.mutate({ document_id: t.id, reason: "Hủy yêu cầu chuyển kho" })}
                             disabled={rejectTransferMut.isPending}
                           >
-                            ✕ Hủy phiếu
+                            Hủy phiếu
                           </Button>
                         </div>
                       </td>
@@ -1262,7 +1262,7 @@ export function DeptMaterialActionBar({
                     <optgroup label="📦 Dự trữ & Sử dụng chung tại phòng ban (Chưa có Lệnh SX / Dự án cụ thể)">
                       {GENERAL_USAGE_PRESETS.map((text, idx) => (
                         <option key={idx} value={`__GENERAL_${idx}__`}>
-                          📦 {text}
+                          {text}
                         </option>
                       ))}
                     </optgroup>
@@ -1379,7 +1379,7 @@ export function DeptMaterialActionBar({
 
             {transferSuccessMsg && (
               <div className="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 font-semibold">
-                ✅ {transferSuccessMsg}
+                {transferSuccessMsg}
               </div>
             )}
             <ErrorNote error={postTransferMut.error ?? approveTransferMut.error ?? rejectTransferMut.error} />
@@ -1460,7 +1460,7 @@ export function DeptMaterialActionBar({
                   <optgroup label="📦 Sử dụng chung (Chưa có Lệnh SX / Dự án cụ thể)">
                     {GENERAL_USAGE_PRESETS.map((text, idx) => (
                       <option key={idx} value={text}>
-                        📦 {text}
+                        {text}
                       </option>
                     ))}
                   </optgroup>
@@ -1580,7 +1580,7 @@ export function DeptMaterialActionBar({
                     : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
                 }`}
               >
-                📋 Theo dõi PR đã gửi ({deptPrs.data?.length ?? 0})
+                Theo dõi PR đã gửi ({deptPrs.data?.length ?? 0})
               </button>
               <button
                 type="button"
@@ -1594,7 +1594,7 @@ export function DeptMaterialActionBar({
                     : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
                 }`}
               >
-                ➕ Lập đề nghị mới
+                Lập đề nghị mới
               </button>
               <Button variant="ghost" onClick={() => setPanel("none")}>Đóng</Button>
             </div>
@@ -1622,10 +1622,10 @@ export function DeptMaterialActionBar({
                   {(
                     [
                       { key: "ALL", label: "Tất cả" },
-                      { key: "OPEN", label: "⏳ Chờ duyệt / Chờ PO" },
-                      { key: "ORDERED", label: "🚚 Đã lập PO / Đang giao" },
-                      { key: "DONE", label: "✅ Đã nhận / Đóng" },
-                      { key: "REJECTED", label: "❌ Từ chối / Hủy" },
+                      { key: "OPEN", label: "Chờ duyệt / Chờ PO" },
+                      { key: "ORDERED", label: "Đã lập PO / Đang giao" },
+                      { key: "DONE", label: "Đã nhận / Đóng" },
+                      { key: "REJECTED", label: "Từ chối / Hủy" },
                     ] as const
                   ).map((f) => (
                     <button
@@ -1704,7 +1704,7 @@ export function DeptMaterialActionBar({
                     return (
                       <div className="space-y-0.5">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                          ✅ Đã nhận đủ {received}/{total} mục
+                          Đã nhận đủ {received}/{total} mục
                         </span>
                         {pos.length > 0 && <div className="text-[10px] font-mono text-slate-500">{pos.join(", ")}</div>}
                       </div>
@@ -1734,7 +1734,7 @@ export function DeptMaterialActionBar({
                         </div>
                         {r.latest_po_tracking_note && (
                           <div className="text-[10px] text-slate-500 truncate max-w-[240px]" title={r.latest_po_tracking_note}>
-                            📝 {r.latest_po_tracking_note}
+                            {r.latest_po_tracking_note}
                           </div>
                         )}
                       </div>
@@ -1779,7 +1779,7 @@ export function DeptMaterialActionBar({
                             onClick={() => setSelectedPrId(r.id)}
                             className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 cursor-pointer"
                           >
-                            👁️ Chi tiết
+                            Chi tiết
                           </button>
                         </td>
                       </tr>
@@ -1899,7 +1899,7 @@ export function DeptMaterialActionBar({
             <div className="p-3 rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/20">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                  🧪 Danh sách Nguyên vật liệu / Hóa chất đề nghị mua ({prLines.length} dòng)
+                  Danh sách Nguyên vật liệu / Hóa chất đề nghị mua ({prLines.length} dòng)
                   {allCatalogItems.data?.total ? (
                     <span className="font-normal text-[11px] text-slate-500 dark:text-slate-400">
                       · {allCatalogItems.data.total.toLocaleString("vi-VN")} mã trong danh mục
@@ -2351,7 +2351,7 @@ export function DeptMaterialActionBar({
             <ErrorNote error={createPrMut.error ?? prOptions.error} />
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <span className="text-[11px] text-slate-500">
-                💡 Bạn có thể chọn vật tư có sẵn trong kho hoặc chuyển cột <b>Nguồn chọn</b> sang <b>✨ Gõ mã/tên mới</b> để đề nghị mua vật tư mới chưa có trong danh mục.
+                Bạn có thể chọn vật tư có sẵn trong kho hoặc chuyển cột <b>Nguồn chọn</b> sang <b>✨ Gõ mã/tên mới</b> để đề nghị mua vật tư mới chưa có trong danh mục.
               </span>
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={() => setPrSubTab("list")}>Xem danh sách PR</Button>

@@ -382,7 +382,7 @@ export function WarehouseHubView({ onOpenStock }: { onOpenStock?: (warehouseId: 
                       onClick={() => putAwayMut.mutate({ warehouse_id: khoTong.id, put_away_all: true })}
                       disabled={putAwayMut.isPending}
                     >
-                      📦 Put-Away ({khoTong.ready_putaway_count})
+                      Put-Away ({khoTong.ready_putaway_count})
                     </Button>
                   )}
                   {onOpenStock && (
@@ -551,12 +551,12 @@ export function WarehouseHubView({ onOpenStock }: { onOpenStock?: (warehouseId: 
 
       {/* TAB 1: CẤP PHÁT LIÊN KHO FEFO */}
       {radarTab === "dispatch" && (
-        <Card title="🚚 Cấp phát / Điều chuyển Vật tư Liên Kho (Từ Kho Trung Tâm KHO-TONG về 5 Kho Bộ Phận theo chuẩn FEFO)">
+        <Card title="Điều chuyển liên kho">
           {(data?.pending_transfer_requests?.length ?? 0) > 0 && (
             <div className="mb-4 p-3.5 rounded-2xl border-2 border-amber-400 dark:border-amber-700 bg-amber-50/80 dark:bg-amber-950/30 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs font-extrabold text-amber-900 dark:text-amber-200">
-                  🔔 Yêu cầu Chuyển NVL từ Kho Tổng về Kho Phòng đang chờ Thủ kho / Trưởng phòng Cung ứng phê duyệt ({data?.pending_transfer_requests?.length} phiếu)
+                  Yêu cầu Chuyển NVL từ Kho Tổng về Kho Phòng đang chờ Thủ kho / Trưởng phòng Cung ứng phê duyệt ({data?.pending_transfer_requests?.length} phiếu)
                 </div>
                 <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                   {data?.can_approve_transfer
@@ -583,7 +583,7 @@ export function WarehouseHubView({ onOpenStock }: { onOpenStock?: (warehouseId: 
                             onClick={() => approveTransferMut.mutate(t.id)}
                             disabled={approveTransferMut.isPending}
                           >
-                            ✅ Duyệt &amp; Xuất kho
+                            Duyệt &amp; Xuất kho
                           </Button>
                           <Button
                             type="button"
@@ -591,7 +591,7 @@ export function WarehouseHubView({ onOpenStock }: { onOpenStock?: (warehouseId: 
                             onClick={() => rejectTransferMut.mutate({ document_id: t.id, reason: "Từ chối yêu cầu chuyển kho" })}
                             disabled={rejectTransferMut.isPending}
                           >
-                            ✕ Từ chối
+                            Từ chối
                           </Button>
                         </div>
                       ) : (
@@ -729,18 +729,16 @@ export function WarehouseHubView({ onOpenStock }: { onOpenStock?: (warehouseId: 
       {/* TAB 2: PUT-AWAY QUEUE (BT -> A1) */}
       {radarTab === "putaway" && (
         <Card
-          title="📦 Hàng đợi Các Lô Đã Giải Phóng QC (`RELEASED`) Chờ Cất Lên Kệ Chính (`BT ➔ A1`)"
+          title="Lô đã giải phóng QC chờ cất lên kệ"
+          hint="Các lô đã được QA/QC duyệt Đạt (RELEASED) nhưng vẫn nằm ở khu biệt trữ (BT). Cất lên kệ A1 để hệ thống phân bổ tự động theo FEFO."
           actions={
             (data?.putaway_queue.length ?? 0) > 0 ? (
               <Button onClick={() => putAwayMut.mutate({ put_away_all: true })} disabled={putAwayMut.isPending}>
-                📦 Cất Tất Cả ({data?.putaway_queue.length} lô) lên Kệ A1
+                Cất tất cả ({data?.putaway_queue.length} lô) lên kệ A1
               </Button>
             ) : undefined
           }
         >
-          <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-            Các lô dưới đây đã được Phòng `QA/QC` ký duyệt **Đạt (`RELEASED`)** nhưng hiện vẫn đang nằm tại vị trí **Biệt trữ (`BT`)**. Bấm **Cất lên kệ A1** để mở khóa cho phép phân bổ tự động theo FEFO.
-          </p>
           {data?.putaway_queue.length === 0 ? (
             <Empty>Tất cả các lô đã duyệt QC đều đã được cất lên kệ bảo quản chính (A1).</Empty>
           ) : (
@@ -776,10 +774,7 @@ export function WarehouseHubView({ onOpenStock }: { onOpenStock?: (warehouseId: 
 
       {/* TAB 3: LOW-STOCK MRP RADAR */}
       {radarTab === "low_stock" && (
-        <Card title="🛒 Radar Giám sát Tồn Kho An Toàn & Báo Mua Bổ Sung Tự Động (`MRP Reorder Point`)">
-          <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-            Hệ thống tự động đối chiếu **Tổng tồn khả dụng (`Kho Tổng` + `5 Kho Nhánh`)** với **Ngưỡng tồn tối thiểu (`Min Safety Stock`)**. Khi vật tư chạm ngưỡng cảnh báo, Thủ kho bấm **1 nút tạo Đề nghị mua (`PR`)** chuyển thẳng sang bộ phận `Cung Ứng NVL`.
-          </p>
+        <Card title="Tồn kho an toàn" hint="Đối chiếu tổng tồn khả dụng (Kho Tổng + 5 kho nhánh) với ngưỡng tồn tối thiểu. Khi vật tư chạm ngưỡng, Thủ kho bấm một nút để tạo đề nghị mua (PR) gửi sang Cung ứng NVL.">
           <Table
             head={[
               "Mã & Tên Vật tư",
@@ -827,11 +822,11 @@ export function WarehouseHubView({ onOpenStock }: { onOpenStock?: (warehouseId: 
                   <td className="py-2 pr-3">
                     {isShort ? (
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300">
-                        ⚠️ Dưới ngưỡng ({fmtQty(totalAvail)}/{fmtQty(item.min_safety_stock)})
+                        Dưới ngưỡng ({fmtQty(totalAvail)}/{fmtQty(item.min_safety_stock)})
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
-                        ✅ An toàn ({fmtQty(totalAvail)})
+                        An toàn ({fmtQty(totalAvail)})
                       </span>
                     )}
                   </td>
@@ -847,7 +842,7 @@ export function WarehouseHubView({ onOpenStock }: { onOpenStock?: (warehouseId: 
                         })
                       }
                     >
-                      🛒 Tạo PR ({fmtQty(Math.round(suggestQty))} {item.base_uom})
+                      Tạo PR ({fmtQty(Math.round(suggestQty))} {item.base_uom})
                     </Button>
                   </td>
                 </tr>
@@ -859,10 +854,7 @@ export function WarehouseHubView({ onOpenStock }: { onOpenStock?: (warehouseId: 
 
       {/* TAB 4: EXPIRY / FEFO RADAR */}
       {radarTab === "expiry" && (
-        <Card title="⏰ Radar Kiểm Soát Hạn Sử Dụng (`FEFO — First-Expired, First-Out`) & Khóa Lô Cận Hạn">
-          <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-            Danh sách các lô có hạn sử dụng ≤ 180 ngày được sắp xếp theo thứ tự ưu tiên xuất trước (`FEFO`). Các lô đã hết hạn hoặc nghi ngờ biến tính có thể bấm **Khóa lô (`ON_HOLD`)** ngay lập tức để ngăn xuất nhầm vào sản xuất.
-          </p>
+        <Card title="Lô cận hạn (FEFO)" hint="Các lô còn hạn ≤ 180 ngày, xếp theo thứ tự xuất trước (FEFO). Lô hết hạn hoặc nghi biến tính có thể khóa ngay (ON_HOLD) để không bị xuất nhầm vào sản xuất.">
           {data?.expiry_radar.length === 0 ? (
             <Empty>Không có lô hàng nào sắp hết hạn trong vòng 180 ngày tới.</Empty>
           ) : (

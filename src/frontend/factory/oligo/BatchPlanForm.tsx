@@ -375,7 +375,7 @@ export function BatchPlanForm({ onCreated, onClose }: { onCreated: (id: string) 
               className="px-2 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer"
               title="Thu gọn khung lập mẻ"
             >
-              ✕ Thu gọn
+              Thu gọn
             </button>
           )}
         </div>
@@ -468,7 +468,7 @@ export function BatchPlanForm({ onCreated, onClose }: { onCreated: (id: string) 
             </span>
             {activeProgramObj && (
               <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-medium">
-                ⚙️ Chương trình <b>{activeProgramObj.code}</b>: hệ số <b>{activeProgramObj.consumption_factor}×</b>
+                Chương trình <b>{activeProgramObj.code}</b>: hệ số <b>{activeProgramObj.consumption_factor}×</b>
                 {Object.keys(activeProgramObj.rule_overrides ?? {}).length > 0
                   ? ` (+${Object.keys(activeProgramObj.rule_overrides ?? {}).length} HC ghi đè)`
                   : ""}

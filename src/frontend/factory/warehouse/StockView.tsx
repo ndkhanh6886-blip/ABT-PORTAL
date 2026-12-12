@@ -555,7 +555,7 @@ export function StockView({
             }`}
             title="Bao gồm Nguyên liệu gốc, Hóa chất / Thuốc thử, Mồi & Probe, Bao bì & Vật tư tiêu hao"
           >
-            🧪 Nguyên liệu
+            Nguyên liệu
             {counts ? ` (${counts.raw_lots} lô · ${counts.raw_items} mã)` : ""}
           </button>
 
@@ -574,7 +574,7 @@ export function StockView({
             }`}
             title="Bao gồm Master Mix, Buffer, Dung dịch pha chế, Chứng dương (PC) & Chứng nội (IC)"
           >
-            ⚗️ Bán thành phẩm
+            Bán thành phẩm
             {counts ? ` (${counts.semi_lots} lô · ${counts.semi_items} mã)` : ""}
           </button>
 
@@ -593,7 +593,7 @@ export function StockView({
             }`}
             title="Bao gồm Bộ Kit thành phẩm (PCR Kit, Kit tách chiết) và sản phẩm hoàn chỉnh"
           >
-            📦 Thành phẩm
+            Thành phẩm
             {counts ? ` (${counts.finished_lots} lô · ${counts.finished_items} mã)` : ""}
           </button>
         </div>
@@ -776,7 +776,7 @@ export function StockView({
                           title={`Xem mã vật tư ${r.item_code} dùng cho những sản phẩm nào và tồn kho hiện tại sản xuất được bao nhiêu thành phẩm`}
                           className="px-2 py-1 rounded-lg text-[11px] font-bold border bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 transition cursor-pointer"
                         >
-                          🔍 SP dùng &amp; SL SX
+                          SP dùng &amp; SL SX
                         </button>
                       {r.lot_id && (
                         <>
@@ -797,7 +797,7 @@ export function StockView({
                             title="In tem dán lô (khổ 35×22mm hoặc 50×25mm kèm mã vạch)"
                             className="px-2 py-1 rounded-lg text-[11px] font-bold border bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-800 hover:bg-teal-100 transition cursor-pointer"
                           >
-                            🏷️ In tem
+                            In tem
                           </button>
                           <button
                             type="button"
@@ -808,7 +808,7 @@ export function StockView({
                             title="Sửa thông tin cơ bản (Tên vật tư, ĐVT, Mã lô, Lô NSX, Ngày SX, Hạn dùng)"
                             className="px-2 py-1 rounded-lg text-[11px] font-bold border bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-100 transition cursor-pointer"
                           >
-                            ✏️ Sửa
+                            Sửa
                           </button>
                           <button
                             type="button"
@@ -819,7 +819,7 @@ export function StockView({
                             title="Xuất kho trực tiếp từ lô này"
                             className="px-2 py-1 rounded-lg text-[11px] font-bold border bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:bg-rose-100 transition cursor-pointer"
                           >
-                            📤 Xuất
+                            Xuất
                           </button>
                           <button
                             type="button"
@@ -830,7 +830,7 @@ export function StockView({
                             title="Điều chỉnh / Cân đối tồn kho thực tế của lô này"
                             className="px-2 py-1 rounded-lg text-[11px] font-bold border bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800 hover:bg-indigo-100 transition cursor-pointer"
                           >
-                            ⚖️ Cân đối
+                            Cân đối
                           </button>
                           <button
                             type="button"

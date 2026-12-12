@@ -664,13 +664,13 @@ export function DeviceRdTransferView({ onOpenCatalog }: { onOpenCatalog?: () => 
                           disabled={advanceGateMut.isPending}
                           onClick={() => advanceGateMut.mutate({ project_id: selectedProject.id })}
                         >
-                          ✅ Nạp hồ sơ DHF &amp; Duyệt qua cổng G{currentGateNumber(selectedProject)}
+                          Nạp hồ sơ DHF &amp; Duyệt qua cổng G{currentGateNumber(selectedProject)}
                         </Button>
                         <Button
                           disabled={transferMut.isPending}
                           onClick={() => transferMut.mutate(selectedProject.id)}
                         >
-                          🚀 Nghiệm thu &amp; Chuyển giao Sản xuất (Mở mã Thương mại)
+                          Nghiệm thu &amp; Chuyển giao Sản xuất (Mở mã Thương mại)
                         </Button>
                       </>
                     )}
@@ -995,7 +995,7 @@ export function DeviceRdTransferView({ onOpenCatalog }: { onOpenCatalog?: () => 
                           disabled={transferMut.isPending}
                           onClick={() => transferMut.mutate(selectedProject.id)}
                         >
-                          🚀 Ký Nghiệm Thu &amp; Chuyển Giao Sản Xuất Ngay
+                          Ký Nghiệm Thu &amp; Chuyển Giao Sản Xuất Ngay
                         </Button>
                       </div>
                     </div>

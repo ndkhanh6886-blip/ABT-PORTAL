@@ -638,11 +638,11 @@ function DepartmentWorkTasksBarInner({
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
-                  { id: "OPEN", label: "⏳ Đang mở (Cần làm & Đang làm)" },
-                  { id: "TODO", label: "📌 Kế hoạch / Cần làm" },
-                  { id: "IN_PROGRESS", label: "⚡ Đang thực hiện" },
-                  { id: "DONE", label: "✅ Đã hoàn tất" },
-                  { id: "ALL", label: "📋 Tất cả" },
+                  { id: "OPEN", label: "Đang mở (Cần làm & Đang làm)" },
+                  { id: "TODO", label: "Kế hoạch / Cần làm" },
+                  { id: "IN_PROGRESS", label: "Đang thực hiện" },
+                  { id: "DONE", label: "Đã hoàn tất" },
+                  { id: "ALL", label: "Tất cả" },
                 ] as const
               ).map((st) => (
                 <button

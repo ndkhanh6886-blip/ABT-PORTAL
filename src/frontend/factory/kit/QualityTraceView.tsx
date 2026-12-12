@@ -161,7 +161,7 @@ export function QualityTraceView({ options }: { options: KitOptions }) {
           Độ ổn định — Stability ({studies.length})
         </Button>
         <Button variant={subTab === "incidents" ? "primary" : "ghost"} onClick={() => setSubTab("incidents")}>
-          ⚠️ Sự cố &amp; NCR Sản xuất Kit
+          Sự cố &amp; NCR Sản xuất Kit
         </Button>
       </div>
 
@@ -171,7 +171,7 @@ export function QualityTraceView({ options }: { options: KitOptions }) {
 
       {subTab === "genealogy" && (
         <div className="space-y-4">
-          <Card title="Chọn Lô thành phẩm Kit hoặc Lô nguyên vật liệu / Oligo để truy xuất 2 chiều">
+          <Card title="Truy xuất lô 2 chiều">
             <div className="flex flex-wrap items-end gap-3">
               <div className="flex-1 min-w-[280px]">
                 <Field label="Lô cần tra cứu phả hệ (Thành phẩm Kit ↔ Bán thành phẩm / Oligo / Hóa chất)">
@@ -214,7 +214,7 @@ export function QualityTraceView({ options }: { options: KitOptions }) {
                     }
                   }}
                 >
-                  🔒 Phong tỏa Liên hoàn (Cascade Quarantine) &amp; Mở NCR
+                  Phong tỏa Liên hoàn (Cascade Quarantine) &amp; Mở NCR
                 </Button>
               )}
             </div>
@@ -296,7 +296,7 @@ export function QualityTraceView({ options }: { options: KitOptions }) {
 
       {subTab === "coa" && (
         <div className="space-y-4">
-          <Card title="Chứng nhận phân tích xuất xưởng (COA — Do Phòng QA/QC cấp phát tại Tab QC & ánh xạ tự động sang Sản xuất Kit)">
+          <Card title="COA xuất xưởng">
             {coas.length === 0 ? (
               <Empty>
                 Chưa có COA nào được Phòng QA/QC cấp phát. Khi Phòng QA/QC duyệt Đạt phiếu kiểm nghiệm tại Tab Quản lý Chất lượng (QA/QC), COA sẽ tự động được cấp và ánh xạ sang đây.
@@ -335,7 +335,7 @@ export function QualityTraceView({ options }: { options: KitOptions }) {
                       <div className="text-stone-500 mb-1">{fmtDateTime(c.issued_at)}</div>
                       <div className="flex flex-wrap gap-1 mt-1">
                         <Button variant="ghost" onClick={() => setSelectedCoa(c)}>
-                          📄 Xem &amp; Xuất COA (VI / EN)
+                          Xem &amp; Xuất COA (VI / EN)
                         </Button>
                         <Button variant="ghost" onClick={() => printKitCoaCertificate(c, qcFormsConfig, "VI")}>
                           🇻🇳 Việt

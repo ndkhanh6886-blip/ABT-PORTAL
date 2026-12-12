@@ -6752,8 +6752,20 @@ export const UnifiedWorkspace: React.FC = () => {
   const [slaTick, setSlaTick] = useState<number>(0);
 
   useEffect(() => {
-    const t = setInterval(() => setSlaTick((n) => n + 1), 60000);
-    return () => clearInterval(t);
+    // Ticking re-renders this whole (very large) component: skip while the browser tab or the Điều hành tab is hidden,
+    // and catch up once the page becomes visible again.
+    const isShown = () => {
+      if (document.hidden) return false;
+      const el = document.getElementById("abt-tab-workspace");
+      return !el || el.offsetParent !== null;
+    };
+    const tick = () => { if (isShown()) setSlaTick((n) => n + 1); };
+    const t = setInterval(tick, 60000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, []);
 
   // Phân loại tự động quy trình / phiếu phối hợp theo ngữ cảnh nghiệp vụ để tách biệt màu sắc & nhãn nhận diện
@@ -14044,7 +14056,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
               },
               {
                 id: "MY_DEPT",
-                label: `🏢 Việc phòng ${userDept}`,
+                label: `Việc phòng ${userDept}`,
                 count: myDeptCount,
                 activeClass: "bg-amber-600 text-white border-amber-600",
                 inactiveClass: "bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800 hover:bg-amber-100",
@@ -17949,10 +17961,10 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                         <div className="flex flex-wrap items-center gap-1.5">
                           {(
                             [
-                              { id: "ALL", label: `🏢 Việc chung nhóm: ${fgAllTasks.filter((t) => t.status !== "DONE").length}` },
-                              { id: "ASSIGNED_TO_ME", label: `👤 Việc giao cho tôi: ${fgAssignedToMe.filter((t) => t.status !== "DONE").length}` },
-                              { id: "CREATED_BY_ME", label: `✍️ Việc do tôi tạo: ${fgCreatedByMe.filter((t) => t.status !== "DONE").length}` },
-                              { id: "FOLLOWING", label: `👁️ Đang theo dõi: ${fgFollowing.filter((t) => t.status !== "DONE").length}` },
+                              { id: "ALL", label: `Việc chung nhóm: ${fgAllTasks.filter((t) => t.status !== "DONE").length}` },
+                              { id: "ASSIGNED_TO_ME", label: `Việc giao cho tôi: ${fgAssignedToMe.filter((t) => t.status !== "DONE").length}` },
+                              { id: "CREATED_BY_ME", label: `Việc do tôi tạo: ${fgCreatedByMe.filter((t) => t.status !== "DONE").length}` },
+                              { id: "FOLLOWING", label: `Đang theo dõi: ${fgFollowing.filter((t) => t.status !== "DONE").length}` },
                             ] as const
                           ).map((sc) => (
                             <button
@@ -18676,7 +18688,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                                   return (
                                                     <span
                                                       className="px-1.5 py-0.2 rounded text-[11px] font-semibold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
-                                                      title={`⭐ Chịu trách nhiệm chính: ${parsedStgAssignee.lead}${parsedStgAssignee.members.length > 0 ? `\n👥 Thành viên cùng tham gia: ${parsedStgAssignee.members.join(", ")}` : ""}`}
+                                                      title={`Chịu trách nhiệm chính: ${parsedStgAssignee.lead}${parsedStgAssignee.members.length > 0 ? `\n👥 Thành viên cùng tham gia: ${parsedStgAssignee.members.join(", ")}` : ""}`}
                                                     >
                                                       ⭐ {parsedStgAssignee.lead}
                                                       {parsedStgAssignee.members.length > 0 ? ` (+${parsedStgAssignee.members.length} TV)` : ""}
@@ -18803,7 +18815,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
                                                         return (
                                                           <span
                                                             className="px-1.5 py-0.2 rounded text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                                                            title={`⭐ Chịu trách nhiệm chính: ${parsedSubAssignee.lead}${parsedSubAssignee.members.length > 0 ? `\n👥 Thành viên cùng tham gia: ${parsedSubAssignee.members.join(", ")}` : ""}`}
+                                                            title={`Chịu trách nhiệm chính: ${parsedSubAssignee.lead}${parsedSubAssignee.members.length > 0 ? `\n👥 Thành viên cùng tham gia: ${parsedSubAssignee.members.join(", ")}` : ""}`}
                                                           >
                                                             ⭐ {parsedSubAssignee.lead}
                                                             {parsedSubAssignee.members.length > 0 ? ` (+${parsedSubAssignee.members.length} TV)` : ""}
@@ -20828,19 +20840,19 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 flex-wrap">
                 {[
-                  { id: "all", label: `📋 Tất cả (${announcements.length})` },
-                  { id: "DECISION", label: `📜 Quyết định BGĐ (${decisionCount})` },
+                  { id: "all", label: `Tất cả (${announcements.length})` },
+                  { id: "DECISION", label: `Quyết định BGĐ (${decisionCount})` },
                   { id: "ANNOUNCEMENT", label: "Thông báo nội bộ" },
                   { id: "POLICY", label: "Quy chế / SOP" },
                   { id: "SALES_POLICY", label: "Chính sách KD & Thưởng" },
                   { id: "RECOGNITION", label: "Vinh danh & Nhân sự" },
                   {
                     id: "PENDING_APPROVAL",
-                    label: `🛡️ Chờ duyệt ban hành (${pendingApprovalAnnouncements.length})`
+                    label: `Chờ duyệt ban hành (${pendingApprovalAnnouncements.length})`
                   },
                   {
                     id: "UNACKNOWLEDGED",
-                    label: `⏳ Chưa xác nhận đọc (${unacknowledgedAnnouncementsForMe.length})`
+                    label: `Chưa xác nhận đọc (${unacknowledgedAnnouncementsForMe.length})`
                   }
                 ].map((cat) => (
                   <button
@@ -23974,7 +23986,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
       <Modal
         isOpen={isAdvanceStepModalOpen}
         onClose={() => setIsAdvanceStepModalOpen(false)}
-        title="NGHIỆM THU BƯỚC & CHUYỂN GIAO TIẾP THEO (STAGE-GATE)"
+        title="Nghiệm thu bước & chuyển tiếp"
         size="md"
       >
         <form onSubmit={handleAdvanceStep} className="space-y-3.5 p-1 text-xs">
@@ -24165,7 +24177,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
         <Modal
           isOpen={isWorkflowDetailModalOpen}
           onClose={() => setIsWorkflowDetailModalOpen(false)}
-          title={`CHI TIẾT PHIẾU PHỐI HỢP: ${selectedWorkflowDetail.workflow_code}`}
+          title={`Phiếu phối hợp ${selectedWorkflowDetail.workflow_code}`}
           size="lg"
         >
           <div className="space-y-4 p-2 text-xs">
@@ -24596,7 +24608,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
         <Modal
           isOpen={isRecordResultModalOpen}
           onClose={() => setIsRecordResultModalOpen(false)}
-          title={`BÁO CÁO KẾT QUẢ & ĐÍNH KÈM HỒ SƠ: ${selectedWorkflowForRecord.workflow_code}`}
+          title={`Báo cáo kết quả · ${selectedWorkflowForRecord.workflow_code}`}
           size="lg"
         >
           <form onSubmit={handleSaveRecordResult} className="space-y-4 p-2 text-xs">
@@ -27488,7 +27500,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
       <Modal
         isOpen={isFunctionalGroupModalOpen}
         onClose={() => setIsFunctionalGroupModalOpen(false)}
-        title="TẠO & QUẢN LÝ BAN / NHÓM CHỨC NĂNG & TỔ HỢP PHÒNG BAN (BAN ISO, BAN ĐÀO TẠO...)"
+        title="Ban / nhóm chức năng"
         size="lg"
       >
         <div className="space-y-4 p-1 text-xs">
@@ -27766,7 +27778,7 @@ Giai đoạn ${idx + 1} (${stageDept}): ${stg.name}`,
       <Modal
         isOpen={isSalesTargetModalOpen}
         onClose={() => setIsSalesTargetModalOpen(false)}
-        title="THIẾT LẬP MỤC TIÊU DOANH SỐ &amp; DỰ ÁN TRỌNG ĐIỂM"
+        title="Mục tiêu doanh số & dự án trọng điểm"
         size="md"
       >
         <form onSubmit={handleSaveSalesTarget} className="space-y-3 p-1 text-xs">
@@ -29342,7 +29354,7 @@ const TaskCard: React.FC<{
           return (
             <div
               className="flex items-center gap-1 min-w-0 max-w-[195px]"
-              title={`⭐ Người chịu trách nhiệm chính: ${parsedAssignee.lead}${
+              title={`Người chịu trách nhiệm chính: ${parsedAssignee.lead}${
                 parsedAssignee.members.length > 0
                   ? `\n👥 Thành viên cùng thực hiện (${parsedAssignee.members.length}): ${parsedAssignee.members.join(", ")}`
                   : ""

@@ -429,7 +429,7 @@ function DeliverableRow({
                     }}
                     className="text-sky-700 dark:text-sky-400 hover:underline font-sans font-semibold cursor-pointer"
                   >
-                    ✏️ Sửa
+                    Sửa
                   </button>
                   <button
                     type="button"
@@ -445,7 +445,7 @@ function DeliverableRow({
                     }}
                     className="text-rose-600 dark:text-rose-400 hover:underline font-sans font-semibold cursor-pointer"
                   >
-                    🗑️ Xóa
+                    Xóa
                   </button>
                 </>
               )}
@@ -1008,7 +1008,7 @@ function ProjectPanel({
               variant="ghost"
               onClick={() => onRequestEdit({ ...p, budget_amount: o?.budget_amount ?? p.budget_amount ?? 50000000 })}
             >
-              ✏️ Sửa dự án
+              Sửa dự án
             </Button>
           )}
           {canDelete && p && onRequestDelete && (
@@ -1023,7 +1023,7 @@ function ProjectPanel({
               }
               onClick={() => onRequestDelete(p)}
             >
-              🗑️ Xóa dự án
+              Xóa dự án
             </Button>
           )}
           <Button variant="ghost" onClick={onClose}>Đóng</Button>
@@ -1206,7 +1206,7 @@ function ProjectPanel({
                             setShowReapplyTemplate((v) => !v);
                           }}
                         >
-                          🔄 Áp dụng lại từ Mẫu Gate
+                          Áp dụng lại từ Mẫu Gate
                         </Button>
                       )}
                     </div>
@@ -1355,7 +1355,7 @@ function ProjectPanel({
                                   setEditingGateId(isEditingThisGate ? null : g.id);
                                 }}
                               >
-                                ✏️ Sửa cổng
+                                Sửa cổng
                               </Button>
                             </>
                           )}
@@ -1410,7 +1410,7 @@ function ProjectPanel({
                                   deleteGateMut.mutate(g.id);
                                 }}
                               >
-                                🗑️ Xóa cổng
+                                Xóa cổng
                               </Button>
                             )}
                           </div>
@@ -1789,7 +1789,7 @@ function ProjectPanel({
                             ])
                           }
                         >
-                          ⚡ Mẫu chỉ số qPCR/IVD
+                          Mẫu chỉ số qPCR/IVD
                         </button>
                         <button
                           type="button"
@@ -1897,7 +1897,7 @@ function ProjectPanel({
                         />
                         {resAttachName && (
                           <span className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200 font-mono text-[11px]">
-                            📎 {resAttachName}
+                            {resAttachName}
                           </span>
                         )}
                       </div>
@@ -1920,7 +1920,7 @@ function ProjectPanel({
                         Hủy
                       </Button>
                       <Button type="submit" disabled={saveTaskMut.isPending}>
-                        💾 Lưu Kết Quả Thực Nghiệm & Cập Nhật WBS
+                        Lưu Kết Quả Thực Nghiệm & Cập Nhật WBS
                       </Button>
                     </div>
                   </div>
@@ -1997,7 +1997,7 @@ function ProjectPanel({
                                       download={t.attachment_name}
                                       className="text-sky-700 dark:text-sky-400 underline font-semibold"
                                     >
-                                      📎 File báo cáo: {t.attachment_name}
+                                      File báo cáo: {t.attachment_name}
                                     </a>
                                   )}
                                   {t.completed_by_name && (
@@ -2022,7 +2022,7 @@ function ProjectPanel({
                             {t.experiment_code ? (
                               <div className="flex flex-col gap-0.5">
                                 <span className="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 font-mono font-bold text-[11px] inline-block w-fit">
-                                  🧪 {t.experiment_code}
+                                  {t.experiment_code}
                                 </span>
                                 {t.experiment_title && <span className="text-[10px] text-slate-500 line-clamp-1">{t.experiment_title}</span>}
                               </div>
@@ -2129,7 +2129,7 @@ function ProjectPanel({
                                         })
                                       }
                                     >
-                                      ✓ Hoàn thành
+                                      Hoàn thành
                                     </button>
                                   )}
                                 </div>
@@ -2392,10 +2392,10 @@ function ProjectPanel({
                 {canManage && (
                   <div className="flex flex-wrap gap-2">
                     <Button variant="ghost" onClick={() => saveBomMut.mutate()} disabled={saveBomMut.isPending}>
-                      💾 Lưu Công thức Prototype BOM
+                      Lưu Công thức Prototype BOM
                     </Button>
                     <Button onClick={() => createTransferMut.mutate()} disabled={createTransferMut.isPending}>
-                      🚀 Đẩy 1-Click sang Gói Chuyển Giao SX
+                      Đẩy 1-Click sang Gói Chuyển Giao SX
                     </Button>
                   </div>
                 )}
@@ -2973,7 +2973,7 @@ function GateTemplateManagerModal({
           </Button>
           {selectedId !== "__NEW__" && (
             <Button type="button" variant="ghost" className="!px-2.5 !py-1.5 !text-xs" onClick={handleCloneCurrent}>
-              📋 Nhân bản mẫu này
+              Nhân bản mẫu này
             </Button>
           )}
         </div>
@@ -3116,7 +3116,7 @@ function GateTemplateManagerModal({
                         className="!px-2 !py-1 !text-[11px] text-rose-600 dark:text-rose-400"
                         onClick={() => setGates((prev) => prev.filter((_, i) => i !== gIdx))}
                       >
-                        🗑️ Xóa cổng
+                        Xóa cổng
                       </Button>
                     )}
                   </div>
@@ -3237,7 +3237,7 @@ function GateTemplateManagerModal({
                 ]);
               }}
             >
-              ➕ Thêm Cổng Gate mới
+              Thêm Cổng Gate mới
             </Button>
           </div>
 
@@ -3830,7 +3830,7 @@ export function ProjectsView({
                       : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200"
                   }`}
                 >
-                  👤 {st} ({cnt})
+                  {st} ({cnt})
                 </button>
               );
             })}
@@ -4046,7 +4046,7 @@ export function ProjectsView({
                   Hủy
                 </Button>
                 <Button type="submit" disabled={masterSaveTaskMut.isPending}>
-                  💾 Lưu Kết Quả &amp; Cập Nhật WBS
+                  Lưu Kết Quả &amp; Cập Nhật WBS
                 </Button>
               </div>
             </div>
@@ -4198,7 +4198,7 @@ export function ProjectsView({
                   <span className="font-bold text-slate-700 dark:text-slate-200">🔎 Lọc WBS theo Dự án:</span>
                   <select className={`${inputClass} w-64`} value={wbsProjectFilter} onChange={(e) => setWbsProjectFilter(e.target.value)}>
                     <option value="WITH_WBS">
-                      📂 Các dự án đã có công việc WBS ({allProjects.filter((p) => (tasksByProjectId.get(p.id)?.length ?? 0) > 0).length} dự án)
+                      Các dự án đã có công việc WBS ({allProjects.filter((p) => (tasksByProjectId.get(p.id)?.length ?? 0) > 0).length} dự án)
                     </option>
                     <option value="ALL">📁 Tất cả dự án (kể cả dự án chưa tạo WBS: {allProjects.length})</option>
                     {allProjects.map((p) => (
@@ -4237,7 +4237,7 @@ export function ProjectsView({
                         : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
                     }`}
                   >
-                    🗂️ Nhóm theo từng Dự án
+                    Nhóm theo từng Dự án
                   </button>
                   <button
                     type="button"
@@ -4248,7 +4248,7 @@ export function ProjectsView({
                         : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
                     }`}
                   >
-                    📋 Bảng phẳng toàn bộ việc ({filteredWbsTasks.length})
+                    Bảng phẳng toàn bộ việc ({filteredWbsTasks.length})
                   </button>
                 </div>
               </div>
@@ -4263,7 +4263,7 @@ export function ProjectsView({
                         variant="ghost"
                         onClick={() => setWbsProjectFilter("ALL")}
                       >
-                        📁 Hiển thị tất cả {filteredProjects.length} dự án để giao việc WBS ngay
+                        Hiển thị tất cả {filteredProjects.length} dự án để giao việc WBS ngay
                       </Button>
                     </div>
                   </div>
@@ -4389,7 +4389,7 @@ export function ProjectsView({
                                       <td className="py-2 pr-2 whitespace-nowrap">
                                         {t.experiment_code ? (
                                           <span className="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 font-mono font-bold text-[11px]">
-                                            🧪 {t.experiment_code}
+                                            {t.experiment_code}
                                           </span>
                                         ) : canManage ? (
                                           <button
@@ -4461,7 +4461,7 @@ export function ProjectsView({
                                                   })
                                                 }
                                               >
-                                                ✓ Xong
+                                                Xong
                                               </button>
                                             )}
                                           </div>
@@ -4531,7 +4531,7 @@ export function ProjectsView({
                         <td className="py-2 pr-2 whitespace-nowrap">
                           {t.experiment_code ? (
                             <span className="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 font-mono font-bold text-[11px]">
-                              🧪 {t.experiment_code}
+                              {t.experiment_code}
                             </span>
                           ) : (
                             "—"
@@ -4650,7 +4650,7 @@ export function ProjectsView({
                     <td className="pb-2.5 pt-1 pr-3 font-mono whitespace-nowrap">{r.experiment_count}</td>
                     <td className="pb-2.5 pt-1 pr-3">
                       <div className="font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap">
-                        👤 Chủ nhiệm: {r.leader_name}
+                        Chủ nhiệm: {r.leader_name}
                       </div>
                       {assignees.length > 0 && (
                         <div className="text-[11px] text-slate-500 mt-0.5">
@@ -4671,7 +4671,7 @@ export function ProjectsView({
                               className="!px-2 !py-1 !text-[11px]"
                               onClick={() => openEditProj(r)}
                             >
-                              ✏️ Sửa
+                              Sửa
                             </Button>
                           )}
                           {canDelete && (
@@ -4686,7 +4686,7 @@ export function ProjectsView({
                               className="!px-2 !py-1 !text-[11px] text-rose-600 dark:text-rose-400"
                               onClick={() => openDeleteProj(r)}
                             >
-                              🗑️ Xóa
+                              Xóa
                             </Button>
                           )}
                         </div>
@@ -4814,7 +4814,7 @@ export function ProjectsView({
                                       <td className="py-1.5 pr-2 whitespace-nowrap">
                                         {t.experiment_code ? (
                                           <span className="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300 font-mono font-bold text-[11px]">
-                                            🧪 {t.experiment_code}
+                                            {t.experiment_code}
                                           </span>
                                         ) : canManage ? (
                                           <button
@@ -4862,7 +4862,7 @@ export function ProjectsView({
                                                   })
                                                 }
                                               >
-                                                ✓ Xong
+                                                Xong
                                               </button>
                                             )}
                                           </div>
@@ -5018,14 +5018,14 @@ export function ProjectsView({
             }}
           >
             <div className="text-sm font-bold text-rose-700 dark:text-rose-400">
-              🗑️ Xác nhận xóa Dự án R&D {deletingProj.code}
+              Xác nhận xóa Dự án R&D {deletingProj.code}
             </div>
             <div className="text-xs text-slate-700 dark:text-slate-200">
               Bạn đang yêu cầu xóa dự án <b>{deletingProj.code} — {deletingProj.name}</b>. Toàn bộ hồ sơ Stage-Gate, công việc WBS và cột mốc chưa chuyển giao của dự án này sẽ bị xóa khỏi danh sách và ghi vào Nhật ký kiểm toán.
             </div>
             {Number(deletingProj.experiment_count ?? 0) > 0 && (
               <div className="rounded-xl border border-violet-200 dark:border-violet-800 bg-violet-50/70 dark:bg-violet-950/30 p-2.5 text-xs text-violet-800 dark:text-violet-200">
-                🧪 Dự án đang có <b>{deletingProj.experiment_count}</b> sổ thí nghiệm ELN liên kết. Các sổ ELN này sẽ tự động được giữ lại dưới dạng <b>Thử nghiệm độc lập</b> để bảo toàn dữ liệu ALCOA+ &amp; lịch sử vật tư kho.
+                Dự án đang có <b>{deletingProj.experiment_count}</b> sổ thí nghiệm ELN liên kết. Các sổ ELN này sẽ tự động được giữ lại dưới dạng <b>Thử nghiệm độc lập</b> để bảo toàn dữ liệu ALCOA+ &amp; lịch sử vật tư kho.
               </div>
             )}
             <ErrorNote error={deleteMut.error} />

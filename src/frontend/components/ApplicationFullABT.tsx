@@ -2952,7 +2952,7 @@ export function ApplicationFullABT({ only }: { only?: "issues" } = {}) {
                                     </div>
                                     <h3 className="text-base font-bold text-white">Chưa có kế hoạch tuần này</h3>
                                     <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                                        Nhân sự **{selectedEmployee}** chưa lập hoặc khởi tạo thời gian biểu hoạt động cho Tuần {selectedWeek}.
+                                        Nhân sự <b>{selectedEmployee}</b> chưa lập hoặc khởi tạo thời gian biểu hoạt động cho Tuần {selectedWeek}.
                                     </p>
                                     {selectedEmployee !== "Tất cả" && (
                                         <button
@@ -4199,7 +4199,7 @@ export function ApplicationFullABT({ only }: { only?: "issues" } = {}) {
                                                     <div className="flex justify-between items-center flex-wrap gap-4 mb-6">
                                                         <div>
                                                             <h3 className="text-sm font-black text-white flex items-center gap-2">
-                                                                🎯 Hồ Sơ Sự Cố: {activeIssue.id}
+                                                                Hồ Sơ Sự Cố: {activeIssue.id}
                                                             </h3>
                                                             <p className="text-xs text-slate-400 mt-0.5">Khách hàng: **{activeIssue.customerName}** | Tạo bởi: {activeIssue.createdBy}</p>
                                                         </div>

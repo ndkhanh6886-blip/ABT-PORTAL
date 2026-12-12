@@ -366,7 +366,7 @@ function BaseUomModal({
         {item.has_stock && (
           <div className="rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50/70 dark:bg-amber-950/30 p-3 text-xs space-y-2">
             <div className="font-bold text-amber-900 dark:text-amber-300">
-              ⚠️ Vật tư đã phát sinh dữ liệu tồn kho — Chọn cách xử lý số tồn:
+              Vật tư đã phát sinh dữ liệu tồn kho — Chọn cách xử lý số tồn:
             </div>
             <label className="flex items-start gap-2 cursor-pointer text-slate-700 dark:text-slate-200">
               <input
@@ -508,7 +508,7 @@ function UomConversionPanel({
 
   return (
     <Card
-      title="⚖️ Bảng Quy đổi Đơn vị tính (UOM Conversion — Chuẩn 2 chiều)"
+      title="Bảng Quy đổi Đơn vị tính (UOM Conversion — Chuẩn 2 chiều)"
       actions={
         <Button type="button" variant="ghost" onClick={onClose}>
           Đóng bảng quy đổi
@@ -784,11 +784,11 @@ function NewItemForm({ uoms, onDone }: { uoms: UomOption[]; onDone: () => void }
         </label>
         <label className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-300">
           <input type="checkbox" checked={form.is_stocked} onChange={set("is_stocked")} />
-          📦 Có lưu kho (Quản lý tồn kho)
+          Có lưu kho (Quản lý tồn kho)
         </label>
         <label className={`flex items-center gap-2 font-semibold ${form.is_stocked ? "text-indigo-700 dark:text-indigo-300" : "text-slate-400"}`}>
           <input type="checkbox" disabled={!form.is_stocked} checked={form.is_integer_uom} onChange={set("is_integer_uom")} />
-          🔢 Lưu kho số nguyên (chẵn đơn vị)
+          Lưu kho số nguyên (chẵn đơn vị)
         </label>
       </div>
       <div className="flex items-end justify-end gap-2 sm:col-span-2 lg:col-span-1">
@@ -935,7 +935,7 @@ export function ItemsView({ canManage }: { canManage: boolean }) {
                 setShowConversions((v) => !v);
               }}
             >
-              ⚖️ Bảng Quy đổi ĐVT
+              Bảng Quy đổi ĐVT
             </Button>
             {canManage && !adding && <Button onClick={() => setAdding(true)}>+ Thêm vật tư</Button>}
           </>
@@ -994,7 +994,7 @@ export function ItemsView({ canManage }: { canManage: boolean }) {
                   : "bg-white dark:bg-slate-800 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800/70 hover:bg-sky-50"
               }`}
             >
-              🧪 Nguyên liệu
+              Nguyên liệu
             </button>
             <button
               type="button"
@@ -1009,7 +1009,7 @@ export function ItemsView({ canManage }: { canManage: boolean }) {
                   : "bg-white dark:bg-slate-800 text-violet-800 dark:text-violet-300 border-violet-200 dark:border-violet-800/70 hover:bg-violet-50"
               }`}
             >
-              ⚗️ Bán thành phẩm
+              Bán thành phẩm
             </button>
             <button
               type="button"
@@ -1024,7 +1024,7 @@ export function ItemsView({ canManage }: { canManage: boolean }) {
                   : "bg-white dark:bg-slate-800 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70 hover:bg-emerald-50"
               }`}
             >
-              📦 Thành phẩm
+              Thành phẩm
             </button>
           </div>
           <select
@@ -1120,7 +1120,7 @@ export function ItemsView({ canManage }: { canManage: boolean }) {
                             title={`Tra cứu xem ${r.code} dùng cho những sản phẩm nào và lượng tồn kho hiện tại sản xuất được bao nhiêu thành phẩm`}
                             className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline underline-offset-2 cursor-pointer"
                           >
-                            🔍 SP dùng &amp; SL SX
+                            SP dùng &amp; SL SX
                           </button>
                           <button
                             type="button"

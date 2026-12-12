@@ -85,7 +85,7 @@ function NewOrder({ onCreated, onCancel }: { onCreated: (id: string) => void; on
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-sky-200 dark:border-slate-800">
         <div>
           <div className="text-xs font-extrabold text-sky-900 dark:text-sky-200 uppercase">
-            ➕ Tạo Đơn Oligo Mới
+            Tạo Đơn Oligo Mới
           </div>
           <div className="text-[11px] text-slate-600 dark:text-slate-400">
             Sau khi bấm <b>&ldquo;Tạo đơn &amp; Mở khung nhập trình tự&rdquo;</b>, hệ thống sẽ mở ngay màn hình chi tiết đơn để bạn nhập/lưu danh sách trình tự.
@@ -172,7 +172,7 @@ function NewOrder({ onCreated, onCancel }: { onCreated: (id: string) => void; on
 
       {isDateDelayedFromIo && (
         <div className="px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 text-xs font-semibold text-amber-800 dark:text-amber-300">
-          ⚠️ Cảnh báo: Hạn giao đang chọn ({fmtDate(f.due_date)}) trễ hơn ngày cam kết trên Đơn nội bộ {selectedIo?.code} ({fmtDate(ioCommittedDate)}).
+          Cảnh báo: Hạn giao đang chọn ({fmtDate(f.due_date)}) trễ hơn ngày cam kết trên Đơn nội bộ {selectedIo?.code} ({fmtDate(ioCommittedDate)}).
         </div>
       )}
       <ErrorNote error={create.error ?? options.error} />
@@ -616,7 +616,7 @@ export function OligoOrdersView({
                               title="Nhấp để mở Đơn Nội Bộ liên kết"
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 font-mono text-[11px] font-bold text-indigo-700 dark:text-indigo-300 hover:underline w-fit"
                             >
-                              🔗 {o.internal_order_code} ↗
+                              {o.internal_order_code} ↗
                             </span>
                           )}
                           {o.kd_po_code && (
@@ -640,7 +640,7 @@ export function OligoOrdersView({
                           title={displayNote}
                           className="px-2 py-1 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/60 text-[11px] text-slate-700 dark:text-slate-200 line-clamp-2"
                         >
-                          📝 {displayNote}
+                          {displayNote}
                         </div>
                       ) : (
                         <span className="text-slate-400 italic text-[11px]">Chưa có ghi chú</span>
@@ -651,7 +651,7 @@ export function OligoOrdersView({
                         Tổng: {o.sequence_count} chuỗi
                       </div>
                       <div className="text-[11px] text-slate-500">
-                        🧪 {ppCount} Primer/Probe · 🧬 {ampCount} Amplicon
+                        {ppCount} Primer/Probe · 🧬 {ampCount} Amplicon
                       </div>
                       <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
                         Đã giao: {o.delivered_count ?? 0}/{o.sequence_count}
@@ -666,12 +666,12 @@ export function OligoOrdersView({
                           )})`}
                           className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[10px] font-bold"
                         >
-                          ⚠️ Đã dời lịch {o.due_date_change_count} lần
+                          Đã dời lịch {o.due_date_change_count} lần
                         </span>
                       )}
                       {isLate && (
                         <div className="text-[10px] font-bold text-rose-600 dark:text-rose-400 mt-0.5">
-                          🚨 Trễ hơn KD yêu cầu ({fmtDate(o.requested_date ?? null)})
+                          Trễ hơn KD yêu cầu ({fmtDate(o.requested_date ?? null)})
                         </div>
                       )}
                     </td>
@@ -713,7 +713,7 @@ export function OligoOrdersView({
                             title="Xuất đầy đủ COA Đơn hàng (gồm cả Primer/Probe và trình tự dài / Amplicon)"
                             className="px-2 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-[11px] leading-tight cursor-pointer"
                           >
-                            📜 COA
+                            COA
                           </button>
                         )}
                         {ampCount > 0 && (
@@ -727,7 +727,7 @@ export function OligoOrdersView({
                             title="Xuất COA cho trình tự Amplicon"
                             className="px-2 py-1 rounded-md border border-purple-300 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/50 hover:bg-purple-100 text-purple-800 dark:text-purple-300 font-semibold text-[11px] leading-tight cursor-pointer"
                           >
-                            🧬 COA Amp ({ampCount})
+                            COA Amp ({ampCount})
                           </button>
                         )}
                       </div>

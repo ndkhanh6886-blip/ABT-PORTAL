@@ -379,7 +379,7 @@ function NewRequestForm({ onDone }: { onDone: () => void }) {
         </Field>
         <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/20">
           <span className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-            🧪 Danh sách Nguyên vật liệu / Hóa chất đề nghị mua ({lines.length} dòng)
+            Danh sách Nguyên vật liệu / Hóa chất đề nghị mua ({lines.length} dòng)
             {catalogItems.data?.total ? (
               <span className="font-normal text-[11px] text-slate-500 dark:text-slate-400">
                 · {catalogItems.data.total.toLocaleString("vi-VN")} mã trong danh mục
@@ -794,7 +794,7 @@ function RequestDetail({ id, onClose }: { id: string; onClose: () => void }) {
                     <div className="flex flex-wrap items-center gap-1.5">
                       {l.linked_po_code ? (
                         <span className="font-bold text-sky-700 dark:text-sky-400">
-                          🛒 Đang đặt mua PO: {l.linked_po_code} ({l.linked_po_status})
+                          Đang đặt mua PO: {l.linked_po_code} ({l.linked_po_status})
                         </span>
                       ) : l.linked_mo_code && !isFulfilled ? (
                         <span className="font-bold text-amber-700 dark:text-amber-300">
@@ -814,7 +814,7 @@ function RequestDetail({ id, onClose }: { id: string; onClose: () => void }) {
                           onClick={() => dispatchToOligoMut.mutate(l.id)}
                           disabled={dispatchToOligoMut.isPending}
                         >
-                          🧬 SX Nội bộ: Chuyển P.Oligo tổng hợp
+                          SX Nội bộ: Chuyển P.Oligo tổng hợp
                         </Button>
                       )}
                     </div>

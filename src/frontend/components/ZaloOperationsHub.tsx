@@ -2154,7 +2154,7 @@ export const ZaloOperationsHub: React.FC = () => {
           {/* ========================================================================= */}
           {/* HƯỚNG DẪN 4 BƯỚC KIỂM TRA LIÊN KẾT ZALO THỰC TẾ */}
           {/* ========================================================================= */}
-          <div className="p-5 rounded-2xl bg-gradient-to-br from-slate-50 to-blue-50/40 dark:from-slate-800/80 dark:to-blue-950/20 border border-slate-200 dark:border-slate-700/60 space-y-4">
+          <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 space-y-4">
             <div className="flex items-center gap-2 text-blue-900 dark:text-blue-300 font-black text-xs uppercase">
               <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               <span>4 Cách Kiểm Tra &amp; Nghiệm Thu Kết Nối Zalo Official Account</span>

@@ -144,17 +144,17 @@ export function QcMethodsRetentionView() {
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
         <Button variant={subView === "methods" ? "primary" : "ghost"} onClick={() => setSubView("methods")}>
-          🔬 1. Thư viện Phương pháp Kiểm nghiệm & Hồ sơ Thẩm định ({methods.length})
+          1. Thư viện Phương pháp Kiểm nghiệm & Hồ sơ Thẩm định ({methods.length})
         </Button>
         <Button variant={subView === "retention" ? "primary" : "ghost"} onClick={() => setSubView("retention")}>
-          ❄️ 2. Sổ Quản lý Mẫu lưu QC & Chương trình Độ ổn định ({retentions.length})
+          2. Sổ Quản lý Mẫu lưu QC & Chương trình Độ ổn định ({retentions.length})
         </Button>
       </div>
 
       {subView === "methods" && (
         <>
           <Card
-            title="🔬 Thư viện Phương pháp Kiểm nghiệm & Thẩm định Phương pháp (QC Analytical Methods)"
+            title="Thư viện Phương pháp Kiểm nghiệm & Thẩm định Phương pháp (QC Analytical Methods)"
             actions={<Button onClick={() => setAddingMethod(!addingMethod)}>+ Xây dựng Phương pháp Kiểm nghiệm mới</Button>}
           >
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
@@ -286,7 +286,7 @@ export function QcMethodsRetentionView() {
                                 {m.validation_summary && (
                                   <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20">
                                     <div className="font-bold text-emerald-800 dark:text-emerald-300 mb-1">
-                                      ✓ Tóm tắt Hồ sơ Thẩm định Phương pháp (Method Validation Summary — ISO 13485 / GLP)
+                                      Tóm tắt Hồ sơ Thẩm định Phương pháp (Method Validation Summary — ISO 13485 / GLP)
                                     </div>
                                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                                       <div>Độ lặp lại (%CV): <b>{m.validation_summary.repeatability_cv_pct || "—"}</b></div>
@@ -315,7 +315,7 @@ export function QcMethodsRetentionView() {
 
       {subView === "retention" && (
         <Card
-          title="❄️ Sổ Quản lý Mẫu lưu QC (Retention Samples) & Chương trình Độ ổn định (Stability Study)"
+          title="Sổ Quản lý Mẫu lưu QC (Retention Samples) & Chương trình Độ ổn định (Stability Study)"
           actions={
             <Button
               onClick={() => {
@@ -429,7 +429,7 @@ export function QcMethodsRetentionView() {
                           disabled={triggerStabilityMut.isPending}
                           className="px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 text-[11px] font-bold hover:bg-sky-100 cursor-pointer"
                         >
-                          🧪 Mốc {m}M
+                          Mốc {m}M
                         </button>
                       ))}
                     </div>

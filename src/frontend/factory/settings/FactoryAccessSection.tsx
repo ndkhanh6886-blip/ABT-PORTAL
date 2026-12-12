@@ -725,12 +725,12 @@ export function FactoryFeatureGroups({
           <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
             {isEdit && (
               <span className="px-1.5 rounded bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-bold">
-                ✏️ Quyền Sửa
+                Quyền Sửa
               </span>
             )}
             {isDelete && (
               <span className="px-1.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-bold">
-                🗑️ Quyền Xóa
+                Quyền Xóa
               </span>
             )}
             {p.is_gxp_critical && <span className="px-1.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-bold">GxP · ký điện tử</span>}
@@ -757,7 +757,7 @@ export function FactoryFeatureGroups({
       {block === "technical" && (
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/50 dark:bg-teal-950/20 px-3.5 py-2 text-[11px]">
         <span className="text-teal-900 dark:text-teal-200 font-medium">
-          ⚡ Thay đổi ở <strong>Khối Kỹ thuật – Nhà máy</strong> có hiệu lực ngay và tự động lưu <strong>Audit Trail 21 CFR Part 11</strong> (có thể tích/bỏ tích lẻ cả quyền kế thừa từ vai trò).
+          Thay đổi ở <strong>Khối Kỹ thuật – Nhà máy</strong> có hiệu lực ngay và tự động lưu <strong>Audit Trail 21 CFR Part 11</strong> (có thể tích/bỏ tích lẻ cả quyền kế thừa từ vai trò).
         </span>
         {canEditCustom && hasPersonalOverrides && (
           <button

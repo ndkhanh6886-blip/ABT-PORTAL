@@ -268,7 +268,7 @@ function ExperimentPanel({
               title={isAlcoaLocked ? "Sổ ELN đã duyệt bị khóa ALCOA+ — hãy tạo Revision mới" : "Chỉnh sửa sổ thí nghiệm ELN"}
               onClick={() => onRequestEdit(e)}
             >
-              ✏️ Sửa ELN
+              Sửa ELN
             </Button>
           )}
           {canDelete && e && onRequestDelete && (
@@ -285,7 +285,7 @@ function ExperimentPanel({
               }
               onClick={() => onRequestDelete(e)}
             >
-              🗑️ Xóa ELN
+              Xóa ELN
             </Button>
           )}
           <Button variant="ghost" onClick={onClose}>Đóng</Button>
@@ -306,7 +306,7 @@ function ExperimentPanel({
             )}
             {e.wbs_task_code && (
               <span className="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 font-mono font-bold">
-                📌 Công việc WBS: {e.wbs_task_code}
+                Công việc WBS: {e.wbs_task_code}
               </span>
             )}
             <span>· NCV thực hiện: <b>{e.performer_name || e.created_by_name}</b></span>
@@ -1093,7 +1093,7 @@ export function ElnView({
                     <div className="mt-0.5 flex flex-wrap items-center gap-1">
                       {r.wbs_task_code && (
                         <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-mono text-[10px] inline-block">
-                          📌 WBS: {r.wbs_task_code}
+                          WBS: {r.wbs_task_code}
                         </span>
                       )}
                       {Number(r.review_feedback_count ?? 0) > 0 && (
@@ -1111,7 +1111,7 @@ export function ElnView({
                       r.project_code
                     ) : (
                       <span className="px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 font-sans text-[11px] font-semibold">
-                        🧪 Độc lập
+                        Độc lập
                       </span>
                     )}
                   </td>
@@ -1119,7 +1119,7 @@ export function ElnView({
                   <td className="py-2 pr-3 font-mono">{r.material_count}</td>
                   <td className="py-2 pr-3">
                     <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-medium text-slate-800 dark:text-slate-200 inline-block">
-                      👤 {r.performer_name || r.created_by_name}
+                      {r.performer_name || r.created_by_name}
                     </span>
                   </td>
                   <td className="py-2 pr-3">{r.approved_by_name || "—"}</td>
@@ -1137,7 +1137,7 @@ export function ElnView({
                             className="!px-2 !py-1 !text-[11px]"
                             onClick={() => openEditExp(r)}
                           >
-                            ✏️ Sửa
+                            Sửa
                           </Button>
                         )}
                         {canDelete && (
@@ -1154,7 +1154,7 @@ export function ElnView({
                             className="!px-2 !py-1 !text-[11px] text-rose-600 dark:text-rose-400"
                             onClick={() => openDeleteExp(r)}
                           >
-                            🗑️ Xóa
+                            Xóa
                           </Button>
                         )}
                       </div>
@@ -1308,7 +1308,7 @@ export function ElnView({
             }}
           >
             <div className="text-sm font-bold text-rose-700 dark:text-rose-400">
-              🗑️ Xác nhận xóa Sổ thí nghiệm ELN {deletingExp.code}
+              Xác nhận xóa Sổ thí nghiệm ELN {deletingExp.code}
             </div>
             <div className="text-xs text-slate-700 dark:text-slate-200">
               Bạn đang yêu cầu xóa sổ thí nghiệm <b>{deletingExp.code} — {deletingExp.title}</b>. Hành động này chỉ khả dụng với sổ chưa ký duyệt điện tử và chưa xuất vật tư kho, đồng thời được ghi vào Nhật ký kiểm toán.

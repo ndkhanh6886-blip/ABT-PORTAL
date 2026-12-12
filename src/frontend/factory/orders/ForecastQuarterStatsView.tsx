@@ -267,7 +267,7 @@ export function ForecastQuarterStatsView({ defaultModule = "" }: { defaultModule
 
   return (
     <Card
-      title={`📈 Thống kê Forecast theo Quý — ${formatQuarterLabel(year, quarter)}: Forecast vs. Đã sản xuất vs. Đã giao`}
+      title={`Thống kê Forecast theo Quý — ${formatQuarterLabel(year, quarter)}: Forecast vs. Đã sản xuất vs. Đã giao`}
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <select className={`${inputClass} !w-24 !py-1 !text-xs`} value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Năm">
@@ -302,7 +302,7 @@ export function ForecastQuarterStatsView({ defaultModule = "" }: { defaultModule
             className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
             title="Xuất bảng thống kê Forecast theo Quý ra file Excel (có cột Ghi chú gửi P.SX)"
           >
-            📊 Xuất Excel (.xlsx)
+            Xuất Excel (.xlsx)
           </button>
           <button
             type="button"

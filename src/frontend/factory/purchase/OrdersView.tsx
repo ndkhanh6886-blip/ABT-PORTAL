@@ -389,7 +389,7 @@ function ReceiveForm({ po, onDone }: { po: PoDetail; onDone: () => void }) {
           title="Điền nhanh số lượng còn chờ nhận từ PO; vui lòng đối chiếu và nhập Số Lô / Serial thực tế trên bao bì của Nhà cung cấp"
           onClick={fillAllQuick}
         >
-          ⚡ Điền nhanh SL còn chờ nhận
+          Điền nhanh SL còn chờ nhận
         </Button>
       </div>
       <input
@@ -774,7 +774,7 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
           <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/40 dark:bg-amber-950/20 p-3 space-y-2.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="font-extrabold text-amber-950 dark:text-amber-200">
-                📍 Tiến Độ Đặt Hàng Hãng &amp; Vận Chuyển (Theo sát NCC / Công ty trung gian)
+                Tiến Độ Đặt Hàng Hãng &amp; Vận Chuyển (Theo sát NCC / Công ty trung gian)
               </div>
               {p.tracking_updated_at && (
                 <span className="text-[11px] text-slate-500">
@@ -797,7 +797,7 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
                 )}
                 {p.tracking_note && (
                   <span>
-                    📝 Ghi chú: <b>{p.tracking_note}</b>
+                    Ghi chú: <b>{p.tracking_note}</b>
                   </span>
                 )}
               </div>
@@ -937,7 +937,7 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
                       {oligo.sequence && (
                         <div className="mt-1 p-1.5 rounded-lg bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 text-[11px] space-y-0.5">
                           <div className="font-mono font-bold text-violet-900 dark:text-violet-200 break-all">
-                            🧬 5&apos;→3&apos;: {oligo.sequence}
+                            5&apos;→3&apos;: {oligo.sequence}
                           </div>
                           <div className="text-[10px] text-violet-700 dark:text-violet-300 flex flex-wrap gap-x-2">
                             {oligo.role && <span>Loại: <b>{oligo.role}</b></span>}
@@ -954,7 +954,7 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
                     <td className="py-2 pr-3 font-mono font-semibold text-indigo-700 dark:text-indigo-300">{l.pr_code}</td>
                     <td className="py-2 pr-3">
                       <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 font-mono font-bold text-[11px]">
-                        🏢 {l.warehouse_code}
+                        {l.warehouse_code}
                       </span>
                       {l.warehouse_name && <span className="ml-1 text-[11px] text-slate-500">({l.warehouse_name})</span>}
                     </td>
@@ -992,7 +992,7 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
           {receiptLines.length > 0 && (
             <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/40 dark:bg-emerald-950/20 p-3 space-y-2.5">
               <div className="text-xs font-extrabold text-emerald-900 dark:text-emerald-200">
-                📥 2. Chứng Từ Nhập Kho, Mã Lô Đã Nhận &amp; Vị Trí Tồn Kho Hiện Tại
+                2. Chứng Từ Nhập Kho, Mã Lô Đã Nhận &amp; Vị Trí Tồn Kho Hiện Tại
               </div>
               <Table
                 head={[
@@ -1011,7 +1011,7 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
                       <td className="py-2 pr-3 whitespace-nowrap">
                         {rl.stock_doc_code ? (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-600 text-white font-mono font-bold text-[11px]">
-                            📥 {rl.stock_doc_code}
+                            {rl.stock_doc_code}
                           </span>
                         ) : (
                           "—"
@@ -1089,7 +1089,7 @@ export function OrderDetail({ id, onClose }: { id: string; onClose: () => void }
           {lotMovements.length > 0 && (
             <div className="rounded-xl border border-sky-200 dark:border-sky-900/70 bg-sky-50/40 dark:bg-sky-950/20 p-3 space-y-2.5">
               <div className="text-xs font-extrabold text-sky-900 dark:text-sky-200">
-                🔄 3. Hành Trình Luân Chuyển &amp; Cấp Phát Sau Khi Nhập Kho ({lotMovements.length} bước giao dịch kho)
+                3. Hành Trình Luân Chuyển &amp; Cấp Phát Sau Khi Nhập Kho ({lotMovements.length} bước giao dịch kho)
               </div>
               <Table
                 head={[
@@ -1432,7 +1432,7 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
                   poScope === "EXTERNAL" ? "bg-sky-700 text-white" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                 }`}
               >
-                🛒 Mua ngoài ({externalRows.length})
+                Mua ngoài ({externalRows.length})
               </button>
               <button
                 type="button"
@@ -1441,7 +1441,7 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
                   poScope === "INTERNAL" ? "bg-indigo-600 text-white" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                 }`}
               >
-                🏭 Đặt SX nội bộ ({internalRows.length})
+                Đặt SX nội bộ ({internalRows.length})
               </button>
             </div>
             <select className={`${inputClass} w-44`} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Trạng thái">
@@ -1505,7 +1505,7 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
                       <div className="font-mono font-bold text-indigo-700 dark:text-indigo-400">{r.kd_po_code}</div>
                       <div className="flex items-center gap-1 mt-0.5">
                         <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold">
-                          🏭 SX nội bộ
+                          SX nội bộ
                         </span>
                         <span className="font-mono text-[10px] text-slate-400">{r.code}</span>
                       </div>
@@ -1527,7 +1527,7 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
                     </td>
                     <td className="py-2.5 pr-3 whitespace-nowrap">
                       <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold">
-                        🏭 Cấp nội bộ Kỹ thuật
+                        Cấp nội bộ Kỹ thuật
                       </span>
                     </td>
                     <td className="py-2.5 pr-3">
@@ -1538,7 +1538,7 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
                               key={i}
                               className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 font-mono text-[10px] font-bold text-sky-700 dark:text-sky-300"
                             >
-                              🔗 {lc}
+                              {lc}
                             </span>
                           ))}
                         </div>
@@ -1594,7 +1594,7 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
                   <td className="py-2.5 pr-3 whitespace-nowrap">
                     <div className="font-mono font-bold text-sky-700 dark:text-sky-400">{r.code}</div>
                     <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 text-[10px] font-bold">
-                      🛒 Mua ngoài
+                      Mua ngoài
                     </span>
                   </td>
                   <td className="py-2.5 pr-3">
@@ -1626,7 +1626,7 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
                             key={wh}
                             className="inline-flex items-center px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 font-mono font-bold text-[11px]"
                           >
-                            🏢 {wh}
+                            {wh}
                           </span>
                         ))}
                       </div>
@@ -1646,7 +1646,7 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
                               title="Số Phiếu Nhập Kho (bấm vào dòng để xem chi tiết hoặc tra cứu tại Phân hệ Kho -> 3. Phiếu Nhập / Xuất / Chuyển)"
                               className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-600 text-white font-mono font-bold text-[11px]"
                             >
-                              📥 {sc}
+                              {sc}
                             </span>
                           ))}
                           {grCodes.map((gc) => (
@@ -1691,7 +1691,7 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
                                 key={idx}
                                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-mono text-[10px]"
                               >
-                                📍 Đang tồn: <b>{sp.warehouse_code}</b> [{sp.location_code}] ({fmtQty(sp.qty_on_hand)} {sp.uom}
+                                Đang tồn: <b>{sp.warehouse_code}</b> [{sp.location_code}] ({fmtQty(sp.qty_on_hand)} {sp.uom}
                                 {sp.is_quarantine ? " · Biệt trữ" : ""})
                               </span>
                             ))}
@@ -1734,7 +1734,7 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
                             )}
                             {isOverdue && (
                               <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-600 text-white">
-                                ⚠️ Quá hạn giao
+                                Quá hạn giao
                               </span>
                             )}
                           </div>
@@ -1742,7 +1742,7 @@ export function OrdersView({ openId, onOpen }: { openId: string | null; onOpen: 
                       })()}
                       {r.tracking_note && (
                         <div className="text-[10px] text-slate-500 max-w-[220px] truncate" title={r.tracking_note}>
-                          📝 {r.tracking_note}
+                          {r.tracking_note}
                         </div>
                       )}
                     </div>

@@ -129,10 +129,7 @@ export function UsersView() {
   const units = useQuery({ queryKey: ["factory", "org-units"], queryFn: () => api<OrgUnit[]>("/api/factory/org-units") });
 
   return (
-    <Card title="Người dùng và quyền" actions={<input className={`${inputClass} w-64`} placeholder="Tìm tên, tài khoản, bộ phận…" value={q} onChange={(e) => setQ(e.target.value)} />}>
-      <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-        Tài khoản lấy từ ABT Portal (đăng nhập chung). Vai trò có phạm vi một phòng chỉ có hiệu lực với dữ liệu và kho của phòng đó (và các tổ trực thuộc).
-      </p>
+    <Card title="Người dùng và quyền" hint="Tài khoản lấy từ ABT Portal (đăng nhập chung). Vai trò có phạm vi một phòng chỉ có hiệu lực với dữ liệu và kho của phòng đó (và các tổ trực thuộc)." actions={<input className={`${inputClass} w-64`} placeholder="Tìm tên, tài khoản, bộ phận…" value={q} onChange={(e) => setQ(e.target.value)} />}>
       <ErrorNote error={users.error ?? roles.error ?? units.error} />
       {users.data?.length === 0 && <Empty>Không tìm thấy tài khoản.</Empty>}
       <div className="grid gap-3 lg:grid-cols-2">

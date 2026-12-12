@@ -545,9 +545,9 @@ export const CatalogVersionControlSection: React.FC<CatalogVersionControlSection
                             <span className="font-bold text-blue-300 mr-1">🧪 Phân loại Giải pháp tự pha:</span>
                             {[
                                 { id: "" as const, label: `Tất cả Tự Pha (${catalogStats.tuPhaCounts.total})` },
-                                { id: "PIP" as const, label: `🧬 PIP - Primer Pack (${catalogStats.tuPhaCounts.PIP})` },
-                                { id: "POP" as const, label: `🧪 POP - Probe Pack (${catalogStats.tuPhaCounts.POP})` },
-                                { id: "AMP" as const, label: `🔬 AMP - Amplicon (${catalogStats.tuPhaCounts.AMP})` },
+                                { id: "PIP" as const, label: `PIP - Primer Pack (${catalogStats.tuPhaCounts.PIP})` },
+                                { id: "POP" as const, label: `POP - Probe Pack (${catalogStats.tuPhaCounts.POP})` },
+                                { id: "AMP" as const, label: `AMP - Amplicon (${catalogStats.tuPhaCounts.AMP})` },
                                 { id: "OTHER" as const, label: `Khác (${catalogStats.tuPhaCounts.OTHER})` },
                             ].map((st) => (
                                 <button
@@ -1131,7 +1131,7 @@ export const CatalogVersionControlSection: React.FC<CatalogVersionControlSection
 
                                     <div className="space-y-2">
                                         <h4 className="font-extrabold text-slate-200">
-                                            📋 Chi tiết nội dung điều chỉnh trong phiên bản {versionState.currentVersion}:
+                                            Chi tiết nội dung điều chỉnh trong phiên bản {versionState.currentVersion}:
                                         </h4>
                                         {autoDiff.items.length === 0 ? (
                                             <div className="p-6 text-center text-slate-500 border border-dashed border-slate-800 rounded-xl">

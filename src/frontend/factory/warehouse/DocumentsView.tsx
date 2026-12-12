@@ -217,7 +217,7 @@ function NewDocumentForm({
   }
 
   return (
-    <Card title="Lập Phiếu Kho Mới (Xuất kho / Cấp phát Liên kho / Put-Away / Điều chỉnh)">
+    <Card title="Lập phiếu kho">
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -573,12 +573,12 @@ export function renderWarehouseFlow(
 }
 
 const FLOW_TABS: { key: string; label: string }[] = [
-  { key: "", label: "📋 Tất cả" },
-  { key: "INBOUND", label: "📥 Phiếu Nhập" },
-  { key: "OUTBOUND", label: "📤 Phiếu Xuất" },
-  { key: "PURCHASE_IN", label: "🛒 Hàng mua về / Nhập mới" },
-  { key: "SUPPLY_TRANSFER", label: "🚚 Cấp phát (Kho Tổng ➔ Kho Nhánh)" },
-  { key: "OPENING", label: "📦 Tồn đầu kỳ" },
+  { key: "", label: "Tất cả" },
+  { key: "INBOUND", label: "Phiếu Nhập" },
+  { key: "OUTBOUND", label: "Phiếu Xuất" },
+  { key: "PURCHASE_IN", label: "Hàng mua về / Nhập mới" },
+  { key: "SUPPLY_TRANSFER", label: "Cấp phát (Kho Tổng ➔ Kho Nhánh)" },
+  { key: "OPENING", label: "Tồn đầu kỳ" },
 ];
 
 export function DocumentsView({
@@ -763,7 +763,7 @@ export function DocumentsView({
                   : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200"
               }`}
             >
-              📄 1. Danh sách Phiếu Nhập / Xuất / Điều chuyển
+              1. Danh sách Phiếu Nhập / Xuất / Điều chuyển
             </button>
             <button
               type="button"
@@ -777,7 +777,7 @@ export function DocumentsView({
                   : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200"
               }`}
             >
-              📊 2. Tra cứu Hàng Mua Về: Nhập Kho Tổng &amp; Lịch sử Cấp phát (Sổ cái Thẻ Kho)
+              2. Tra cứu Hàng Mua Về: Nhập Kho Tổng &amp; Lịch sử Cấp phát (Sổ cái Thẻ Kho)
             </button>
           </div>
           {canCreate && !creating && (
@@ -800,7 +800,7 @@ export function DocumentsView({
                 : "bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
             }`}
           >
-            🌐 Tất cả các kho ({warehouses.length})
+            Tất cả các kho ({warehouses.length})
           </button>
           {warehouses.map((w) => (
             <button
@@ -848,7 +848,7 @@ export function DocumentsView({
           <div className="flex flex-wrap items-center gap-2">
             {focusedItemId && (
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-100 dark:bg-indigo-950/70 px-2.5 py-1 text-xs font-bold text-indigo-800 dark:text-indigo-200 border border-indigo-300 dark:border-indigo-800">
-                🎯 Đang lọc vật tư: {focusedItemLabel}
+                Đang lọc vật tư: {focusedItemLabel}
                 <button
                   type="button"
                   onClick={() => {
@@ -858,7 +858,7 @@ export function DocumentsView({
                   }}
                   className="ml-1 text-rose-600 hover:underline cursor-pointer"
                 >
-                  ✕ Bỏ lọc
+                  Bỏ lọc
                 </button>
               </span>
             )}
@@ -902,7 +902,7 @@ export function DocumentsView({
           actions={
             isSwitchingTab ? (
               <span className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 animate-pulse">
-                ⏳ Đang cập nhật tab…
+                Đang cập nhật tab…
               </span>
             ) : undefined
           }
@@ -947,7 +947,7 @@ export function DocumentsView({
                           }}
                           className="mt-1 block font-sans text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:underline cursor-pointer"
                         >
-                          🖨️ In phiếu
+                          In phiếu
                         </button>
                       </td>
                       <td className="py-2.5 pr-3 text-xs">
@@ -959,7 +959,7 @@ export function DocumentsView({
                         </div>
                         {d.notes && (
                           <div className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5 line-clamp-1">
-                            📝 {d.notes}
+                            {d.notes}
                           </div>
                         )}
                       </td>
@@ -1059,7 +1059,7 @@ export function DocumentsView({
       {subMode === "LEDGER_TRACE" && (
         <>
           {/* Section A: Item-level Summary of Receipts into Main Warehouse -> Distributed to Branch Warehouses -> Current Stock */}
-          <Card title="1️⃣ Tổng hợp Vòng đời Vật tư: Nhập Kho Tổng ➔ Cấp phát sang các Kho Nhánh ➔ Xuất tiêu hao ➔ Tồn hiện tại">
+          <Card title="Vòng đời vật tư">
             {itemSummaries.length === 0 ? (
               <Empty>Không tìm thấy mặt hàng nào khớp từ khóa.</Empty>
             ) : (
@@ -1099,7 +1099,7 @@ export function DocumentsView({
                               key={idx}
                               className="inline-flex items-center rounded-md bg-sky-100 dark:bg-sky-950/70 px-1.5 py-0.5 font-mono text-[11px] font-bold text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800"
                             >
-                              ➔ {d.to_wh}: {fmtQty(d.qty)} {it.base_uom}
+                              {d.to_wh}: {fmtQty(d.qty)} {it.base_uom}
                             </span>
                           ))}
                         </div>

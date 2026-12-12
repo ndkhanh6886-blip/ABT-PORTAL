@@ -4110,7 +4110,7 @@ export const EnterpriseChatModule: React.FC = () => {
       <Modal
         isOpen={isStartDMModalOpen}
         onClose={() => setIsStartDMModalOpen(false)}
-        title="BẮT ĐẦU TRÒ CHUYỆN RIÊNG (1-1)"
+        title="Trò chuyện riêng"
         size="md"
       >
         <div className="space-y-3 p-1 text-xs">
@@ -4225,7 +4225,7 @@ export const EnterpriseChatModule: React.FC = () => {
       <Modal
         isOpen={isCreateChannelModalOpen}
         onClose={() => setIsCreateChannelModalOpen(false)}
-        title="TẠO NHÓM CHAT &amp; KÊNH PHỐI HỢP CÔNG VIỆC"
+        title="Tạo nhóm chat"
         size="lg"
       >
         <form onSubmit={handleCreateChannel} className="space-y-3.5 p-1 text-xs">
@@ -4754,7 +4754,7 @@ export const EnterpriseChatModule: React.FC = () => {
       <Modal
         isOpen={isDeleteConfirmOpen}
         onClose={() => setIsDeleteConfirmOpen(false)}
-        title="XÁC NHẬN XÓA VĨNH VIỄN NHÓM CHAT"
+        title="Xóa vĩnh viễn nhóm chat?"
         size="md"
       >
         <div className="space-y-3 p-1 text-xs">
@@ -4791,7 +4791,7 @@ export const EnterpriseChatModule: React.FC = () => {
       <Modal
         isOpen={isAddMemberModalOpen}
         onClose={() => setIsAddMemberModalOpen(false)}
-        title={`THÊM THÀNH VIÊN VÀO #${activeChannel?.name}`}
+        title={`Thêm thành viên vào #${activeChannel?.name}`}
         size="md"
       >
         <div className="space-y-3 p-1 text-xs">
@@ -4855,7 +4855,7 @@ export const EnterpriseChatModule: React.FC = () => {
       <Modal
         isOpen={Boolean(inspectReadsMsg)}
         onClose={() => setInspectReadsMsg(null)}
-        title="👁️ CHI TIẾT NGƯỜI ĐÃ XEM TIN NHẮN"
+        title="Người đã xem"
         size="md"
       >
         {inspectReadsMsg && (() => {

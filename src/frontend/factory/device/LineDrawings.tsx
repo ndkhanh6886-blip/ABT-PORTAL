@@ -33,7 +33,7 @@ export function LineDrawings({ lineId }: { lineId: string }) {
         {list.length === 0 && <span className="text-amber-600 font-semibold">Chưa có bản vẽ</span>}
         {list.map((f) => (
           <a key={f.id} href={`/api/factory/device/subcontract-lines/${lineId}/files/${f.id}`} target="_blank" rel="noreferrer" className="text-sky-700 dark:text-sky-400 underline" title={`${f.uploaded_by_name ?? ""} · ${fmtDateTime(f.uploaded_at)}`}>
-            📎 {f.file_name}
+            {f.file_name}
           </a>
         ))}
         <input

@@ -141,7 +141,7 @@ export function RolesView() {
                 onClick={() => setEditing(null)}
                 className="px-2 py-1 rounded-lg text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
-                ✕ Đóng
+                Đóng
               </button>
             </div>
             {catalogue.data ? (

@@ -501,10 +501,10 @@ export function TransferPackageDetailWorkspace({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5">
           {[
-            { id: "checklist" as const, label: `📑 Danh mục Hồ sơ (${requiredDone}/${requiredItems.length} bắt buộc)` },
-            { id: "bom_sop" as const, label: `🧪 BOM (${pkg.bom_specification?.length ?? 0}) & Quy trình (${pkg.routing_steps?.length ?? 0})` },
-            { id: "qc_stability" as const, label: `🛡️ QC (${pkg.qc_release_criteria?.length ?? 0}), Hiệu năng & Độ ổn định` },
-            { id: "files" as const, label: `📎 Toàn bộ Tệp đính kèm (${allFiles.length})` },
+            { id: "checklist" as const, label: `Danh mục Hồ sơ (${requiredDone}/${requiredItems.length} bắt buộc)` },
+            { id: "bom_sop" as const, label: `BOM (${pkg.bom_specification?.length ?? 0}) & Quy trình (${pkg.routing_steps?.length ?? 0})` },
+            { id: "qc_stability" as const, label: `QC (${pkg.qc_release_criteria?.length ?? 0}), Hiệu năng & Độ ổn định` },
+            { id: "files" as const, label: `Toàn bộ Tệp đính kèm (${allFiles.length})` },
           ].map((tb) => (
             <button
               key={tb.id}

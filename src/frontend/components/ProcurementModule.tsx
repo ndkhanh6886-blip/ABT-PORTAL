@@ -1115,7 +1115,7 @@ export const ProcurementModule: React.FC = () => {
     PARTIAL_PAID: { label: "Nợ một phần", cls: "bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-400 border-blue-200" },
     PREPAID: { label: "Trả trước NCC", cls: "bg-violet-50 dark:bg-violet-950 text-violet-700 dark:text-violet-300 border-violet-200" },
     PAID_RECEIVED_PART: { label: "Đã trả phần đã nhận", cls: "bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 border-teal-200" },
-    SETTLED: { label: "✓ Đã tất toán", cls: "bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 border-emerald-200" },
+    SETTLED: { label: "Đã tất toán", cls: "bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 border-emerald-200" },
   };
 
   // Quick Change PO Payment Status directly from row (Requirement 6 / 4d)
@@ -4643,13 +4643,13 @@ Danh sách sẽ được tải lại, vui lòng mở đơn và sửa lại.`);
               {[
                 { id: "all", label: "Tất cả" },
                 { id: "open", label: "Đang mở" },
-                { id: "overdue", label: "⏰ Trễ hạn nhận hàng" },
+                { id: "overdue", label: "Trễ hạn nhận hàng" },
                 { id: "PENDING", label: "Chờ xác nhận" },
                 { id: "CONFIRMED", label: "Đã xác nhận" },
                 { id: "ORDERED", label: "Đã đặt hàng" },
                 { id: "PRODUCED", label: "Đã sản xuất xong" },
                 { id: "SHIPPED", label: "Đang vận chuyển" },
-                { id: "CUSTOMS", label: "🛃 Hải quan & Thông quan" },
+                { id: "CUSTOMS", label: "Hải quan & Thông quan" },
                 { id: "PARTIALLY_RECEIVED", label: "Nhập kho 1 phần" },
                 { id: "COMPLETED", label: "Đã nhập kho" },
                 { id: "CANCELLED", label: "Đã hủy đơn" }

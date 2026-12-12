@@ -123,7 +123,7 @@ function DeliveryPanel({ orderId, onClose }: { orderId: string; onClose: () => v
                         : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700"
                     }`}
                   >
-                    📦 Nhập Kho (Cho Sản xuất Kit / R&amp;D)
+                    Nhập Kho (Cho Sản xuất Kit / R&amp;D)
                   </button>
                 </div>}
               </div>
@@ -319,7 +319,7 @@ export function OrderDeliverySection({ orderId, canDeliver }: { orderId: string;
                     : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700"
                 }`}
               >
-                📦 Nhập Kho (Cho Sản xuất Kit / R&amp;D)
+                Nhập Kho (Cho Sản xuất Kit / R&amp;D)
               </button>
             </div>}
           </div>

@@ -358,7 +358,7 @@ function MethodEditor({ base, isClone, onClose }: { base?: Method; isClone?: boo
                   <option value="">🔧 Tất cả nhóm thiết bị ({oligoAssets.length} máy)</option>
                   {equipmentGroups.map(([grp, list]) => (
                     <option key={grp} value={grp}>
-                      🔧 Nhóm: {grp} ({list.length} máy)
+                      Nhóm: {grp} ({list.length} máy)
                     </option>
                   ))}
                 </select>
@@ -382,13 +382,13 @@ function MethodEditor({ base, isClone, onClose }: { base?: Method; isClone?: boo
                   </option>
                   {matchingGroupAssets.map((a) => (
                     <option key={a.id} value={a.id}>
-                      ⭐ Mặc định: {a.code} · {a.name}
+                      Mặc định: {a.code} · {a.name}
                     </option>
                   ))}
                 </select>
                 {matchingGroupAssets.length === 1 && (
                   <span className="px-2 py-0.5 rounded-lg bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-[11px] font-bold">
-                    ✓ Nhóm chỉ có 1 máy duy nhất
+                    Nhóm chỉ có 1 máy duy nhất
                   </span>
                 )}
               </>
@@ -570,7 +570,7 @@ export function SopConfigView({ canManage }: { canManage: boolean }) {
           <div className="flex flex-wrap gap-1.5">
             {methods.length > 0 && (
               <Button type="button" variant="ghost" onClick={() => exportMethodsExcel(filteredMethods)}>
-                📤 Xuất Excel (.xlsx)
+                Xuất Excel (.xlsx)
               </Button>
             )}
             {canCreateOrClone && (
@@ -586,7 +586,7 @@ export function SopConfigView({ canManage }: { canManage: boolean }) {
                   })
                 }
               >
-                📥 Nhập Excel Phương pháp ↗
+                Nhập Excel Phương pháp ↗
               </Button>
             )}
             {canCreateOrClone && !methodState && (
@@ -750,7 +750,7 @@ export function SopConfigView({ canManage }: { canManage: boolean }) {
           <div className="flex flex-wrap gap-1.5">
             {workflows.length > 0 && (
               <Button type="button" variant="ghost" onClick={() => exportWorkflowsExcel(workflows, methods)}>
-                📤 Xuất Excel (.xlsx)
+                Xuất Excel (.xlsx)
               </Button>
             )}
             {canManage && (
@@ -766,7 +766,7 @@ export function SopConfigView({ canManage }: { canManage: boolean }) {
                   })
                 }
               >
-                📥 Nhập Excel Quy trình ↗
+                Nhập Excel Quy trình ↗
               </Button>
             )}
             {canManage && !workflowState && (

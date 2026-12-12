@@ -645,7 +645,7 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
                 <div className="p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200 mr-2">
-                      🟢 DHR REVIEW-BY-EXCEPTION (RbE)
+                      DHR REVIEW-BY-EXCEPTION (RbE)
                     </span>
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
                       {d.units.filter((u) => u.fqc_passed === true).length}/{d.units.length} máy đạt chuẩn thông số lắp ráp &amp; Kiểm tra thử nghiệm
@@ -694,7 +694,7 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
                       }
                       onClick={() => orderSerialMut.mutate({ operation: "kitting_issue" })}
                     >
-                      📦 1. Xuất kho nguyên liệu theo BOM (Kitting FEFO/FIFO)
+                      1. Xuất kho nguyên liệu theo BOM (Kitting FEFO/FIFO)
                     </Button>
                     <select
                       className={`${inputClass} !w-56`}
@@ -722,7 +722,7 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
                         })
                       }
                     >
-                      🧪 2. Chuyển máy đã Kiểm tra thử nghiệm ĐẠT ➔ QC (FQC)
+                      2. Chuyển máy đã Kiểm tra thử nghiệm ĐẠT ➔ QC (FQC)
                     </Button>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400 self-center">
                       3. QC ghi kết quả FQC trên phiếu QC, QA ký giải phóng từng máy (nút trên từng máy).
@@ -732,7 +732,7 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
                       disabled={d.units.length === 0}
                       onClick={() => openNameplateWindow(d)}
                     >
-                      🏷️ 4. In Tem Nhãn (Nameplate / Tem QC / QR)
+                      4. In Tem Nhãn (Nameplate / Tem QC / QR)
                     </Button>
                     <Button
                       variant="ghost"
@@ -740,7 +740,7 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
                       onClick={() => openOrderHandoverWindow(d)}
                       title="In Biên bản bàn giao thiết bị (Xuất kho giao hàng thực hiện tại tab Đơn nội bộ)"
                     >
-                      🖨️ 5. In Biên Bản Bàn Giao
+                      5. In Biên Bản Bàn Giao
                     </Button>
                   </div>
                 </div>
@@ -884,7 +884,7 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
                               </span>
                             ) : unit.fqc_summary && unit.fqc_passed === false && unit.status !== "FQC" ? (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
-                                ❌ KHÔNG ĐẠT
+                                KHÔNG ĐẠT
                               </span>
                             ) : unit.fqc_test_code ? (
                               <span className="text-xs text-slate-500 font-mono">Chờ đánh giá QC ({unit.fqc_test_code})</span>
@@ -920,13 +920,13 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
                           }
                           onClick={() => orderSerialMut.mutate({ operation: "kitting_issue" })}
                         >
-                          📦 Xuất kho nguyên liệu theo BOM (Kitting FEFO/FIFO &amp; Ghi DHR)
+                          Xuất kho nguyên liệu theo BOM (Kitting FEFO/FIFO &amp; Ghi DHR)
                         </Button>
                         <Button variant="ghost" onClick={() => openKittingSlipWindow(d)}>
-                          🖨 In Phiếu Soạn Linh Kiện (Kitting Slip)
+                          In Phiếu Soạn Linh Kiện (Kitting Slip)
                         </Button>
                         <Button variant="ghost" onClick={() => setIssueSlipFor(d.id)}>
-                          ✍ Phiếu BM 21-01 (ký &amp; in)
+                          Phiếu BM 21-01 (ký &amp; in)
                         </Button>
                       </div>
                     </div>
@@ -971,7 +971,7 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
             <div className="flex flex-wrap items-center gap-2">
               {["QA_PASSED", "DELIVERED", "IN_SERVICE_FIELD"].includes(u.status) && (
                 <Button variant="ghost" onClick={() => openHandoverWindow(u)}>
-                  🖨 In Biên bản Bàn giao &amp; Bảo hành
+                  In Biên bản Bàn giao &amp; Bảo hành
                 </Button>
               )}
               <ActionBar
@@ -1096,7 +1096,7 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
                       }
                       className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer shadow-2xs"
                     >
-                      ☑ Tick PASS nhanh tất cả chỉ tiêu
+                      Tick PASS nhanh tất cả chỉ tiêu
                     </button>
                   </div>
 
@@ -1182,13 +1182,13 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
                             onClick={() => setBurnForm((prev) => ({ ...prev, attachment_name: "", attachment_data: "" }))}
                             className="text-[11px] font-bold text-rose-600 hover:underline shrink-0 cursor-pointer"
                           >
-                            ✕ Bỏ file
+                            Bỏ file
                           </button>
                         )}
                       </div>
                       {burnForm.attachment_name && (
                         <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 mt-1">
-                          📎 Đã chọn file: {burnForm.attachment_name}
+                          Đã chọn file: {burnForm.attachment_name}
                         </div>
                       )}
                     </Field>
@@ -1243,7 +1243,7 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
                           });
                         }}
                       >
-                        ⚡ Tick PASS nhanh &amp; Chuyển ngay sang QC (FQC)
+                        Tick PASS nhanh &amp; Chuyển ngay sang QC (FQC)
                       </Button>
                     )}
                   </div>
@@ -1380,12 +1380,12 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
                         <td className="py-2 pr-3 text-xs space-y-0.5">
                           {checks.length > 0 && (
                             <div className="font-semibold text-emerald-700 dark:text-emerald-300">
-                              ✓ Đạt {passCnt}/{checks.length} chỉ tiêu thử nghiệm
+                              Đạt {passCnt}/{checks.length} chỉ tiêu thử nghiệm
                             </div>
                           )}
                           {r.nas_path && (
                             <div className="font-mono text-[11px] text-sky-700 dark:text-sky-300">
-                              📁 NAS: {r.nas_path}
+                              NAS: {r.nas_path}
                             </div>
                           )}
                           {r.attachment_name && r.attachment_data && (
@@ -1397,7 +1397,7 @@ export function AssemblyDhrView({ focusId, focusCode }: { focusId?: string; focu
                                 rel="noreferrer"
                                 className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
                               >
-                                📎 {r.attachment_name} (Tải / Xem file KQ)
+                                {r.attachment_name} (Tải / Xem file KQ)
                               </a>
                             </div>
                           )}

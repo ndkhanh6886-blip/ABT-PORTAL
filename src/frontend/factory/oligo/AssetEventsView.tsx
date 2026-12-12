@@ -185,7 +185,7 @@ export function AssetEventsView({ canPlan }: { canPlan: boolean }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <b className={overdueOligoCount > 0 ? "text-rose-900 dark:text-rose-200" : "text-amber-900 dark:text-amber-200"}>
-                ⏰ Cảnh báo: Có {dueList.length} thiết bị đến hạn / sắp đến hạn hiệu chuẩn (trong 30 ngày tới)
+                Cảnh báo: Có {dueList.length} thiết bị đến hạn / sắp đến hạn hiệu chuẩn (trong 30 ngày tới)
               </b>
               {overdueOligoCount > 0 && (
                 <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200">

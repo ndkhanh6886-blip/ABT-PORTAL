@@ -1102,7 +1102,7 @@ export function ModelsEcoView({
                       className="px-3 py-1.5 bg-purple-950/50 hover:bg-purple-900/60 text-purple-300 border border-purple-500/30 rounded-lg text-xs font-bold transition-all cursor-pointer"
                       title="Mở dự án R&D nghiên cứu cải tiến thiết bị này"
                     >
-                      🧬 Nghiên Cứu Cải Tiến
+                      Nghiên Cứu Cải Tiến
                     </button>
                     {canManage && (
                       <button
@@ -1112,7 +1112,7 @@ export function ModelsEcoView({
                         className="px-3 py-1.5 bg-amber-950/40 hover:bg-amber-900/50 text-amber-300 border border-amber-500/30 rounded-lg text-xs font-bold transition-all cursor-pointer"
                         title="Nhân bản thiết bị để phát triển thế hệ mới (V2, Pro, Plus...)"
                       >
-                        📋 Tạo Bản Nâng Cấp (V2)
+                        Tạo Bản Nâng Cấp (V2)
                       </button>
                     )}
                   </div>
@@ -1224,7 +1224,7 @@ export function ModelsEcoView({
                     : "border-transparent text-slate-400 hover:text-slate-200"
                 }`}
               >
-                🔩 1. Cấu Trúc Linh Kiện (mBOM - {bomEditList.length} mã)
+                1. Cấu Trúc Linh Kiện (mBOM - {bomEditList.length} mã)
               </button>
               <button
                 type="button"
@@ -1235,7 +1235,7 @@ export function ModelsEcoView({
                     : "border-transparent text-slate-400 hover:text-slate-200"
                 }`}
               >
-                🎁 2. Phụ Kiện Đi Kèm & Tùy Chọn ({stdAccEditList.length + optAccEditList.length})
+                2. Phụ Kiện Đi Kèm & Tùy Chọn ({stdAccEditList.length + optAccEditList.length})
               </button>
               <button
                 type="button"
@@ -1246,7 +1246,7 @@ export function ModelsEcoView({
                     : "border-transparent text-slate-400 hover:text-slate-200"
                 }`}
               >
-                📋 3. Thông Số Kỹ Thuật, Quy Trình Lắp Ráp & Lịch Sử ECO / DMR ({activeBomModel.ecos?.length ?? 0})
+                3. Thông Số Kỹ Thuật, Quy Trình Lắp Ráp & Lịch Sử ECO / DMR ({activeBomModel.ecos?.length ?? 0})
               </button>
             </div>
 
@@ -1330,7 +1330,7 @@ export function ModelsEcoView({
                         }}
                         className="px-3 py-1.5 bg-indigo-950/80 hover:bg-indigo-900 text-indigo-300 border border-indigo-500/40 text-xs font-bold rounded-lg transition-all cursor-pointer"
                       >
-                        📦 Chọn Nhiều Từ Kho ({partsInventory.length})
+                        Chọn Nhiều Từ Kho ({partsInventory.length})
                       </button>
 
                       <button
@@ -1369,21 +1369,21 @@ export function ModelsEcoView({
                         onClick={() => bomFileInputRef.current?.click()}
                         className="px-3 py-1.5 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-bold rounded-lg cursor-pointer"
                       >
-                        📥 Nhập từ Excel/CSV
+                        Nhập từ Excel/CSV
                       </button>
                       <button
                         type="button"
                         onClick={handleExportBomExcel}
                         className="px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-bold rounded-lg cursor-pointer"
                       >
-                        📤 Xuất Excel/CSV
+                        Xuất Excel/CSV
                       </button>
                       <button
                         type="button"
                         onClick={handleDownloadBomTemplate}
                         className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs rounded-lg cursor-pointer"
                       >
-                        📄 File Mẫu
+                        File Mẫu
                       </button>
                     </div>
                   </div>
@@ -1394,7 +1394,7 @@ export function ModelsEcoView({
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-black text-indigo-400 uppercase tracking-wider">
-                            📊 Phân Tích Đủ / Thiếu Linh Kiện (MRP)
+                            Phân Tích Đủ / Thiếu Linh Kiện (MRP)
                           </span>
                           <span className="px-2 py-0.5 bg-indigo-500/20 text-indigo-300 rounded text-[10px] font-bold">
                             Real-time Stock Check
@@ -1459,7 +1459,7 @@ export function ModelsEcoView({
                               : "bg-rose-950/40 text-rose-400 border border-rose-500/30"
                           }`}
                         >
-                          ⚠️ Thiếu ({mrpStats.shortageLinesCount})
+                          Thiếu ({mrpStats.shortageLinesCount})
                         </button>
                         <button
                           type="button"
@@ -1470,7 +1470,7 @@ export function ModelsEcoView({
                               : "bg-emerald-950/40 text-emerald-400 border border-emerald-500/30"
                           }`}
                         >
-                          ✓ Đủ tồn ({Math.max(0, bomEditList.length - mrpStats.shortageLinesCount)})
+                          Đủ tồn ({Math.max(0, bomEditList.length - mrpStats.shortageLinesCount)})
                         </button>
                         <button
                           type="button"
@@ -1527,7 +1527,7 @@ export function ModelsEcoView({
                             }}
                             className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-[11px] font-bold shadow cursor-pointer"
                           >
-                            🛠️ Đặt Gia Công Ngoài OPO ({mrpStats.qty} máy)
+                            Đặt Gia Công Ngoài OPO ({mrpStats.qty} máy)
                           </button>
                         )}
 
@@ -1581,7 +1581,7 @@ export function ModelsEcoView({
                             }}
                             className="px-3 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[11px] font-bold shadow cursor-pointer"
                           >
-                            🛒 Đề Nghị Mua Vật Tư Thiếu (PR)
+                            Đề Nghị Mua Vật Tư Thiếu (PR)
                           </button>
                         )}
                       </div>
@@ -1747,11 +1747,11 @@ export function ModelsEcoView({
                                   <div className="space-y-0.5">
                                     {item.sourceType === "OUTSOURCE" ? (
                                       <span className="px-2 py-0.5 bg-amber-950/60 text-amber-400 border border-amber-500/30 rounded text-[10px] font-bold inline-block">
-                                        🛠️ Gia công ngoài (OPO)
+                                        Gia công ngoài (OPO)
                                       </span>
                                     ) : (
                                       <span className="px-2 py-0.5 bg-slate-800 text-slate-300 rounded text-[10px] inline-block">
-                                        🛒 Mua thương mại
+                                        Mua thương mại
                                       </span>
                                     )}
                                     {item.preferredVendor && (
@@ -1825,11 +1825,11 @@ export function ModelsEcoView({
                               <td className="p-2.5 text-center">
                                 {diffQty >= 0 ? (
                                   <span className="px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold">
-                                    ✓ Đủ (Dư {diffQty})
+                                    Đủ (Dư {diffQty})
                                   </span>
                                 ) : (
                                   <span className="px-2 py-0.5 rounded bg-rose-950/70 text-rose-400 border border-rose-500/40 text-[10px] font-bold">
-                                    ⚠️ Thiếu {Math.abs(diffQty)} {item.unit}
+                                    Thiếu {Math.abs(diffQty)} {item.unit}
                                   </span>
                                 )}
                               </td>
@@ -1908,7 +1908,7 @@ export function ModelsEcoView({
                     <div className="flex justify-between items-center mb-3">
                       <div>
                         <h4 className="text-xs font-bold text-indigo-400 uppercase tracking-wider">
-                          📦 1. Phụ Kiện Tiêu Chuẩn Đi Kèm Máy (Standard Accessories)
+                          1. Phụ Kiện Tiêu Chuẩn Đi Kèm Máy (Standard Accessories)
                         </h4>
                         <p className="text-[11px] text-slate-400 mt-0.5">
                           Danh mục vật tư/phụ kiện bắt buộc đóng gói kèm theo mỗi máy khi xuất xưởng bàn giao cho khách hàng.
@@ -2043,7 +2043,7 @@ export function ModelsEcoView({
                     <div className="flex justify-between items-center mb-3">
                       <div>
                         <h4 className="text-xs font-bold text-amber-400 uppercase tracking-wider">
-                          ✨ 2. Danh Mục Phụ Kiện Mua Thêm / Tùy Chọn Nâng Cấp (Optional Accessories)
+                          2. Danh Mục Phụ Kiện Mua Thêm / Tùy Chọn Nâng Cấp (Optional Accessories)
                         </h4>
                         <p className="text-[11px] text-slate-400 mt-0.5">
                           Phụ kiện khách hàng có thể đặt mua thêm (Block nhiệt phụ, khay từ, bộ lưu điện UPS, gói hiệu chuẩn...).
@@ -2201,7 +2201,7 @@ export function ModelsEcoView({
                     <div className="flex justify-between items-center mb-3">
                       <div>
                         <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
-                          📐 1. Bảng Thông Số Kỹ Thuật Tiêu Chuẩn (Technical Specifications — Rev {activeBomModel.current_revision || "1.0"})
+                          1. Bảng Thông Số Kỹ Thuật Tiêu Chuẩn (Technical Specifications — Rev {activeBomModel.current_revision || "1.0"})
                         </h4>
                         <p className="text-[11px] text-slate-400 mt-0.5">
                           Các thông số kỹ thuật hiển thị trên Thẻ thiết bị, Catalogue thương mại và Biên bản kiểm định xuất xưởng (FQC).
@@ -2267,7 +2267,7 @@ export function ModelsEcoView({
                     <div className="flex justify-between items-center mb-3">
                       <div>
                         <h4 className="text-xs font-bold text-cyan-400 uppercase tracking-wider">
-                          🏭 2. Quy Trình Công Đoạn Lắp Ráp & Kiểm Định Chuẩn (Production Routing)
+                          2. Quy Trình Công Đoạn Lắp Ráp & Kiểm Định Chuẩn (Production Routing)
                         </h4>
                         <p className="text-[11px] text-slate-400 mt-0.5">
                           Các trạm lắp ráp bắt buộc trong Hồ sơ lịch sử thiết bị (DHR) khi xưởng nhận lệnh sản xuất.
@@ -2321,7 +2321,7 @@ export function ModelsEcoView({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <h4 className="text-xs font-bold text-indigo-400 uppercase tracking-wider">
-                          📜 3. Hồ Sơ Thiết Kế Gốc (DMR Revisions) & Phiếu Thay Đổi Kỹ Thuật (ECO)
+                          3. Hồ Sơ Thiết Kế Gốc (DMR Revisions) & Phiếu Thay Đổi Kỹ Thuật (ECO)
                         </h4>
                         <p className="text-[11px] text-slate-400 mt-0.5">
                           Quản lý phiên bản DMR và phê duyệt thay đổi kỹ thuật 5 chiều theo chuẩn ISO 13485.
@@ -2508,7 +2508,7 @@ export function ModelsEcoView({
           <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-4xl overflow-hidden shadow-2xl flex flex-col max-h-[85vh]">
             <div className="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-950">
               <div>
-                <h4 className="text-sm font-bold text-white">📦 Chọn Linh Kiện Từ Kho Kỹ Thuật ({partsInventory.length} mã)</h4>
+                <h4 className="text-sm font-bold text-white">Chọn Linh Kiện Từ Kho Kỹ Thuật ({partsInventory.length} mã)</h4>
                 <p className="text-[11px] text-slate-400">Tích chọn nhiều linh kiện để nạp nhanh vào Cây định mức BOM của thiết bị.</p>
               </div>
               <button type="button" onClick={() => setShowPartPickerModal(false)} className="text-slate-400 hover:text-white">✕</button>
@@ -2726,7 +2726,7 @@ export function ModelsEcoView({
                       className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[11px] font-semibold cursor-pointer"
                       title="Nạp bộ thông số mẫu cho Tủ thao tác PCR / Tủ ATSH"
                     >
-                      ⚡ Mẫu Tủ PCR
+                      Mẫu Tủ PCR
                     </button>
                     <button
                       type="button"
@@ -2744,7 +2744,7 @@ export function ModelsEcoView({
                       className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[11px] font-semibold cursor-pointer"
                       title="Nạp bộ thông số mẫu cho Máy tách chiết tự động"
                     >
-                      ⚡ Mẫu Máy Tách Chiết
+                      Mẫu Máy Tách Chiết
                     </button>
                     <button
                       type="button"

@@ -190,7 +190,7 @@ function MultiItemPicker({
               className="px-2 py-1 rounded bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 cursor-pointer"
               onClick={clearAll}
             >
-              ✕ Bỏ chọn hết
+              Bỏ chọn hết
             </button>
           )}
         </div>
@@ -519,7 +519,7 @@ function SpecDetailPanel({
                   className="px-2 py-1 rounded-lg text-[11px] font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                   onClick={() => onOpenAssign(s, "ASSIGN")}
                 >
-                  🔗 Gán SP
+                  Gán SP
                 </button>
                 <button
                   type="button"
@@ -527,7 +527,7 @@ function SpecDetailPanel({
                   className="px-2 py-1 rounded-lg text-[11px] font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                   onClick={() => onOpenAssign(s, "CLONE")}
                 >
-                  📋 Sao chép
+                  Sao chép
                 </button>
                 <button
                   type="button"
@@ -535,7 +535,7 @@ function SpecDetailPanel({
                   className="px-2 py-1 rounded-lg text-[11px] font-semibold border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 hover:bg-sky-100 cursor-pointer"
                   onClick={() => setEditing("edit")}
                 >
-                  ✏️ Sửa
+                  Sửa
                 </button>
                 <button
                   type="button"
@@ -543,7 +543,7 @@ function SpecDetailPanel({
                   className="px-2 py-1 rounded-lg text-[11px] font-semibold border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 hover:bg-rose-100 cursor-pointer"
                   onClick={() => onDelete(s)}
                 >
-                  🗑️ Xóa
+                  Xóa
                 </button>
               </div>
             )}
@@ -959,7 +959,7 @@ export function SpecsView() {
                                 className="px-2 py-1 rounded-lg text-[11px] font-semibold border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 hover:bg-rose-100 cursor-pointer"
                                 onClick={() => handleDeleteSpec(s)}
                               >
-                                🗑️ Xóa
+                                Xóa
                               </button>
                             </>
                           )}
