@@ -274,7 +274,7 @@ export function StepLogForm({ step, sequenceIds, odReady, onDone }: { step: Froz
                       <option value="">🔧 Tất cả nhóm thiết bị ({allAssets.length} máy)</option>
                       {equipmentGroups.map(([grp, list]) => (
                         <option key={grp} value={grp}>
-                          🔧 Nhóm: {grp} ({list.length} máy)
+                          Nhóm: {grp} ({list.length} máy)
                         </option>
                       ))}
                     </select>
@@ -320,7 +320,7 @@ export function StepLogForm({ step, sequenceIds, odReady, onDone }: { step: Froz
                 if (window.confirm("Xác nhận cột này đã được rửa / tái sinh? Thao tác được ghi vào nhật ký kèm tên bạn.")) clean.mutate();
               }}
             >
-              🧼 Xác nhận đã rửa / tái sinh cột
+              Xác nhận đã rửa / tái sinh cột
             </Button>
           </div>
           <ErrorNote error={clean.error} />

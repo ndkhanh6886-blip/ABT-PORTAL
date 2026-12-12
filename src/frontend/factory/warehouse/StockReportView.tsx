@@ -80,7 +80,7 @@ export function StockReportView({ warehouses }: { warehouses: { id: string; code
 
   return (
     <Card
-      title={`📊 Báo cáo kho · ${periodLabel(applied.from, applied.to).toLowerCase()}`}
+      title={`Báo cáo kho · ${periodLabel(applied.from, applied.to).toLowerCase()}`}
       actions={
         <>
           <Button variant="ghost" onClick={print} disabled={!report.data || empty}>🖨️ In báo cáo</Button>

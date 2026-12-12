@@ -638,7 +638,7 @@ export const ApplicationEvaluationAnalytics: React.FC<ApplicationEvaluationAnaly
                 <div className="space-y-6">
                     {staffMetricsList.length >= 3 && (
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-                            <div className="bg-gradient-to-b from-slate-100 to-white dark:from-slate-800/80 dark:to-slate-900/80 border border-slate-300 dark:border-slate-700 rounded-2xl p-4 flex flex-col items-center text-center relative shadow-sm order-2 md:order-1">
+                            <div className="bg-slate-100 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-2xl p-4 flex flex-col items-center text-center relative shadow-sm order-2 md:order-1">
                                 <div className="absolute -top-3 px-3 py-0.5 bg-slate-300 dark:bg-slate-600 text-slate-800 dark:text-white text-[10px] font-black rounded-full uppercase tracking-wider border border-white dark:border-slate-500">
                                     🥈 Hạng 2 • Bạc
                                 </div>

@@ -57,7 +57,7 @@ export function InternalSupplyView({ canManage }: { canManage: boolean }) {
 
   return (
     <Card
-      title="🧬 Hàng phòng SX nội bộ giao về (Oligo…) · Nhập Kho Tổng → QC → Cấp phát"
+      title="Hàng phòng SX nội bộ giao về (Oligo…) · Nhập Kho Tổng → QC → Cấp phát"
       actions={
         <label className="text-xs flex items-center gap-1.5">
           <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> Hiện phiếu đã xong
@@ -71,7 +71,7 @@ export function InternalSupplyView({ canManage }: { canManage: boolean }) {
       <ErrorNote error={list.error ?? act.error} />
       {act.data && (
         <p className="text-xs text-emerald-700 dark:text-emerald-400 my-2">
-          ✅ Đã lập phiếu {act.data.code}
+          Đã lập phiếu {act.data.code}
           {act.data.lots ? ` · cấp phát ${act.data.lots.join(", ")} sang ${act.data.to}` : ""}
           {act.data.waiting?.length ? ` · còn chờ QC: ${act.data.waiting.join(", ")}` : ""}
         </p>
@@ -93,11 +93,11 @@ export function InternalSupplyView({ canManage }: { canManage: boolean }) {
                 <div className="flex gap-1.5">
                   {d.status === "DRAFT" && (
                     <Button disabled={act.isPending} onClick={() => act.mutate({ op: "receive_internal_supply", document_id: d.id })}>
-                      📥 Nhập Kho Tổng ({d.lines.length} lô)
+                      Nhập Kho Tổng ({d.lines.length} lô)
                     </Button>
                   )}
                   {count(d, "TO_ISSUE") > 0 && (
-                    <Button disabled={act.isPending} onClick={() => act.mutate({ op: "issue_internal_supply", document_id: d.id })}>
+                    <Button variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ op: "issue_internal_supply", document_id: d.id })}>
                       🚚 Cấp phát {count(d, "TO_ISSUE")} lô QC đạt → {d.target_warehouse_code}
                     </Button>
                   )}

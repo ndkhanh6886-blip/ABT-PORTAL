@@ -43,37 +43,37 @@ const CATEGORY_META: Record<
   { label: string; badgeCls: string; icon: React.ElementType }
 > = {
   FINANCE: {
-    label: "💰 Tài chính & Thanh toán",
+    label: "Tài chính & Thanh toán",
     badgeCls:
       "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
     icon: DollarSign,
   },
   PROCUREMENT: {
-    label: "🛒 Mua sắm & Đầu tư CAPEX",
+    label: "Mua sắm & Đầu tư CAPEX",
     badgeCls:
       "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800",
     icon: ShoppingCart,
   },
   SALES: {
-    label: "💼 Chính sách Kinh doanh & Thầu",
+    label: "Chính sách Kinh doanh & Thầu",
     badgeCls:
       "bg-orange-50 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-800",
     icon: Award,
   },
   TECHNICAL: {
-    label: "🧪 Kỹ thuật, Sản xuất & ISO 13485",
+    label: "Kỹ thuật, Sản xuất & ISO 13485",
     badgeCls:
       "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800",
     icon: FlaskConical,
   },
   HR: {
-    label: "👤 Nhân sự, Công tác & Tăng ca",
+    label: "Nhân sự, Công tác & Tăng ca",
     badgeCls:
       "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800",
     icon: Calendar,
   },
   GENERAL: {
-    label: "📜 Tờ trình Chủ trương Chung",
+    label: "Tờ trình Chủ trương Chung",
     badgeCls:
       "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800",
     icon: FileText,
@@ -82,23 +82,23 @@ const CATEGORY_META: Record<
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   PENDING: {
-    label: "⏳ Chờ duyệt Cấp 1",
+    label: "Chờ duyệt Cấp 1",
     cls: "bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800",
   },
   IN_REVIEW: {
-    label: "🔄 Đang trình cấp tiếp theo",
+    label: "Đang trình cấp tiếp theo",
     cls: "bg-sky-100 dark:bg-sky-950/80 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-800",
   },
   NEED_INFO: {
-    label: "⚠️ Cần bổ sung giải trình",
+    label: "Cần bổ sung giải trình",
     cls: "bg-orange-100 dark:bg-orange-950/80 text-orange-800 dark:text-orange-300 border-orange-300 dark:border-orange-800",
   },
   APPROVED: {
-    label: "✅ Đã phê duyệt ban hành",
+    label: "Đã phê duyệt ban hành",
     cls: "bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800",
   },
   REJECTED: {
-    label: "❌ Đã từ chối",
+    label: "Đã từ chối",
     cls: "bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800",
   },
   WITHDRAWN: {
@@ -109,11 +109,11 @@ const STATUS_META: Record<string, { label: string; cls: string }> = {
 
 const PRIORITY_META: Record<string, { label: string; cls: string }> = {
   URGENT: {
-    label: "🔥 Khẩn cấp",
+    label: "Khẩn cấp",
     cls: "bg-rose-600 text-white",
   },
   HIGH: {
-    label: "⚡ Ưu tiên cao",
+    label: "Ưu tiên cao",
     cls: "bg-amber-500 text-white",
   },
   NORMAL: {
@@ -1352,31 +1352,31 @@ export const EnterpriseApprovalsCenter: React.FC<EnterpriseApprovalsCenterProps>
             {[
               {
                 id: "PENDING_ME" as const,
-                label: `📥 Cần tôi duyệt (${summary.pending_my_approval || 0})`,
+                label: `Cần tôi duyệt (${summary.pending_my_approval || 0})`,
               },
               {
                 id: "MY_REQUESTS" as const,
-                label: `📤 Đề xuất của tôi (${requests.filter((r) => r.is_my_request).length})`,
+                label: `Đề xuất của tôi (${requests.filter((r) => r.is_my_request).length})`,
               },
               {
                 id: "ALL_VISIBLE" as const,
-                label: `🏢 Toàn bộ đề xuất (${requests.length})`,
+                label: `Toàn bộ đề xuất (${requests.length})`,
               },
               {
                 id: "COMPLETED" as const,
-                label: `✅ Đã xử lý (${
+                label: `Đã xử lý (${
                   requests.filter((r) => ["APPROVED", "REJECTED", "WITHDRAWN"].includes(r.status)).length
                 })`,
               },
               {
                 id: "LEAVE_TRACKER" as const,
-                label: `🏖️ Nghỉ phép & Chấm công tháng (${monthlyLeaveRequests.length})${
+                label: `Nghỉ phép & Chấm công tháng (${monthlyLeaveRequests.length})${
                   todayLeaveRequests.length > 0 ? ` • ${todayLeaveRequests.length} nghỉ hôm nay` : ""
                 }`,
               },
               {
                 id: "TEMPLATES" as const,
-                label: `📂 Danh mục Mẫu & Luồng duyệt (${templates.length})`,
+                label: `Danh mục Mẫu & Luồng duyệt (${templates.length})`,
               },
             ].map((t) => (
               <button
@@ -1701,7 +1701,7 @@ export const EnterpriseApprovalsCenter: React.FC<EnterpriseApprovalsCenterProps>
             <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2 bg-slate-50/70 dark:bg-slate-950/60">
               <div>
                 <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase">
-                  📊 I. Bảng Tổng Hợp Ngày Nghỉ Theo Nhân Sự Trong Tháng {leaveMonthFilter} (Phục Vụ Kế Toán Chấm Công &amp; Tính Lương)
+                  I. Bảng Tổng Hợp Ngày Nghỉ Theo Nhân Sự Trong Tháng {leaveMonthFilter} (Phục Vụ Kế Toán Chấm Công &amp; Tính Lương)
                 </h4>
                 <p className="text-[11px] text-slate-500">
                   Tự động cộng dồn số ngày nghỉ phép năm hưởng lương, nghỉ không lương, nghỉ chế độ BHXH và làm việc từ xa/công tác.
@@ -1786,7 +1786,7 @@ export const EnterpriseApprovalsCenter: React.FC<EnterpriseApprovalsCenterProps>
             <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2 bg-slate-50/70 dark:bg-slate-950/60">
               <div>
                 <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase">
-                  📋 II. Danh Sách Chi Tiết Các Đơn Xin Nghỉ Phép &amp; Bàn Giao Công Việc Tháng {leaveMonthFilter}
+                  II. Danh Sách Chi Tiết Các Đơn Xin Nghỉ Phép &amp; Bàn Giao Công Việc Tháng {leaveMonthFilter}
                 </h4>
                 <p className="text-[11px] text-slate-500">
                   Nhấp vào bất kỳ dòng nào để xem chi tiết, phê duyệt hoặc in đơn.

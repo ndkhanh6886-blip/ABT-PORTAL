@@ -99,21 +99,21 @@ export const PROPOSAL_VISIBILITY_META: Record<
   { label: string; shortLabel: string; desc: string; badgeCls: string }
 > = {
   PRIVATE: {
-    label: "🔒 Bảo mật theo luồng duyệt (Không công khai)",
+    label: "Bảo mật theo luồng duyệt (Không công khai)",
     shortLabel: "🔒 Bảo mật theo luồng",
     desc: "Chỉ Người tạo, Người duyệt các bước và Người theo dõi (CC) xem được. Phiếu không có bước BGĐ duyệt sẽ không làm phiền màn hình mặc định của BGĐ (BGĐ chỉ xem khi bật chế độ hậu kiểm).",
     badgeCls:
       "bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800"
   },
   DEPT: {
-    label: "🏢 Nội bộ Phòng ban & Phòng phối hợp",
+    label: "Nội bộ Phòng ban & Phòng phối hợp",
     shortLabel: "🏢 Nội bộ phòng ban",
     desc: "Nhân sự cùng phòng ban (và các phòng ban phối hợp nếu chọn thêm), các cấp phê duyệt/thực thi và Người theo dõi xem được. Không hiển thị làm phiền BGĐ nếu không có bước BGĐ duyệt.",
     badgeCls:
       "bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800"
   },
   PUBLIC: {
-    label: "🌐 Công khai toàn công ty (Với Đơn nghỉ phép: Công khai lịch & ẩn lý do riêng)",
+    label: "Công khai toàn công ty (Với Đơn nghỉ phép: Công khai lịch & ẩn lý do riêng)",
     shortLabel: "🌐 Công khai toàn công ty",
     desc: "Mọi nhân viên đều thấy. Riêng với Đơn xin nghỉ phép (DXNP), người ngoài luồng chỉ thấy Ngày nghỉ & Người nhận bàn giao, tự động ẩn lý do cá nhân và file đính kèm.",
     badgeCls:
@@ -243,7 +243,7 @@ export const PROPOSAL_CATEGORY_META: Record<
   { label: string; shortLabel: string; icon: string; badgeCls: string; borderCls: string; headerBg: string }
 > = {
   FINANCE: {
-    label: "💰 Tài chính - Thanh toán - Ngân sách",
+    label: "Tài chính - Thanh toán - Ngân sách",
     shortLabel: "💰 Tài chính & Thanh toán",
     icon: "💰",
     badgeCls: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-700",
@@ -251,7 +251,7 @@ export const PROPOSAL_CATEGORY_META: Record<
     headerBg: "from-emerald-500/10 via-teal-500/5 to-transparent"
   },
   HR_ADMIN: {
-    label: "👥 Nhân sự - Nghỉ phép - Công tác - Hành chính",
+    label: "Nhân sự - Nghỉ phép - Công tác - Hành chính",
     shortLabel: "👥 Nhân sự & Hành chính",
     icon: "👥",
     badgeCls: "bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950/80 dark:text-blue-300 dark:border-blue-700",
@@ -259,7 +259,7 @@ export const PROPOSAL_CATEGORY_META: Record<
     headerBg: "from-blue-500/10 via-indigo-500/5 to-transparent"
   },
   COMMERCIAL: {
-    label: "💼 Kinh doanh - Chính sách giá - Công nợ KH",
+    label: "Kinh doanh - Chính sách giá - Công nợ KH",
     shortLabel: "💼 Kinh doanh & Chính sách",
     icon: "💼",
     badgeCls: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-700",
@@ -267,7 +267,7 @@ export const PROPOSAL_CATEGORY_META: Record<
     headerBg: "from-amber-500/10 via-orange-500/5 to-transparent"
   },
   TECHNICAL_OPS: {
-    label: "🔬 Kỹ thuật - Kho vận - Mẫu Demo - Mua sắm",
+    label: "Kỹ thuật - Kho vận - Mẫu Demo - Mua sắm",
     shortLabel: "🔬 Kỹ thuật, Kho & Mua sắm",
     icon: "🔬",
     badgeCls: "bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-950/80 dark:text-purple-300 dark:border-purple-700",
@@ -275,7 +275,7 @@ export const PROPOSAL_CATEGORY_META: Record<
     headerBg: "from-purple-500/10 via-fuchsia-500/5 to-transparent"
   },
   EXECUTIVE: {
-    label: "🏛️ Tờ trình Ban Giám Đốc & Chủ trương chung",
+    label: "Tờ trình Ban Giám Đốc & Chủ trương chung",
     shortLabel: "🏛️ Tờ trình Ban Giám Đốc",
     icon: "🏛️",
     badgeCls: "bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-700",
@@ -731,37 +731,37 @@ export function getStatusMeta(status: ProposalStatus) {
   switch (status) {
     case "DRAFT":
       return {
-        label: "📝 Bản nháp",
+        label: "Bản nháp",
         badgeCls: "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
       };
     case "PENDING":
       return {
-        label: "⏳ Đang chờ duyệt",
+        label: "Đang chờ duyệt",
         badgeCls: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-700"
       };
     case "RETURNED":
       return {
-        label: "🔄 Yêu cầu bổ sung / Giải trình",
+        label: "Yêu cầu bổ sung / Giải trình",
         badgeCls: "bg-orange-100 text-orange-800 border-orange-300 dark:bg-orange-950/80 dark:text-orange-300 dark:border-orange-700"
       };
     case "APPROVED":
       return {
-        label: "✅ Đã phê duyệt",
+        label: "Đã phê duyệt",
         badgeCls: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-700"
       };
     case "EXECUTED":
       return {
-        label: "🏁 Đã thực thi / Hoàn tất",
+        label: "Đã thực thi / Hoàn tất",
         badgeCls: "bg-teal-100 text-teal-800 border-teal-300 dark:bg-teal-950/80 dark:text-teal-300 dark:border-teal-700"
       };
     case "REJECTED":
       return {
-        label: "❌ Từ chối duyệt",
+        label: "Từ chối duyệt",
         badgeCls: "bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-700"
       };
     case "WITHDRAWN":
       return {
-        label: "🚫 Đã rút / Hủy",
+        label: "Đã rút / Hủy",
         badgeCls: "bg-slate-200 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
       };
     default:
@@ -6439,7 +6439,7 @@ export function ProposalsApprovalView({
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white uppercase">
-                📋 II. DANH SÁCH CHI TIẾT ĐƠN XIN NGHỈ PHÉP &amp; NGƯỜI NHẬN BÀN GIAO ({monthlyLeaveProposals.length} ĐƠN)
+                II. DANH SÁCH CHI TIẾT ĐƠN XIN NGHỈ PHÉP &amp; NGƯỜI NHẬN BÀN GIAO ({monthlyLeaveProposals.length} ĐƠN)
               </h4>
 
               {isDirector && (
@@ -6601,7 +6601,7 @@ export function ProposalsApprovalView({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h4 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white uppercase">
-                  ⏰ III. DANH SÁCH CHI TIẾT PHIẾU ĐĂNG KÝ LÀM THÊM GIỜ / TĂNG CA (DKTC) ({monthlyOvertimeProposals.length} PHIẾU)
+                  III. DANH SÁCH CHI TIẾT PHIẾU ĐĂNG KÝ LÀM THÊM GIỜ / TĂNG CA (DKTC) ({monthlyOvertimeProposals.length} PHIẾU)
                 </h4>
                 <p className="text-[11px] text-slate-500">
                   Hỗ trợ 2 chế độ: <strong>Tính lương tăng ca theo hệ số (150% / 200% / 300%)</strong> hoặc <strong>Quy đổi nghỉ bù (8 giờ = 1 ngày công)</strong> để tự động cấn trừ vào thời gian đi trễ/về sớm hoặc ngày nghỉ trong tháng.

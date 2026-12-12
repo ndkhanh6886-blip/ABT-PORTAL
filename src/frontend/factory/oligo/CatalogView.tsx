@@ -92,10 +92,7 @@ export function CatalogView({ canManage }: { canManage: boolean }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [recalculated, setRecalculated] = useState<{ code: string; codes: string[] } | null>(null);
   return (
-    <Card title="Danh mục base và modification">
-      <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-        Thông số khởi tạo bằng giá trị hiệu dụng của OligoFlow cũ. Khi lưu, các trình tự chưa giao có dùng mục này được tính lại MW, ε260, nmol (OD đã đo giữ nguyên), nên nhãn và COA theo số mới. Phải ghi lý do và được lưu vào nhật ký kiểm tra.
-      </p>
+    <Card title="Danh mục base và modification" hint="Thông số khởi tạo bằng giá trị hiệu dụng của OligoFlow cũ. Khi lưu, các trình tự chưa giao có dùng mục này được tính lại MW, ε260, nmol (OD đã đo giữ nguyên), nên nhãn và COA theo số mới. Phải ghi lý do và được lưu vào nhật ký kiểm tra.">
       {recalculated && (
         <p className="text-xs mb-3 p-2 rounded-lg bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
           {recalculated.codes.length

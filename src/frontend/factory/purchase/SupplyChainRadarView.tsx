@@ -99,9 +99,9 @@ interface SupplyChainOverview {
 }
 
 const PRIORITY_BADGE: Record<string, { label: string; cls: string }> = {
-  URGENT: { label: "🔥 Khẩn cấp (SLA 24h)", cls: "bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300" },
-  HIGH: { label: "⚡ Ưu tiên cao", cls: "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300" },
-  NORMAL: { label: "📋 Bình thường", cls: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300" },
+  URGENT: { label: "Khẩn cấp (SLA 24h)", cls: "bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300" },
+  HIGH: { label: "Ưu tiên cao", cls: "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300" },
+  NORMAL: { label: "Bình thường", cls: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300" },
 };
 
 export function SupplyChainRadarView({
@@ -331,7 +331,7 @@ export function SupplyChainRadarView({
 
       {/* BẢNG 0: YÊU CẦU CHUYỂN NVL TỪ KHO TỔNG VỀ KHO PHÒNG BAN CHỜ THỦ KHO / TRƯỞNG PHÒNG CUNG ỨNG DUYỆT */}
       {(d?.pending_transfer_requests?.length ?? 0) > 0 && (
-        <Card title={`🔔 Yêu cầu Chuyển NVL từ Kho Tổng (KHO-TONG) về Kho Phòng Ban chờ Thủ kho / Trưởng phòng Cung ứng duyệt (${d?.pending_transfer_requests?.length} phiếu)`}>
+        <Card title={`Yêu cầu chuyển NVL chờ duyệt (${d?.pending_transfer_requests?.length} phiếu)`}>
           <Table head={["Mã phiếu", "Từ Kho ➔ Kho Phòng", "Người đề xuất", "Vật tư & Lô yêu cầu chuyển", "Lý do / Mục đích", "Ngày gửi", "Phê duyệt xuất kho"]}>
             {(d?.pending_transfer_requests ?? []).map((t) => (
               <tr key={t.id}>
@@ -350,14 +350,14 @@ export function SupplyChainRadarView({
                         onClick={() => approveTransferMut.mutate(t.id)}
                         disabled={approveTransferMut.isPending}
                       >
-                        ✅ Duyệt &amp; Xuất từ KHO-TONG
+                        Duyệt &amp; Xuất từ KHO-TONG
                       </Button>
                       <Button
                         variant="ghost"
                         onClick={() => rejectTransferMut.mutate({ document_id: t.id, reason: "Cung ứng từ chối yêu cầu chuyển kho" })}
                         disabled={rejectTransferMut.isPending}
                       >
-                        ✕ Từ chối
+                        Từ chối
                       </Button>
                     </div>
                   ) : (
@@ -482,7 +482,7 @@ export function SupplyChainRadarView({
                   <td className="py-2 pr-3 whitespace-nowrap">
                     {l.hub_available_qty > 0 ? (
                       <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                        ✅ Có {fmtQty(l.hub_available_qty)} {l.uom}
+                        Có {fmtQty(l.hub_available_qty)} {l.uom}
                       </span>
                     ) : (
                       <span className="text-rose-600 text-xs font-semibold">Hết hàng (0)</span>
@@ -491,7 +491,7 @@ export function SupplyChainRadarView({
                   <td className="py-2 pr-3 whitespace-nowrap">
                     {otherBranchAvail > 0 && l.other_branch_warehouse_code ? (
                       <span className="font-bold text-teal-700 dark:text-teal-400">
-                        🧪 {l.other_branch_warehouse_code}: {fmtQty(otherBranchAvail)} {l.uom}
+                        {l.other_branch_warehouse_code}: {fmtQty(otherBranchAvail)} {l.uom}
                       </span>
                     ) : (
                       <span className="text-slate-400 text-xs">0</span>
@@ -534,7 +534,7 @@ export function SupplyChainRadarView({
                             onClick={() => fulfillFromHubMut.mutate({ pr_line_id: l.pr_line_id })}
                             disabled={fulfillFromHubMut.isPending}
                           >
-                            ⚡ Cấp từ KHO-TONG ({fmtQty(Math.min(l.qty_open, l.hub_available_qty))})
+                            Cấp từ KHO-TONG ({fmtQty(Math.min(l.qty_open, l.hub_available_qty))})
                           </Button>
                         )}
                         {canFulfillFromBranch && (
@@ -548,23 +548,23 @@ export function SupplyChainRadarView({
                             }
                             disabled={fulfillFromHubMut.isPending}
                           >
-                            🧪 Cấp từ Kho SX ({l.other_branch_warehouse_code}: {fmtQty(Math.min(l.qty_open, otherBranchAvail))})
+                            Cấp từ Kho SX ({l.other_branch_warehouse_code}: {fmtQty(Math.min(l.qty_open, otherBranchAvail))})
                           </Button>
                         )}
                         {isOligoSequenceLine && !isWaitingForOligo && (
-                          <Button
+                          <Button variant="ghost"
                             onClick={() => dispatchToOligoMut.mutate(l.pr_line_id)}
                             disabled={dispatchToOligoMut.isPending}
                           >
-                            🧬 SX Nội bộ: Chuyển P.Oligo tổng hợp
+                            SX Nội bộ: Chuyển P.Oligo tổng hợp
                           </Button>
                         )}
                         {canProduceInHouse && !canFulfillFromHub && !canFulfillFromBranch && !isWaitingForProduction && (
-                          <Button
+                          <Button variant="ghost"
                             onClick={() => dispatchToProductionMut.mutate(l.pr_line_id)}
                             disabled={dispatchToProductionMut.isPending}
                           >
-                            ⚗️ Yêu cầu P.SX (Anh Sơn) pha chế / Sản xuất
+                            Yêu cầu P.SX (Anh Sơn) pha chế / Sản xuất
                           </Button>
                         )}
                         {["DRAFT", "SUBMITTED"].includes(l.pr_status) && (
@@ -573,7 +573,7 @@ export function SupplyChainRadarView({
                             onClick={() => fastTrackApproveMut.mutate({ pr_id: l.pr_id, priority: "HIGH" })}
                             disabled={fastTrackApproveMut.isPending}
                           >
-                            ✅ Duyệt Nhanh PR
+                            Duyệt Nhanh PR
                           </Button>
                         )}
                         {l.pr_status === "APPROVED" && !isWaitingForProduction && !isWaitingForOligo && (
@@ -592,7 +592,7 @@ export function SupplyChainRadarView({
       </Card>
 
       {/* BẢNG 2: RADAR BÙ TỒN KHO TỰ ĐỘNG MRP */}
-      <Card title="2. Radar Dự Báo Thiếu Hụt Vật Tư & Phát Hành Nhanh Đơn Mua Bù Kho (`MRP Reorder Point`)">
+      <Card title="Dự báo thiếu vật tư">
         <Table
           head={[
             "Mã & Tên Vật tư",
@@ -650,7 +650,7 @@ export function SupplyChainRadarView({
                       })
                     }
                   >
-                    🚀 Phát hành PO ({fmtQty(orderQty)} {m.base_uom})
+                    Phát hành PO ({fmtQty(orderQty)} {m.base_uom})
                   </Button>
                 </td>
               </tr>
@@ -660,7 +660,7 @@ export function SupplyChainRadarView({
       </Card>
 
       {/* BẢNG 3: THEO DÕI TIẾN ĐỘ ĐƠN MUA HÀNG & CẢNH BÁO TRỄ HẠN */}
-      <Card title="3. Giám Sát Tiến Độ Đơn Mua Hàng Đang Mở (`PO Expediting & Overdue SLA`)">
+      <Card title="Đơn mua đang mở & trễ hạn">
         {d?.active_pos_tracking.length === 0 ? (
           <Empty>Không có đơn mua hàng nào đang chờ giao.</Empty>
         ) : (
@@ -678,18 +678,18 @@ export function SupplyChainRadarView({
                       <span className="text-xs text-slate-400">Chưa chốt ETA</span>
                     ) : isOverdue ? (
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300">
-                        🚨 Quá hạn {Math.abs(po.days_to_eta)} ngày
+                        Quá hạn {Math.abs(po.days_to_eta)} ngày
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
-                        ⏱️ Còn {po.days_to_eta} ngày
+                        Còn {po.days_to_eta} ngày
                       </span>
                     )}
                   </td>
                   <td className="py-2 pr-3 text-right font-mono whitespace-nowrap">{fmtQty(po.total_amount)} đ</td>
                   <td className="py-2 pr-3">
                     <Button variant="ghost" onClick={() => onOpenPo(po.id)}>
-                      📦 Nhận hàng vào Biệt trữ (GRN) →
+                      Nhận hàng vào Biệt trữ (GRN) →
                     </Button>
                   </td>
                 </tr>

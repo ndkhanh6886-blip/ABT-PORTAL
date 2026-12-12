@@ -114,7 +114,7 @@ export function PricingConfigView({ canManage }: { canManage: boolean }) {
     <div className="flex flex-col gap-3">
       <ErrorNote error={cfgQuery.error ?? saveCfg.error} />
       {/* Công cụ Báo giá & Tính tiền Tổng hợp Oligo Tức thì */}
-      <Card title="🧮 Công Cụ Tính Tiền Tổng Hợp Oligo & Báo Giá Tức Thì">
+      <Card title="Công Cụ Tính Tiền Tổng Hợp Oligo & Báo Giá Tức Thì">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6 items-end">
           <div className="sm:col-span-2 lg:col-span-2">
             <Field label="Trình tự 5' → 3' (Hỗ trợ cả /FAM/.../BHQ1/ hoặc [FAM]...[BHQ1], LNA +A, 2'-OMe MA)">
@@ -229,7 +229,7 @@ export function PricingConfigView({ canManage }: { canManage: boolean }) {
                 </span>
                 {quoteMut.data.skips_std_base && (
                   <span className="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/80 text-indigo-800 dark:text-indigo-300 font-bold text-[11px]">
-                    ✨ Áp dụng quy tắc Probe huỳnh quang ABT (Gói giá Probe đã bao gồm base chuẩn &amp; tinh sạch HPLC)
+                    Áp dụng quy tắc Probe huỳnh quang ABT (Gói giá Probe đã bao gồm base chuẩn &amp; tinh sạch HPLC)
                   </span>
                 )}
               </div>
@@ -264,7 +264,7 @@ export function PricingConfigView({ canManage }: { canManage: boolean }) {
       {/* 3. Bảng giá cấu hình chi tiết */}
       {draft && (
         <Card
-          title="💰 Cấu Hình Bảng Giá Tổng Hợp Oligo, Probe, Biến Đổi, Tinh Sạch & Amplicon"
+          title="Cấu Hình Bảng Giá Tổng Hợp Oligo, Probe, Biến Đổi, Tinh Sạch & Amplicon"
           actions={
             canManage ? (
               <Button onClick={() => saveCfg.mutate(draft)} disabled={saveCfg.isPending}>

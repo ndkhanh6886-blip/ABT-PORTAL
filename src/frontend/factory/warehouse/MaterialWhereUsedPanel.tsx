@@ -124,7 +124,7 @@ export function MaterialWhereUsedPanel({
 
   return (
     <Card
-      title="🔍 Tra Cứu Ngược Mã Nguyên Liệu (Where-Used BOM) & Tính Năng Lực Sản Xuất Thành Phẩm Theo Tồn Kho"
+      title="Tra Cứu Ngược Mã Nguyên Liệu (Where-Used BOM) & Tính Năng Lực Sản Xuất Thành Phẩm Theo Tồn Kho"
       actions={
         <div className="flex items-center gap-2">
           {externalItemCode && onClearExternal && (
@@ -222,7 +222,7 @@ export function MaterialWhereUsedPanel({
 
                 <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800">
                   <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                    ✅ Tồn khả dụng (Đã duyệt QC)
+                    Tồn khả dụng (Đã duyệt QC)
                   </div>
                   <div className="text-lg font-extrabold font-mono text-emerald-700 dark:text-emerald-300 mt-0.5">
                     {fmtQty(stock.available_released_qty)} {item.base_uom}
@@ -234,7 +234,7 @@ export function MaterialWhereUsedPanel({
 
                 <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800">
                   <div className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
-                    ⏳ Tồn Biệt trữ / Chờ QC
+                    Tồn Biệt trữ / Chờ QC
                   </div>
                   <div className="text-lg font-extrabold font-mono text-amber-700 dark:text-amber-300 mt-0.5">
                     {fmtQty(stock.quarantine_pending_qty)} {item.base_uom}
@@ -246,7 +246,7 @@ export function MaterialWhereUsedPanel({
 
                 <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800">
                   <div className="text-[11px] font-bold text-sky-700 dark:text-sky-300">
-                    📦 Tổng Tồn Vật Lý Toàn Nhà Máy
+                    Tổng Tồn Vật Lý Toàn Nhà Máy
                   </div>
                   <div className="text-lg font-extrabold font-mono text-sky-800 dark:text-sky-200 mt-0.5">
                     {fmtQty(stock.total_on_hand)} {item.base_uom}

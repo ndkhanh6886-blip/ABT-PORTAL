@@ -579,14 +579,14 @@ export function ShipmentDetailModal({
               </div>
             )}
             <Button onClick={() => printShipmentDeliveryNote(shipment, { hidePrices: false, oligoMode })}>
-              🖨️ In Phiếu Giao (A4)
+              In Phiếu Giao (A4)
             </Button>
             <Button
               variant="secondary"
               onClick={() => printShipmentDeliveryNote(shipment, { hidePrices: true, oligoMode })}
               title="In phiếu giao hàng không hiển thị đơn giá chuyển giao (dùng cho giao nhận / giao thẳng khách)"
             >
-              🖨️ In không giá
+              In không giá
             </Button>
             {onOpenOrder && shipment.order_id && (
               <Button variant="ghost" onClick={() => onOpenOrder(shipment.order_id)}>
@@ -630,7 +630,7 @@ export function ShipmentDetailModal({
               </div>
               {shipment.kd_inbound_code && (
                 <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-mono font-semibold">
-                  ✓ KD đã nhập kho: {shipment.kd_inbound_code}
+                  KD đã nhập kho: {shipment.kd_inbound_code}
                 </div>
               )}
               {isDropShip && shipment.ship_to?.address && (

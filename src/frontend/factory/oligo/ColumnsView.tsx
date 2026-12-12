@@ -126,7 +126,7 @@ export function ColumnsView({ canManage }: { canManage: boolean }) {
 
   return (
     <Card
-      title="📊 Khấu hao & Sử dụng Cột sắc ký HPLC"
+      title="Khấu hao & Sử dụng Cột sắc ký HPLC"
       actions={
         canManage ? (
           <Button onClick={() => setShowAdd((v) => !v)}>

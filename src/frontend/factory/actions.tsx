@@ -200,7 +200,7 @@ export function ActionBar({
                     savePinMutation.reset();
                   }}
                 >
-                  🔑 Đặt / Đổi PIN cá nhân
+                  Đặt / Đổi PIN cá nhân
                 </button>
                 {pinNotice && <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">{pinNotice}</span>}
               </div>

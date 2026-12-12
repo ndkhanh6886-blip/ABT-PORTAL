@@ -419,7 +419,7 @@ export function DevicePoMrpView({
                               title="Xóa PO Thiết bị này"
                               className="px-2 py-0.5 rounded-md border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 text-rose-700 dark:text-rose-300 font-bold text-[10px] cursor-pointer"
                             >
-                              🗑️ Xóa
+                              Xóa
                             </button>
                           )}
                         </div>
@@ -499,7 +499,7 @@ export function DevicePoMrpView({
                       }}
                       className="px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 text-rose-700 dark:text-rose-300 font-bold text-xs cursor-pointer"
                     >
-                      🗑️ Xóa PO
+                      Xóa PO
                     </button>
                   )}
                 </div>
@@ -513,7 +513,7 @@ export function DevicePoMrpView({
                 {/* 3 Prominent 1-Click Action Boxes from PO */}
                 <div className="p-3.5 rounded-2xl border border-sky-200 dark:border-sky-900/60 bg-gradient-to-r from-sky-50/70 via-indigo-50/40 to-amber-50/40 dark:from-slate-900 dark:to-slate-900 flex flex-col gap-3">
                   <div className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                    ⚡ Trung Tâm Chuyển Tiếp Tác Nghiệp Từ Đơn Hàng PO ({selectedPo.kd_po_code})
+                    Trung Tâm Chuyển Tiếp Tác Nghiệp Từ Đơn Hàng PO ({selectedPo.kd_po_code})
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

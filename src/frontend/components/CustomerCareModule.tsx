@@ -436,7 +436,7 @@ function IncidentDesk({ canReport, canHandle, userName, onOpenHandling }: { canR
         )}
       </div>
 
-      <Modal isOpen={open} onClose={() => setOpen(false)} title="BÁO KHIẾU NẠI / SỰ CỐ CỦA KHÁCH HÀNG" size="2xl">
+      <Modal isOpen={open} onClose={() => setOpen(false)} title="Báo khiếu nại / sự cố" size="2xl">
         <form onSubmit={submit} className="space-y-4 text-slate-300">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1">

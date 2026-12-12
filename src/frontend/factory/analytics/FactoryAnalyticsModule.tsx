@@ -296,7 +296,7 @@ export function FactoryAnalyticsModule() {
           </div>
           <div className="flex items-center gap-2">
             <Button variant="secondary" onClick={handlePrintIsoReport}>
-              🖨️ Xuất Báo cáo Xem xét Lãnh đạo ISO 13485
+              Xuất Báo cáo Xem xét Lãnh đạo ISO 13485
             </Button>
             <Button variant="secondary" onClick={load} disabled={loading}>
               {loading ? "Đang đồng bộ..." : "↻ Làm mới số liệu"}
@@ -349,31 +349,31 @@ export function FactoryAnalyticsModule() {
           {[
             {
               id: "scorecard_rbe" as const,
-              label: "🏆 1. Bảng Điểm KPI, Duyệt Lô RbE & Giá Thành",
+              label: "1. Bảng Điểm KPI, Duyệt Lô RbE & Giá Thành",
             },
             {
               id: "spc_pareto_pdca" as const,
-              label: "📈 2. Kiểm Soát SPC, Pareto 80/20 & Cải Tiến",
+              label: "2. Kiểm Soát SPC, Pareto 80/20 & Cải Tiến",
             },
             {
               id: "forecast_whatif" as const,
-              label: "🔮 3. Dự Báo 30/60/90 Ngày & Mô Phỏng What-If",
+              label: "3. Dự Báo 30/60/90 Ngày & Mô Phỏng What-If",
             },
             {
               id: "genealogy_bio_iso" as const,
-              label: "🧬 4. Phả Hệ Lô 360°, Rã Đông & Báo Cáo ISO",
+              label: "4. Phả Hệ Lô 360°, Rã Đông & Báo Cáo ISO",
             },
             {
               id: "bom_raw_rollup" as const,
-              label: "🌳 5. Định Mức Nguyên Liệu Gốc Đa Cấp (Kế Toán / Giá Thành)",
+              label: "5. Định Mức Nguyên Liệu Gốc Đa Cấp (Kế Toán / Giá Thành)",
             },
             {
               id: "dept_forecast_mrp" as const,
-              label: "📊 6. Forecast & Dự Trù NVL (Kit / Thiết Bị / Oligo)",
+              label: "6. Forecast & Dự Trù NVL (Kit / Thiết Bị / Oligo)",
             },
             {
               id: "customer_incidents" as const,
-              label: "🚨 7. Khiếu Nại & Sự Cố KH (KD ⇄ Kỹ Thuật)",
+              label: "7. Khiếu Nại & Sự Cố KH (KD ⇄ Kỹ Thuật)",
             },
           ].map((t) => (
             <button
@@ -460,7 +460,7 @@ export function FactoryAnalyticsModule() {
                   </div>
                   <div className="mt-2.5 pt-2 border-t border-slate-200/80 dark:border-slate-800">
                     <div className="text-[11px] text-slate-600 dark:text-slate-400 italic leading-snug">
-                      💡 {d.forecast_note}
+                      {d.forecast_note}
                     </div>
                     <button
                       onClick={() =>
@@ -485,14 +485,14 @@ export function FactoryAnalyticsModule() {
                   onClick={() => setTab("bom_raw_rollup")}
                   className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 transition"
                 >
-                  🌳 Tra cứu Định mức Nguyên liệu Gốc Đa Cấp (Kế toán) ➔
+                  Tra cứu Định mức Nguyên liệu Gốc Đa Cấp (Kế toán) ➔
                 </button>
                 {[
                   { id: "ALL" as const, label: `Tất cả (${totalBatchesCount})` },
-                  { id: "ZERO_EXCEPTION" as const, label: `🟢 Zero-Exception (${zeroExCount})` },
+                  { id: "ZERO_EXCEPTION" as const, label: `Zero-Exception (${zeroExCount})` },
                   {
                     id: "EXCEPTION" as const,
-                    label: `🔴 Có Cảnh báo Ngoại lệ (${totalBatchesCount - zeroExCount})`,
+                    label: `Có Cảnh báo Ngoại lệ (${totalBatchesCount - zeroExCount})`,
                   },
                 ].map((f) => (
                   <button
@@ -547,7 +547,7 @@ export function FactoryAnalyticsModule() {
                         <td className="py-2.5 pr-3">
                           {b.rbe_status === "ZERO_EXCEPTION" ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
-                              🟢 Zero-Exception (Đạt chuẩn 100% · Lệch BOM {b.max_bom_variance_pct.toFixed(1)}%)
+                              Zero-Exception (Đạt chuẩn 100% · Lệch BOM {b.max_bom_variance_pct.toFixed(1)}%)
                             </span>
                           ) : (
                             <div className="space-y-1">
@@ -558,7 +558,7 @@ export function FactoryAnalyticsModule() {
                                     : "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
                                 }`}
                               >
-                                ⚠️ {b.exception_count} Ngoại lệ cần QA thẩm định
+                                {b.exception_count} Ngoại lệ cần QA thẩm định
                               </span>
                               <ul className="list-disc list-inside text-[11px] text-rose-700 dark:text-rose-300">
                                 {(b.exceptions ?? []).map((ex: string, idx: number) => (
@@ -641,7 +641,7 @@ export function FactoryAnalyticsModule() {
                                 )
                               }
                             >
-                              🛡️ Mở CAPA Thẩm định
+                              Mở CAPA Thẩm định
                             </Button>
                           )}
                         </td>
@@ -796,7 +796,7 @@ export function FactoryAnalyticsModule() {
                         )
                       }
                     >
-                      🛡️ 1-Click Mở CAPA Phòng Ngừa Sớm (Pre-OOS)
+                      1-Click Mở CAPA Phòng Ngừa Sớm (Pre-OOS)
                     </Button>
                   )}
                 </div>
@@ -922,7 +922,7 @@ export function FactoryAnalyticsModule() {
           {/* Pareto 80/20 & BOM Variance side-by-side */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div className="lg:col-span-6">
-              <Card title="Phân Tích Pareto 80/20 Nguyên Nhân Gốc (5M) & 1-Click Mở CAPA">
+              <Card title="Pareto nguyên nhân gốc (5M)">
                 <div className="space-y-2.5">
                   {(data?.pareto_root_causes ?? []).map((item: any) => (
                     <div
@@ -971,7 +971,7 @@ export function FactoryAnalyticsModule() {
                             )
                           }
                         >
-                          🛡️ 1-Click Mở CAPA
+                          1-Click Mở CAPA
                         </Button>
                       </div>
                     </div>
@@ -981,7 +981,7 @@ export function FactoryAnalyticsModule() {
             </div>
 
             <div className="lg:col-span-6 space-y-4">
-              <Card title="Phân Tích Độ Lệch Định Mức (BOM Variance) & Hiệu Chỉnh Hao Hụt 1-Click">
+              <Card title="Độ lệch định mức BOM">
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
@@ -1034,7 +1034,7 @@ export function FactoryAnalyticsModule() {
                                 )
                               }
                             >
-                              ⚙️ Cập nhật BOM
+                              Cập nhật BOM
                             </Button>
                           </td>
                         </tr>
@@ -1044,7 +1044,7 @@ export function FactoryAnalyticsModule() {
                 </div>
               </Card>
 
-              <Card title="Radar Chẩn Đoán Nút Thắt Cổ Chai Quy Trình (Process Bottleneck Radar)">
+              <Card title="Nút thắt quy trình">
                 <div className="space-y-2">
                   {(data?.bottlenecks ?? []).map((b: any) => (
                     <div
@@ -1076,7 +1076,7 @@ export function FactoryAnalyticsModule() {
       {tab === "forecast_whatif" && (
         <div className="space-y-4">
           {/* What-If Order & Capacity Simulator */}
-          <Card title="Bộ Mô Phỏng Năng Lực Đáp Ứng Đơn Hàng & Kịch Bản What-If (ATP / CTP Simulator)">
+          <Card title="Mô phỏng năng lực đáp ứng (ATP/CTP)">
             <form
               onSubmit={handleRunSimulation}
               className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-200 dark:border-slate-800"
@@ -1185,7 +1185,7 @@ export function FactoryAnalyticsModule() {
                           );
                         }}
                       >
-                        🛒 1-Click Mua Toàn Bộ NVL Thiếu
+                        1-Click Mua Toàn Bộ NVL Thiếu
                       </Button>
                     )}
                   </div>
@@ -1237,7 +1237,7 @@ export function FactoryAnalyticsModule() {
           </Card>
 
           {/* 30/60/90-day Material Run-out Date & Dynamic ROP */}
-          <Card title="Dự Báo Ngày Cạn Vật Tư 30/60/90 Ngày (Material Run-Out Date) & Ngưỡng Tồn Kho Động (Dynamic ROP)">
+          <Card title="Dự báo ngày cạn vật tư">
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
@@ -1306,7 +1306,7 @@ export function FactoryAnalyticsModule() {
                               )
                             }
                           >
-                            📈 Cập nhật ROP
+                            Cập nhật ROP
                           </Button>
                           <Button
                             variant="primary"
@@ -1330,7 +1330,7 @@ export function FactoryAnalyticsModule() {
                               )
                             }
                           >
-                            🛒 Tạo PR ({m.recommended_pr_qty})
+                            Tạo PR ({m.recommended_pr_qty})
                           </Button>
                         </div>
                       </td>
@@ -1342,7 +1342,7 @@ export function FactoryAnalyticsModule() {
           </Card>
 
           {/* Capacity Load Forecast */}
-          <Card title="Dự Báo Tải Công Suất Nhà Máy 30 / 60 / 90 Ngày (Factory Capacity Planning)">
+          <Card title="Dự báo tải công suất">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {(data?.capacity_forecast ?? []).map((c: any) => (
                 <div
@@ -1422,7 +1422,7 @@ export function FactoryAnalyticsModule() {
                       );
                     }}
                   >
-                    🔒 Phong Tỏa Liên Hoàn Chuỗi Lô & Mở NCR
+                    Phong Tỏa Liên Hoàn Chuỗi Lô & Mở NCR
                   </Button>
                 )}
               </div>
@@ -1470,7 +1470,7 @@ export function FactoryAnalyticsModule() {
                   <div>
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-extrabold uppercase text-sky-700 dark:text-sky-300">
-                        🎯 Lô Đang Truy Xuất 360°
+                        Lô Đang Truy Xuất 360°
                       </span>
                       <StatusBadge status={selectedLotObj.status} />
                     </div>
@@ -1504,7 +1504,7 @@ export function FactoryAnalyticsModule() {
                 {/* Downstream Children */}
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 bg-slate-50/50 dark:bg-slate-900/40">
                   <div className="text-xs font-extrabold uppercase text-slate-500 mb-2">
-                    ➡️ Chiều Xuôi (Downstream: Lô Thành phẩm / Lệnh SX đã dùng)
+                    Chiều Xuôi (Downstream: Lô Thành phẩm / Lệnh SX đã dùng)
                   </div>
                   {selectedLotGenealogy.downstream.length === 0 ? (
                     <div className="text-xs text-slate-500 italic py-4">
@@ -1580,7 +1580,7 @@ export function FactoryAnalyticsModule() {
                         </td>
                         <td className="py-2 pr-3">
                           <span className="px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-mono text-[11px] font-bold">
-                            ❄️ {l.storage_temp}
+                            {l.storage_temp}
                           </span>
                           <div className="text-[10px] text-slate-500 mt-0.5">HSD: {l.expiry_date ?? "—"}</div>
                         </td>
@@ -1646,7 +1646,7 @@ export function FactoryAnalyticsModule() {
             title="Báo Cáo Họp Xem Xét Của Lãnh Đạo Tự Động (ISO 13485:2016 §5.6 Management Review Generator)"
             actions={
               <Button variant="primary" onClick={handlePrintIsoReport}>
-                🖨️ In / Xuất Báo Cáo Xem Xét Lãnh Đạo ISO 13485
+                In / Xuất Báo Cáo Xem Xét Lãnh Đạo ISO 13485
               </Button>
             }
           >
@@ -1662,7 +1662,7 @@ export function FactoryAnalyticsModule() {
                   </div>
                   <p className="text-xs text-slate-700 dark:text-slate-300 mt-1.5 leading-relaxed">{s.summary}</p>
                   <div className="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-800 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                    🎯 Quyết định & Hành động: {s.recommended_decision}
+                    Quyết định & Hành động: {s.recommended_decision}
                   </div>
                 </div>
               ))}
@@ -1803,11 +1803,11 @@ export function FactoryAnalyticsModule() {
         return (
           <div className="space-y-4">
             <Card
-              title="🌳 Tra Cứu Định Mức Nguyên Liệu Gốc Đa Cấp (Quy Đổi Tự Động Bán Thành Phẩm ➔ Nguyên Liệu Gốc Cho Kế Toán / Giá Thành)"
+              title="Tra Cứu Định Mức Nguyên Liệu Gốc Đa Cấp (Quy Đổi Tự Động Bán Thành Phẩm ➔ Nguyên Liệu Gốc Cho Kế Toán / Giá Thành)"
               actions={
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="primary" onClick={handleExportRollupExcel} disabled={!rollup}>
-                    📥 Xuất Excel (CSV) Bảng Nguyên Liệu Gốc
+                    Xuất Excel (CSV) Bảng Nguyên Liệu Gốc
                   </Button>
                 </div>
               }
@@ -1869,7 +1869,7 @@ export function FactoryAnalyticsModule() {
 
               {busyKey === "lookup_bom_rollup" && (
                 <div className="mt-3 text-xs font-semibold text-sky-600 dark:text-sky-400">
-                  ⏳ Đang đệ quy phân rã công thức Bán thành phẩm và cộng gộp Nguyên liệu gốc...
+                  Đang đệ quy phân rã công thức Bán thành phẩm và cộng gộp Nguyên liệu gốc...
                 </div>
               )}
 
@@ -1879,7 +1879,7 @@ export function FactoryAnalyticsModule() {
                   <div className="p-3 rounded-xl border border-amber-300 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
                       <span className="font-bold text-amber-900 dark:text-amber-200">
-                        📐 Quy tắc quy đổi đệ quy đa cấp:
+                        Quy tắc quy đổi đệ quy đa cấp:
                       </span>{" "}
                       <code className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 text-amber-800 dark:text-amber-300 font-mono font-semibold">
                         Lượng NL gốc = Lượng BTP trong 1 {baseUomLabel} × (Lượng NL gốc trong mẻ BTP / Quy mô mẻ chuẩn BTP)
@@ -1887,10 +1887,10 @@ export function FactoryAnalyticsModule() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
                       <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-800 dark:text-amber-300 font-bold">
-                        🧪 {rollup.semi_finished_count ?? 0} Bán thành phẩm được phân rã
+                        {rollup.semi_finished_count ?? 0} Bán thành phẩm được phân rã
                       </span>
                       <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-800 dark:text-emerald-300 font-bold">
-                        🧱 {rawSummary.length} Nguyên liệu / Vật tư gốc sau cộng gộp
+                        {rawSummary.length} Nguyên liệu / Vật tư gốc sau cộng gộp
                       </span>
                       {Number(rollup.total_std_gross_cost) > 0 && (
                         <span className="px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-500/40 text-sky-800 dark:text-sky-300 font-bold font-mono">
@@ -2057,11 +2057,11 @@ export function FactoryAnalyticsModule() {
                                   <td className="py-2 px-2.5 whitespace-nowrap">
                                     {isBtp ? (
                                       <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-800 dark:text-amber-300 text-[10px] font-bold">
-                                        🧪 Bán thành phẩm ({n.source_formula_code})
+                                        Bán thành phẩm ({n.source_formula_code})
                                       </span>
                                     ) : (
                                       <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-[10px] font-semibold">
-                                        🧱 NL Gốc ({ROLE_LABELS[n.component_role] ?? n.component_role})
+                                        NL Gốc ({ROLE_LABELS[n.component_role] ?? n.component_role})
                                       </span>
                                     )}
                                   </td>
@@ -2103,9 +2103,9 @@ export function FactoryAnalyticsModule() {
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
-                  { key: "KIT", label: "🧬 Phòng Sản xuất Kit" },
-                  { key: "DEVICE", label: "⚙️ Phòng Kỹ thuật – Thiết bị" },
-                  { key: "OLIGO", label: "🧪 Phòng Tổng hợp Oligo" },
+                  { key: "KIT", label: "Phòng Sản xuất Kit" },
+                  { key: "DEVICE", label: "Phòng Kỹ thuật – Thiết bị" },
+                  { key: "OLIGO", label: "Phòng Tổng hợp Oligo" },
                 ] as const
               ).map((d) => (
                 <button
@@ -2167,7 +2167,7 @@ export function FactoryAnalyticsModule() {
             }}
           >
             <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-              ✍️ Ký Điện Tử Giải Phóng Nhanh Lô Kit ({rbeSignBatch.code})
+              Ký Điện Tử Giải Phóng Nhanh Lô Kit ({rbeSignBatch.code})
             </h3>
             <p className="text-xs text-slate-500">
               Theo chuẩn 21 CFR Part 11, giải phóng lô Zero-Exception yêu cầu xác thực người ký độc lập với bộ phận sản xuất & QC.

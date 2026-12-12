@@ -322,7 +322,7 @@ export function LotLabelPrintModal({ lot, onClose }: { lot: PrintableLotInfo; on
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-              🏷️ In Tem Dán Lô (QC Pass / Kho)
+              In Tem Dán Lô (QC Pass / Kho)
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
               Lô <b className="font-mono text-sky-700 dark:text-sky-400">{lot.lot_code}</b> — {lot.item_code} ({lot.item_name})
@@ -462,7 +462,7 @@ export function LotLabelPrintModal({ lot, onClose }: { lot: PrintableLotInfo; on
             Hủy
           </Button>
           <Button onClick={handlePrint}>
-            🖨️ In {copiesNum} Tem ({preset.label})
+            In {copiesNum} Tem ({preset.label})
           </Button>
         </div>
       </div>

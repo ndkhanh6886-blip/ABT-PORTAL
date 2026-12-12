@@ -171,7 +171,7 @@ function EditSynthesizerPanel({ asset, onClose }: { asset: Asset; onClose: () =>
             if (reason && reason.trim().length >= 3) remove.mutate(reason.trim());
           }}
         >
-          🗑️ Xóa máy
+          Xóa máy
         </Button>
       </div>
       <ErrorNote error={save.error ?? remove.error} />
@@ -288,7 +288,7 @@ export function ItemPicker({
                     : "text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700"
                 }`}
               >
-                🏦 {deptWhLabel}
+                {deptWhLabel}
               </button>
               <button
                 type="button"
@@ -299,7 +299,7 @@ export function ItemPicker({
                     : "text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700"
                 }`}
               >
-                🌐 Toàn danh mục
+                Toàn danh mục
               </button>
             </div>
           )}
@@ -353,7 +353,7 @@ export function ItemPicker({
                 }}
                 className="w-full text-left px-2.5 py-1.5 rounded-lg font-bold text-sky-700 dark:text-sky-300 bg-sky-50/70 dark:bg-sky-950/40 cursor-pointer"
               >
-                ✓ {displayLabel || current}
+                {displayLabel || current}
               </button>
             )}
             {rows.map((i) => {
@@ -398,7 +398,7 @@ export function ItemPicker({
                     onClick={() => setScopeMode("ALL")}
                     className="text-[11px] font-bold text-sky-600 hover:underline cursor-pointer"
                   >
-                    🌐 Tìm mở rộng trong Toàn danh mục chung →
+                    Tìm mở rộng trong Toàn danh mục chung →
                   </button>
                 )}
               </div>
@@ -669,7 +669,7 @@ function MachineNormOverridesPanel({
                     onChange={(e) => setQuickMultiplier(e.target.value)}
                   />
                   <Button type="button" variant="ghost" onClick={() => applyFactorToAll(Number(quickMultiplier))}>
-                    ⚡ Áp hệ số {quickMultiplier}x
+                    Áp hệ số {quickMultiplier}x
                   </Button>
                   <Button
                     type="button"
@@ -1270,7 +1270,7 @@ export function EquipmentView({
                                 }
                               }}
                             >
-                              🗑️ Xóa
+                              Xóa
                             </Button>
                           </>
                         )}
@@ -1332,7 +1332,7 @@ export function EquipmentView({
                 : "text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700"
             }`}
           >
-            🌐 1. Định mức cơ sở (Chuẩn chung &amp; Gắn mã kho)
+            1. Định mức cơ sở (Chuẩn chung &amp; Gắn mã kho)
           </button>
           <button
             type="button"
@@ -1343,7 +1343,7 @@ export function EquipmentView({
                 : "text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700"
             }`}
           >
-            🖥️ 2. Định mức riêng theo từng Máy tổng hợp
+            2. Định mức riêng theo từng Máy tổng hợp
             {(normProfiles.data?.synthOverrides?.length ?? 0) > 0 && (
               <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400/20 text-amber-200 border border-amber-400/40">
                 {new Set(normProfiles.data?.synthOverrides.map((x) => x.synthesizer_id)).size} máy
@@ -1359,7 +1359,7 @@ export function EquipmentView({
                 : "text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700"
             }`}
           >
-            ⚙️ 3. Chương trình chạy máy &amp; Hệ số Thang (Scale 100 / 200 / 500 / 1000 nmol)
+            3. Chương trình chạy máy &amp; Hệ số Thang (Scale 100 / 200 / 500 / 1000 nmol)
           </button>
         </div>
 

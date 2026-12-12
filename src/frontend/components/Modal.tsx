@@ -156,7 +156,7 @@ export const Modal = ({ isOpen, onClose, title, children, size = "md" }: ModalPr
                             onClickCapture={markDirtyOnClick}
                             className={cn(
                                 "bg-surface border border-line w-full shadow-2xl pointer-events-auto overflow-hidden glass-dark",
-                                maximized ? "h-[100dvh] max-w-none rounded-none flex flex-col" : "rounded-3xl",
+                                maximized ? "h-[100dvh] max-w-none rounded-none flex flex-col" : "rounded-2xl",
                                 !maximized && size === "md" && "max-w-2xl",
                                 !maximized && size === "lg" && "max-w-3xl",
                                 !maximized && size === "xl" && "max-w-4xl",
@@ -169,8 +169,8 @@ export const Modal = ({ isOpen, onClose, title, children, size = "md" }: ModalPr
                                 !maximized && size === "full" && "max-w-[98vw]",
                             )}
                         >
-                            <div className="flex items-center justify-between gap-3 px-6 py-4 sm:py-5 border-b border-line bg-surface-subtle/40">
-                                <h3 id={titleId} className="text-lg sm:text-xl font-bold text-fg tracking-tight min-w-0 break-words leading-snug">{title}</h3>
+                            <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-line">
+                                <h3 id={titleId} className="text-base font-semibold text-fg min-w-0 break-words leading-snug">{title}</h3>
                                 <div className="flex items-center gap-1 shrink-0">
                                     <button
                                         type="button"

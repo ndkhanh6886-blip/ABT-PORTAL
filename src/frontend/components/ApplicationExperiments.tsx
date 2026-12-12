@@ -262,7 +262,7 @@ function CreateExperimentModal({ open, preset, defaultOwner, onClose, onCreated 
     };
 
     return (
-        <Modal isOpen={open} onClose={onClose} title="LẬP HỒ SƠ THÍ NGHIỆM / ĐÁNH GIÁ" size="2xl">
+        <Modal isOpen={open} onClose={onClose} title="Lập hồ sơ thí nghiệm" size="2xl">
             <form onSubmit={submit} className="space-y-4 text-slate-300">
                 <div className="space-y-1">
                     <label className={labelCls}>Tên thí nghiệm *</label>
@@ -694,7 +694,7 @@ function SamplesSection({ d, busy, send }: SectionProps) {
                     </tbody>
                 </table>
             </div>
-            <Modal isOpen={pasteOpen} onClose={() => setPasteOpen(false)} title="DÁN DANH SÁCH MẪU TỪ EXCEL" size="2xl">
+            <Modal isOpen={pasteOpen} onClose={() => setPasteOpen(false)} title="Dán danh sách mẫu từ Excel" size="2xl">
                 <div className="space-y-3 text-slate-300">
                     <p className="text-xs text-slate-400">Chép các cột theo thứ tự: <b>Mã mẫu · Loại mẫu · Nguồn · KQ tham chiếu (Dương/Âm) · Giá trị tham chiếu · Ghi chú</b>. Dòng tiêu đề tự bỏ qua; mẫu được thêm vào cuối danh sách.</p>
                     <textarea rows={10} value={paste} onChange={e => setPaste(e.target.value)} className={`${inputCls} font-mono text-xs`} />

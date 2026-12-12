@@ -174,11 +174,11 @@ function DeviceReference({ t }: { t: QcDetail }) {
             download={trialAttachmentName}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-2xs"
           >
-            📎 Tải Phiếu thử nghiệm KTCN: {trialAttachmentName}
+            Tải Phiếu thử nghiệm KTCN: {trialAttachmentName}
           </a>
         ) : (
           <span className="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 font-bold">
-            ⚠️ KTCN chưa đính kèm file Phiếu thử nghiệm (Có thể bổ sung ngay tại Hồ sơ DHR của Serial {serialNo})
+            KTCN chưa đính kèm file Phiếu thử nghiệm (Có thể bổ sung ngay tại Hồ sơ DHR của Serial {serialNo})
           </span>
         )}
       </div>
@@ -483,7 +483,7 @@ function QcDetailPanel({
           {t.entity_type !== "DEVICE_UNIT" && (
           <div className="p-3 rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 flex flex-col gap-2 text-xs">
             <div className="font-bold text-indigo-900 dark:text-indigo-200">
-              🧬 1. Đối chiếu Bộ Mẫu Chuẩn / Chủng Chuẩn Kiểm Nghiệm (System Suitability & Reference Standards)
+              1. Đối chiếu Bộ Mẫu Chuẩn / Chủng Chuẩn Kiểm Nghiệm (System Suitability & Reference Standards)
             </div>
             {linkedUsages.length > 0 && (
               <Table head={["Mã mẫu chuẩn", "Tên mẫu chuẩn", "Chỉ số chuẩn", "Khoảng hợp lệ", "Giá trị đo trong mẻ", "Đánh giá mẻ chạy", "Người chạy"]}>
@@ -644,7 +644,7 @@ function QcDetailPanel({
                                   : "bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800"
                               }`}
                             >
-                              ✓ Đạt
+                              Đạt
                             </button>
                             <button
                               type="button"
@@ -658,7 +658,7 @@ function QcDetailPanel({
                                   : "bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800"
                               }`}
                             >
-                              ✕ Không đạt
+                              Không đạt
                             </button>
                           </div>
                         </div>
@@ -737,11 +737,11 @@ function QcDetailPanel({
                   👁️ {previewMode === "QC_REPORT" ? "Ẩn" : "Xem"} Phiếu Trả KQ QC (BM-QC-TR-01)
                 </Button>
                 <Button variant="ghost" onClick={() => printTestCoa(t.id, formsConfig).catch((e) => window.alert(e.message))}>
-                  🖨️ In Phiếu Trả KQ QC (A4)
+                  In Phiếu Trả KQ QC (A4)
                 </Button>
                 {t.lot_code && (
                   <Button variant="secondary" onClick={() => setShowLotLabelModal(true)}>
-                    🏷️ In tem dán Lô (35×22 / 50×25mm)
+                    In tem dán Lô (35×22 / 50×25mm)
                   </Button>
                 )}
                 {linkedCoa && (
@@ -753,7 +753,7 @@ function QcDetailPanel({
                       👁️ {previewMode === "COA" ? "Ẩn" : "Xem"} COA (BM-QC-COA-01)
                     </Button>
                     <Button variant="ghost" onClick={() => printKitCoaCertificate(linkedCoa, formsConfig, "BI")}>
-                      📄 Xuất COA (Mẫu chuẩn)
+                      Xuất COA (Mẫu chuẩn)
                     </Button>
                     <Button variant="ghost" onClick={() => printKitCoaCertificate(linkedCoa, formsConfig, "VI")}>
                       🇻🇳 COA (Tiếng Việt)
@@ -771,7 +771,7 @@ function QcDetailPanel({
                         <div className="w-full p-3 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/30 space-y-2.5 text-xs">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-extrabold text-indigo-900 dark:text-indigo-200 uppercase">
-                              📑 Chọn Mẫu COA áp dụng cho Lô / Sản phẩm này (tự gợi ý theo nhóm SP — QC có thể đổi &amp; bấm Cấp/Áp dụng lại)
+                              Chọn Mẫu COA áp dụng cho Lô / Sản phẩm này (tự gợi ý theo nhóm SP — QC có thể đổi &amp; bấm Cấp/Áp dụng lại)
                             </span>
                             <span className="text-[11px] text-slate-500">{activeTpl.note}</span>
                           </div>
@@ -947,12 +947,12 @@ function QcDetailPanel({
                           </span>
                         </div>
                         <Button variant="secondary" onClick={() => issueCoaMut.mutate()} disabled={issueCoaMut.isPending}>
-                          🔄 Áp dụng Mẫu COA / Thông tin đặc thù đã chọn
+                          Áp dụng Mẫu COA / Thông tin đặc thù đã chọn
                         </Button>
                       </div>
                     ) : (
                       <Button onClick={() => issueCoaMut.mutate()} disabled={issueCoaMut.isPending}>
-                        📜 Cấp COA Chính Thức &amp; Ánh Xạ Sang Sản Xuất / Kinh Doanh
+                        Cấp COA Chính Thức &amp; Ánh Xạ Sang Sản Xuất / Kinh Doanh
                       </Button>
                     )}
                     <div className="flex flex-wrap items-end gap-2 p-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20">
@@ -967,7 +967,7 @@ function QcDetailPanel({
                         />
                       </Field>
                       <Button onClick={() => releaseLotMut.mutate()} disabled={releaseLotMut.isPending}>
-                        ✅ Giải phóng Lô &amp; Cấp COA ngay tại QC
+                        Giải phóng Lô &amp; Cấp COA ngay tại QC
                       </Button>
                     </div>
                   </>
@@ -989,12 +989,12 @@ function QcDetailPanel({
                       }
                     }}
                   >
-                    🔄 Chuyển lại bước Đang chờ đánh giá QC
+                    Chuyển lại bước Đang chờ đánh giá QC
                   </Button>
                 )}
                 {me.data?.permissions.includes("qms.qc.lead") && (
                   <Button variant="ghost" onClick={() => { const r = window.prompt("Lý do kiểm lại:"); if (r) retest.mutate(r); }}>
-                    🔄 Tạo phiếu kiểm lại (Retest)
+                    Tạo phiếu kiểm lại (Retest)
                   </Button>
                 )}
               </div>
@@ -1437,7 +1437,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
     <div className="flex flex-col gap-3">
       {/* Unified 1-Stop QC Reception Queue */}
       <Card
-        title="📥 Bước 1: Trung tâm Tiếp nhận Yêu cầu QC Một Cửa (Lô mới chờ tiếp nhận & lập phiếu IQC · IPQC · FQC)"
+        title="Bước 1: Trung tâm Tiếp nhận Yêu cầu QC Một Cửa (Lô mới chờ tiếp nhận & lập phiếu IQC · IPQC · FQC)"
         actions={
           <div className="flex flex-wrap gap-1.5">
             {(["ALL", "IQC", "IPQC", "FQC"] as const).map((cat) => {
@@ -1575,14 +1575,14 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
           ticketedQueue.length > 0 && !showTicketedInQueue ? (
             <div className="px-3.5 py-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/70 dark:bg-emerald-950/30 text-xs text-emerald-900 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">
               <span>
-                ✅ Toàn bộ <strong>{ticketedQueue.length} yêu cầu QC hiện tại</strong> đều đã được cấp Mã phiếu kiểm nghiệm (<code>QCxxxx</code>) và tự động chuyển xuống <strong>Bảng 2: Danh sách Phiếu Kiểm nghiệm Chất lượng</strong> ngay bên dưới để cập nhật kết quả &amp; phê duyệt (không hiển thị trùng ở 2 bảng).
+                Toàn bộ <strong>{ticketedQueue.length} yêu cầu QC hiện tại</strong> đều đã được cấp Mã phiếu kiểm nghiệm (<code>QCxxxx</code>) và tự động chuyển xuống <strong>Bảng 2: Danh sách Phiếu Kiểm nghiệm Chất lượng</strong> ngay bên dưới để cập nhật kết quả &amp; phê duyệt (không hiển thị trùng ở 2 bảng).
               </span>
               <button
                 type="button"
                 onClick={() => setShowTicketedInQueue(true)}
                 className="px-2.5 py-1 rounded-lg font-bold bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 cursor-pointer shrink-0"
               >
-                👁️ Xem {ticketedQueue.length} lô này tại Bảng 1
+                Xem {ticketedQueue.length} lô này tại Bảng 1
               </button>
             </div>
           ) : (
@@ -1646,7 +1646,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                         <option value="">{q.qa_assignee_name ? `🛡️ ${q.qa_assignee_name}` : "-- Chọn QA phụ trách --"}</option>
                         {qaStaffList.map((s) => (
                           <option key={s.user_id} value={String(s.user_id)}>
-                            🛡️ {s.label}
+                            {s.label}
                           </option>
                         ))}
                       </select>
@@ -1687,7 +1687,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                           }}
                           disabled={receiveLotMut.isPending}
                         >
-                          🧪 Tiếp nhận & Lập phiếu {q.qc_category}
+                          Tiếp nhận & Lập phiếu {q.qc_category}
                         </Button>
                       )}
                     </td>
@@ -1709,7 +1709,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
       </Card>
 
       <Card
-        title={`🧪 Bước 2: Danh sách Phiếu Kiểm nghiệm Chất lượng (IQC / IPQC / FQC / Stability — Nhập kết quả & Duyệt cấp COA)${
+        title={`Bước 2: Danh sách Phiếu Kiểm nghiệm Chất lượng (IQC / IPQC / FQC / Stability — Nhập kết quả & Duyệt cấp COA)${
           testSearch.trim() ? ` (${filteredTests.length}/${(list.data ?? []).length})` : ""
         }`}
         actions={
@@ -1785,16 +1785,16 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                           <div className="text-[11px] flex flex-wrap items-center gap-1.5">
                             {r.trial_attachment_name ? (
                               <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-semibold">
-                                📎 Phiếu thử nghiệm: {r.trial_attachment_name}
+                                Phiếu thử nghiệm: {r.trial_attachment_name}
                               </span>
                             ) : (
                               <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-semibold">
-                                ⚠️ Chưa đính kèm file phiếu thử nghiệm
+                                Chưa đính kèm file phiếu thử nghiệm
                               </span>
                             )}
                             {r.trial_nas_path && (
                               <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono">
-                                📁 NAS: {r.trial_nas_path}
+                                NAS: {r.trial_nas_path}
                               </span>
                             )}
                           </div>
@@ -1855,7 +1855,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                           <option value="">{r.qa_assignee_name ? `🛡️ ${r.qa_assignee_name}` : "-- Chọn QA phụ trách --"}</option>
                           {qaStaffList.map((s) => (
                             <option key={s.user_id} value={String(s.user_id)}>
-                              🛡️ {s.label}
+                              {s.label}
                             </option>
                           ))}
                         </select>
@@ -1879,7 +1879,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                     <td className="py-2 pr-3 font-mono text-xs">
                       {r.coa_code ? (
                         <span className="px-2 py-0.5 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold">
-                          📜 {r.coa_code}
+                          {r.coa_code}
                         </span>
                       ) : (
                         <span className="text-slate-400">—</span>
@@ -1923,7 +1923,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
 
       {/* Official COA Issuance Registry at QA/QC */}
       <Card
-        title={`📜 Sổ Cấp Phát Giấy Chứng Nhận Phân Tích (COA) — Do Phòng QA/QC Cấp & Ánh Xạ Sang Sản Xuất / Kinh Doanh (${
+        title={`Sổ Cấp Phát Giấy Chứng Nhận Phân Tích (COA) — Do Phòng QA/QC Cấp & Ánh Xạ Sang Sản Xuất / Kinh Doanh (${
           coaSearch.trim()
             ? `${filteredCoas.length}/${(qaOps.data?.issued_coas ?? []).length}`
             : (qaOps.data?.issued_coas ?? []).length
@@ -2004,10 +2004,10 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                     );
                   }}
                 >
-                  ⚡ Khôi phục chuẩn 2 Mẫu ABT Long Hậu
+                  Khôi phục chuẩn 2 Mẫu ABT Long Hậu
                 </Button>
                 <Button type="submit" disabled={saveTplMut.isPending}>
-                  💾 Lưu Cấu hình Mẫu &amp; Chữ ký
+                  Lưu Cấu hình Mẫu &amp; Chữ ký
                 </Button>
                 <Button type="button" variant="ghost" onClick={() => setShowCoaTemplateConfig(false)}>
                   Hủy
@@ -2321,7 +2321,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                             setActiveTplKey("STANDARD");
                           }}
                         >
-                          🗑️ Xóa mẫu này
+                          Xóa mẫu này
                         </Button>
                       )}
                     </div>
@@ -2712,7 +2712,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                       );
                     }}
                   >
-                    🔄 Đồng bộ Mã NV từ Nhân sự
+                    Đồng bộ Mã NV từ Nhân sự
                   </Button>
                   <Button
                     type="button"
@@ -3055,7 +3055,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                             setSelectedCoa(c);
                           }}
                         >
-                          📄 Xem COA
+                          Xem COA
                         </button>
                         <button
                           type="button"
@@ -3063,7 +3063,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                           className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-300 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-200 dark:border-sky-800 cursor-pointer"
                           onClick={() => downloadKitCoaPdf(c, formsConfig, "BI").catch((e) => window.alert(e?.message || "Lỗi tải PDF COA"))}
                         >
-                          📥 Tải PDF
+                          Tải PDF
                         </button>
                         <button
                           type="button"
@@ -3087,7 +3087,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                           className="px-2 py-1 rounded-lg text-[11px] font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                           onClick={() => startEditingCoa(c)}
                         >
-                          ✏️ Sửa
+                          Sửa
                         </button>
                         {c.qc_test_id && (
                           <button
@@ -3096,7 +3096,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                             className="px-2 py-1 rounded-lg text-[11px] font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                             onClick={() => printTestCoa(c.qc_test_id, formsConfig).catch((e) => window.alert(e.message))}
                           >
-                            🖨️ Phiếu KQ QC
+                            Phiếu KQ QC
                           </button>
                         )}
                       </div>
@@ -3153,7 +3153,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 dark:border-amber-800 pb-2">
                 <div>
                   <div className="text-xs font-extrabold uppercase text-amber-900 dark:text-amber-300">
-                    ✏️ Ban hành Phụ lục Sửa đổi COA (-R{Number(selectedCoa?.revision_no ?? 1) + 1} · Chỉ ghi nối Append-only)
+                    Ban hành Phụ lục Sửa đổi COA (-R{Number(selectedCoa?.revision_no ?? 1) + 1} · Chỉ ghi nối Append-only)
                   </div>
                   <div className="text-[11px] text-slate-500">
                     Bản COA cũ ({selectedCoa?.code}) được giữ nguyên lịch sử và đánh dấu Đã thay thế (Superseded) theo 21 CFR Part 11.
@@ -3191,7 +3191,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
                     required
                   />
                   <Button type="submit" disabled={updateCoaMut.isPending}>
-                    💾 Ban hành Phụ lục COA
+                    Ban hành Phụ lục COA
                   </Button>
                   <Button variant="ghost" onClick={() => setEditingCoa(null)}>
                     Hủy sửa
@@ -3464,7 +3464,7 @@ export function QcTestsView({ focusId, focusCode }: { focusId?: string; focusCod
               <div className="space-y-2 pt-2 border-t border-amber-200 dark:border-amber-800">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-extrabold uppercase text-slate-700 dark:text-slate-200">
-                    📋 Danh sách Chỉ tiêu Kiểm nghiệm in trên COA ({editingCoa.qc_results_snapshot.length} chỉ tiêu)
+                    Danh sách Chỉ tiêu Kiểm nghiệm in trên COA ({editingCoa.qc_results_snapshot.length} chỉ tiêu)
                   </span>
                   <Button
                     variant="ghost"

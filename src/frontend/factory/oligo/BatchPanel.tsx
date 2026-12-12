@@ -70,7 +70,7 @@ function FinishForm({ batch, onDone }: { batch: Batch; onDone: () => void }) {
           className="text-xs px-2 py-1"
           onClick={() => setPos((prev) => prev.map((x) => ({ ...x, eff: "98.5" })))}
         >
-          ⚡ Điền nhanh 98.5% tất cả vị trí
+          Điền nhanh 98.5% tất cả vị trí
         </Button>
       </div>
       <Table head={["Vị trí", "Trình tự", "Hiệu suất ghép TB (%)", "Đạt"]}>
@@ -306,7 +306,7 @@ export function BatchPanel({ id, onClose }: { id: string; onClose: () => void })
                   <div>{p.result === "OK" ? "Đạt" : p.result === "FAILED" ? "Không đạt" : "—"}</div>
                   {p.contamination_warning && (
                     <div className="mt-0.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[11px] font-medium">
-                      ⚠ {p.contamination_warning}
+                      {p.contamination_warning}
                     </div>
                   )}
                 </td>

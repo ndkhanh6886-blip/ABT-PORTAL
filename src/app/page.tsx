@@ -33,12 +33,24 @@ function importWithRetry<T>(loader: () => Promise<T>, retries = 2): Promise<T> {
   });
 }
 
+// Skeleton of a typical screen (header, tab strip, table rows) so the layout appears at once while the chunk loads.
 function TabLoadingFallback() {
   return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "55vh", color: "#475569", fontSize: 13 }}>
-      <div style={{ textAlign: "center" }}>
-        <div style={{ width: 28, height: 28, border: "2.5px solid #e2e8f0", borderTopColor: "#2563eb", borderRadius: "50%", animation: "spin 0.8s linear infinite", margin: "0 auto 10px" }} />
-        <div>Đang tải phân hệ...</div>
+    <div role="status" aria-label="Đang tải phân hệ" className="flex flex-col gap-3 animate-pulse">
+      <div className="h-6 w-56 rounded-md bg-surface-subtle" />
+      <div className="flex gap-4 border-b border-line pb-2">
+        {[88, 112, 96, 120].map((w, i) => (
+          <div key={i} className="h-4 rounded bg-surface-subtle" style={{ width: w }} />
+        ))}
+      </div>
+      <div className="rounded-xl border border-line bg-surface p-4 flex flex-col gap-3">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="flex gap-4">
+            <div className="h-4 w-24 rounded bg-surface-subtle" />
+            <div className="h-4 flex-1 rounded bg-surface-subtle/60" />
+            <div className="h-4 w-20 rounded bg-surface-subtle" />
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -241,7 +253,7 @@ export default function Home() {
         )}
         <DataSyncGate key={user.username || user.id}>
           {(activeTab === "workspace" || visitedTabs.workspace) && (
-            <div className={activeTab === "workspace" ? "block" : "hidden"}>
+            <div id="abt-tab-workspace" className={activeTab === "workspace" ? "block" : "hidden"}>
               <UnifiedWorkspace />
             </div>
           )}

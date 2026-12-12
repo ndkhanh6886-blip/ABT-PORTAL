@@ -538,7 +538,7 @@ export function evaluateContractSla(c: LegalContract): {
   if (c.status === "DA_THONG_QUA" || stageOrd === 6) {
     return {
       state: "COMPLETED",
-      label: "✓ Hoàn thành (5/5)",
+      label: "Hoàn thành (5/5)",
       badgeCls: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800",
       hoursRemaining: 0,
       activeStageName: "Hoàn thành ký kết",
@@ -549,7 +549,7 @@ export function evaluateContractSla(c: LegalContract): {
   if (c.status === "TAM_DUNG") {
     return {
       state: "PAUSED",
-      label: "⏸ Đang tạm dừng",
+      label: "Đang tạm dừng",
       badgeCls: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800",
       hoursRemaining: 0,
       activeStageName: activeStage?.stageName || `Giai đoạn ${stageOrd}`,
@@ -560,7 +560,7 @@ export function evaluateContractSla(c: LegalContract): {
   if (c.status === "THAT_BAI") {
     return {
       state: "FAILED",
-      label: "✕ Thất bại / Đã hủy",
+      label: "Thất bại / Đã hủy",
       badgeCls: "bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800",
       hoursRemaining: 0,
       activeStageName: activeStage?.stageName || `Giai đoạn ${stageOrd}`,
@@ -577,7 +577,7 @@ export function evaluateContractSla(c: LegalContract): {
     const overH = Math.abs(Math.round(diffHours));
     return {
       state: "OVERDUE",
-      label: `🚨 Quá hạn ${overH >= 24 ? `${Math.floor(overH / 24)} ngày ${overH % 24}h` : `${overH} giờ`}`,
+      label: `Quá hạn ${overH >= 24 ? `${Math.floor(overH / 24)} ngày ${overH % 24}h` : `${overH} giờ`}`,
       badgeCls: "bg-rose-600 text-white border-rose-700 shadow-xs animate-pulse",
       hoursRemaining: diffHours,
       activeStageName: activeStage?.stageName || `Giai đoạn ${stageOrd}`,
@@ -588,7 +588,7 @@ export function evaluateContractSla(c: LegalContract): {
   if (diffHours <= Math.min(12, expectedHours * 0.25)) {
     return {
       state: "DUE_SOON",
-      label: `⏳ Sắp đến hạn (còn ${Math.max(1, Math.round(diffHours))}h / ${expectedHours}h)`,
+      label: `Sắp đến hạn (còn ${Math.max(1, Math.round(diffHours))}h / ${expectedHours}h)`,
       badgeCls: "bg-amber-100 text-amber-900 border-amber-400 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-700",
       hoursRemaining: diffHours,
       activeStageName: activeStage?.stageName || `Giai đoạn ${stageOrd}`,
@@ -598,7 +598,7 @@ export function evaluateContractSla(c: LegalContract): {
   }
   return {
     state: "ON_TRACK",
-    label: `⏱ Còn ${diffHours >= 24 ? `${Math.floor(diffHours / 24)} ngày ${Math.round(diffHours % 24)}h` : `${Math.round(diffHours)}h`} (Kỳ vọng ${expectedHours}h)`,
+    label: `Còn ${diffHours >= 24 ? `${Math.floor(diffHours / 24)} ngày ${Math.round(diffHours % 24)}h` : `${Math.round(diffHours)}h`} (Kỳ vọng ${expectedHours}h)`,
     badgeCls: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800",
     hoursRemaining: diffHours,
     activeStageName: activeStage?.stageName || `Giai đoạn ${stageOrd}`,

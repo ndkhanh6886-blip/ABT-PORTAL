@@ -219,7 +219,7 @@ export function CustomerIncidentsBridgeView({
           onClick={() => listQuery.refetch()}
           className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-[11px] font-bold cursor-pointer hover:bg-rose-100"
         >
-          🔄 Làm mới ({listQuery.data?.open_count ?? 0} đang xử lý)
+          Làm mới ({listQuery.data?.open_count ?? 0} đang xử lý)
         </button>
       </div>
 
@@ -234,7 +234,7 @@ export function CustomerIncidentsBridgeView({
       )}
 
       <Card
-        title={`📋 Danh sách Khiếu nại & Sự cố Khách hàng (${filtered.length})`}
+        title={`Danh sách Khiếu nại & Sự cố Khách hàng (${filtered.length})`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -304,7 +304,7 @@ export function CustomerIncidentsBridgeView({
                     {inc.linked_deviation && (
                       <div className="pt-0.5">
                         <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-200 font-mono text-[10px] font-bold">
-                          🛡️ QMS: {inc.linked_deviation.code}
+                          QMS: {inc.linked_deviation.code}
                         </span>
                       </div>
                     )}
@@ -327,7 +327,7 @@ export function CustomerIncidentsBridgeView({
                       </span>
                       {activeIncident.linked_deviation && (
                         <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-200 font-mono text-[11px] font-bold">
-                          🛡️ QMS Deviation: {activeIncident.linked_deviation.code} ({activeIncident.linked_deviation.status})
+                          QMS Deviation: {activeIncident.linked_deviation.code} ({activeIncident.linked_deviation.status})
                         </span>
                       )}
                     </div>
@@ -352,7 +352,7 @@ export function CustomerIncidentsBridgeView({
                         }}
                         className="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-800 dark:text-sky-200 text-xs font-bold cursor-pointer"
                       >
-                        🔍 Truy vết Lô {activeIncident.lot_number} ↗
+                        Truy vết Lô {activeIncident.lot_number} ↗
                       </button>
                     )}
                     {canOpenDeviation && !activeIncident.linked_deviation && (
@@ -426,7 +426,7 @@ export function CustomerIncidentsBridgeView({
                 {activeAttachments.length > 0 && (
                   <div className="space-y-1.5">
                     <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      📎 Hình ảnh, video &amp; tài liệu sự cố ({activeAttachments.length}):
+                      Hình ảnh, video &amp; tài liệu sự cố ({activeAttachments.length}):
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {activeAttachments.map((att: any, idx: number) => {
@@ -441,14 +441,14 @@ export function CustomerIncidentsBridgeView({
                             rel="noreferrer"
                             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-sky-50 text-xs font-semibold text-sky-700 dark:text-sky-300"
                           >
-                            📄 {name}
+                            {name}
                           </a>
                         ) : (
                           <span
                             key={idx}
                             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-600"
                           >
-                            📄 {name}
+                            {name}
                           </span>
                         );
                       })}
@@ -464,7 +464,7 @@ export function CustomerIncidentsBridgeView({
                   activeIncident.final_customer_solution) && (
                   <div className="space-y-2 p-3 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/60 text-xs">
                     <div className="font-extrabold text-amber-900 dark:text-amber-200">
-                      🔬 Phân tích nguyên nhân &amp; CAPA (từ hồ sơ xử lý):
+                      Phân tích nguyên nhân &amp; CAPA (từ hồ sơ xử lý):
                     </div>
                     {hypotheses.length > 0 && (
                       <ul className="list-disc pl-4 space-y-0.5 text-slate-700 dark:text-slate-300">
@@ -503,7 +503,7 @@ export function CustomerIncidentsBridgeView({
                 {/* 2-way Technical / QA feedback log */}
                 <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
                   <div className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
-                    💬 Phối hợp &amp; Phản hồi từ Khối Kỹ thuật / QA-QC ({techNotes.length}):
+                    Phối hợp &amp; Phản hồi từ Khối Kỹ thuật / QA-QC ({techNotes.length}):
                   </div>
                   {techNotes.length > 0 && (
                     <div className="space-y-1.5 max-h-48 overflow-y-auto">
@@ -520,7 +520,7 @@ export function CustomerIncidentsBridgeView({
                           </div>
                           {n.sample_check_result && (
                             <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                              🧪 Kết quả kiểm tra mẫu lưu / đối chứng: {n.sample_check_result}
+                              Kết quả kiểm tra mẫu lưu / đối chứng: {n.sample_check_result}
                             </div>
                           )}
                           <div className="whitespace-pre-wrap text-slate-800 dark:text-slate-200">{n.content}</div>

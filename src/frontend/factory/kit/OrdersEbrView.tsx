@@ -1319,21 +1319,21 @@ export function OrdersEbrView({
             title="Trưởng nhóm lập kế hoạch sản xuất dựa trên PO đang có, theo dõi kế hoạch, QA phụ trách và tiến độ theo từng công đoạn của quy trình"
             onClick={() => setViewMode("PLAN")}
           >
-            🗓️ Kế hoạch SX theo PO &amp; Tiến độ công đoạn
+            Kế hoạch SX theo PO &amp; Tiến độ công đoạn
           </Button>
           <Button
             variant={viewMode === "EBR" ? "primary" : "ghost"}
             title="Màn hình điều hành chi tiết từng Lệnh sản xuất, Hồ sơ lô điện tử (EBR - Electronic Batch Record), Cấp phát vật tư FEFO và In nhãn theo PO"
             onClick={() => setViewMode("EBR")}
           >
-            📋 Điều hành Lệnh Sản Xuất &amp; Hồ sơ Lô (EBR) ({orders.length})
+            Điều hành Lệnh Sản Xuất &amp; Hồ sơ Lô (EBR) ({orders.length})
           </Button>
           <Button
             variant={viewMode === "DAILY_TRACKER" ? "primary" : "ghost"}
             title="Bảng điều độ ca sản xuất, phân công nhân viên phụ trách từng bước công đoạn và theo dõi tiến độ triển khai kế hoạch PO hằng ngày"
             onClick={() => setViewMode("DAILY_TRACKER")}
           >
-            👨‍🔬 Giám sát &amp; Tiến độ PO Hằng ngày ({dailySteps.length} công đoạn)
+            Giám sát &amp; Tiến độ PO Hằng ngày ({dailySteps.length} công đoạn)
           </Button>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1342,11 +1342,11 @@ export function OrdersEbrView({
               title="Số bước kiểm soát chất lượng bán thành phẩm xen kẽ (IPQC - In-Process Quality Control) đang chờ bộ phận QA/QC xác nhận thông qua để mở khóa bước tiếp theo"
               className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300 font-bold border border-amber-300 dark:border-amber-800"
             >
-              🛡️ {waitingQcCount} bước QC xen kẽ chờ xác nhận thông qua
+              {waitingQcCount} bước QC xen kẽ chờ xác nhận thông qua
             </span>
           )}
           <span className="px-2.5 py-1 rounded-full bg-sky-50 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300 font-semibold border border-sky-200 dark:border-sky-800">
-            ⚡ {inProgressCount} công đoạn đang chạy trên dây chuyền
+            {inProgressCount} công đoạn đang chạy trên dây chuyền
           </span>
         </div>
       </div>
@@ -1604,7 +1604,7 @@ export function OrdersEbrView({
                       <div className="p-3 rounded-xl border border-teal-300 dark:border-teal-800/70 bg-teal-50/50 dark:bg-teal-950/25 space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[11px] font-extrabold text-teal-900 dark:text-teal-300 uppercase">
-                            🧪 Nhóm Kit Tách Chiết / Bán Thành Phẩm (Nổ BOM theo công thức chuẩn — Không áp dụng hậu tố Tube PCR)
+                            Nhóm Kit Tách Chiết / Bán Thành Phẩm (Nổ BOM theo công thức chuẩn — Không áp dụng hậu tố Tube PCR)
                           </span>
                           <label className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300 cursor-pointer">
                             <input
@@ -1620,13 +1620,13 @@ export function OrdersEbrView({
                                 });
                               }}
                             />
-                            🧪 Sản xuất Kit Demo (Giảm nguyên liệu theo tỉ lệ, giữ nguyên chai chứa / vỏ hộp)
+                            Sản xuất Kit Demo (Giảm nguyên liệu theo tỉ lệ, giữ nguyên chai chứa / vỏ hộp)
                           </label>
                         </div>
                         {(orderForm.is_demo || accVariant) && (
                           <div className="p-2 rounded-lg bg-white/90 dark:bg-slate-900/90 border border-teal-200 dark:border-teal-900/60 text-[11px] flex flex-wrap items-center justify-between gap-2">
                             <div className="text-slate-600 dark:text-slate-300">
-                              📌 Cấu trúc Số Lô tự sinh: Mã lô gốc
+                              Cấu trúc Số Lô tự sinh: Mã lô gốc
                               {accVariant ? <> + Mã phụ <b>.{accVariant}</b></> : null}
                               {orderForm.is_demo ? <> + Hậu tố Demo theo quy cách (<b>.{nonPcrSampleLot.split(".").pop()}</b>)</> : null}
                             </div>
@@ -1679,7 +1679,7 @@ export function OrdersEbrView({
                     <div className="p-3 rounded-xl border border-indigo-300 dark:border-indigo-800/70 bg-indigo-50/60 dark:bg-indigo-950/25 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-1">
                         <span className="text-[11px] font-extrabold text-indigo-900 dark:text-indigo-300 uppercase">
-                          🧬 Phân Loại: KIT PCR — Quy Cách Cung Cấp &amp; Mã Nhận Diện Lô Chuẩn ABT (Chung 1 Mã Chính — Phân Biệt Qua Lot)
+                          Phân Loại: KIT PCR — Quy Cách Cung Cấp &amp; Mã Nhận Diện Lô Chuẩn ABT (Chung 1 Mã Chính — Phân Biệt Qua Lot)
                         </span>
                         <label className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300 cursor-pointer">
                           <input
@@ -1695,7 +1695,7 @@ export function OrdersEbrView({
                               });
                             }}
                           />
-                          🧪 Sản xuất Kit Demo (Giảm Mix theo tỉ lệ, giữ nguyên chai/vỏ hộp)
+                          Sản xuất Kit Demo (Giảm Mix theo tỉ lệ, giữ nguyên chai/vỏ hộp)
                         </label>
                       </div>
 
@@ -2032,7 +2032,7 @@ export function OrdersEbrView({
                                 setDeleteDraftError(null);
                               }}
                             >
-                              🗑️ Xóa
+                              Xóa
                             </Button>
                           )}
                         </div>
@@ -2066,7 +2066,7 @@ export function OrdersEbrView({
                         setDeleteDraftError(null);
                       }}
                     >
-                      🗑️ Xóa lệnh nháp
+                      Xóa lệnh nháp
                     </Button>
                   )}
                   <Button
@@ -2129,7 +2129,7 @@ export function OrdersEbrView({
                 {detail.accessories && (
                   <div className="p-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 space-y-2">
                     <div className="text-xs font-extrabold text-teal-900 dark:text-teal-200 uppercase">
-                      🧪 Mã phụ {detail.accessories.variant} ({detail.accessories.group}) — Vật tư cấp kèm kit tách chiết máy
+                      Mã phụ {detail.accessories.variant} ({detail.accessories.group}) — Vật tư cấp kèm kit tách chiết máy
                     </div>
                     <table className="w-full text-[11px]">
                       <thead>
@@ -2493,12 +2493,12 @@ export function OrdersEbrView({
                     </Button>
                     {!detail.order.line_clearance_passed && ["CONFIRMED", "IN_PROGRESS"].includes(detail.order.status) && (
                       <Button variant="ghost" onClick={handleLineClearance}>
-                        ✓ Xác nhận Dọn dây chuyền (Line Clearance)
+                        Xác nhận Dọn dây chuyền (Line Clearance)
                       </Button>
                     )}
                     {["CONFIRMED", "IN_PROGRESS"].includes(detail.order.status) && !detail.order.materials_issued && (
                       <Button onClick={handleIssueMaterials}>
-                        📦 Xuất kho nguyên vật liệu theo FEFO
+                        Xuất kho nguyên vật liệu theo FEFO
                       </Button>
                     )}
                     {detail.order.lot_id && (
@@ -2518,7 +2518,7 @@ export function OrdersEbrView({
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
                       <div>
                         <div className="text-xs font-extrabold text-indigo-900 dark:text-indigo-300 uppercase">
-                          📋 PHIẾU SẢN XUẤT &amp; CẤP PHÁT NGUYÊN VẬT LIỆU THEO LÔ (BM-SX-KIT-01 · ISO 13485)
+                          PHIẾU SẢN XUẤT &amp; CẤP PHÁT NGUYÊN VẬT LIỆU THEO LÔ (BM-SX-KIT-01 · ISO 13485)
                         </div>
                         <div className="text-[11px] text-slate-500">
                           Lệnh SX: <b>{detail.order.code}</b> · Sản phẩm: <b>{detail.order.product_code}</b> · Số Lô:{" "}
@@ -2529,7 +2529,7 @@ export function OrdersEbrView({
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <Button onClick={() => printProductionWorksheet(detail)}>
-                          🖨️ Nhấn Lệnh In Phiếu Sản Xuất (Khổ A4)
+                          Nhấn Lệnh In Phiếu Sản Xuất (Khổ A4)
                         </Button>
                         <Button variant="ghost" onClick={() => setShowProductionWorksheet(false)}>
                           Đóng
@@ -2616,7 +2616,7 @@ export function OrdersEbrView({
                             <td className="px-2.5 py-1.5 text-xs font-mono">
                               {eb.is_stocked === false ? (
                                 <span className="font-sans inline-block px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                                  ⚪ Không lưu kho (Không trừ tồn)
+                                  Không lưu kho (Không trừ tồn)
                                 </span>
                               ) : matchedCons.length > 0 ? (
                                 matchedCons.map((c: any) => (
@@ -2625,7 +2625,7 @@ export function OrdersEbrView({
                                     {c.expiry_date ? `(HSD: ${fmtDate(c.expiry_date)})` : ""}
                                     {c.expiry_shorter_than_product && (
                                       <span className="ml-1 inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300 font-sans font-semibold">
-                                        ⚠️ HSD NVL &lt; HSD Kit
+                                        HSD NVL &lt; HSD Kit
                                       </span>
                                     )}
                                   </div>
@@ -2637,12 +2637,12 @@ export function OrdersEbrView({
                                     return (
                                       <div key={`${a.lot_id}-${ai}`}>
                                         <b className="text-sky-700 dark:text-sky-300">
-                                          🎯 {a.lot_code || ca?.lot_code}: {fmtQty(a.qty)} {a.uom || eb.uom}
+                                          {a.lot_code || ca?.lot_code}: {fmtQty(a.qty)} {a.uom || eb.uom}
                                         </b>{" "}
                                         {ca?.expiry_date ? `(HSD: ${fmtDate(ca.expiry_date)})` : ""}
                                         {ca?.expiry_shorter_than_product && (
                                           <span className="ml-1 inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300 font-sans font-semibold">
-                                            ⚠️ HSD NVL &lt; HSD Kit
+                                            HSD NVL &lt; HSD Kit
                                           </span>
                                         )}
                                       </div>
@@ -2655,7 +2655,7 @@ export function OrdersEbrView({
                                   {prefCand.expiry_date ? `(HSD: ${fmtDate(prefCand.expiry_date)})` : ""}
                                   {prefCand.expiry_shorter_than_product && (
                                     <span className="ml-1 inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300 font-sans font-semibold">
-                                      ⚠️ HSD NVL &lt; HSD Kit
+                                      HSD NVL &lt; HSD Kit
                                     </span>
                                   )}
                                 </div>
@@ -2666,7 +2666,7 @@ export function OrdersEbrView({
                                   {firstCand.expiry_date ? `(HSD: ${fmtDate(firstCand.expiry_date)})` : ""}
                                   {firstCand.expiry_shorter_than_product && (
                                     <span className="ml-1 inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300 font-sans font-semibold">
-                                      ⚠️ HSD NVL &lt; HSD Kit
+                                      HSD NVL &lt; HSD Kit
                                     </span>
                                   )}
                                 </div>
@@ -2687,12 +2687,12 @@ export function OrdersEbrView({
                             <td className="px-2.5 py-1.5 text-xs">
                               {eb.is_stocked === false ? (
                                 <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 font-semibold">
-                                  ⚪ Không lưu kho
+                                  Không lưu kho
                                 </span>
                               ) : detail.order.materials_issued ? (
                                 <div className="space-y-0.5">
                                   <span className="inline-block px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 dark:bg-emerald-950/70 dark:text-emerald-300 font-semibold">
-                                    ✓ Đã xuất kho
+                                    Đã xuất kho
                                   </span>
                                   {matchedCons.some((c: any) => c.stock_document_code) && (
                                     <div className="font-mono text-[10px] text-slate-600 dark:text-slate-400">
@@ -2702,11 +2702,11 @@ export function OrdersEbrView({
                                 </div>
                               ) : detail.order.status === "DRAFT" ? (
                                 <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 font-semibold">
-                                  📝 Bản nháp (Chưa giữ chỗ)
+                                  Bản nháp (Chưa giữ chỗ)
                                 </span>
                               ) : (
                                 <span className="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300 font-semibold">
-                                  ⏳ Đã giữ chỗ
+                                  Đã giữ chỗ
                                 </span>
                               )}
                             </td>
@@ -2816,7 +2816,7 @@ export function OrdersEbrView({
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
                       <div>
                         <div className="text-xs font-extrabold text-sky-900 dark:text-sky-300 uppercase">
-                          🏷️ Hình Ảnh Tem Nhãn Thực Tế (WYSIWYG) &amp; Tờ Hướng Dẫn Sử Dụng (IFU) — Lô {detail.order.lot_code} ({detail.order.product_code})
+                          Hình Ảnh Tem Nhãn Thực Tế (WYSIWYG) &amp; Tờ Hướng Dẫn Sử Dụng (IFU) — Lô {detail.order.lot_code} ({detail.order.product_code})
                         </div>
                         <div className="text-[11px] text-slate-500">
                           Mẫu nhãn: <b>{detail.order.label_template_code ?? `LBL-${detail.order.product_code}-V1`}</b> · Khổ tem:{" "}
@@ -2840,7 +2840,7 @@ export function OrdersEbrView({
                           </Button>
                         ) : isPcrOrder ? (
                           <span className="px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 text-[11px] font-bold text-amber-800 dark:text-amber-200">
-                            ⚠️ BOM chưa đính kèm file HDSD cho dạng &ldquo;{activeSfSpec.short_label}&rdquo;
+                            BOM chưa đính kèm file HDSD cho dạng &ldquo;{activeSfSpec.short_label}&rdquo;
                           </span>
                         ) : null}
                         <Button variant="ghost" onClick={() => setShowLabelSheet(false)}>
@@ -2859,7 +2859,7 @@ export function OrdersEbrView({
                         return (
                       <div className="flex flex-wrap gap-3 text-[11px]">
                         <span className="px-2 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                          📦 Nhãn Hộp Ngoài: <b>{printKits} tem</b> ({fmtQty(poQty)} bộ PO + {fmtQty(retQty)} bộ mẫu lưu)
+                          Nhãn Hộp Ngoài: <b>{printKits} tem</b> ({fmtQty(poQty)} bộ PO + {fmtQty(retQty)} bộ mẫu lưu)
                         </span>
                         <span className="px-2 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                           📖 Tờ HDSD ({isPcrOrder ? activeSfSpec.short_label : detail.order.ifu_code ?? `IFU-${detail.order.product_code}`}
@@ -2870,7 +2870,7 @@ export function OrdersEbrView({
                             key={pk.id}
                             className="px-2 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
                           >
-                            🧪 Nhãn ống <b>{pk.component_name}</b>: <b>{Math.ceil(totalKits * Number(pk.units_per_kit || 1) - 1e-9)} tem</b> ({pk.units_per_kit} ống/bộ)
+                            Nhãn ống <b>{pk.component_name}</b>: <b>{Math.ceil(totalKits * Number(pk.units_per_kit || 1) - 1e-9)} tem</b> ({pk.units_per_kit} ống/bộ)
                           </span>
                         ))}
                       </div>
@@ -2882,7 +2882,7 @@ export function OrdersEbrView({
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          🖼️ Xem Trước Hình Ảnh Tem Nhãn Thực Tế Trên Phôi Giấy In Tem (Chuẩn ISO 15223-1 &amp; GS1 UDI):
+                          Xem Trước Hình Ảnh Tem Nhãn Thực Tế Trên Phôi Giấy In Tem (Chuẩn ISO 15223-1 &amp; GS1 UDI):
                         </div>
                         <span className="text-[11px] text-slate-500">
                           Bấm <b>&ldquo;🖨️ Xem Bản In &amp; Nhấn Lệnh In Tem Nhãn&rdquo;</b> ở góc phải trên để xuất ra máy in tem nhiệt hoặc giấy decal A4
@@ -2893,7 +2893,7 @@ export function OrdersEbrView({
                         {/* Tem Nhãn Hộp Ngoài Thực Tế (95x65mm) */}
                         <div className="lg:col-span-6 flex flex-col items-center">
                           <div className="text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1.5 uppercase tracking-wider">
-                            📦 Tem Nhãn Hộp Ngoài Thực Tế (Khổ 95 × 65 mm)
+                            Tem Nhãn Hộp Ngoài Thực Tế (Khổ 95 × 65 mm)
                           </div>
                           <div className="w-full max-w-[440px] bg-white text-slate-950 rounded-lg border-2 border-slate-900 shadow-lg p-3.5 space-y-2">
                             {/* Header thương hiệu + IVD */}
@@ -2937,7 +2937,7 @@ export function OrdersEbrView({
                               </div>
                               <div className="flex items-center gap-1.5">
                                 <span className="px-1 py-0.2 border border-slate-900 font-black text-[9px] bg-white" title="Ngày sản xuất">
-                                  🏭 MFG
+                                  MFG
                                 </span>
                                 <span>{fmtDate(detail.order.mfg_date)}</span>
                               </div>
@@ -2961,7 +2961,7 @@ export function OrdersEbrView({
                               </div>
                               <div className="flex items-center gap-1.5">
                                 <span className="px-1 py-0.2 border border-slate-900 font-black text-[9px] bg-white" title="Tham khảo HDSD">
-                                  📖 i
+                                  i
                                 </span>
                                 <span className="truncate">{detail.order.ifu_code ?? `IFU-${detail.order.product_code}`}</span>
                               </div>
@@ -3010,7 +3010,7 @@ export function OrdersEbrView({
                         {/* Bộ Tem Nhãn Ống Thành Phần Thực Tế (38x19mm) */}
                         <div className="lg:col-span-6 space-y-2">
                           <div className="text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1.5 uppercase tracking-wider text-center lg:text-left">
-                            🧪 Bộ Tem Nhãn Dán Từng Ống Thành Phần Thực Tế (Khổ 38 × 19 mm)
+                            Bộ Tem Nhãn Dán Từng Ống Thành Phần Thực Tế (Khổ 38 × 19 mm)
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             {(detail.packaging || []).map((pk: any, idx: number) => {
@@ -3179,17 +3179,17 @@ export function OrdersEbrView({
                   <div className="flex flex-wrap items-center gap-2">
                     {detail.order.materials_issued ? (
                       <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-900 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                        ✅ Đã xuất kho NVL ({detail.order.warehouse_code})
+                        Đã xuất kho NVL ({detail.order.warehouse_code})
                       </span>
                     ) : (
                       ["CONFIRMED", "IN_PROGRESS"].includes(detail.order.status) && (
                         <Button onClick={handleIssueMaterials}>
-                          📦 Xuất kho nguyên vật liệu theo FEFO (Tự động trừ tồn lô)
+                          Xuất kho nguyên vật liệu theo FEFO (Tự động trừ tồn lô)
                         </Button>
                       )
                     )}
                     <Button variant="secondary" onClick={() => printProductionWorksheet(detail)}>
-                      🖨️ In Phiếu Sản Xuất &amp; Bảng Lô NVL
+                      In Phiếu Sản Xuất &amp; Bảng Lô NVL
                     </Button>
                   </div>
                 }
@@ -3268,7 +3268,7 @@ export function OrdersEbrView({
                                 <td className="px-3 py-2 text-xs">
                                   {eb.is_stocked === false ? (
                                     <span className="inline-block px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">
-                                      ⚪ Không lưu kho (Không giữ chỗ / không trừ tồn)
+                                      Không lưu kho (Không giữ chỗ / không trừ tồn)
                                     </span>
                                   ) : eb.item_tracking === "NONE" ? (
                                     <span className="text-stone-500">Vật tư không quản lý theo lô</span>
@@ -3280,7 +3280,7 @@ export function OrdersEbrView({
                                         <div className="p-2.5 rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 space-y-2">
                                           <div className="flex items-center justify-between gap-2 flex-wrap">
                                             <span className="text-[11px] font-bold text-sky-800 dark:text-sky-200">
-                                              ✂️ Phân bổ nhiều lô / Chỉnh số lượng ({eb.component_code})
+                                              Phân bổ nhiều lô / Chỉnh số lượng ({eb.component_code})
                                             </span>
                                             <span
                                               className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full ${
@@ -3409,14 +3409,14 @@ export function OrdersEbrView({
                                               onClick={() => openMultiLotEditor(eb, cands)}
                                               className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-900/60 hover:bg-sky-200 text-sky-800 dark:text-sky-200 text-[11px] font-bold cursor-pointer"
                                             >
-                                              ✏️ Sửa chia lô / SL
+                                              Sửa chia lô / SL
                                             </button>
                                             <button
                                               type="button"
                                               onClick={() => handleSelectDraftLot(eb.bom_line_id, "")}
                                               className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 text-[11px] font-semibold cursor-pointer"
                                             >
-                                              ⚡ Về tự động FEFO
+                                              Về tự động FEFO
                                             </button>
                                           </div>
                                         </div>
@@ -3436,7 +3436,7 @@ export function OrdersEbrView({
                                               </option>
                                               {cands.map((l) => (
                                                 <option key={l.lot_id} value={l.lot_id}>
-                                                  🎯 {l.lot_code}
+                                                  {l.lot_code}
                                                   {l.is_substitute ? ` [Thay thế: ${l.item_code}]` : ""} · HSD: {fmtDate(l.expiry_date)} · Khả dụng:{" "}
                                                   {fmtQty(l.available)} {l.base_uom} [{l.location_code}]
                                                   {l.expiry_shorter_than_product ? " ⚠️ HSD < Kit" : ""}
@@ -3450,7 +3450,7 @@ export function OrdersEbrView({
                                                 className="px-2.5 py-1.5 rounded-lg border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 text-sky-800 dark:text-sky-200 text-[11px] font-bold whitespace-nowrap cursor-pointer"
                                                 title="Chia số lượng sang nhiều lô (VD: 28,8 mL lô 1 + 8,32 mL lô 2) hoặc chỉnh số lượng xuất theo phiếu"
                                               >
-                                                ✂️ Chia nhiều lô / Chỉnh SL
+                                                Chia nhiều lô / Chỉnh SL
                                               </button>
                                             )}
                                           </div>
@@ -3460,10 +3460,10 @@ export function OrdersEbrView({
                                             </div>
                                           ) : firstCand ? (
                                             <div className="text-[11px] text-slate-500">
-                                              ⚡ Mặc định FEFO (HSD gần nhất: {fmtDate(firstCand.expiry_date)} · Kệ {firstCand.location_code})
+                                              Mặc định FEFO (HSD gần nhất: {fmtDate(firstCand.expiry_date)} · Kệ {firstCand.location_code})
                                               {firstCand.expiry_shorter_than_product && (
                                                 <span className="ml-1.5 text-amber-700 dark:text-amber-300 font-semibold">
-                                                  ⚠️ HSD NVL &lt; HSD Kit
+                                                  HSD NVL &lt; HSD Kit
                                                 </span>
                                               )}
                                             </div>
@@ -3788,7 +3788,7 @@ export function OrdersEbrView({
                                             title="Bước Kiểm soát Chất lượng Trung gian Xen kẽ (IPQC Gate): Các bước công đoạn phía sau sẽ bị khóa cho tới khi bước này được QA/QC xác nhận thông qua"
                                             className="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-200/90 text-amber-950 dark:bg-amber-900/70 dark:text-amber-200"
                                           >
-                                            🛡️ IPQC GATE
+                                            IPQC GATE
                                           </span>
                                         )}
                                       </div>
@@ -3891,12 +3891,12 @@ export function OrdersEbrView({
                                           )}
                                           {s.started_at && (
                                             <span>
-                                              ⏱️ Bắt đầu: <b>{fmtDateTime(s.started_at)}</b>
+                                              Bắt đầu: <b>{fmtDateTime(s.started_at)}</b>
                                             </span>
                                           )}
                                           {s.completed_at && (
                                             <span>
-                                              ✅ Hoàn tất: <b>{fmtDateTime(s.completed_at)}</b>
+                                              Hoàn tất: <b>{fmtDateTime(s.completed_at)}</b>
                                             </span>
                                           )}
                                           {s.performed_by_name && (
@@ -3919,7 +3919,7 @@ export function OrdersEbrView({
                                               }
                                               className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 cursor-pointer shrink-0"
                                             >
-                                              🔧 Gắn thiết bị
+                                              Gắn thiết bị
                                             </button>
                                           )}
                                           <button
@@ -3937,7 +3937,7 @@ export function OrdersEbrView({
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                                             <span className="font-semibold text-indigo-900 dark:text-indigo-200">
-                                              🔧 Thiết bị thực hiện & Kiểm soát Hiệu chuẩn
+                                              Thiết bị thực hiện & Kiểm soát Hiệu chuẩn
                                             </span>
                                             {requireAsset ? (
                                               <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-200 text-[10px] font-semibold">
@@ -4074,7 +4074,7 @@ export function OrdersEbrView({
                                           </div>
                                         ) : requireAsset ? (
                                           <div className="text-[11px] text-amber-700 dark:text-amber-300">
-                                            ⚠️ Bước này bắt buộc chọn thiết bị còn hạn hiệu chuẩn trước khi Bắt đầu hoặc Hoàn tất.
+                                            Bước này bắt buộc chọn thiết bị còn hạn hiệu chuẩn trước khi Bắt đầu hoặc Hoàn tất.
                                           </div>
                                         ) : null}
 
@@ -4212,7 +4212,7 @@ export function OrdersEbrView({
                                             title="Lưu phân công nhân viên và ca sản xuất cho bước công đoạn này để theo dõi trên Bảng kế hoạch PO hằng ngày"
                                             onClick={() => handleAssignOperator(detail.order.id, s)}
                                           >
-                                            💾 Lưu phân công
+                                            Lưu phân công
                                           </Button>
                                         </div>
                                       )}
@@ -4221,7 +4221,7 @@ export function OrdersEbrView({
                                     {schema.length > 0 && (
                                       <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-1.5">
                                         <div className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                                          📐 Thông số ghi nhận tại công đoạn
+                                          Thông số ghi nhận tại công đoạn
                                         </div>
                                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                                           {schema.map((f: any) => (
@@ -4263,15 +4263,15 @@ export function OrdersEbrView({
                                             <span>🛡️ Cổng Kiểm soát Chất lượng Xen kẽ (IPQC Gate)</span>
                                             {s.qc_gate_status === "PASSED" ? (
                                               <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px]">
-                                                ✅ Đã thông qua (Mở khóa bước tiếp theo)
+                                                Đã thông qua (Mở khóa bước tiếp theo)
                                               </span>
                                             ) : s.qc_gate_status === "REJECTED" ? (
                                               <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[11px]">
-                                                ❌ Đã từ chối — Yêu cầu pha chỉnh lại
+                                                Đã từ chối — Yêu cầu pha chỉnh lại
                                               </span>
                                             ) : (
                                               <span className="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[11px]">
-                                                ⏳ Chờ QC xác nhận thông qua
+                                                Chờ QC xác nhận thông qua
                                               </span>
                                             )}
                                           </div>
@@ -4307,21 +4307,21 @@ export function OrdersEbrView({
                                                 title="Tổ Sản xuất gửi mẫu bán thành phẩm và thông báo đẩy sang Phòng Đảm bảo & Kiểm soát Chất lượng (QA/QC) để yêu cầu xác nhận thông qua bước này"
                                                 onClick={() => handleVerifyQcGate(detail.order.id, s, "REQUEST_QC", curVals)}
                                               >
-                                                📤 Gửi mẫu chờ QC
+                                                Gửi mẫu chờ QC
                                               </Button>
                                             )}
                                             <Button
                                               title="Chuyên viên QA/QC xác nhận bán thành phẩm ĐẠT chất lượng trung gian (IPQC), tự động hoàn tất bước này và mở khóa cho phép chạy bước công đoạn kế tiếp"
                                               onClick={() => handleVerifyQcGate(detail.order.id, s, "PASS", curVals)}
                                             >
-                                              🛡️ QC Xác nhận Thông qua
+                                              QC Xác nhận Thông qua
                                             </Button>
                                             <Button
                                               variant="danger"
                                               title="Chuyên viên QA/QC từ chối thông qua do thông số chưa đạt chuẩn, giữ khóa bước tiếp theo và yêu cầu Tổ Sản xuất pha chỉnh lại"
                                               onClick={() => handleVerifyQcGate(detail.order.id, s, "REJECT", curVals)}
                                             >
-                                              ❌ QC Từ chối
+                                              QC Từ chối
                                             </Button>
                                           </div>
                                         </div>
@@ -4510,7 +4510,7 @@ export function OrdersEbrView({
             onSubmit={confirmDeleteDraftOrder}
           >
             <div className="text-sm font-bold text-rose-700 dark:text-rose-400">
-              🗑️ Xác nhận xóa Lệnh sản xuất bản nháp {deletingDraftOrder.code}
+              Xác nhận xóa Lệnh sản xuất bản nháp {deletingDraftOrder.code}
             </div>
             <div className="text-xs text-slate-700 dark:text-slate-200 space-y-1">
               <p>
@@ -4924,7 +4924,7 @@ function DailyOperatorTrackerSection({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-extrabold text-sky-900 dark:text-sky-200 uppercase">
-              📅 Lịch &amp; Phân công Sản xuất theo Ngày:
+              Lịch &amp; Phân công Sản xuất theo Ngày:
             </span>
             <input
               type="date"
@@ -4947,7 +4947,7 @@ function DailyOperatorTrackerSection({
                   : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
               }`}
             >
-              📌 Lịch Hôm nay ({fmtDate(todayStr)})
+              Lịch Hôm nay ({fmtDate(todayStr)})
             </button>
             <button
               type="button"
@@ -4958,7 +4958,7 @@ function DailyOperatorTrackerSection({
                   : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
               }`}
             >
-              🌐 Tất cả lệnh mở ({orderGroups.length})
+              Tất cả lệnh mở ({orderGroups.length})
             </button>
           </div>
 
@@ -4974,7 +4974,7 @@ function DailyOperatorTrackerSection({
           <div className="rounded-xl border-2 border-sky-400/70 dark:border-sky-700 bg-white dark:bg-slate-900 p-3 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                ☑️ Tích chọn các Lệnh Sản Xuất cần chạy trong ngày <b>{fmtDate(selectedPlanDate)}</b> (mỗi lệnh đã có sẵn Người phụ trách chính mặc định, Trưởng nhóm có thể phân công thêm nhân sự tham gia nếu cần):
+                Tích chọn các Lệnh Sản Xuất cần chạy trong ngày <b>{fmtDate(selectedPlanDate)}</b> (mỗi lệnh đã có sẵn Người phụ trách chính mặc định, Trưởng nhóm có thể phân công thêm nhân sự tham gia nếu cần):
               </div>
               {unscheduledOrdersForDate.length > 0 && (
                 <button
@@ -5089,7 +5089,7 @@ function DailyOperatorTrackerSection({
                             key={p}
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-[10px] font-semibold text-indigo-800 dark:text-indigo-200"
                           >
-                            🤝 {p}
+                            {p}
                             <button
                               type="button"
                               className="hover:text-rose-600 cursor-pointer"
@@ -5219,10 +5219,10 @@ function DailyOperatorTrackerSection({
             {dateScope === "DAY" && (
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <Button onClick={() => setShowOrderPicker(true)}>
-                  ➕ Chọn Lệnh SX vào lịch ({unscheduledOrdersForDate.length} chờ)
+                  Chọn Lệnh SX vào lịch ({unscheduledOrdersForDate.length} chờ)
                 </Button>
                 <Button variant="secondary" onClick={() => setDateScope("ALL")}>
-                  🌐 Xem tất cả lệnh mở ({orderGroups.length})
+                  Xem tất cả lệnh mở ({orderGroups.length})
                 </Button>
               </div>
             )}
@@ -5283,17 +5283,17 @@ function DailyOperatorTrackerSection({
                       </div>
                       {g.kd_po_code && (
                         <div className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 mt-0.5">
-                          📦 PO: {g.kd_po_code} ({g.internal_order_code})
+                          PO: {g.kd_po_code} ({g.internal_order_code})
                         </div>
                       )}
                       <div className="mt-1">
                         {g.planned_date ? (
                           <span className="inline-flex items-center gap-1 rounded bg-sky-100/80 dark:bg-sky-950/60 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 dark:text-sky-300">
-                            📅 Lịch SX: {fmtDate(g.planned_date)}
+                            Lịch SX: {fmtDate(g.planned_date)}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded bg-amber-100/80 dark:bg-amber-950/50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
-                            ⏳ Chưa xếp lịch ngày
+                            Chưa xếp lịch ngày
                           </span>
                         )}
                       </div>
@@ -5331,7 +5331,7 @@ function DailyOperatorTrackerSection({
                           <option value="">-- Chọn người phụ trách chính --</option>
                           {prodStaffOptions.map((op) => (
                             <option key={op} value={op}>
-                              👨‍🔬 {op}
+                              {op}
                             </option>
                           ))}
                           {ordEdit.assigned_to_name && !prodStaffOptions.includes(ordEdit.assigned_to_name) && (
@@ -5343,7 +5343,7 @@ function DailyOperatorTrackerSection({
                       {/* Nhân sự tham gia hỗ trợ */}
                       <div className="space-y-1">
                         <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                          🤝 Nhân sự tham gia hỗ trợ (Trưởng nhóm phân công thêm)
+                          Nhân sự tham gia hỗ trợ (Trưởng nhóm phân công thêm)
                         </div>
                         {ordEdit.participant_names.length > 0 && (
                           <div className="flex flex-wrap gap-1">
@@ -5391,7 +5391,7 @@ function DailyOperatorTrackerSection({
                           <option value="">+ Phân công thêm nhân sự tham gia...</option>
                           {availableExtraStaff.map((op) => (
                             <option key={op} value={op}>
-                              🤝 {op}
+                              {op}
                             </option>
                           ))}
                         </select>
@@ -5482,14 +5482,14 @@ function DailyOperatorTrackerSection({
                             <StatusBadge status={currentStep.status} />
                             {currentStep.assigned_to_name && (
                               <span className="text-[11px] text-sky-700 dark:text-sky-300 font-semibold">
-                                👨‍🔬 {matchStaffToCanonicalOption(currentStep.assigned_to_name, prodStaffOptions)}
+                                {matchStaffToCanonicalOption(currentStep.assigned_to_name, prodStaffOptions)}
                               </span>
                             )}
                           </div>
                           {activeWaitingQcStep && (
                             <div className="mt-1.5 p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 space-y-1.5">
                               <div className="text-[11px] font-bold text-amber-900 dark:text-amber-200">
-                                🛡️ Đang ở Cổng QC xen kẽ (Bước #{activeWaitingQcStep.seq})
+                                Đang ở Cổng QC xen kẽ (Bước #{activeWaitingQcStep.seq})
                               </div>
                               <input
                                 className={`${inputClass} !py-1 text-[11px]`}
@@ -5504,16 +5504,16 @@ function DailyOperatorTrackerSection({
                                   variant="secondary"
                                   onClick={() => onVerifyQcGate(g.order_id, activeWaitingQcStep, "REQUEST_QC")}
                                 >
-                                  📤 Gửi chờ QC
+                                  Gửi chờ QC
                                 </Button>
                                 <Button onClick={() => onVerifyQcGate(g.order_id, activeWaitingQcStep, "PASS")}>
-                                  🛡️ QC Thông qua
+                                  QC Thông qua
                                 </Button>
                                 <Button
                                   variant="danger"
                                   onClick={() => onVerifyQcGate(g.order_id, activeWaitingQcStep, "REJECT")}
                                 >
-                                  ❌ Từ chối
+                                  Từ chối
                                 </Button>
                               </div>
                             </div>
@@ -5521,7 +5521,7 @@ function DailyOperatorTrackerSection({
                         </div>
                       ) : (
                         <span className="inline-flex items-center rounded-lg bg-emerald-100 dark:bg-emerald-950/60 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-300">
-                          ✅ Đã hoàn tất cả {g.steps.length} bước EBR
+                          Đã hoàn tất cả {g.steps.length} bước EBR
                         </span>
                       )}
                     </td>
@@ -5545,7 +5545,7 @@ function DailyOperatorTrackerSection({
                           title="Mở chi tiết Hồ sơ Lô điện tử (EBR)"
                           onClick={() => onOpenOrderEbr(g.order_id)}
                         >
-                          🔎 EBR
+                          EBR
                         </Button>
                         {g.planned_date && (
                           <Button
@@ -5554,7 +5554,7 @@ function DailyOperatorTrackerSection({
                             onClick={() => handleAssignWholeOrder(g.order_id, { unschedule: true })}
                             title="Rút lệnh sản xuất này khỏi kế hoạch ngày để chuyển sang ngày khác"
                           >
-                            🗓️ Bỏ lịch
+                            Bỏ lịch
                           </Button>
                         )}
                       </div>
@@ -5641,7 +5641,7 @@ function DailyOperatorTrackerSection({
                               <StatusBadge status={s.status} />
                               {stepWaitingQc && (
                                 <Button onClick={() => onVerifyQcGate(s.order_id, s, "PASS")}>
-                                  🛡️ QC Thông qua
+                                  QC Thông qua
                                 </Button>
                               )}
                             </div>
@@ -5793,7 +5793,7 @@ function ConsumptionRow({
           {row.location_code && <span className="text-slate-500">[{row.location_code}]</span>}
           {row.expiry_shorter_than_product && (
             <span className="inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300 font-sans font-semibold">
-              ⚠️ HSD NVL &lt; HSD Kit
+              HSD NVL &lt; HSD Kit
             </span>
           )}
           {canSwapLot && (

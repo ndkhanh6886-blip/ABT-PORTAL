@@ -233,13 +233,13 @@ export function ServiceTicketsView({ focusId, focusCode }: { focusId?: string; f
             variant={serviceMode === "INTERNAL_LAB" ? "primary" : "ghost"}
             onClick={() => setServiceMode("INTERNAL_LAB")}
           >
-            🏭 Bảo trì &amp; Hiệu chuẩn Thiết bị Nhà máy (R&amp;D · Kit · Oligo · QC)
+            Bảo trì &amp; Hiệu chuẩn Thiết bị Nhà máy (R&amp;D · Kit · Oligo · QC)
           </Button>
           <Button
             variant={serviceMode === "CUSTOMER_RMA" ? "primary" : "ghost"}
             onClick={() => setServiceMode("CUSTOMER_RMA")}
           >
-            🏥 Bảo hành &amp; Sửa chữa Máy Thương mại Khách hàng (RMA / Field Service)
+            Bảo hành &amp; Sửa chữa Máy Thương mại Khách hàng (RMA / Field Service)
           </Button>
         </div>
       </div>
@@ -367,7 +367,7 @@ export function ServiceTicketsView({ focusId, focusCode }: { focusId?: string; f
               actions={
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="secondary" onClick={() => openServiceTicketPrintWindow(selected)}>
-                    🖨 In Biên bản FSR (A4)
+                    In Biên bản FSR (A4)
                   </Button>
                   <ActionBar
                     endpoint={`/api/factory/device/service-tickets/${selected.id}/actions`}
@@ -415,7 +415,7 @@ export function ServiceTicketsView({ focusId, focusCode }: { focusId?: string; f
                 {Array.isArray(selected.replaced_parts) && selected.replaced_parts.length > 0 && (
                   <div className="p-2.5 rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/50 dark:bg-indigo-950/20 text-xs space-y-1">
                     <div className="font-bold text-indigo-900 dark:text-indigo-200">
-                      🔩 Phụ tùng / Linh kiện đã xuất kho thay thế trên phiếu này (đã ghi vào DHR):
+                      Phụ tùng / Linh kiện đã xuất kho thay thế trên phiếu này (đã ghi vào DHR):
                     </div>
                     <ul className="list-disc list-inside space-y-0.5 text-slate-700 dark:text-slate-300">
                       {selected.replaced_parts.map((p) => (
@@ -431,7 +431,7 @@ export function ServiceTicketsView({ focusId, focusCode }: { focusId?: string; f
 
                 <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 text-xs space-y-1.5">
                   <div className="font-bold text-slate-700 dark:text-slate-200">
-                    📎 Hình ảnh hiện trường, Biên bản nghiệm thu (FSR) có chữ ký KH &amp; Tài liệu đính kèm:
+                    Hình ảnh hiện trường, Biên bản nghiệm thu (FSR) có chữ ký KH &amp; Tài liệu đính kèm:
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {(selected.attachments ?? []).map((f) => (
@@ -616,7 +616,7 @@ export function ServiceTicketsView({ focusId, focusCode }: { focusId?: string; f
         )}
       </div>
 
-      <Card title="Lịch bảo trì & Hiệu chuẩn định kỳ tại khách hàng (Preventive Maintenance Schedules)">
+      <Card title="Lịch bảo trì & hiệu chuẩn tại khách hàng">
         {svc.data && svc.data.schedules.length > 0 ? (
           <Table head={["Số Serial", "Dòng thiết bị", "Khách hàng", "Chu kỳ", "Lần bảo trì gần nhất", "Hạn bảo trì tiếp theo", "Thao tác"]}>
             {svc.data.schedules.map((s) => (

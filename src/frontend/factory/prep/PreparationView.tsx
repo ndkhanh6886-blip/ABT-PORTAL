@@ -499,7 +499,7 @@ export function PreparationView({
           <div className="flex flex-wrap gap-1.5">
             {formulas.data && formulas.data.length > 0 && (
               <Button type="button" variant="ghost" onClick={() => exportFormulasExcel(filteredFormulas, meta.exportFileName)}>
-                📤 Xuất Excel (.xlsx)
+                Xuất Excel (.xlsx)
               </Button>
             )}
             {canManage && (
@@ -515,7 +515,7 @@ export function PreparationView({
                   })
                 }
               >
-                📥 Nhập Excel Công thức ↗
+                Nhập Excel Công thức ↗
               </Button>
             )}
             {canManage && !editing && (
@@ -970,7 +970,7 @@ export function PreparationView({
                                 })
                               }
                             >
-                              ✅ Đạt QC — Giải phóng &amp; Cất lên kệ A1 sử dụng
+                              Đạt QC — Giải phóng &amp; Cất lên kệ A1 sử dụng
                             </Button>
                             <Button
                               type="button"
@@ -993,7 +993,7 @@ export function PreparationView({
                                 }
                               }}
                             >
-                              ❌ Không đạt (Loại lô)
+                              Không đạt (Loại lô)
                             </Button>
                             <Button type="button" variant="ghost" onClick={() => setQcTargetPrepId(null)}>
                               Đóng

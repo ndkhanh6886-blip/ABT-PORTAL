@@ -369,7 +369,7 @@ export function ProductionPlanView({
       {/* PO chưa lập kế hoạch — thu gọn mặc định */}
       {mode === "LEAD" && unplanned.length > 0 && (
         <Card
-          title={`📥 Đơn PO Kinh doanh chưa lập kế hoạch sản xuất (${unplanned.length})`}
+          title={`Đơn PO Kinh doanh chưa lập kế hoạch sản xuất (${unplanned.length})`}
           actions={
             <Button variant="ghost" onClick={() => setShowUnplanned((v) => !v)}>
               {showUnplanned ? "Thu gọn" : "Mở danh sách"}
@@ -396,7 +396,7 @@ export function ProductionPlanView({
                       </div>
                       {p.line_notes && (
                         <div className="mt-0.5 text-[11px] text-amber-800 dark:text-amber-300 font-medium">
-                          📝 {p.line_notes}
+                          {p.line_notes}
                         </div>
                       )}
                     </td>
@@ -418,7 +418,7 @@ export function ProductionPlanView({
                           title="Mở form Phát hành Lệnh sản xuất Kit đã điền sẵn sản phẩm & số lượng theo dòng PO này để lập kế hoạch"
                           onClick={() => onPlanFromPo(p.line_id)}
                         >
-                          📅 Lập kế hoạch &amp; Phát lệnh
+                          Lập kế hoạch &amp; Phát lệnh
                         </Button>
                       ) : (
                         <span className="text-slate-400">Chờ Trưởng nhóm lập kế hoạch</span>
@@ -674,13 +674,13 @@ export function ProductionPlanView({
                               </div>
                             ) : (
                               <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                                ✅ Đã hoàn tất {total}/{total} công đoạn
+                                Đã hoàn tất {total}/{total} công đoạn
                               </div>
                             )}
 
                             {behind && (
                               <div className="text-[11px] font-bold text-rose-700">
-                                ⚠️ Chậm tiến độ: thực tế {pct}% so với kỳ vọng {expectedPct}%
+                                Chậm tiến độ: thực tế {pct}% so với kỳ vọng {expectedPct}%
                               </div>
                             )}
 
@@ -750,7 +750,7 @@ export function ProductionPlanView({
                             title="Mở chi tiết Hồ sơ lô điện tử (EBR) của lệnh để phân công nhân viên từng bước và thực hiện công đoạn"
                             onClick={() => onOpenOrder(o.id)}
                           >
-                            🔎 EBR
+                            EBR
                           </Button>
                         )}
                         {canDeleteOrder && o.status === "DRAFT" && (
@@ -764,7 +764,7 @@ export function ProductionPlanView({
                               setDeleteModalError(null);
                             }}
                           >
-                            🗑️ Xóa
+                            Xóa
                           </Button>
                         )}
                       </div>
@@ -826,7 +826,7 @@ export function ProductionPlanView({
                           </label>
                           <div className="md:col-span-2 flex gap-1.5">
                             <Button type="submit" disabled={saving} title="Lưu kế hoạch sản xuất của lệnh này">
-                              💾 Lưu lệnh
+                              Lưu lệnh
                             </Button>
                           </div>
                         </form>
@@ -858,7 +858,7 @@ export function ProductionPlanView({
 
       {/* Tiến độ tổng hợp theo công đoạn */}
       <Card
-        title={`📊 Tiến độ Sản xuất theo Công đoạn của Quy trình (${stageSummary.length} công đoạn · ${activeOrders.length} lệnh đang chạy)`}
+        title={`Tiến độ Sản xuất theo Công đoạn của Quy trình (${stageSummary.length} công đoạn · ${activeOrders.length} lệnh đang chạy)`}
         actions={
           <Button variant="ghost" onClick={() => setShowStageSummary((v) => !v)}>
             {showStageSummary ? "Thu gọn" : "Mở bảng"}
@@ -911,7 +911,7 @@ export function ProductionPlanView({
             onSubmit={confirmDeleteDraftOrder}
           >
             <div className="text-sm font-bold text-rose-700 dark:text-rose-400">
-              🗑️ Xác nhận xóa Lệnh sản xuất bản nháp {deletingOrder.code}
+              Xác nhận xóa Lệnh sản xuất bản nháp {deletingOrder.code}
             </div>
             <div className="text-xs text-slate-700 dark:text-slate-200 space-y-1">
               <p>

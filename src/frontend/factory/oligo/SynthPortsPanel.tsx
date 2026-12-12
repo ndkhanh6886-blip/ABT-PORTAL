@@ -252,7 +252,7 @@ export function SynthPortsPanel({ synthId, canConfigure, canOperate, onClose }: 
           {canConfigure && (
             <div>
               <Button variant="ghost" onClick={() => setEditing(true)}>
-                ⚙ Cấu hình cổng & Liên kết mã hóa chất kho
+                Cấu hình cổng & Liên kết mã hóa chất kho
               </Button>
             </div>
           )}
@@ -296,7 +296,7 @@ export function SynthPortsPanel({ synthId, canConfigure, canOperate, onClose }: 
                 )
               }
             >
-              ⚡ Nạp nhanh 10 cổng chuẩn (dA/dC/dG/dT + Deblock/Act/Cap/Ox/ACN)
+              Nạp nhanh 10 cổng chuẩn (dA/dC/dG/dT + Deblock/Act/Cap/Ox/ACN)
             </Button>
           </div>
 

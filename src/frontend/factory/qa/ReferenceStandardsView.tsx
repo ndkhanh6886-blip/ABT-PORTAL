@@ -94,7 +94,7 @@ export function ReferenceStandardsView() {
   return (
     <div className="flex flex-col gap-3">
       <Card
-        title="🧬 Quản lý Bộ Mẫu Chuẩn & Panel Đối Chiếu Kiểm Nghiệm (Reference Standards & Control Panels)"
+        title="Quản lý Bộ Mẫu Chuẩn & Panel Đối Chiếu Kiểm Nghiệm (Reference Standards & Control Panels)"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <select className={`${inputClass} w-64`} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
@@ -241,7 +241,7 @@ export function ReferenceStandardsView() {
       </Card>
 
       {/* Usage & Control Chart History */}
-      <Card title="📈 Nhật ký Sử dụng Mẫu Chuẩn & Theo dõi Độ ổn định Mẻ chạy (Levey-Jennings / Control Log)">
+      <Card title="Nhật ký mẫu chuẩn (Levey-Jennings)">
         {usages.length === 0 ? (
           <Empty>Chưa có bản ghi chạy đối chiếu mẫu chuẩn nào.</Empty>
         ) : (

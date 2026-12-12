@@ -28,15 +28,15 @@ interface SupplierScorecard {
 
 const ASL_BADGE: Record<string, { label: string; cls: string }> = {
   APPROVED: {
-    label: "✅ ASL Approved (Được phép mua)",
+    label: "ASL Approved (Được phép mua)",
     cls: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300",
   },
   CONDITIONAL: {
-    label: "⚠️ Conditional (Giám sát chặt)",
+    label: "Conditional (Giám sát chặt)",
     cls: "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300",
   },
   DISQUALIFIED: {
-    label: "🚫 Disqualified (Đình chỉ mua)",
+    label: "Disqualified (Đình chỉ mua)",
     cls: "bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300",
   },
 };
@@ -117,7 +117,7 @@ export function SuppliersView({ canManage }: { canManage: boolean }) {
 
   return (
     <Card
-      title="Danh mục Nhà Cung Cấp Được Phê Duyệt (`ASL — ISO 13485 §7.4`) & Bảng Điểm Đánh Giá Hiệu Suất"
+      title="Nhà cung cấp được duyệt (ASL)"
       actions={
         <input
           className={`${inputClass} w-64`}

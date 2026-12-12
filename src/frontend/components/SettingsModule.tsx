@@ -3387,8 +3387,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ initialSubTab })
               <div className="flex items-center flex-wrap gap-1.5">
                 {[
                   { id: "all", label: `Tất cả Khối (${Object.keys(localMatrix).length})` },
-                  { id: "commercial", label: `🏢 Khối Kinh Doanh & Văn Phòng (${Object.values(localMatrix).filter(e => inferEventBlock(e) === "commercial").length})` },
-                  { id: "technical", label: `🏭 Khối Kỹ Thuật – Nhà Máy (${Object.values(localMatrix).filter(e => inferEventBlock(e) === "technical").length})` }
+                  { id: "commercial", label: `Khối Kinh Doanh & Văn Phòng (${Object.values(localMatrix).filter(e => inferEventBlock(e) === "commercial").length})` },
+                  { id: "technical", label: `Khối Kỹ Thuật – Nhà Máy (${Object.values(localMatrix).filter(e => inferEventBlock(e) === "technical").length})` }
                 ].map(b => (
                   <button
                     key={b.id}

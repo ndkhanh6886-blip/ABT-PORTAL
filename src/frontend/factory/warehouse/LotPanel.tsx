@@ -295,7 +295,7 @@ export function LotPanel({
                     : "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-100"
                 }`}
               >
-                ✏️ Sửa thông tin
+                Sửa thông tin
               </button>
               <button
                 type="button"
@@ -309,7 +309,7 @@ export function LotPanel({
                     : "bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:bg-rose-100"
                 }`}
               >
-                📤 Xuất kho lô này
+                Xuất kho lô này
               </button>
               <button
                 type="button"
@@ -317,7 +317,7 @@ export function LotPanel({
                 className="px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-800 hover:bg-teal-100"
                 title="In tem dán lô (khổ 35×22mm hoặc 50×25mm)"
               >
-                🏷️ In tem lô
+                In tem lô
               </button>
               <button
                 type="button"
@@ -331,7 +331,7 @@ export function LotPanel({
                     : "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800 hover:bg-indigo-100"
                 }`}
               >
-                ⚖️ Cân đối tồn kho
+                Cân đối tồn kho
               </button>
             </>
           )}
@@ -380,7 +380,7 @@ export function LotPanel({
             >
               <div className="flex items-center justify-between">
                 <b className="text-amber-900 dark:text-amber-200">
-                  ✏️ Chỉnh sửa thông tin cơ bản của Lô &amp; Vật tư ({l.item_code})
+                  Chỉnh sửa thông tin cơ bản của Lô &amp; Vật tư ({l.item_code})
                 </b>
                 <button type="button" onClick={() => setMode("VIEW")} className="text-slate-500 hover:underline cursor-pointer">
                   Đóng khung sửa
@@ -469,7 +469,7 @@ export function LotPanel({
               </div>
               <div className="flex items-center gap-2">
                 <Button type="submit" disabled={editBasicMut.isPending}>
-                  💾 Lưu thay đổi thông tin
+                  Lưu thay đổi thông tin
                 </Button>
                 <Button type="button" variant="ghost" onClick={() => setMode("VIEW")}>
                   Hủy
@@ -489,7 +489,7 @@ export function LotPanel({
             >
               <div className="flex items-center justify-between">
                 <b className="text-rose-900 dark:text-rose-200">
-                  📤 Xuất kho trực tiếp từ Lô {l.code} ({l.item_code} · {l.item_name})
+                  Xuất kho trực tiếp từ Lô {l.code} ({l.item_code} · {l.item_name})
                 </b>
                 <button type="button" onClick={() => setMode("VIEW")} className="text-slate-500 hover:underline cursor-pointer">
                   Đóng khung xuất
@@ -564,7 +564,7 @@ export function LotPanel({
               </div>
               <div className="flex items-center gap-2">
                 <Button type="submit" disabled={quickIssueMut.isPending || !issueLocId}>
-                  📤 Xác nhận Xuất kho &amp; Ghi sổ
+                  Xác nhận Xuất kho &amp; Ghi sổ
                 </Button>
                 <Button type="button" variant="ghost" onClick={() => setMode("VIEW")}>
                   Hủy
@@ -584,7 +584,7 @@ export function LotPanel({
             >
               <div className="flex items-center justify-between">
                 <b className="text-indigo-900 dark:text-indigo-200">
-                  ⚖️ Điều chỉnh / Cân đối tồn kho thực tế cho Lô {l.code} ({l.item_code} · {l.item_name})
+                  Điều chỉnh / Cân đối tồn kho thực tế cho Lô {l.code} ({l.item_code} · {l.item_name})
                 </b>
                 <button type="button" onClick={() => setMode("VIEW")} className="text-slate-500 hover:underline cursor-pointer">
                   Đóng khung cân đối
@@ -714,7 +714,7 @@ export function LotPanel({
           {l.origin === "PREPARATION" && ["QUARANTINE", "PENDING_QC", "ON_HOLD"].includes(l.status) && canConfirmPrepQc && (
             <div className="rounded-xl border-2 border-emerald-400/80 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 space-y-2 text-xs">
               <div className="font-bold text-emerald-900 dark:text-emerald-200">
-                🧪 Xác nhận Kết quả QC Nội bộ cho Lô Hóa chất Pha chế ({l.code} — {l.item_code} {l.item_name})
+                Xác nhận Kết quả QC Nội bộ cho Lô Hóa chất Pha chế ({l.code} — {l.item_code} {l.item_name})
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -733,7 +733,7 @@ export function LotPanel({
                     })
                   }
                 >
-                  ✅ Đạt QC — Giải phóng &amp; Cất lên kệ A1 sử dụng
+                  Đạt QC — Giải phóng &amp; Cất lên kệ A1 sử dụng
                 </Button>
                 <Button
                   type="button"
@@ -749,7 +749,7 @@ export function LotPanel({
                     }
                   }}
                 >
-                  ❌ Không đạt (Loại lô)
+                  Không đạt (Loại lô)
                 </Button>
               </div>
               <ErrorNote error={prepQcMut.error} />
@@ -776,7 +776,7 @@ export function LotPanel({
           {Array.isArray(l.movements) && l.movements.length > 0 && (
             <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
               <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-                📜 Lịch sử Nhập kho – Cấp phát – Xuất dùng của Lô {l.code} ({l.movements.length} giao dịch)
+                Lịch sử Nhập kho – Cấp phát – Xuất dùng của Lô {l.code} ({l.movements.length} giao dịch)
               </h3>
               <Table head={["Ngày giờ", "Mã phiếu", "Nghiệp vụ", "Từ Kho · Vị trí", "Đến Kho · Vị trí", "Số lượng", "Người thực hiện"]}>
                 {l.movements.map((mv) => (

@@ -77,22 +77,22 @@ export const SYSTEM_FIELD_OPTIONS: Array<{ id: string; label: string; defaultPre
 export const SYMBOL_OPTIONS: Array<{ id: string; label: string; defaultSize: number }> = [
   { id: "symbol_ivd", label: "[IVD] Chẩn đoán In-Vitro", defaultSize: 6.5 },
   { id: "symbol_lot", label: "[LOT] Biểu tượng Số lô", defaultSize: 6.5 },
-  { id: "symbol_expiry", label: "⌛ Hạn sử dụng (Use-by)", defaultSize: 6.5 },
-  { id: "symbol_temp_minus_20", label: "🌡️ Bảo quản -20°C", defaultSize: 8 },
-  { id: "symbol_temp_2_8", label: "🌡️ Bảo quản 2°C...8°C", defaultSize: 8 },
-  { id: "symbol_temp", label: "🌡️ Bảo quản 15°C...25°C", defaultSize: 8 },
-  { id: "symbol_temp_15_30", label: "🌡️ Bảo quản 15°C...30°C", defaultSize: 8 },
-  { id: "symbol_temp_15_35", label: "🌡️ Bảo quản 15°C...35°C", defaultSize: 8 },
+  { id: "symbol_expiry", label: "Hạn sử dụng (Use-by)", defaultSize: 6.5 },
+  { id: "symbol_temp_minus_20", label: "Bảo quản -20°C", defaultSize: 8 },
+  { id: "symbol_temp_2_8", label: "Bảo quản 2°C...8°C", defaultSize: 8 },
+  { id: "symbol_temp", label: "Bảo quản 15°C...25°C", defaultSize: 8 },
+  { id: "symbol_temp_15_30", label: "Bảo quản 15°C...30°C", defaultSize: 8 },
+  { id: "symbol_temp_15_35", label: "Bảo quản 15°C...35°C", defaultSize: 8 },
   { id: "symbol_ifu", label: "📖 [i] Xem Hướng dẫn sử dụng", defaultSize: 6.5 },
-  { id: "symbol_caution", label: "⚠️ Cảnh báo (Caution)", defaultSize: 6.5 },
-  { id: "symbol_keep_dry", label: "☂️ Tránh ẩm / Giữ khô", defaultSize: 6.5 },
-  { id: "symbol_sunlight", label: "☀️ Tránh ánh nắng trực tiếp", defaultSize: 6.5 },
+  { id: "symbol_caution", label: "Cảnh báo (Caution)", defaultSize: 6.5 },
+  { id: "symbol_keep_dry", label: "Tránh ẩm / Giữ khô", defaultSize: 6.5 },
+  { id: "symbol_sunlight", label: "Tránh ánh nắng trực tiếp", defaultSize: 6.5 },
   { id: "symbol_tests", label: "Σ Đủ cho <n> xét nghiệm", defaultSize: 6.5 },
   { id: "symbol_do_not_reuse", label: "② Không tái sử dụng", defaultSize: 6.5 },
   { id: "symbol_keep_up", label: "⬆️⬆️ Đặt đứng chiều này", defaultSize: 6.5 },
-  { id: "symbol_manufacturer", label: "🏭 Nhà sản xuất (ISO)", defaultSize: 6.5 },
-  { id: "symbol_ghs_biohazard", label: "☣️ Nguy hiểm sinh học", defaultSize: 7.5 },
-  { id: "symbol_ghs_flammable", label: "🔥 Cảnh báo Dễ cháy (GHS)", defaultSize: 7.5 },
+  { id: "symbol_manufacturer", label: "Nhà sản xuất (ISO)", defaultSize: 6.5 },
+  { id: "symbol_ghs_biohazard", label: "Nguy hiểm sinh học", defaultSize: 7.5 },
+  { id: "symbol_ghs_flammable", label: "Cảnh báo Dễ cháy (GHS)", defaultSize: 7.5 },
 ];
 
 export const LABEL_SIZE_PRESETS: Array<{
@@ -1280,7 +1280,7 @@ export function KitLabelStudio({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
         <div>
           <div className="text-sm font-extrabold text-sky-400 uppercase tracking-wide">
-            🎨 STUDIO THIẾT KẾ NHÃN TRỰC QUAN (WYSIWYG ISO 15223 / IVD / BARCODE GS1)
+            STUDIO THIẾT KẾ NHÃN TRỰC QUAN (WYSIWYG ISO 15223 / IVD / BARCODE GS1)
           </div>
           <div className="text-xs text-slate-400 mt-0.5">
             Click vào bất kỳ chữ/mã QR trên tem để kéo thả trực tiếp hoặc bấm các nút mũi tên / nút <b>[-] [+]</b> bên dưới để căn chỉnh từng 0.5mm.
@@ -1291,18 +1291,18 @@ export function KitLabelStudio({
             {cleanPreviewMode ? "📐 Bật lưới thiết kế" : "👁️ Xem bản in sạch"}
           </button>
           <button type="button" className={btnGhost} onClick={resetAutoLayout}>
-            ✨ Tự dàn trang chuẩn ABT
+            Tự dàn trang chuẩn ABT
           </button>
           <button
             type="button"
             className={btnGhost}
             onClick={() => printElementHtml(printStageRef.current, `Mẫu Nhãn: ${currentConfig.extra_text || currentConfig.name}`)}
           >
-            🖨️ In thử mẫu nhãn
+            In thử mẫu nhãn
           </button>
           {onSave && (
             <button type="button" className={btnPrimary} disabled={busy} onClick={onSave}>
-              💾 Lưu mẫu thiết kế nhãn
+              Lưu mẫu thiết kế nhãn
             </button>
           )}
         </div>
@@ -1312,11 +1312,11 @@ export function KitLabelStudio({
       <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-extrabold text-slate-300 uppercase">
-            🏷️ Chọn mẫu nhãn thành phần cần thiết kế / chỉnh sửa:
+            Chọn mẫu nhãn thành phần cần thiết kế / chỉnh sửa:
           </span>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className={btnSuccess} onClick={() => setShowAddCompModal((v) => !v)}>
-              ➕ Tạo thêm Nhãn cho Thành phần khác
+              Tạo thêm Nhãn cho Thành phần khác
             </button>
             <button
               type="button"
@@ -1324,7 +1324,7 @@ export function KitLabelStudio({
               title="Nhân bản nhanh mẫu nhãn đang chọn sang 1 tab mới để đổi tên thành phần"
               onClick={handleCloneCurrentTarget}
             >
-              📋 Nhân bản nhãn đang chọn
+              Nhân bản nhãn đang chọn
             </button>
             <button
               type="button"
@@ -1332,7 +1332,7 @@ export function KitLabelStudio({
               title="Tự động quét danh sách Ống/Thành phần trong BOM và sinh đủ tab nhãn cho từng thành phần"
               onClick={handleSyncFromBomComponents}
             >
-              ⚡ Tự tạo đủ Nhãn từ BOM
+              Tự tạo đủ Nhãn từ BOM
             </button>
           </div>
         </div>
@@ -1370,7 +1370,7 @@ export function KitLabelStudio({
                     setSelectedField("product_name");
                   }}
                 >
-                  🗂️ 2. Nhãn Hộp Phụ ({bundle.sub_box.width_mm}×{bundle.sub_box.height_mm}mm)
+                  2. Nhãn Hộp Phụ ({bundle.sub_box.width_mm}×{bundle.sub_box.height_mm}mm)
                 </button>
               )}
 
@@ -1408,7 +1408,7 @@ export function KitLabelStudio({
                         setSelectedField("extra_text");
                       }}
                     >
-                      🧪 {idx + compBaseIndex + 1}. Thành phần #{idx + 2}: {ext.extra_text || ext.name} ({ext.width_mm}×{ext.height_mm}mm)
+                      {idx + compBaseIndex + 1}. Thành phần #{idx + 2}: {ext.extra_text || ext.name} ({ext.width_mm}×{ext.height_mm}mm)
                     </button>
                     <button
                       type="button"
@@ -1431,7 +1431,7 @@ export function KitLabelStudio({
         <div className="p-3.5 rounded-xl bg-sky-950/50 border-2 border-sky-500/70 space-y-3">
           <div className="flex items-center justify-between">
             <strong className="text-xs font-extrabold text-sky-300 uppercase">
-              ➕ THÊM NHÃN CHO THÀNH PHẦN MỚI (ỐNG REAGENT / CHỨNG DƯƠNG / CHỨNG NỘI IC / BUFFER / HỘP PHỤ)
+              THÊM NHÃN CHO THÀNH PHẦN MỚI (ỐNG REAGENT / CHỨNG DƯƠNG / CHỨNG NỘI IC / BUFFER / HỘP PHỤ)
             </strong>
             <button type="button" className={btnGhost} onClick={() => setShowAddCompModal(false)}>
               Đóng
@@ -1461,7 +1461,7 @@ export function KitLabelStudio({
                   const txt = `${pk.component_name}${pk.fill_qty ? ` (${pk.fill_qty} ${pk.fill_uom || "µL"})` : ""}`;
                   return (
                     <option key={`pk-${i}`} value={txt}>
-                      🧪 {txt}
+                      {txt}
                     </option>
                   );
                 })}
@@ -1469,7 +1469,7 @@ export function KitLabelStudio({
                   const txt = `${l.component_name}${l.qty_per_base ? ` (${l.qty_per_base} ${l.uom || ""})` : ""}`;
                   return (
                     <option key={`bl-${i}`} value={txt}>
-                      🧬 {txt}
+                      {txt}
                     </option>
                   );
                 })}
@@ -1500,7 +1500,7 @@ export function KitLabelStudio({
               className={btnSuccess}
               onClick={() => handleAddExtraComponent(newCompForm.compName, newCompForm.templateType)}
             >
-              ✓ Tạo Nhãn Thành Phần Này
+              Tạo Nhãn Thành Phần Này
             </button>
           </div>
         </div>
@@ -1511,7 +1511,7 @@ export function KitLabelStudio({
         <div className="lg:col-span-7 rounded-xl border border-slate-700 bg-slate-900/90 p-3.5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-extrabold text-sky-300">
-              📐 Đang thiết kế: {currentConfig.extra_text || currentConfig.name} ({currentConfig.width_mm} × {currentConfig.height_mm} mm · {currentConfig.labels_per_row} tem/hàng)
+              Đang thiết kế: {currentConfig.extra_text || currentConfig.name} ({currentConfig.width_mm} × {currentConfig.height_mm} mm · {currentConfig.labels_per_row} tem/hàng)
             </span>
             <select
               className="rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1 text-xs font-semibold text-slate-200"
@@ -1578,7 +1578,7 @@ export function KitLabelStudio({
           {/* Quick Field Selector Pills so user can click any field even without clicking canvas */}
           <div className="space-y-1">
             <div className="text-[11px] font-bold text-slate-400">
-              👆 Click chọn phần tử trên tem (hoặc bấm vào nút bên dưới) để chỉnh vị trí / cỡ chữ:
+              Click chọn phần tử trên tem (hoặc bấm vào nút bên dưới) để chỉnh vị trí / cỡ chữ:
             </div>
             <div className="flex flex-wrap gap-1.5">
               {currentConfig.display_fields.map((fid) => {
@@ -1649,14 +1649,14 @@ export function KitLabelStudio({
                     title="Sang phải 0.5mm"
                     onClick={() => updateFieldPos(selectedField, { x: Math.min(currentConfig.width_mm - 1, Number((selectedPos.x + 0.5).toFixed(1))) })}
                   >
-                    ➡️ Phải
+                    Phải
                   </button>
                   <button
                     type="button"
                     className="px-2.5 py-1 rounded-lg bg-rose-950/90 hover:bg-rose-800 text-rose-300 border border-rose-700 text-xs font-bold cursor-pointer ml-1"
                     onClick={() => toggleField(selectedField)}
                   >
-                    🗑️ Ẩn khỏi nhãn
+                    Ẩn khỏi nhãn
                   </button>
                 </div>
               </div>
@@ -1889,7 +1889,7 @@ export function KitLabelStudio({
                       className={btnGhost}
                       onClick={() => updateFieldPos(selectedField, { tempMin: preset.min, tempMax: preset.max })}
                     >
-                      🌡️ {preset.label}
+                      {preset.label}
                     </button>
                   ))}
                 </div>
@@ -1897,7 +1897,7 @@ export function KitLabelStudio({
             </div>
           ) : (
             <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-400 text-center">
-              👆 Hãy click vào một dòng chữ hoặc mã QR trên tem nhãn phía trên để hiện bảng nút chỉnh vị trí &amp; cỡ chữ.
+              Hãy click vào một dòng chữ hoặc mã QR trên tem nhãn phía trên để hiện bảng nút chỉnh vị trí &amp; cỡ chữ.
             </div>
           )}
         </div>
@@ -1912,7 +1912,7 @@ export function KitLabelStudio({
 
             <div>
               <label className={boxLabel}>
-                🧪 Tên thành phần / Dòng chú thích in trên nhãn này:
+                Tên thành phần / Dòng chú thích in trên nhãn này:
               </label>
               <input
                 className={boxInput}
@@ -2017,7 +2017,7 @@ export function KitLabelStudio({
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-0.5">
                 <label className={btnGhost}>
-                  🖼️ Tải ảnh nền
+                  Tải ảnh nền
                   <input
                     type="file"
                     accept="image/*"
@@ -2040,7 +2040,7 @@ export function KitLabelStudio({
                     className="px-2.5 py-1.5 rounded-lg bg-rose-950 text-rose-300 border border-rose-700 text-xs font-bold cursor-pointer"
                     onClick={() => updateCurrentTarget({ artwork_bg_url: null })}
                   >
-                    ✕ Xóa nền
+                    Xóa nền
                   </button>
                 )}
               </div>

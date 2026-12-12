@@ -603,7 +603,7 @@ function StepExecutionModal({
             {odFields}
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Button disabled={saveOdAndStepMut.isPending || !liveOdPreview} onClick={() => saveOdAndStepMut.mutate(false)}>
-                💾 Lưu kết quả Đo OD
+                Lưu kết quả Đo OD
               </Button>
               <Button variant="ghost" onClick={() => setEditingOd(false)}>
                 Hủy
@@ -645,7 +645,7 @@ function StepExecutionModal({
         {!editingOd && viewMode === "HISTORY" && steps && totalSteps > 0 && (
           <div className="space-y-3">
             <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
-              📋 Nhật ký thực hiện quy trình: {rec?.workflow_name ?? row.workflow_name} ({loggedCount}/{totalSteps} bước)
+              Nhật ký thực hiện quy trình: {rec?.workflow_name ?? row.workflow_name} ({loggedCount}/{totalSteps} bước)
             </div>
             <StepTable
               steps={steps}
@@ -715,7 +715,7 @@ function StepExecutionModal({
                           disabled={saveOdAndStepMut.isPending || !liveOdPreview}
                           onClick={() => saveOdAndStepMut.mutate(false)}
                         >
-                          ✅ Lưu kết quả Đo OD &amp; Qua bước tiếp ({currentStep.step_no}/{totalSteps})
+                          Lưu kết quả Đo OD &amp; Qua bước tiếp ({currentStep.step_no}/{totalSteps})
                         </Button>
                         {currentStep.step_no === totalSteps && (
                           <Button
@@ -723,7 +723,7 @@ function StepExecutionModal({
                             disabled={saveOdAndStepMut.isPending || !liveOdPreview}
                             onClick={() => saveOdAndStepMut.mutate(true)}
                           >
-                            ✅ Lưu Đo OD &amp; Xác nhận Đạt QC (Hoàn tất)
+                            Lưu Đo OD &amp; Xác nhận Đạt QC (Hoàn tất)
                           </Button>
                         )}
                       </div>
@@ -747,7 +747,7 @@ function StepExecutionModal({
               /* All SOP steps completed! */
               <div className="space-y-3 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 p-4">
                 <div className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
-                  ✅ Đã hoàn tất toàn bộ {totalSteps}/{totalSteps} bước quy trình SOP ({rec?.workflow_name ?? row.workflow_name})
+                  Đã hoàn tất toàn bộ {totalSteps}/{totalSteps} bước quy trình SOP ({rec?.workflow_name ?? row.workflow_name})
                 </div>
                 {Number(rec?.od_total ?? row.od_total ?? 0) > 0 ? (
                   <div className="flex flex-wrap gap-4 text-xs text-slate-700 dark:text-slate-300">
@@ -772,7 +772,7 @@ function StepExecutionModal({
                       disabled={submitQcMut.isPending}
                       onClick={() => submitQcMut.mutate()}
                     >
-                      ✅ Xác nhận Đạt QC &amp; Hoàn tất (Phòng Oligo)
+                      Xác nhận Đạt QC &amp; Hoàn tất (Phòng Oligo)
                     </Button>
                   )}
                   {canLabel && Number(rec?.od_total ?? row.od_total ?? 0) > 0 && (
@@ -780,11 +780,11 @@ function StepExecutionModal({
                       variant="ghost"
                       onClick={() => printWithReprint([row.id])}
                     >
-                      🏷️ In nhãn ống ({rec?.tube_count ?? row.tube_count ?? 1})
+                      In nhãn ống ({rec?.tube_count ?? row.tube_count ?? 1})
                     </Button>
                   )}
                   <Button variant="ghost" onClick={() => setViewMode("HISTORY")}>
-                    📋 Xem / Sửa nhật ký các bước
+                    Xem / Sửa nhật ký các bước
                   </Button>
                 </div>
               </div>
@@ -859,7 +859,7 @@ function RerunModal({
               />
               <div>
                 <div className="font-bold text-slate-800 dark:text-slate-200">
-                  ⏪ Lùi lại 1 bước vừa thực hiện (Bước {row.workflow_logged_steps})
+                  Lùi lại 1 bước vừa thực hiện (Bước {row.workflow_logged_steps})
                 </div>
                 <div className="text-slate-500 text-[11px]">
                   Hủy ghi nhận của bước gần nhất để nhập lại thông số bước đó.
@@ -878,7 +878,7 @@ function RerunModal({
             />
             <div>
               <div className="font-bold text-slate-800 dark:text-slate-200">
-                🔄 Đặt lại Hậu tổng hợp về Bước 1
+                Đặt lại Hậu tổng hợp về Bước 1
               </div>
               <div className="text-slate-500 text-[11px]">
                 Xóa các bước hậu tổng hợp đã ghi nhận để chạy lại từ Bước 1 hoặc chọn lại quy trình SOP.
@@ -896,7 +896,7 @@ function RerunModal({
             />
             <div>
               <div className="font-bold text-rose-700 dark:text-rose-300">
-                ⚠️ Báo lỗi hỏng mẫu &amp; Đưa về chờ Tổng hợp lại trên máy
+                Báo lỗi hỏng mẫu &amp; Đưa về chờ Tổng hợp lại trên máy
               </div>
               <div className="text-rose-600/80 dark:text-rose-400/80 text-[11px]">
                 Hủy hồ sơ hậu tổng hợp hiện tại và trả trình tự về tab "Mẻ tổng hợp" để xếp chạy lại từ đầu.
@@ -1150,7 +1150,7 @@ export function PostProcessView({
               : "bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
           }`}
         >
-          ✅ Đã hoàn thành
+          Đã hoàn thành
         </button>
         <button
           type="button"
@@ -1161,7 +1161,7 @@ export function PostProcessView({
               : "bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
           }`}
         >
-          ⚙️ Cấu hình Quy trình SOP
+          Cấu hình Quy trình SOP
         </button>
         <button
           type="button"
@@ -1172,7 +1172,7 @@ export function PostProcessView({
               : "bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
           }`}
         >
-          📊 Khấu hao &amp; Sử dụng Cột HPLC
+          Khấu hao &amp; Sử dụng Cột HPLC
         </button>
       </div>
 
@@ -1248,7 +1248,7 @@ export function PostProcessView({
                       : "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800"
                   }`}
                 >
-                  🧬 {og.label} ({og.count})
+                  {og.label} ({og.count})
                 </button>
               ))}
               {canManage && filteredList.some((r) => r.status === "SYNTHESIZED" || r.status === "POST_PROCESSING" || r.status === "QC") && (
@@ -1263,7 +1263,7 @@ export function PostProcessView({
                   }}
                   className="ml-auto px-2.5 py-0.5 rounded-lg text-xs font-bold border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-200 cursor-pointer"
                 >
-                  ☑️ Chọn / Bỏ chọn toàn bộ danh sách đang lọc (
+                  Chọn / Bỏ chọn toàn bộ danh sách đang lọc (
                   {filteredList.filter((r) => r.status === "SYNTHESIZED" || r.status === "POST_PROCESSING" || r.status === "QC").length})
                 </button>
               )}
@@ -1275,7 +1275,7 @@ export function PostProcessView({
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/40 px-3 py-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-bold text-sky-900 dark:text-sky-200">
-                  ⚡ Đang chọn {picked.length} trình tự:
+                  Đang chọn {picked.length} trình tự:
                 </span>
                 <select
                   className={`${inputClass} max-w-xs text-xs py-1`}
@@ -1301,7 +1301,7 @@ export function PostProcessView({
                     })
                   }
                 >
-                  📋 Gán quy trình SOP ({picked.length})
+                  Gán quy trình SOP ({picked.length})
                 </Button>
               </div>
 
@@ -1320,28 +1320,28 @@ export function PostProcessView({
                       })
                     }
                   >
-                    🧬 Gộp mảnh sau lắp ráp → 1 trình tự Amplicon
+                    Gộp mảnh sau lắp ráp → 1 trình tự Amplicon
                   </Button>
                 )}
                 {sharedBatchStep && sharedBatchStep.kind === "STANDARD" && (
-                  <Button
+                  <Button variant="ghost"
                     onClick={() => setShowBatchStepModal(true)}
                   >
-                    📝 Cập nhật Bước {sharedBatchStep.step_no} ({sharedBatchStep.name}) cho {picked.length} trình tự
+                    Cập nhật Bước {sharedBatchStep.step_no} ({sharedBatchStep.name}) cho {picked.length} trình tự
                   </Button>
                 )}
                 <Button
                   variant="ghost"
                   onClick={() => setShowBatchOdModal(true)}
                 >
-                  📏 Nhập / Dán Đo OD hàng loạt ({picked.length})
+                  Nhập / Dán Đo OD hàng loạt ({picked.length})
                 </Button>
                 <Button
                   variant="ghost"
                   disabled={batchAct.isPending}
                   onClick={() => batchAct.mutate({ action: "batch_confirm_qc", sequence_ids: picked, qc_result: "PASS" })}
                 >
-                  ✅ Xác nhận Đạt QC &amp; Hoàn tất các chuỗi đã đo OD
+                  Xác nhận Đạt QC &amp; Hoàn tất các chuỗi đã đo OD
                 </Button>
               </div>
             </div>
@@ -1412,22 +1412,22 @@ export function PostProcessView({
                       </div>
                       {r.relation === "POOL_MASTER" && (
                         <span className="mt-0.5 inline-flex items-center rounded-md bg-purple-100 dark:bg-purple-950/60 px-1.5 py-0.5 text-[10px] font-bold text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-800">
-                          🧬 Mẻ Gộp: {r.scale_code}
+                          Mẻ Gộp: {r.scale_code}
                         </span>
                       )}
                       {String(r.product_type || "").startsWith("AMPLICON") && Number(r.fragment_count ?? 0) > 0 && (
                         <span className="mt-0.5 inline-flex items-center rounded-md bg-emerald-100 dark:bg-emerald-950/60 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                          🧬 Amplicon gộp sau lắp ráp ({r.fragment_count} mảnh primer)
+                          Amplicon gộp sau lắp ráp ({r.fragment_count} mảnh primer)
                         </span>
                       )}
                       {r.relation === "FRAGMENT" && (
                         <span className="mt-0.5 inline-flex items-center rounded-md bg-amber-100 dark:bg-amber-950/60 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
-                          🧩 Mảnh Primer lắp ráp Amplicon
+                          Mảnh Primer lắp ráp Amplicon
                         </span>
                       )}
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
                         <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
-                          🏷️ {r.code}
+                          {r.code}
                         </span>
                         <span>·</span>
                         <button
@@ -1525,7 +1525,7 @@ export function PostProcessView({
                       ) : (
                         <div className="space-y-0.5">
                           <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                            ✅ Hoàn tất {totalSteps}/{totalSteps} bước
+                            Hoàn tất {totalSteps}/{totalSteps} bước
                           </div>
                           <div className="text-[11px] text-slate-500">
                             {Number(r.od_total) > 0 ? "Sẵn sàng xác nhận Đạt QC" : "Cần nhập kết quả Đo OD"}
@@ -1552,14 +1552,14 @@ export function PostProcessView({
                                   onClick={() => setStepModalRow({ row: r, mode: "HISTORY" })}
                                   className="ml-1.5 inline-flex items-center gap-0.5 rounded bg-slate-200 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 cursor-pointer"
                                 >
-                                  📝 Sửa
+                                  Sửa
                                 </button>
                               )}
                             </div>
                           )}
                           {r.last_step_by && (
                             <div className="text-[11px] font-semibold text-sky-700 dark:text-sky-400">
-                              👤 {r.last_step_by}
+                              {r.last_step_by}
                             </div>
                           )}
                           {prevLines.map((ln, idx) => (
@@ -1585,7 +1585,7 @@ export function PostProcessView({
                                     onClick={() => setStepModalRow({ row: r, mode: "EDIT_OD" })}
                                     className="ml-1.5 inline-flex items-center rounded bg-slate-200 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 cursor-pointer"
                                   >
-                                    ✏️ Sửa OD
+                                    Sửa OD
                                   </button>
                                 )}
                               </div>
@@ -1614,7 +1614,7 @@ export function PostProcessView({
                                 onClick={() => setStepModalRow({ row: r, mode: "CURRENT_STEP" })}
                                 className="rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-[11px] px-2.5 py-1 shadow-xs transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                               >
-                                📝 Bước tiếp
+                                Bước tiếp
                               </button>
                             ) : !(Number(r.od_total) > 0) ? (
                               <button
@@ -1622,7 +1622,7 @@ export function PostProcessView({
                                 onClick={() => setStepModalRow({ row: r, mode: "CURRENT_STEP" })}
                                 className="rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-[11px] px-2.5 py-1 shadow-xs transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                               >
-                                📏 Đo OD
+                                Đo OD
                               </button>
                             ) : (
                               <button
@@ -1638,7 +1638,7 @@ export function PostProcessView({
                                 }
                                 className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] px-2.5 py-1 shadow-xs transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                               >
-                                ✅ Đạt QC
+                                Đạt QC
                               </button>
                             )}
 
@@ -1668,7 +1668,7 @@ export function PostProcessView({
                                   }
                                   className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] px-2.5 py-1 shadow-xs transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                                 >
-                                  ✅ Đạt QC
+                                  Đạt QC
                                 </button>
                                 <button
                                   type="button"
@@ -1686,7 +1686,7 @@ export function PostProcessView({
                               onClick={() => setStepModalRow({ row: r, mode: "HISTORY" })}
                               className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 font-semibold text-[11px] px-2 py-1 transition cursor-pointer whitespace-nowrap"
                             >
-                              📋 Nhật ký
+                              Nhật ký
                             </button>
                             {canLabel && Number(r.od_total) > 0 && (
                               <button
@@ -1695,7 +1695,7 @@ export function PostProcessView({
                                 onClick={() => printWithReprint([r.id])}
                                 className="rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50/60 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 font-semibold text-[11px] px-2 py-1 transition cursor-pointer whitespace-nowrap"
                               >
-                                🏷️ Nhãn
+                                Nhãn
                               </button>
                             )}
                           </>
@@ -1737,7 +1737,7 @@ export function PostProcessView({
           >
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
               <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                📝 Cập nhật Bước {sharedBatchStep.step_no} ({sharedBatchStep.category} — {sharedBatchStep.name}) cho {picked.length} trình tự
+                Cập nhật Bước {sharedBatchStep.step_no} ({sharedBatchStep.category} — {sharedBatchStep.name}) cho {picked.length} trình tự
               </div>
               <Button variant="ghost" onClick={() => setShowBatchStepModal(false)}>
                 Đóng
@@ -1770,7 +1770,7 @@ export function PostProcessView({
           >
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
               <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                📏 Nhập / Dán kết quả Đo OD260 hàng loạt ({picked.length} trình tự đã chọn)
+                Nhập / Dán kết quả Đo OD260 hàng loạt ({picked.length} trình tự đã chọn)
               </div>
               <Button variant="ghost" onClick={() => setShowBatchOdModal(false)}>
                 Đóng
@@ -1854,7 +1854,7 @@ export function PostProcessView({
                   });
                 }}
               >
-                🧪 Lưu kết quả Đo OD hàng loạt
+                Lưu kết quả Đo OD hàng loạt
               </Button>
               <Button
                 disabled={
@@ -1874,7 +1874,7 @@ export function PostProcessView({
                   });
                 }}
               >
-                ✅ Lưu Đo OD &amp; Xác nhận Đạt QC Hàng loạt
+                Lưu Đo OD &amp; Xác nhận Đạt QC Hàng loạt
               </Button>
             </div>
           </div>

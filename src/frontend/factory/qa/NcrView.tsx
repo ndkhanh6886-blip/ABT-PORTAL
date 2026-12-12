@@ -118,10 +118,7 @@ export function NcrView({ focusId, focusCode }: { focusId?: string; focusCode?: 
           <NcrPanel key={selected} id={selected} onClose={() => setSelected(null)} />
         </DetailModal>
       )}
-      <Card title="Sai lệch và NCR">
-        <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-          NCR tự mở khi phiếu QC không đạt hoặc khi loại lô. Trưởng bộ phận đề xuất hướng xử lý, QA duyệt có ký; chấp nhận đặc cách cần thêm Ban giám đốc ký.
-        </p>
+      <Card title="Sai lệch và NCR" hint="NCR tự mở khi phiếu QC không đạt hoặc khi loại lô. Trưởng bộ phận đề xuất hướng xử lý, QA duyệt có ký; chấp nhận đặc cách cần thêm Ban giám đốc ký.">
         <ErrorNote error={list.error} />
         {list.data?.length === 0 && <Empty>Chưa có NCR nào.</Empty>}
         {list.data && list.data.length > 0 && (

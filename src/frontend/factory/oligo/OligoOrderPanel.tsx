@@ -733,7 +733,7 @@ export function OligoSequenceRowsEditor({
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-purple-200/80 dark:border-purple-800/60">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-extrabold text-purple-950 dark:text-purple-200">
-            🧬 Danh sách trình tự Oligo ({validCount}/{rows.length} dòng đã nhập chuỗi)
+            Danh sách trình tự Oligo ({validCount}/{rows.length} dòng đã nhập chuỗi)
           </span>
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] bg-white dark:bg-slate-900 px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-800">
             <span className="font-semibold text-slate-500">Áp dụng nhanh cho các dòng:</span>
@@ -789,7 +789,7 @@ export function OligoSequenceRowsEditor({
             onClick={() => downloadOligoSequenceExcelTemplate()}
             className="px-2.5 py-1.5 rounded-xl border border-emerald-400 dark:border-emerald-700 bg-white dark:bg-slate-900 hover:bg-emerald-50 text-emerald-800 dark:text-emerald-300 font-bold text-xs cursor-pointer"
           >
-            📥 File Excel mẫu (.xlsx)
+            File Excel mẫu (.xlsx)
           </button>
           <label className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1">
             <span>📤 Nhập từ Excel (.xlsx / .csv)</span>
@@ -1017,7 +1017,7 @@ export function OligoSequenceRowsEditor({
                   {rowErr && (
                     <tr className="bg-rose-50/80 dark:bg-rose-950/40">
                       <td colSpan={9} className="py-1 px-3 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
-                        ⚠️ Dòng #{idx + 1}: {rowErr}
+                        Dòng #{idx + 1}: {rowErr}
                       </td>
                     </tr>
                   )}
@@ -1211,7 +1211,7 @@ function AddSequences({
         <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
           {validCount > 0 ? (
             <span className="text-emerald-700 dark:text-emerald-300 font-bold">
-              ✅ Đã nhập {validCount} trình tự hợp lệ — Bấm nút &ldquo;Lưu trình tự vào đơn&rdquo; bên phải để hoàn tất.
+              Đã nhập {validCount} trình tự hợp lệ — Bấm nút &ldquo;Lưu trình tự vào đơn&rdquo; bên phải để hoàn tất.
             </span>
           ) : (
             <span>💡 Chưa có dòng nào có chuỗi Nucleotide 5&apos;→3&apos;. Hãy gõ chuỗi vào cột thứ 3 ở bảng trên.</span>
@@ -1472,7 +1472,7 @@ export function OligoOrderPanel({
                 · Hạn giao: <b className="text-slate-900 dark:text-white">{fmtDate(o.due_date)}</b>
                 {(o.due_date_change_count ?? 0) > 0 && (
                   <span className="ml-1 px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[10px] font-bold">
-                    ⚠️ Đã dời lịch {o.due_date_change_count} lần (Ban đầu: {fmtDate(o.initial_due_date ?? null)})
+                    Đã dời lịch {o.due_date_change_count} lần (Ban đầu: {fmtDate(o.initial_due_date ?? null)})
                   </span>
                 )}
               </span>
@@ -1483,7 +1483,7 @@ export function OligoOrderPanel({
                   title="Nhấp để chuyển sang màn hình Đơn Nội Bộ và mở đơn này"
                   className="px-2.5 py-0.5 rounded-lg bg-indigo-100 dark:bg-indigo-950/80 text-indigo-800 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-700 font-mono font-bold text-[11px] hover:underline cursor-pointer"
                 >
-                  🔗 Đơn nội bộ: {o.internal_order_code} (PO: {o.kd_po_code}) ↗
+                  Đơn nội bộ: {o.internal_order_code} (PO: {o.kd_po_code}) ↗
                 </button>
               ) : (
                 <span className="text-rose-600 font-semibold">⚠️ Chưa gắn Đơn nội bộ</span>
@@ -1500,7 +1500,7 @@ export function OligoOrderPanel({
                   setEditingDate((v) => !v);
                 }}
               >
-                📅 Thay đổi ngày giao
+                Thay đổi ngày giao
               </Button>
               <Button
                 variant="ghost"
@@ -1513,12 +1513,12 @@ export function OligoOrderPanel({
               </Button>
               {o.sequences.length > 0 && (
                 <Button variant="ghost" onClick={() => exportCsv(o)}>
-                  📊 Xuất Excel thông số
+                  Xuất Excel thông số
                 </Button>
               )}
               {activeSeqs.length > 0 && (
                 <Button variant="ghost" onClick={() => setLabelsFor(activeSeqs.map((s) => s.id))}>
-                  🏷️ Xem / In nhãn ống
+                  Xem / In nhãn ống
                 </Button>
               )}
             </div>
@@ -1539,7 +1539,7 @@ export function OligoOrderPanel({
                   }}
                   className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-[11px] font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
                 >
-                  ✏️ Cập nhật ghi chú
+                  Cập nhật ghi chú
                 </button>
               )}
             </div>
@@ -1557,7 +1557,7 @@ export function OligoOrderPanel({
                     disabled={patchMeta.isPending}
                     onClick={() => patchMeta.mutate({ notes: notesDraft })}
                   >
-                    💾 Lưu ghi chú
+                    Lưu ghi chú
                   </Button>
                   <Button variant="ghost" onClick={() => setEditingNotes(false)}>
                     Hủy
@@ -1616,7 +1616,7 @@ export function OligoOrderPanel({
                           })
                         }
                       >
-                        ✅ Xác nhận Ngày Giao Dự Kiến &amp; Tiếp nhận Đơn
+                        Xác nhận Ngày Giao Dự Kiến &amp; Tiếp nhận Đơn
                       </Button>
                     </div>
                   </div>
@@ -1694,7 +1694,7 @@ export function OligoOrderPanel({
                       })
                     }
                   >
-                    ⚠️ Xác nhận Đổi Ngày Giao &amp; Đồng bộ Đơn Nội Bộ
+                    Xác nhận Đổi Ngày Giao &amp; Đồng bộ Đơn Nội Bộ
                   </Button>
                 </div>
               </div>
@@ -1725,7 +1725,7 @@ export function OligoOrderPanel({
                   disabled={patchMeta.isPending || !selectedIoId}
                   onClick={() => patchMeta.mutate({ internal_order_id: selectedIoId })}
                 >
-                  🔗 Lưu liên kết Đơn Nội Bộ
+                  Lưu liên kết Đơn Nội Bộ
                 </Button>
                 <Button variant="ghost" onClick={() => setEditingLink(false)}>
                   Đóng
@@ -1740,7 +1740,7 @@ export function OligoOrderPanel({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="font-extrabold text-indigo-950 dark:text-indigo-200">
-                    📜 Xuất Chứng Chỉ Phân Tích Chất Lượng (COA) Cho Đơn Hàng {o.code}
+                    Xuất Chứng Chỉ Phân Tích Chất Lượng (COA) Cho Đơn Hàng {o.code}
                   </div>
                   <div className="text-[11px] text-slate-600 dark:text-slate-400">
                     Gồm: <b>COA Đơn hàng cho Primer &amp; Probe ({primerProbeSeqs.length} trình tự)</b> và{" "}
@@ -1756,7 +1756,7 @@ export function OligoOrderPanel({
                       }
                       className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-2xs cursor-pointer"
                     >
-                      📜 COA Toàn bộ đơn ({activeSeqs.length} trình tự)
+                      COA Toàn bộ đơn ({activeSeqs.length} trình tự)
                     </button>
                   )}
                   {primerProbeSeqs.length > 0 && (
@@ -1771,7 +1771,7 @@ export function OligoOrderPanel({
                           : "px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-2xs cursor-pointer"
                       }
                     >
-                      📜 COA Primer/Probe ({primerProbeSeqs.length})
+                      COA Primer/Probe ({primerProbeSeqs.length})
                     </button>
                   )}
                   {ampliconSeqs.length > 0 && (
@@ -1782,7 +1782,7 @@ export function OligoOrderPanel({
                       }
                       className="px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-slate-900 hover:bg-purple-50 text-purple-800 dark:text-purple-300 font-bold text-xs cursor-pointer"
                     >
-                      🧬 COA Amplicon ({ampliconSeqs.length})
+                      COA Amplicon ({ampliconSeqs.length})
                     </button>
                   )}
                 </div>
@@ -1804,7 +1804,7 @@ export function OligoOrderPanel({
                       }
                       className="px-2.5 py-1 rounded-lg bg-purple-100 dark:bg-purple-950/70 hover:bg-purple-200 text-purple-900 dark:text-purple-200 border border-purple-300 dark:border-purple-800 font-mono text-[11px] font-bold cursor-pointer"
                     >
-                      🧬 COA Amplicon: {amp.code} — {amp.name} ({amp.base_count} bp)
+                      COA Amplicon: {amp.code} — {amp.name} ({amp.base_count} bp)
                     </button>
                   ))}
                 </div>
@@ -1901,7 +1901,7 @@ export function OligoOrderPanel({
             return (
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
-                📋 Danh sách trình tự đã lưu trong Đơn {o.code} ({activeSeqs.length} trình tự
+                Danh sách trình tự đã lưu trong Đơn {o.code} ({activeSeqs.length} trình tự
                 {hasRequestedQtyInfo ? ` · Tổng ${totalRequestedTubes.toLocaleString("vi-VN")} ống` : ""})
               </div>
               {!["COMPLETED", "DELIVERED", "CANCELLED"].includes(o.status) && !showAddSeq && (
@@ -2122,7 +2122,7 @@ export function OligoOrderPanel({
                                   });
                                 }}
                               >
-                                ✏️ Sửa
+                                Sửa
                               </Button>
                             )}
                             {s.status !== "CANCELLED" && s.status !== "SPLIT" && <Button variant="ghost" onClick={() => setLabelsFor([s.id])}>Nhãn</Button>}
@@ -2133,7 +2133,7 @@ export function OligoOrderPanel({
                                 title="Xuất bản COA cho trình tự Amplicon này"
                                 className="px-2 py-1 rounded-lg bg-purple-100 dark:bg-purple-950/70 hover:bg-purple-200 text-purple-800 dark:text-purple-200 border border-purple-300 dark:border-purple-800 text-[11px] font-bold cursor-pointer"
                               >
-                                🧬 COA Amplicon
+                                COA Amplicon
                               </button>
                             )}
                             {s.status === "PENDING" && !s.relation && s.requested_qty && s.requested_qty > 1 && (
@@ -2150,7 +2150,7 @@ export function OligoOrderPanel({
                                 }}
                                 className="px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/70 hover:bg-amber-200 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800 text-[11px] font-bold cursor-pointer"
                               >
-                                ✂️ Tách {s.requested_qty} cột
+                                Tách {s.requested_qty} cột
                               </button>
                             )}
                             {s.status === "PENDING" && !s.relation && (

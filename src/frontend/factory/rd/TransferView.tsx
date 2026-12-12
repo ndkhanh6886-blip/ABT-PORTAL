@@ -1172,7 +1172,7 @@ export function TransferView({
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] px-1">
                         <div className="flex items-center gap-2 flex-1 min-w-[240px]">
                           <span className="font-semibold text-slate-700 dark:text-slate-200">
-                            📂 Hồ sơ bắt buộc: <b>{requiredDone}/{requiredTotal}</b> ({pct}%) · Tổng: {dossierDone}/{dossierTotal} mục · 📎 <b>{fileCount}</b> tệp
+                            Hồ sơ bắt buộc: <b>{requiredDone}/{requiredTotal}</b> ({pct}%) · Tổng: {dossierDone}/{dossierTotal} mục · 📎 <b>{fileCount}</b> tệp
                           </span>
                           <div className="w-28 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                             <div

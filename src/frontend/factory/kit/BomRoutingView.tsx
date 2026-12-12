@@ -654,7 +654,7 @@ export function BomRoutingView({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <div className="text-xs font-bold text-indigo-900 dark:text-indigo-200">
-              ✨ Tạo &amp; Quản lý Chức năng Công đoạn Tùy chỉnh (Lưu dùng chung cho toàn Xưởng)
+              Tạo &amp; Quản lý Chức năng Công đoạn Tùy chỉnh (Lưu dùng chung cho toàn Xưởng)
             </div>
             <div className="text-[11px] text-slate-600 dark:text-slate-400">
               Thêm chức năng công đoạn riêng của nhà máy (kèm SOP, khu vực, cờ EBR &amp; thông số đo mặc định). 9 chức năng chuẩn hệ thống luôn được giữ cố định.
@@ -1044,7 +1044,7 @@ export function BomRoutingView({
 
           {stepFnNotice && (
             <div className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 dark:bg-emerald-950/50 dark:border-emerald-800 dark:text-emerald-200 text-[11px] font-semibold">
-              ✅ {stepFnNotice}
+              {stepFnNotice}
             </div>
           )}
 
@@ -1063,7 +1063,7 @@ export function BomRoutingView({
                 <Button type="button" variant="ghost" className="min-h-8 px-3 py-1 text-xs" disabled={savingStepFn} onClick={() => handleSaveCustomStepFunction(false)}>
                   {savingStepFn ? "Đang lưu..." : "💾 Lưu vào danh mục"}
                 </Button>
-                <Button type="button" className="min-h-8 px-3 py-1 text-xs" disabled={savingStepFn} onClick={() => handleSaveCustomStepFunction(true)}>
+                <Button variant="ghost" type="button" className="min-h-8 px-3 py-1 text-xs" disabled={savingStepFn} onClick={() => handleSaveCustomStepFunction(true)}>
                   {savingStepFn
                     ? "Đang lưu..."
                     : stepFnManagerHost === "create_bar"
@@ -2444,7 +2444,7 @@ export function BomRoutingView({
       <div className="rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/50 dark:bg-sky-950/20 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="space-y-0.5">
           <div className="font-extrabold text-sky-900 dark:text-sky-200">
-            🧭 Luồng Chuẩn Hóa Sản Xuất Kit Theo PO (Thiết lập 1 lần ➔ Áp dụng tự động cho mọi Lô PO):
+            Luồng Chuẩn Hóa Sản Xuất Kit Theo PO (Thiết lập 1 lần ➔ Áp dụng tự động cho mọi Lô PO):
           </div>
           <div className="text-[11px] text-slate-600 dark:text-slate-300">
             <b>Bước 1 (Tab phụ 1 — BOM &amp; Nhãn/IFU)</b>: Khai báo công thức hóa chất, quy cách Hộp/Ống, Thiết kế Nhãn &amp; Tờ HDSD (IFU) ➔{" "}
@@ -2474,7 +2474,7 @@ export function BomRoutingView({
       </div>
 
       {showQuickItem && (
-        <Card title="Tạo nhanh Sản phẩm Kit / Bán thành phẩm / Vật tư ngay tại Phòng Sản xuất Kit">
+        <Card title="Tạo nhanh sản phẩm / vật tư">
           <form onSubmit={handleCreateQuickItem} className="space-y-2">
             <div className="grid grid-cols-1 md:grid-cols-6 gap-2 items-end">
               <Field label="Mã sản phẩm / VT">
@@ -2551,7 +2551,7 @@ export function BomRoutingView({
                   checked={quickItemForm.is_stocked}
                   onChange={(e) => setQuickItemForm({ ...quickItemForm, is_stocked: e.target.checked })}
                 />
-                📦 Có lưu kho (Quản lý tồn &amp; Trừ kho khi sản xuất)
+                Có lưu kho (Quản lý tồn &amp; Trừ kho khi sản xuất)
               </label>
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <input
@@ -2559,7 +2559,7 @@ export function BomRoutingView({
                   checked={quickItemForm.is_integer_uom}
                   onChange={(e) => setQuickItemForm({ ...quickItemForm, is_integer_uom: e.target.checked })}
                 />
-                🔢 Lưu kho số nguyên (Chai, ống, túi, tem… luôn làm tròn lên số nguyên)
+                Lưu kho số nguyên (Chai, ống, túi, tem… luôn làm tròn lên số nguyên)
               </label>
             </div>
             {(() => {
@@ -2600,10 +2600,10 @@ export function BomRoutingView({
                           setError(null);
                         }}
                       >
-                        🔎 Mở BOM {existingBom.code}
+                        Mở BOM {existingBom.code}
                       </Button>
                     ) : (
-                      <Button
+                      <Button variant="ghost"
                         type="button"
                         disabled={reclassifyingQuickItem}
                         onClick={() => handleUseOrReclassifyExistingItem(existingItem)}
@@ -2696,8 +2696,8 @@ export function BomRoutingView({
                   <span className="text-slate-500 font-semibold">Nhóm:</span>
                   {[
                     { k: "", label: "Tất cả nhóm" },
-                    { k: "PCR Kit", label: "🧬 PCR Kit / MasterMix" },
-                    { k: "Tách chiết / Khác", label: "🧪 Kit Tách chiết / Hệ đệm Buffer" },
+                    { k: "PCR Kit", label: "PCR Kit / MasterMix" },
+                    { k: "Tách chiết / Khác", label: "Kit Tách chiết / Hệ đệm Buffer" },
                   ].map((cat) => (
                     <button
                       key={cat.k}
@@ -2867,7 +2867,7 @@ export function BomRoutingView({
                     <div className="p-2.5 rounded-lg bg-indigo-950/35 border border-indigo-700/50 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] font-bold text-indigo-300 uppercase">
-                          🧬 Đặc thù riêng của Kit PCR: Hỗ trợ 4 Dạng Cung Cấp × 8 Mã Tube PCR (Chung 1 Mã Chính — Phân Biệt Qua Lot)
+                          Đặc thù riêng của Kit PCR: Hỗ trợ 4 Dạng Cung Cấp × 8 Mã Tube PCR (Chung 1 Mã Chính — Phân Biệt Qua Lot)
                         </span>
                         <span className="text-[10px] text-slate-300 font-mono">
                           Chỉ cần lập 1 BOM chung (BASE) hoặc tách BOM con (IC / C / C.IC)
@@ -2929,7 +2929,7 @@ export function BomRoutingView({
                   {/* Thông tin Truy xuất tự động & Giao việc tự động */}
                   <div className="p-2.5 rounded-lg bg-sky-950/30 border border-sky-800/50 space-y-2">
                     <div className="text-[11px] font-bold text-sky-300 uppercase">
-                      🔍 Thông tin Phục vụ Truy xuất Tự động (TCCS · ĐKLH · Giao việc Nhân sự Sản xuất &amp; QC)
+                      Thông tin Phục vụ Truy xuất Tự động (TCCS · ĐKLH · Giao việc Nhân sự Sản xuất &amp; QC)
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <Field label="Số Tiêu chuẩn cơ sở (TCCS — Tự động in COA)">
@@ -3291,7 +3291,7 @@ export function BomRoutingView({
                                   title="Phát hành Lệnh sản xuất trực tiếp từ BOM này"
                                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-500 transition shadow-sm cursor-pointer"
                                 >
-                                  🚀 Phát lệnh
+                                  Phát lệnh
                                 </button>
                                 <span
                                   className={`inline-flex items-center gap-1 px-1.5 py-1 rounded-lg text-[11px] font-bold border transition ${
@@ -3412,7 +3412,7 @@ export function BomRoutingView({
                   <div>
                     <div className="text-[11px] text-slate-400">Hạn dùng &amp; Kiểm soát lô:</div>
                     <div className="font-semibold text-slate-100">
-                      ⏳ {bomDetail.bom.shelf_life_months || Math.round((bomDetail.bom.shelf_life_days || 365) / 30)} tháng (tính theo tháng dương lịch)
+                      {bomDetail.bom.shelf_life_months || Math.round((bomDetail.bom.shelf_life_days || 365) / 30)} tháng (tính theo tháng dương lịch)
                     </div>
                     {bomDetail.bom.bom_type === "semi_finished" && (bomDetail.bom.ph_min != null || bomDetail.bom.ph_max != null) ? (
                       <div className="text-[11px] text-amber-300 font-mono">
@@ -3420,7 +3420,7 @@ export function BomRoutingView({
                       </div>
                     ) : (
                       <div className="text-[11px] text-emerald-300">
-                        📦 Mẫu lưu QC mặc định: +{bomDetail.bom.qc_retention_qty ?? 1} bộ/lô
+                        Mẫu lưu QC mặc định: +{bomDetail.bom.qc_retention_qty ?? 1} bộ/lô
                       </div>
                     )}
                   </div>
@@ -3430,7 +3430,7 @@ export function BomRoutingView({
                 <div className="p-2.5 rounded-xl bg-sky-950/35 border border-sky-800/50 flex flex-wrap items-center justify-between gap-2 text-xs mb-3">
                   <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
                     <span className="font-bold text-sky-300 whitespace-nowrap">
-                      ⚙️ Quy trình sản xuất áp dụng (Routing):
+                      Quy trình sản xuất áp dụng (Routing):
                     </span>
                     <select
                       className={`${inputClass} py-1 text-xs flex-1 min-w-[240px] font-semibold`}
@@ -3489,7 +3489,7 @@ export function BomRoutingView({
                     <div className="flex items-center gap-2">
                       {onJumpToOrder && (
                         <Button onClick={() => onJumpToOrder(createdOrderResult.id)}>
-                          📋 Mở thực thi Lệnh SX &amp; Hồ sơ lô EBR ({createdOrderResult.code}) →
+                          Mở thực thi Lệnh SX &amp; Hồ sơ lô EBR ({createdOrderResult.code}) →
                         </Button>
                       )}
                       <Button variant="ghost" onClick={() => setCreatedOrderResult(null)}>
@@ -3518,7 +3518,7 @@ export function BomRoutingView({
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
                         <div>
                           <div className="text-xs font-bold text-emerald-300 uppercase">
-                            🚀 Phát hành Lệnh Sản Xuất &amp; Khởi tạo Hồ sơ lô Điện tử (EBR) trực tiếp từ BOM
+                            Phát hành Lệnh Sản Xuất &amp; Khởi tạo Hồ sơ lô Điện tử (EBR) trực tiếp từ BOM
                           </div>
                           <div className="text-[11px] text-slate-400">
                             Áp dụng công thức <b className="text-white font-mono">{bomDetail.bom.code} (v{bomDetail.bom.bom_version})</b> cho{" "}
@@ -3695,7 +3695,7 @@ export function BomRoutingView({
                                   setIssueOrderForm({ ...issueOrderForm, is_demo: nextDemo, lot_code: nextLot });
                                 }}
                               />
-                              🧪 Đóng gói Hàng Demo (Gắn hậu tố .DM25 / .DM10 / .DM vào cuối Số Lô để phân biệt với hàng chuẩn)
+                              Đóng gói Hàng Demo (Gắn hậu tố .DM25 / .DM10 / .DM vào cuối Số Lô để phân biệt với hàng chuẩn)
                             </label>
                             {issueOrderForm.is_demo && (
                               <div className="flex items-center gap-2">
@@ -3843,7 +3843,7 @@ export function BomRoutingView({
                   >
                     <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
                       <span className="text-xs font-bold text-sky-300 uppercase">
-                        ✏️ Cập nhật Thông tin Truy xuất Tự động &amp; Phân công Nhân sự Mặc định
+                        Cập nhật Thông tin Truy xuất Tự động &amp; Phân công Nhân sự Mặc định
                       </span>
                       <Button type="button" variant="ghost" onClick={() => setShowEditHeader(false)}>
                         Đóng
@@ -4054,7 +4054,7 @@ export function BomRoutingView({
                   />
                   {bomDetail.bom.status !== "EFFECTIVE" && (
                     <Button variant="secondary" onClick={handleFastActivateBom}>
-                      ✅ Kích hoạt Hiệu lực ngay (EFFECTIVE)
+                      Kích hoạt Hiệu lực ngay (EFFECTIVE)
                     </Button>
                   )}
                 </div>
@@ -4172,7 +4172,7 @@ export function BomRoutingView({
 
                 return (
                   <Card
-                    title={`🌳 Cây BOM Đa Cấp & Tổng hợp Nguyên liệu Gốc (Kế toán / Giá thành) — ${bomDetail.bom.product_code}`}
+                    title={`Cây BOM Đa Cấp & Tổng hợp Nguyên liệu Gốc (Kế toán / Giá thành) — ${bomDetail.bom.product_code}`}
                     actions={
                       <div className="flex flex-wrap items-center gap-2">
                         <div className="flex items-center gap-1.5 text-xs">
@@ -4196,7 +4196,7 @@ export function BomRoutingView({
                           <option value="ALIQUOTED">Định mức Chia sẵn (.C / .D.IC)</option>
                         </select>
                         <Button onClick={handleExportRollupExcel}>
-                          📥 Xuất Excel (CSV) cho Kế toán
+                          Xuất Excel (CSV) cho Kế toán
                         </Button>
                         <Button variant="ghost" onClick={() => setShowMultiLevelRollup(false)}>
                           Đóng
@@ -4214,10 +4214,10 @@ export function BomRoutingView({
                         </div>
                         <div className="flex items-center gap-2 text-[11px]">
                           <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold">
-                            🧪 {rollup?.semi_finished_count ?? 0} Bán thành phẩm được phân rã
+                            {rollup?.semi_finished_count ?? 0} Bán thành phẩm được phân rã
                           </span>
                           <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold">
-                            🧱 {rawSummary.length} Nguyên liệu / Vật tư gốc sau cộng gộp
+                            {rawSummary.length} Nguyên liệu / Vật tư gốc sau cộng gộp
                           </span>
                         </div>
                       </div>
@@ -4278,11 +4278,11 @@ export function BomRoutingView({
                                   <td className="px-2.5 py-2 text-xs whitespace-nowrap">
                                     {isBtp ? (
                                       <span className="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-500/50 text-amber-300 text-[10px] font-bold">
-                                        🧪 Bán thành phẩm ({n.source_formula_code})
+                                        Bán thành phẩm ({n.source_formula_code})
                                       </span>
                                     ) : (
                                       <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-semibold">
-                                        🧱 NL Gốc ({ROLE_LABELS[n.component_role] ?? n.component_role})
+                                        NL Gốc ({ROLE_LABELS[n.component_role] ?? n.component_role})
                                       </span>
                                     )}
                                   </td>
@@ -4561,7 +4561,7 @@ export function BomRoutingView({
                                   }`}
                                   title="Lọc nhanh danh sách Tube / Strip PCR (VT-TUBE-*)"
                                 >
-                                  🧪 VT-TUBE-*
+                                  VT-TUBE-*
                                 </button>
                               </div>
                               <select
@@ -4749,7 +4749,7 @@ export function BomRoutingView({
                               checked={lineForm.is_stocked}
                               onChange={(e) => setLineForm({ ...lineForm, is_stocked: e.target.checked })}
                             />
-                            📦 Có lưu kho (Trừ tồn kho khi SX)
+                            Có lưu kho (Trừ tồn kho khi SX)
                           </label>
                           <label
                             className={`flex items-center gap-1 font-semibold ${
@@ -4765,7 +4765,7 @@ export function BomRoutingView({
                               checked={lineForm.is_integer_qty}
                               onChange={(e) => setLineForm({ ...lineForm, is_integer_qty: e.target.checked })}
                             />
-                            🔢 Lưu kho số nguyên (Làm tròn lên số nguyên: 1, 2, 3…)
+                            Lưu kho số nguyên (Làm tròn lên số nguyên: 1, 2, 3…)
                           </label>
                           <label className="flex items-center gap-1">
                             <input
@@ -4806,7 +4806,7 @@ export function BomRoutingView({
                               checked={lineForm.is_bundled}
                               onChange={(e) => setLineForm({ ...lineForm, is_bundled: e.target.checked })}
                             />
-                            🔗 Dùng kèm theo NVL khác (không xuất kho NVL)
+                            Dùng kèm theo NVL khác (không xuất kho NVL)
                           </label>
                         </div>
                         <div className="flex gap-2">
@@ -4901,7 +4901,7 @@ export function BomRoutingView({
                                   <div className="space-y-1">
                                     <div className="flex items-center gap-1">
                                       <span className="text-[11px] font-semibold text-sky-700 dark:text-sky-300 whitespace-nowrap">
-                                        🫙 Đựng trong:
+                                        Đựng trong:
                                       </span>
                                       <select
                                         className="rounded border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-900 px-1.5 py-0.5 text-[11px] font-medium text-slate-800 dark:text-slate-100 max-w-[205px]"
@@ -4928,18 +4928,18 @@ export function BomRoutingView({
                                     </div>
                                     {pairedContainer ? (
                                       <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[10px] font-semibold">
-                                        🏷️ Sinh {pairedUnits} nhãn giống nhau ({fmtQty(pairedFillPerUnit)} {l.uom}/ống)
+                                        Sinh {pairedUnits} nhãn giống nhau ({fmtQty(pairedFillPerUnit)} {l.uom}/ống)
                                       </div>
                                     ) : (
                                       <div className="text-[10px] text-slate-500">
-                                        🏷️ Bấm &ldquo;⚡ Tự nạp quy cách&rdquo; hoặc chọn ống chứa ở trên
+                                        Bấm &ldquo;⚡ Tự nạp quy cách&rdquo; hoặc chọn ống chứa ở trên
                                       </div>
                                     )}
                                   </div>
                                 ) : lineClass.kind === "PRIMARY_CONTAINER" ? (
                                   <div className="space-y-0.5">
                                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 text-[11px] font-semibold">
-                                      🫙 Vật chứa sơ cấp ({fmtQty(l.qty_per_base)} {l.uom})
+                                      Vật chứa sơ cấp ({fmtQty(l.qty_per_base)} {l.uom})
                                     </span>
                                     <div className="text-[10px] text-slate-500">
                                       {heldSolutions.length > 0
@@ -4950,7 +4950,7 @@ export function BomRoutingView({
                                 ) : (
                                   <div className="space-y-0.5">
                                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[11px] font-semibold">
-                                      📦 Vỏ hộp / Bao bì ngoài
+                                      Vỏ hộp / Bao bì ngoài
                                     </span>
                                     <div className="text-[10px] text-slate-500">
                                       Sinh 01 Nhãn Hộp Ngoài sản phẩm
@@ -5016,7 +5016,7 @@ export function BomRoutingView({
                                         title="Đánh dấu thành phần dùng kèm theo NVL khác (VD: nước kèm Master Mix) — không xuất kho NVL & không tính dự trù mua"
                                         className="px-1.5 py-0.5 rounded font-medium whitespace-nowrap bg-amber-50/70 text-amber-800 border border-dashed border-amber-300 hover:bg-amber-100 cursor-pointer disabled:opacity-60 disabled:cursor-default"
                                       >
-                                        🔗 Dùng kèm
+                                        Dùng kèm
                                       </button>
                                     </>
                                   )}
@@ -5070,14 +5070,14 @@ export function BomRoutingView({
                                       onClick={() => handleStartEditLine(l)}
                                       className="px-2 py-1 rounded-md text-[11px] font-bold bg-sky-600/15 text-sky-700 dark:text-sky-300 border border-sky-500/40 hover:bg-sky-600 hover:text-white transition"
                                     >
-                                      ✏️ Sửa
+                                      Sửa
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleDeleteBomLine(l.id)}
                                       className="px-2 py-1 rounded-md text-[11px] font-bold bg-rose-600/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 hover:bg-rose-600 hover:text-white transition"
                                     >
-                                      🗑️ Xóa
+                                      Xóa
                                     </button>
                                   </div>
                                 )}
@@ -5209,7 +5209,7 @@ export function BomRoutingView({
                       <div className="flex flex-wrap items-center gap-2">
                         {bomDetail.lines.length > 0 && (
                           <Button variant="ghost" onClick={handleSyncPackaging}>
-                            ⚡ Tự nạp quy cách đóng gói từ BOM
+                            Tự nạp quy cách đóng gói từ BOM
                           </Button>
                         )}
                         <Button
@@ -5345,7 +5345,7 @@ export function BomRoutingView({
                         <div className="flex flex-wrap items-center justify-center gap-2">
                           {bomDetail.lines.length > 0 && (
                             <Button onClick={handleSyncPackaging}>
-                              ⚡ Tự nạp quy cách Ống/Chai từ danh sách BOM
+                              Tự nạp quy cách Ống/Chai từ danh sách BOM
                             </Button>
                           )}
                           <Button
@@ -5355,7 +5355,7 @@ export function BomRoutingView({
                               setShowAddPack(true);
                             }}
                           >
-                            ➕ Khai báo thủ công quy cách đóng gói
+                            Khai báo thủ công quy cách đóng gói
                           </Button>
                         </div>
                       )}
@@ -5376,7 +5376,7 @@ export function BomRoutingView({
                             <div className="font-semibold">{pk.component_name}</div>
                             {pk.label_spec && (
                               <div className="text-[11px] text-sky-700 dark:text-sky-300 mt-0.5">
-                                🫙 {pk.label_spec}
+                                {pk.label_spec}
                               </div>
                             )}
                           </td>
@@ -5391,7 +5391,7 @@ export function BomRoutingView({
                           <td className="px-3 py-2 text-xs">
                             <div className="font-bold">{pk.units_per_kit} {unitNoun}</div>
                             <div className="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[10px] font-semibold">
-                              🏷️ {pk.units_per_kit} nhãn giống nhau
+                              {pk.units_per_kit} nhãn giống nhau
                             </div>
                           </td>
                           <td className="px-3 py-2 text-xs font-mono">{pk.storage_temp}</td>
@@ -5403,14 +5403,14 @@ export function BomRoutingView({
                                   onClick={() => handleStartEditPackaging(pk)}
                                   className="px-2 py-1 rounded-md text-[11px] font-bold bg-sky-600/15 text-sky-700 dark:text-sky-300 border border-sky-500/40 hover:bg-sky-600 hover:text-white transition"
                                 >
-                                  ✏️ Sửa
+                                  Sửa
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleDeletePackaging(pk.id)}
                                   className="px-2 py-1 rounded-md text-[11px] font-bold bg-rose-600/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 hover:bg-rose-600 hover:text-white transition"
                                 >
-                                  🗑️ Xóa
+                                  Xóa
                                 </button>
                               </div>
                             )}
@@ -5545,7 +5545,7 @@ export function BomRoutingView({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
                               <div className="text-xs font-extrabold text-emerald-800 dark:text-emerald-300 uppercase">
-                                📎 Tài Liệu Hướng Dẫn Sử Dụng Đính Kèm Theo BOM (Truy xuất tự động &amp; In ngay tại xưởng sản xuất)
+                                Tài Liệu Hướng Dẫn Sử Dụng Đính Kèm Theo BOM (Truy xuất tự động &amp; In ngay tại xưởng sản xuất)
                               </div>
                               <div className="text-[11px] text-slate-600 dark:text-slate-400">
                                 {isPcrKit
@@ -5601,10 +5601,10 @@ export function BomRoutingView({
                                   </div>
                                   <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-slate-200 dark:border-slate-800/80">
                                     <Button variant="ghost" onClick={() => openAndPrintIfuFile(card.key, false)}>
-                                      👁️ Xem HDSD
+                                      Xem HDSD
                                     </Button>
                                     <Button variant="secondary" onClick={() => openAndPrintIfuFile(card.key, true)}>
-                                      🖨️ In ngay
+                                      In ngay
                                     </Button>
                                     <label className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 hover:border-sky-500 text-sky-700 dark:text-sky-300 cursor-pointer inline-flex items-center gap-1">
                                       📤 {hasUploaded ? "Thay file" : "Đính kèm (PDF/DOCX/Ảnh)"}
@@ -5626,7 +5626,7 @@ export function BomRoutingView({
                                         className="px-2 py-1.5 rounded-lg text-xs font-semibold border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
                                         title="Xóa file đính kèm của quy cách này"
                                       >
-                                        🗑️ Xóa file
+                                        Xóa file
                                       </button>
                                     )}
                                   </div>
@@ -5642,7 +5642,7 @@ export function BomRoutingView({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <div className="text-xs font-extrabold text-sky-300 uppercase">
-                              🏷️ Hình ảnh Mẫu Nhãn Sản Phẩm Trực Quan ({labelIfuForm.label_template_code}) — Chuẩn ISO 15223 / IVD / Barcode GS1
+                              Hình ảnh Mẫu Nhãn Sản Phẩm Trực Quan ({labelIfuForm.label_template_code}) — Chuẩn ISO 15223 / IVD / Barcode GS1
                             </div>
                             <div className="text-[11px] text-slate-400">
                               Mã UDI-DI: <span className="font-mono text-slate-200">{labelIfuForm.udi_di}</span> · Tự động điền LOT / NSX / HSD thực tế khi phát lệnh sản xuất.
@@ -5659,7 +5659,7 @@ export function BomRoutingView({
                                   )
                                 }
                               >
-                                🖨️ In thử bộ nhãn
+                                In thử bộ nhãn
                               </Button>
                             )}
                             <Button variant="primary" onClick={() => setShowLabelStudio((v) => !v)}>
@@ -5671,7 +5671,7 @@ export function BomRoutingView({
                         {!isSemi && !hasPackaging && !hasSavedCustomLabel ? (
                           <div className="p-5 rounded-xl bg-slate-950/80 border border-dashed border-amber-500/40 text-center space-y-2.5">
                             <div className="text-xs font-bold text-amber-300">
-                              📦 Chưa khởi tạo Cấu trúc đóng gói Bộ Kit (Hộp ➔ Ống/Chai thành phần) tại Mục 2
+                              Chưa khởi tạo Cấu trúc đóng gói Bộ Kit (Hộp ➔ Ống/Chai thành phần) tại Mục 2
                             </div>
                             <div className="text-[11px] text-slate-400 max-w-2xl mx-auto">
                               Để tránh hiển thị nhãn mẫu không khớp với thực tế của bộ Kit, hệ thống chỉ sinh <b>Nhãn Hộp Ngoài</b> và <b>Nhãn từng Ống/Chai thành phần</b> sau khi bộ Kit đã có quy cách đóng gói tại Mục 2 (hoặc khi bạn thiết kế và lưu mẫu nhãn riêng).
@@ -5679,11 +5679,11 @@ export function BomRoutingView({
                             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                               {bomDetail.lines.length > 0 && (
                                 <Button onClick={handleSyncPackaging}>
-                                  ⚡ Tự nạp Cấu trúc Bộ Kit từ BOM &amp; Sinh Bộ Nhãn Thực Tế
+                                  Tự nạp Cấu trúc Bộ Kit từ BOM &amp; Sinh Bộ Nhãn Thực Tế
                                 </Button>
                               )}
                               <Button variant="ghost" onClick={() => setShowLabelStudio(true)}>
-                                🎨 Mở Trình Thiết Kế Nhãn Thủ Công
+                                Mở Trình Thiết Kế Nhãn Thủ Công
                               </Button>
                             </div>
                           </div>
@@ -5693,7 +5693,7 @@ export function BomRoutingView({
                             className="flex flex-col items-center justify-center gap-2 p-4 rounded-lg bg-slate-950/80 border border-slate-800 overflow-x-auto"
                           >
                             <div className="text-[11px] font-bold text-amber-300">
-                              🧪 {labelBundle.outer_box.name} ({labelBundle.outer_box.width_mm}×{labelBundle.outer_box.height_mm} mm)
+                              {labelBundle.outer_box.name} ({labelBundle.outer_box.width_mm}×{labelBundle.outer_box.height_mm} mm)
                             </div>
                             <VisualLabelCanvas
                               config={labelBundle.outer_box}
@@ -5709,7 +5709,7 @@ export function BomRoutingView({
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="font-extrabold text-sky-300">📋 Định mức Nhãn cần in cho 01 Hộp Kit:</span>
                                 <span className="px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-200 font-bold">
-                                  📦 01 Nhãn Hộp Ngoài
+                                  01 Nhãn Hộp Ngoài
                                 </span>
                                 {(bomDetail.packaging || []).map((pk: any, pIdx: number) => (
                                   <span
@@ -5740,7 +5740,7 @@ export function BomRoutingView({
                               {/* Nhãn Hộp Ngoài */}
                               <div className="xl:col-span-6 flex flex-col items-center gap-2">
                                 <div className="text-[11px] font-bold text-sky-300">
-                                  📦 01 × {labelBundle.outer_box.name} ({labelBundle.outer_box.width_mm}×{labelBundle.outer_box.height_mm} mm)
+                                  01 × {labelBundle.outer_box.name} ({labelBundle.outer_box.width_mm}×{labelBundle.outer_box.height_mm} mm)
                                 </div>
                                 <VisualLabelCanvas
                                   config={labelBundle.outer_box}
@@ -5759,7 +5759,7 @@ export function BomRoutingView({
                                   return (
                                     <div className="flex flex-col items-center gap-1.5 w-full">
                                       <div className="text-[11px] font-bold text-emerald-300 text-center">
-                                        🧪 Thành phần #1 ({firstUnits} nhãn giống nhau): {labelBundle.tube.extra_text || labelBundle.tube.name} ({labelBundle.tube.width_mm}×{labelBundle.tube.height_mm} mm)
+                                        Thành phần #1 ({firstUnits} nhãn giống nhau): {labelBundle.tube.extra_text || labelBundle.tube.name} ({labelBundle.tube.width_mm}×{labelBundle.tube.height_mm} mm)
                                       </div>
                                       <div className="flex flex-wrap justify-center gap-2">
                                         {Array.from({ length: renderFirstCount }).map((_, idx) => (
@@ -5791,7 +5791,7 @@ export function BomRoutingView({
                                   return (
                                     <div key={`ext-prev-${extIdx}`} className="flex flex-col items-center gap-1.5 pt-2 border-t border-slate-800 w-full">
                                       <div className="text-[11px] font-bold text-teal-300 text-center">
-                                        🧪 Thành phần #{extIdx + 2} ({extUnits} nhãn giống nhau): {ext.extra_text || ext.name} ({ext.width_mm}×{ext.height_mm} mm)
+                                        Thành phần #{extIdx + 2} ({extUnits} nhãn giống nhau): {ext.extra_text || ext.name} ({ext.width_mm}×{ext.height_mm} mm)
                                       </div>
                                       <div className="flex flex-wrap justify-center gap-2">
                                         {Array.from({ length: renderExtCount }).map((_, idx) => (
@@ -5840,7 +5840,7 @@ export function BomRoutingView({
                           className="mt-3 p-3.5 rounded-xl border border-sky-500/40 bg-slate-900/90 space-y-2.5"
                         >
                           <div className="text-xs font-bold text-sky-300 uppercase">
-                            ⚙️ Cấu hình Mã Nhãn, Mã định danh UDI-DI (GS1) &amp; Thông số Chu kỳ nhiệt trích xuất tự động
+                            Cấu hình Mã Nhãn, Mã định danh UDI-DI (GS1) &amp; Thông số Chu kỳ nhiệt trích xuất tự động
                           </div>
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                             <Field label="Mã Mẫu Nhãn (Label Template Code)">
@@ -5950,7 +5950,7 @@ export function BomRoutingView({
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
                     <div>
                       <div className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
-                        🏗️ Thiết kế Quy trình Công đoạn Sản xuất Nhiều Bước (Multi-Step Routing Builder — ISO 13485 / GMP)
+                        Thiết kế Quy trình Công đoạn Sản xuất Nhiều Bước (Multi-Step Routing Builder — ISO 13485 / GMP)
                       </div>
                       <div className="text-[11px] text-slate-600 dark:text-slate-400">
                         Chọn mẫu quy trình chuẩn hoặc tự thêm không giới hạn số bước (Bước 10, 20, 30...), gắn nhãn chức năng công đoạn và cờ kiểm soát EBR cho từng bước ngay khi khởi tạo.
@@ -6098,7 +6098,7 @@ export function BomRoutingView({
                             onClick={() => applyTemplateToDraftSteps("CUSTOM_EMPTY")}
                             className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100"
                           >
-                            🗑️ Xóa trắng các bước để tự tạo từ đầu
+                            Xóa trắng các bước để tự tạo từ đầu
                           </button>
                         )}
                       </div>
@@ -6134,7 +6134,7 @@ export function BomRoutingView({
                                   </span>
                                   {st.is_qc && (
                                     <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold">
-                                      🛡️ Chốt chặn IPQC Gate (Khóa bước sau chờ QC PASS)
+                                      Chốt chặn IPQC Gate (Khóa bước sau chờ QC PASS)
                                     </span>
                                   )}
                                 </div>
@@ -6160,7 +6160,7 @@ export function BomRoutingView({
                                     variant="danger"
                                     onClick={() => handleDeleteDraftStep(idx)}
                                   >
-                                    🗑️ Xóa bước
+                                    Xóa bước
                                   </Button>
                                 </div>
                               </div>
@@ -6351,7 +6351,7 @@ export function BomRoutingView({
                               {/* Các cờ chức năng đánh dấu cho từng bước */}
                               <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                                 <div className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                                  🏷️ Đánh dấu Chức năng Kiểm soát bắt buộc tại Bước {st.seq} (Tự động kích hoạt trên Hồ sơ lô điện tử EBR):
+                                  Đánh dấu Chức năng Kiểm soát bắt buộc tại Bước {st.seq} (Tự động kích hoạt trên Hồ sơ lô điện tử EBR):
                                 </div>
                                 <div className="flex flex-wrap gap-3 text-xs">
                                   <label className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300 cursor-pointer">
@@ -6364,7 +6364,7 @@ export function BomRoutingView({
                                         )
                                       }
                                     />
-                                    🛡️ Chốt chặn IPQC Gate (Khóa bước kế tiếp chờ QA/QC duyệt)
+                                    Chốt chặn IPQC Gate (Khóa bước kế tiếp chờ QA/QC duyệt)
                                   </label>
                                   <label className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
                                     <input
@@ -6378,7 +6378,7 @@ export function BomRoutingView({
                                         )
                                       }
                                     />
-                                    ✍️ Ký duyệt kép 2 người (Thực hiện + Kiểm tra chéo)
+                                    Ký duyệt kép 2 người (Thực hiện + Kiểm tra chéo)
                                   </label>
                                   <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer">
                                     <input
@@ -6400,7 +6400,7 @@ export function BomRoutingView({
                                         )
                                       }
                                     />
-                                    🧹 Checklist Line Clearance &amp; UV
+                                    Checklist Line Clearance &amp; UV
                                   </label>
                                   <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer">
                                     <input
@@ -6422,7 +6422,7 @@ export function BomRoutingView({
                                         )
                                       }
                                     />
-                                    📦 Quét đối chiếu Lô NVL FEFO
+                                    Quét đối chiếu Lô NVL FEFO
                                   </label>
                                   <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer">
                                     <input
@@ -6444,7 +6444,7 @@ export function BomRoutingView({
                                         )
                                       }
                                     />
-                                    🌡️ Ghi nhận Nhiệt độ / Độ ẩm phòng
+                                    Ghi nhận Nhiệt độ / Độ ẩm phòng
                                   </label>
                                   <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer">
                                     <input
@@ -6466,7 +6466,7 @@ export function BomRoutingView({
                                         )
                                       }
                                     />
-                                    ⚖️ Cân bằng lượng &amp; Hao hụt
+                                    Cân bằng lượng &amp; Hao hụt
                                   </label>
                                   <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer">
                                     <input
@@ -6488,7 +6488,7 @@ export function BomRoutingView({
                                         )
                                       }
                                     />
-                                    🏷️ Đối chiếu 100% Nhãn &amp; Tờ HDSD (IFU)
+                                    Đối chiếu 100% Nhãn &amp; Tờ HDSD (IFU)
                                   </label>
                                   <label className="flex items-center gap-1.5 font-semibold text-indigo-800 dark:text-indigo-300 cursor-pointer">
                                     <input
@@ -6510,7 +6510,7 @@ export function BomRoutingView({
                                         )
                                       }
                                     />
-                                    🔧 Bắt buộc chọn &amp; ghi nhận Thiết bị (Kiểm soát hạn HC)
+                                    Bắt buộc chọn &amp; ghi nhận Thiết bị (Kiểm soát hạn HC)
                                   </label>
                                 </div>
                               </div>
@@ -6523,14 +6523,14 @@ export function BomRoutingView({
 
                   <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
                     <div className="text-xs text-slate-600 dark:text-slate-400">
-                      💡 Sau khi khởi tạo, bạn vẫn có thể thêm/sửa/xóa bước hoặc bấm <b>&ldquo;✅ Kích hoạt Hiệu lực ngay (EFFECTIVE)&rdquo;</b> để áp dụng cho Lệnh sản xuất.
+                      Sau khi khởi tạo, bạn vẫn có thể thêm/sửa/xóa bước hoặc bấm <b>&ldquo;✅ Kích hoạt Hiệu lực ngay (EFFECTIVE)&rdquo;</b> để áp dụng cho Lệnh sản xuất.
                     </div>
                     <div className="flex gap-2">
                       <Button type="button" variant="ghost" onClick={() => setShowCreateRouting(false)}>
                         Hủy
                       </Button>
                       <Button type="submit">
-                        🚀 Khởi tạo Quy trình Routing ({rtDraftSteps.length} bước)
+                        Khởi tạo Quy trình Routing ({rtDraftSteps.length} bước)
                       </Button>
                     </div>
                   </div>
@@ -6635,7 +6635,7 @@ export function BomRoutingView({
                               </td>
                               <td className="px-2.5 py-2 text-xs whitespace-nowrap">
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/40 text-indigo-700 dark:text-indigo-200 font-bold text-[11px]">
-                                  🔗 {r.linked_bom_count ?? 0} BOM
+                                  {r.linked_bom_count ?? 0} BOM
                                 </span>
                               </td>
                               <td className="px-2.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
@@ -6673,7 +6673,7 @@ export function BomRoutingView({
                                         onClick={() => void handleDeleteRouting(r)}
                                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-rose-500/10 text-rose-600 dark:text-rose-300 border-rose-500/30 hover:bg-rose-500/20 transition cursor-pointer"
                                       >
-                                        🗑️ Xóa
+                                        Xóa
                                       </button>
                                     </>
                                   )}
@@ -6710,10 +6710,10 @@ export function BomRoutingView({
                                         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-amber-200 dark:border-amber-800/60">
                                           <div className="flex items-center gap-2">
                                             <span className="px-2 py-0.5 rounded bg-amber-600 text-white text-[11px] font-bold">
-                                              🛡️ Quyền Admin
+                                              Quyền Admin
                                             </span>
                                             <span className="text-xs font-extrabold text-amber-950 dark:text-amber-200">
-                                              ✏️ Chỉnh sửa Quy trình Công đoạn (Routing): {r.code} · v{r.routing_version}
+                                              Chỉnh sửa Quy trình Công đoạn (Routing): {r.code} · v{r.routing_version}
                                             </span>
                                           </div>
                                           <div className="flex items-center gap-1.5">
@@ -6722,7 +6722,7 @@ export function BomRoutingView({
                                               variant="danger"
                                               onClick={() => void handleDeleteRouting(r)}
                                             >
-                                              🗑️ Xóa quy trình này
+                                              Xóa quy trình này
                                             </Button>
                                             <Button
                                               type="button"
@@ -6863,7 +6863,7 @@ export function BomRoutingView({
                                                     variant="danger"
                                                     onClick={() => void handleDeleteRouting(routingDetail.routing)}
                                                   >
-                                                    🗑️ Xóa quy trình
+                                                    Xóa quy trình
                                                   </Button>
                                                 </>
                                               )}
@@ -6915,7 +6915,7 @@ export function BomRoutingView({
                                                         )
                                                       }
                                                     >
-                                                      ⚡ Nạp khung mẫu chuẩn
+                                                      Nạp khung mẫu chuẩn
                                                     </Button>
                                                   </div>
                                                 )}
@@ -6924,14 +6924,14 @@ export function BomRoutingView({
                                                     variant="secondary"
                                                     onClick={() => handleFastActivateRouting(routingDetail.routing.id)}
                                                   >
-                                                    ✅ Kích hoạt Hiệu lực ngay (EFFECTIVE)
+                                                    Kích hoạt Hiệu lực ngay (EFFECTIVE)
                                                   </Button>
                                                 )}
                                                 <Button
                                                   variant="ghost"
                                                   onClick={() => handleCloneRouting(routingDetail.routing.id)}
                                                 >
-                                                  📋 Nhân bản phiên bản mới (Clone v
+                                                  Nhân bản phiên bản mới (Clone v
                                                   {Number(routingDetail.routing.routing_version || 1) + 1})
                                                 </Button>
                                               </div>
@@ -6987,7 +6987,7 @@ export function BomRoutingView({
                                               <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50 space-y-2">
                                                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                                   <span className="font-bold text-slate-800 dark:text-slate-200">
-                                                    ⛓️ Sơ đồ Luồng Công đoạn Chuẩn ({routingDetail.steps.length} bước
+                                                    Sơ đồ Luồng Công đoạn Chuẩn ({routingDetail.steps.length} bước
                                                     nối tiếp):
                                                   </span>
                                                   <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
@@ -7132,7 +7132,7 @@ export function BomRoutingView({
                                                       </div>
                                                       {s.expected_output && (
                                                         <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium mt-1">
-                                                          🎯 Đầu ra: {s.expected_output}
+                                                          Đầu ra: {s.expected_output}
                                                         </div>
                                                       )}
                                                     </td>
@@ -7149,19 +7149,19 @@ export function BomRoutingView({
                                                       </div>
                                                       {s.work_center && (
                                                         <div className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
-                                                          📍 {s.work_center}
+                                                          {s.work_center}
                                                         </div>
                                                       )}
                                                     </td>
                                                     <td className="px-3 py-2.5 text-xs space-y-1">
                                                       {s.sop_doc_code && (
                                                         <div className="font-mono font-semibold text-sky-800 dark:text-sky-300">
-                                                          📄 {s.sop_doc_code}
+                                                          {s.sop_doc_code}
                                                         </div>
                                                       )}
                                                       {s.std_duration_min && (
                                                         <div className="text-[11px] text-slate-600 dark:text-slate-300">
-                                                          ⏱️ Định mức: {s.std_duration_min} phút
+                                                          Định mức: {s.std_duration_min} phút
                                                         </div>
                                                       )}
                                                       {flags.equipment_group && (
@@ -7172,7 +7172,7 @@ export function BomRoutingView({
                                                       )}
                                                       {s.asset_code && (
                                                         <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                                                          ⚙️ TB mặc định: <b>{s.asset_code}</b>
+                                                          TB mặc định: <b>{s.asset_code}</b>
                                                         </div>
                                                       )}
                                                     </td>
@@ -7200,7 +7200,7 @@ export function BomRoutingView({
                                                             title="Bước Kiểm soát Chất lượng Trung gian Xen kẽ (IPQC Gate): Các bước phía sau trong Hồ sơ lô (EBR) sẽ tự động khóa cho tới khi bước này được QA/QC xác nhận thông qua"
                                                             className="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-bold text-[10px]"
                                                           >
-                                                            🛡️ Chốt chặn IPQC Gate
+                                                            Chốt chặn IPQC Gate
                                                           </span>
                                                         )}
                                                         <span className="inline-block px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-800 font-semibold text-[10px]">
@@ -7210,32 +7210,32 @@ export function BomRoutingView({
                                                         </span>
                                                         {flags.require_line_clearance && (
                                                           <span className="inline-block px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-medium">
-                                                            🧹 Line Clearance
+                                                            Line Clearance
                                                           </span>
                                                         )}
                                                         {flags.require_material_scan && (
                                                           <span className="inline-block px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 text-[10px] font-medium">
-                                                            📦 Quét Lô FEFO
+                                                            Quét Lô FEFO
                                                           </span>
                                                         )}
                                                         {flags.require_env_log && (
                                                           <span className="inline-block px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-200 text-[10px] font-medium">
-                                                            🌡️ Nhiệt-Ẩm
+                                                            Nhiệt-Ẩm
                                                           </span>
                                                         )}
                                                         {flags.require_yield_reconcile && (
                                                           <span className="inline-block px-1.5 py-0.5 rounded bg-purple-50 dark:bg-purple-950/60 text-purple-800 dark:text-purple-200 text-[10px] font-medium">
-                                                            ⚖️ Cân bằng lượng
+                                                            Cân bằng lượng
                                                           </span>
                                                         )}
                                                         {flags.require_label_ifu_check && (
                                                           <span className="inline-block px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 text-[10px] font-medium">
-                                                            🏷️ Soát Nhãn &amp; IFU
+                                                            Soát Nhãn &amp; IFU
                                                           </span>
                                                         )}
                                                         {flags.require_asset && (
                                                           <span className="inline-block px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800 text-[10px] font-semibold">
-                                                            🔧 Ghi nhận Thiết bị &amp; HC
+                                                            Ghi nhận Thiết bị &amp; HC
                                                           </span>
                                                         )}
                                                       </div>
@@ -7535,7 +7535,7 @@ export function BomRoutingView({
                                               <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 space-y-2">
                                                 <div className="flex items-center justify-between">
                                                   <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">
-                                                    📊 Danh sách Thông số Kiểm soát Định lượng trên Hồ sơ lô EBR (
+                                                    Danh sách Thông số Kiểm soát Định lượng trên Hồ sơ lô EBR (
                                                     {stepForm.params.length} thông số):
                                                   </span>
                                                   <Button
@@ -7678,7 +7678,7 @@ export function BomRoutingView({
 
                                               <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 space-y-1.5">
                                                 <div className="text-[11px] font-bold text-slate-800 dark:text-slate-200">
-                                                  🏷️ Đánh dấu Chức năng Kiểm soát tại Bước này:
+                                                  Đánh dấu Chức năng Kiểm soát tại Bước này:
                                                 </div>
                                                 <div className="flex flex-wrap gap-3 text-xs">
                                                   <label className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300 cursor-pointer">
@@ -7689,7 +7689,7 @@ export function BomRoutingView({
                                                         setStepForm({ ...stepForm, is_qc: e.target.checked })
                                                       }
                                                     />
-                                                    🛡️ Chốt chặn IPQC Gate (Cần QC xác nhận PASS mới mở khóa bước kế
+                                                    Chốt chặn IPQC Gate (Cần QC xác nhận PASS mới mở khóa bước kế
                                                     tiếp)
                                                   </label>
                                                   <label className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
@@ -7703,7 +7703,7 @@ export function BomRoutingView({
                                                         })
                                                       }
                                                     />
-                                                    ✍️ Yêu cầu chữ ký kiểm tra chéo (2 người — 4-Eyes)
+                                                    Yêu cầu chữ ký kiểm tra chéo (2 người — 4-Eyes)
                                                   </label>
                                                   <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer">
                                                     <input
@@ -7719,7 +7719,7 @@ export function BomRoutingView({
                                                         })
                                                       }
                                                     />
-                                                    🧹 Checklist Dọn dây chuyền &amp; Khử trùng UV
+                                                    Checklist Dọn dây chuyền &amp; Khử trùng UV
                                                   </label>
                                                   <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer">
                                                     <input
@@ -7735,7 +7735,7 @@ export function BomRoutingView({
                                                         })
                                                       }
                                                     />
-                                                    📦 Quét đối chiếu Lô NVL FEFO
+                                                    Quét đối chiếu Lô NVL FEFO
                                                   </label>
                                                   <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer">
                                                     <input
@@ -7751,7 +7751,7 @@ export function BomRoutingView({
                                                         })
                                                       }
                                                     />
-                                                    🌡️ Nhật ký Nhiệt độ / Độ ẩm phòng sạch
+                                                    Nhật ký Nhiệt độ / Độ ẩm phòng sạch
                                                   </label>
                                                   <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer">
                                                     <input
@@ -7767,7 +7767,7 @@ export function BomRoutingView({
                                                         })
                                                       }
                                                     />
-                                                    ⚖️ Cân bằng lượng &amp; Hao hụt bán thành phẩm
+                                                    Cân bằng lượng &amp; Hao hụt bán thành phẩm
                                                   </label>
                                                   <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer">
                                                     <input
@@ -7783,7 +7783,7 @@ export function BomRoutingView({
                                                         })
                                                       }
                                                     />
-                                                    🏷️ Kiểm tra đối chiếu 100% Nhãn &amp; Tờ HDSD (IFU)
+                                                    Kiểm tra đối chiếu 100% Nhãn &amp; Tờ HDSD (IFU)
                                                   </label>
                                                   <label className="flex items-center gap-1.5 font-semibold text-indigo-800 dark:text-indigo-300 cursor-pointer">
                                                     <input
@@ -7799,7 +7799,7 @@ export function BomRoutingView({
                                                         })
                                                       }
                                                     />
-                                                    🔧 Bắt buộc chọn &amp; ghi nhận Thiết bị (Kiểm soát hạn HC)
+                                                    Bắt buộc chọn &amp; ghi nhận Thiết bị (Kiểm soát hạn HC)
                                                   </label>
                                                   <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400 cursor-pointer">
                                                     <input

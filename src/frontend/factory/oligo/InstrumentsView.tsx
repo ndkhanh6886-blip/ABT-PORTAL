@@ -251,7 +251,7 @@ function QuickAddHplcForm({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-xs font-bold text-sky-900 dark:text-sky-200">
-          ➕ Khai báo thêm máy HPLC mới (quản lý kênh hóa chất, lô gắn chai & khấu hao độc lập hoàn toàn với các máy khác)
+          Khai báo thêm máy HPLC mới (quản lý kênh hóa chất, lô gắn chai & khấu hao độc lập hoàn toàn với các máy khác)
         </div>
         <Button type="button" variant="ghost" className={compactBtnCls} onClick={onCancel}>
           Đóng
@@ -534,7 +534,7 @@ function SlotEmptyDrawer({
     <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/60 dark:bg-rose-950/30 flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-xs font-bold text-rose-900 dark:text-rose-200">
-          ✓ Báo hết chai hóa chất & Thanh lý phần dư — #{slot.slot_no} {slot.label}
+          Báo hết chai hóa chất & Thanh lý phần dư — #{slot.slot_no} {slot.label}
         </div>
         <Button type="button" variant="ghost" className={compactBtnCls} onClick={onClose}>
           Đóng
@@ -823,7 +823,7 @@ export function SlotsPanel({
         <div className="flex flex-wrap items-center gap-2">
           {canConfigure && !editing && (
             <Button type="button" variant="ghost" onClick={() => setEditing(true)}>
-              ⚙ Cấu hình kênh & Chọn mã hóa chất kho
+              Cấu hình kênh & Chọn mã hóa chất kho
             </Button>
           )}
           {editing && (
@@ -886,7 +886,7 @@ export function SlotsPanel({
                     setShowAddMachine(false);
                   }}
                 >
-                  🗑️ Ngừng / Xóa máy này
+                  Ngừng / Xóa máy này
                 </Button>
               </div>
             )}
@@ -1004,7 +1004,7 @@ export function SlotsPanel({
                     disabled={batchUsage.isPending}
                     title="Ghi hao hụt quy trình (Overhead / Purge / Prime) đồng loạt cho tất cả kênh"
                   >
-                    🚿 Purge / Overhead
+                    Purge / Overhead
                   </Button>
                 </div>
               </div>
@@ -1057,7 +1057,7 @@ export function SlotsPanel({
                           disabled={!cloneSourceId || cloneFromExisting.isPending}
                           onClick={() => cloneSourceId && cloneFromExisting.mutate(cloneSourceId)}
                         >
-                          📋 Sao chép kênh từ máy này
+                          Sao chép kênh từ máy này
                         </Button>
                       </div>
                     )}
@@ -1252,7 +1252,7 @@ export function SlotsPanel({
                                   }
                                   title="Cập nhật tiêu hao trực tiếp, hao hụt quy trình (Overhead), rửa/bảo trì máy hoặc hao hụt khác (Loss)"
                                 >
-                                  📝 Tiêu hao
+                                  Tiêu hao
                                 </Button>
                               )}
                               {canOperate && (
@@ -1274,7 +1274,7 @@ export function SlotsPanel({
                                       : "Kênh chưa gắn chai"
                                   }
                                 >
-                                  ✓ Báo hết
+                                  Báo hết
                                 </Button>
                               )}
                               {canConfigure && (
@@ -1291,7 +1291,7 @@ export function SlotsPanel({
                                   }
                                   title="Xóa kênh dung môi này khỏi máy HPLC đang chọn"
                                 >
-                                  🗑️ Xóa
+                                  Xóa
                                 </Button>
                               )}
                             </div>
@@ -1649,7 +1649,7 @@ function EditInstrumentPanel({ asset, onDone }: { asset: Asset; onDone: () => vo
             if (delReason && delReason.trim().length >= 3) remove.mutate(delReason.trim());
           }}
         >
-          🗑️ Xóa thiết bị
+          Xóa thiết bị
         </Button>
       </div>
       <ErrorNote error={save.error ?? remove.error} />
@@ -1816,13 +1816,13 @@ export function InstrumentsView({
                                 }
                               }}
                             >
-                              🗑️ Xóa
+                              Xóa
                             </Button>
                           </>
                         )}
                         {onNavigateToRules ? (
                           <Button type="button" variant="ghost" onClick={onNavigateToRules}>
-                            🧪 Định mức & Chai hóa chất ↗
+                            Định mức & Chai hóa chất ↗
                           </Button>
                         ) : (
                           <Button

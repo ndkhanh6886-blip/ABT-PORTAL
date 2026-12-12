@@ -424,7 +424,7 @@ export function SubcontractView({ focusId, focusCode }: { focusId?: string; focu
                       <td className="py-2 pr-3">
                         {r.pr_code ? (
                           <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 dark:bg-amber-950/70 px-1.5 py-0.5 font-mono text-[11px] font-bold text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
-                            🛒 {r.pr_code}
+                            {r.pr_code}
                           </span>
                         ) : (
                           <span className="text-xs text-slate-400">—</span>
@@ -603,7 +603,7 @@ export function SubcontractView({ focusId, focusCode }: { focusId?: string; focu
                         onChange={(e) => setIqcForm({ ...iqcForm, auto_release_to_stock: e.target.checked })}
                       />
                       <span>
-                        ✅ Đã đạt IQC bản vẽ tại chỗ — Giải phóng lô (RELEASED) &amp; Nhập thẳng vào kệ chính của kho <b>{d.warehouse_code}</b> để sẵn sàng cấp phát / lắp ráp ngay (bỏ tích nếu muốn nhập vào Khu Biệt Trữ chờ QA duyệt riêng).
+                        Đã đạt IQC bản vẽ tại chỗ — Giải phóng lô (RELEASED) &amp; Nhập thẳng vào kệ chính của kho <b>{d.warehouse_code}</b> để sẵn sàng cấp phát / lắp ráp ngay (bỏ tích nếu muốn nhập vào Khu Biệt Trữ chờ QA duyệt riêng).
                       </span>
                     </label>
                     <LineDrawings key={iqcForm.line_id || d.lines[0].id} lineId={iqcForm.line_id || d.lines[0].id} />
@@ -681,7 +681,7 @@ export function SubcontractView({ focusId, focusCode }: { focusId?: string; focu
           {showVendorForm && (
             <div className="mb-3 p-3 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/50 dark:bg-emerald-950/30 flex flex-col gap-2.5">
               <div className="text-xs font-extrabold text-emerald-900 dark:text-emerald-200">
-                🏭 Khai báo Đơn vị Gia công ngoài mới (CNC / Kim loại tấm / Anodize / PCB)
+                Khai báo Đơn vị Gia công ngoài mới (CNC / Kim loại tấm / Anodize / PCB)
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <Field label="Mã đơn vị gia công *">
@@ -740,7 +740,7 @@ export function SubcontractView({ focusId, focusCode }: { focusId?: string; focu
           {(opts.data?.vendors?.length ?? 0) > 0 && (
             <div className="mb-3 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50">
               <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                🏭 Danh sách Đơn vị Gia công ngoài đã khai báo ({opts.data?.vendors.length} đơn vị):
+                Danh sách Đơn vị Gia công ngoài đã khai báo ({opts.data?.vendors.length} đơn vị):
               </div>
               <Table head={["Mã ĐV", "Tên đơn vị / Xưởng gia công", "Người liên hệ", "Số điện thoại", "Thao tác"]}>
                 {(opts.data?.vendors ?? []).map((v) => (
@@ -997,7 +997,7 @@ export function SubcontractView({ focusId, focusCode }: { focusId?: string; focu
                 setShowEvalForm((v) => !v);
               }}
             >
-              ★ Chấm điểm NCC
+              Chấm điểm NCC
             </Button>
           }
         >

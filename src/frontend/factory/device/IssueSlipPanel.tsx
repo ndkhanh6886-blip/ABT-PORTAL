@@ -138,7 +138,7 @@ export function IssueSlipPanel({ orderId, onClose }: { orderId: string; onClose:
                 <b>{g.label}</b>
                 {g.signer_name ? (
                   <span className={g.valid ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400 line-through"} title={g.valid ? "" : "Phiếu đã thay đổi sau khi ký — cần ký lại"}>
-                    ✍ {g.signer_name} · {fmtDateTime(g.signed_at)}
+                    {g.signer_name} · {fmtDateTime(g.signed_at)}
                   </span>
                 ) : (
                   <span className="text-slate-400">Chưa ký</span>

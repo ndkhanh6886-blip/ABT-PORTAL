@@ -752,13 +752,13 @@ export const EXCEL_TEMPLATES: ExcelTemplateDef[] = [
 ];
 
 const DEPT_FILTER_TABS = [
-  { code: "ALL", label: "🌐 Tất cả Phòng ban Kỹ thuật" },
-  { code: "P-RD", label: "🔬 Nghiên cứu R&D" },
-  { code: "P-KIT", label: "📦 Sản xuất Kit" },
-  { code: "P-OLIGO", label: "🧬 Tổng hợp Oligo" },
-  { code: "P-DEVICE", label: "⚙️ Kỹ thuật – Thiết bị" },
-  { code: "P-QA", label: "🛡️ Đảm bảo & Kiểm soát Chất lượng (QA/QC)" },
-  { code: "KHO", label: "🏭 Kho Nhà Máy & Cung ứng NVL" },
+  { code: "ALL", label: "Tất cả Phòng ban Kỹ thuật" },
+  { code: "P-RD", label: "Nghiên cứu R&D" },
+  { code: "P-KIT", label: "Sản xuất Kit" },
+  { code: "P-OLIGO", label: "Tổng hợp Oligo" },
+  { code: "P-DEVICE", label: "Kỹ thuật – Thiết bị" },
+  { code: "P-QA", label: "Đảm bảo & Kiểm soát Chất lượng (QA/QC)" },
+  { code: "KHO", label: "Kho Nhà Máy & Cung ứng NVL" },
 ];
 
 /** Navigates to the Excel Import Center and pre-selects a template & target department/warehouse. */
@@ -1242,7 +1242,7 @@ export default function FactoryExcelImportModule() {
         title="Trung Tâm Nhập Dữ Liệu Excel Kéo-Thả & Thư Viện Biểu Mẫu Chuẩn Khối Kỹ Thuật (11 Biểu mẫu Toàn Nhà máy)"
         actions={
           <Button onClick={() => downloadExcelTemplate(activeTemplate)}>
-            📥 Tải Biểu Mẫu Excel (.xlsx) Đang Chọn
+            Tải Biểu Mẫu Excel (.xlsx) Đang Chọn
           </Button>
         }
       >
@@ -1307,7 +1307,7 @@ export default function FactoryExcelImportModule() {
                       }}
                       className="text-[11px] font-bold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
                     >
-                      📥 Tải file mẫu .xlsx
+                      Tải file mẫu .xlsx
                     </button>
                     <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                       {isSelected ? "✓ Đang chọn" : "Chọn mẫu →"}
@@ -1333,10 +1333,10 @@ export default function FactoryExcelImportModule() {
                 setImportResult(null);
               }}
             >
-              ⚡ Nạp Dữ Liệu Mẫu Chuẩn Lên Bảng
+              Nạp Dữ Liệu Mẫu Chuẩn Lên Bảng
             </Button>
             <Button variant="ghost" onClick={() => downloadExcelTemplate(activeTemplate)}>
-              📥 Tải Biểu Mẫu (.xlsx) Có Kèm Hướng Dẫn
+              Tải Biểu Mẫu (.xlsx) Có Kèm Hướng Dẫn
             </Button>
           </div>
         }
@@ -1348,7 +1348,7 @@ export default function FactoryExcelImportModule() {
             <div className="p-3.5 rounded-2xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 flex flex-col gap-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-sm font-extrabold text-emerald-900 dark:text-emerald-200">
-                  ✅ Đã nhập dữ liệu Excel vào hệ thống thành công!
+                  Đã nhập dữ liệu Excel vào hệ thống thành công!
                 </div>
                 <div className="flex gap-2">
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white font-bold">
@@ -1359,7 +1359,7 @@ export default function FactoryExcelImportModule() {
                   </span>
                   {importResult.error_count > 0 && (
                     <span className="px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-bold">
-                      ⚠️ {importResult.error_count} dòng lỗi
+                      {importResult.error_count} dòng lỗi
                     </span>
                   )}
                 </div>
@@ -1382,7 +1382,7 @@ export default function FactoryExcelImportModule() {
             <div className="lg:col-span-4 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50 flex flex-col justify-between gap-2.5">
               <div className="space-y-2.5">
                 <div className="font-bold text-slate-800 dark:text-slate-100">
-                  🎯 Cấu hình Đích Nhập Dữ Liệu Mặc Định
+                  Cấu hình Đích Nhập Dữ Liệu Mặc Định
                 </div>
                 <Field
                   label="Phòng ban quản lý mặc định (nếu trong file để trống)"
@@ -1487,7 +1487,7 @@ export default function FactoryExcelImportModule() {
               </div>
               {uploadedFileName && (
                 <div className="mt-1 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 font-mono font-bold text-xs">
-                  📄 Đang nạp: {uploadedFileName} ({previewRows.length} dòng dữ liệu)
+                  Đang nạp: {uploadedFileName} ({previewRows.length} dòng dữ liệu)
                 </div>
               )}
             </div>
@@ -1496,7 +1496,7 @@ export default function FactoryExcelImportModule() {
           {/* Template Schema Quick Reference Bar */}
           <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
             <div className="font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-              📋 Cấu trúc các cột của Biểu mẫu ({activeTemplate.fields.filter((f) => f.required).length} cột bắt buộc có dấu *):
+              Cấu trúc các cột của Biểu mẫu ({activeTemplate.fields.filter((f) => f.required).length} cột bắt buộc có dấu *):
             </div>
             <div className="flex flex-wrap gap-1.5">
               {activeTemplate.fields.map((f) => (
@@ -1523,11 +1523,11 @@ export default function FactoryExcelImportModule() {
                 Bước 3: Bảng Xem Trước, Kiểm Tra Hợp Lệ & Chỉnh Sửa Trực Tiếp ({previewRows.length} dòng)
               </b>
               <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold text-[11px]">
-                ✅ {validRowCount} dòng hợp lệ
+                {validRowCount} dòng hợp lệ
               </span>
               {invalidRowCount > 0 && (
                 <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold text-[11px]">
-                  ⚠️ {invalidRowCount} dòng thiếu thông tin bắt buộc
+                  {invalidRowCount} dòng thiếu thông tin bắt buộc
                 </span>
               )}
             </div>
@@ -1619,14 +1619,14 @@ export default function FactoryExcelImportModule() {
                     <td className="py-1.5 pr-2 whitespace-nowrap">
                       {missingCols.length === 0 ? (
                         <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold text-[10px]">
-                          ✅ Hợp lệ
+                          Hợp lệ
                         </span>
                       ) : (
                         <span
                           title={`Thiếu: ${missingCols.join(", ")}`}
                           className="px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 font-bold text-[10px]"
                         >
-                          ⚠️ Thiếu: {missingCols[0]}
+                          Thiếu: {missingCols[0]}
                         </span>
                       )}
                     </td>
@@ -1666,7 +1666,7 @@ export default function FactoryExcelImportModule() {
       </Card>
 
       {/* Step 4: Audit Log of Excel Imports across Departments */}
-      <Card title="Nhật Ký Lịch Sử Nhập Dữ Liệu Excel Khối Kỹ Thuật (Audit Trail)">
+      <Card title="Lịch sử nhập Excel">
         {(overview.data?.recent_logs?.length ?? 0) === 0 ? (
           <Empty>Chưa có lịch sử nhập file Excel nào.</Empty>
         ) : (

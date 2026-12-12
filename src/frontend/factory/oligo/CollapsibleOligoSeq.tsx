@@ -237,7 +237,7 @@ export function CollapsibleSequenceText({
 
       {warnings?.map((w, i) => (
         <div key={i} className="font-sans text-[11px] text-amber-700 dark:text-amber-400">
-          ⚠ {w}
+          {w}
         </div>
       ))}
     </div>

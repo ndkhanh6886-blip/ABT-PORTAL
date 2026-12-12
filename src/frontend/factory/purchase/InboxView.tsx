@@ -207,7 +207,7 @@ export function InboxView({ onCreated }: { onCreated: (poId: string) => void }) 
                       onClick={() => dispatchOligoMut.mutate([l.pr_line_id])}
                       disabled={dispatchOligoMut.isPending}
                     >
-                      🧬 Đặt SX nội bộ: P.Oligo
+                      Đặt SX nội bộ: P.Oligo
                     </Button>
                   ) : (
                     <span className="text-xs text-slate-400">Mua ngoài (PO)</span>
@@ -268,7 +268,7 @@ export function InboxView({ onCreated }: { onCreated: (poId: string) => void }) 
                 onClick={() => dispatchOligoMut.mutate(pickedOligoIds)}
                 disabled={dispatchOligoMut.isPending}
               >
-                🧬 Chuyển {pickedOligoIds.length} dòng sang P.Oligo
+                Chuyển {pickedOligoIds.length} dòng sang P.Oligo
               </Button>
             )}
           </div>
