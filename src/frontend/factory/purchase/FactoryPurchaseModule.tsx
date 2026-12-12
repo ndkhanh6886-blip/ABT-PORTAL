@@ -1,17 +1,18 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Building, FileText, Inbox, PackageCheck, Radar } from "lucide-react";
+import { Building, Dna, FileText, Inbox, PackageCheck, Radar } from "lucide-react";
 import { useFactoryMe } from "../api";
 import { Empty, SubTabBar } from "../ui";
 import { InboxView } from "./InboxView";
+import { InternalSupplyView } from "./InternalSupplyView";
 import { OrdersView } from "./OrdersView";
 import { RequestsView } from "./RequestsView";
 import { SuppliersView } from "./SuppliersView";
 import { SupplyChainRadarView } from "./SupplyChainRadarView";
 import { DepartmentWorkTasksBar } from "@/frontend/components/DepartmentWorkTasksBar";
 
-type SubTab = "radar" | "requests" | "inbox" | "orders" | "suppliers";
+type SubTab = "radar" | "requests" | "inbox" | "orders" | "internal" | "suppliers";
 
 /**
  * "Cung Ứng NVL": material purchasing for the factory departments and R&D. Departments raise requests;
@@ -28,7 +29,7 @@ export function FactoryPurchaseModule() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const validSubTabs: SubTab[] = ["radar", "requests", "inbox", "orders", "suppliers"];
+    const validSubTabs: SubTab[] = ["radar", "requests", "inbox", "orders", "internal", "suppliers"];
     const applyPayload = (payload: any) => {
       if (!payload || (payload.tab && payload.tab !== "factory-purchase")) return;
       let nextSub = String(payload.subTab || "").trim() as SubTab;
@@ -95,6 +96,12 @@ export function FactoryPurchaseModule() {
       show: perms.has("purchase.po.view") || perms.has("purchase.po.manage") || perms.has("purchase.receipt.post"),
     },
     {
+      key: "internal",
+      label: "Hàng SX nội bộ về",
+      icon: Dna,
+      show: perms.has("purchase.po.manage") || perms.has("inv.document.post") || perms.has("purchase.pr.approve"),
+    },
+    {
       key: "suppliers",
       label: "Nhà cung cấp (ASL)",
       icon: Building,
@@ -128,6 +135,7 @@ export function FactoryPurchaseModule() {
         />
       )}
       {active === "orders" && <OrdersView openId={openPo} onOpen={setOpenPo} />}
+      {active === "internal" && <InternalSupplyView canManage={perms.has("purchase.po.manage") || perms.has("inv.document.post")} />}
       {active === "suppliers" && <SuppliersView canManage={perms.has("master.partner.manage")} />}
     </div>
   );
