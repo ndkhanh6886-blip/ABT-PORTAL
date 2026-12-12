@@ -1591,20 +1591,18 @@ const OLIGO_HEAD_SIGNATURE_URL = "/signatures/oligo/truong-phong-oligo.png";
 
 export type OrderCoaMode = "ALL" | "PRIMER_PROBE_ONLY" | "AMPLICONS_ONLY";
 
-export async function printOrderCoa(
-  orderId: string,
+const oligoDotNum = (v: number | null | undefined, digits = 2): string => {
+  if (v == null || !Number.isFinite(Number(v))) return "—";
+  return String(Math.round(Number(v) * 10 ** digits) / 10 ** digits);
+};
+
+export function buildOligoOrderCoaHtml(
+  c: any,
   mode: OrderCoaMode = "ALL",
-  singleAmpliconId?: string
-) {
-  const win = openPrintWindowSync("Đang chuẩn bị bản in COA Đơn Oligo...");
-  let c: any;
-  try {
-    c = await api<any>(`/api/factory/oligo/orders/${orderId}/coa`);
-  } catch (err) {
-    win?.close();
-    throw err;
-  }
-  const o = c.order;
+  singleAmpliconId?: string,
+  originOverride?: string
+): string | null {
+  const o = c.order ?? {};
   const allSeqs: any[] = Array.isArray(c.sequences) ? c.sequences : [];
 
   const isAmpliconSeq = (s: any) =>
@@ -1621,52 +1619,62 @@ export async function printOrderCoa(
     .filter((s) => isAmpliconSeq(s))
     .filter((s) => !singleAmpliconId || s.id === singleAmpliconId);
 
-  const issueDateStr = new Date().toLocaleDateString("vi-VN");
-  const cleanUnitOrCustomer = String(o.customer_label || "")
-    .replace(/^(?:PO\s+)?PO-[A-Z0-9-]+\s*[—–-]\s*(?:Bộ Primer\/Probe(?:\s*&\s*Amplicon)?|Đơn tổng hợp Oligo)$/i, "Phòng Tổng hợp Oligo")
-    .replace(/^(?:PO\s+)?PO-[A-Z0-9-]+\s*[—–-]\s*/i, "")
-    .trim() || "Phòng Tổng hợp Oligo";
+  const origin =
+    originOverride ?? (typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null" ? window.location.origin : "");
+  const logoUrl = `${origin}/logo-oligox.jpg`;
+  const todayParts = new Date().toISOString().slice(0, 10).split("-");
+  const todayDmy = `${todayParts[2]}/${todayParts[1]}/${todayParts[0]}`;
+
+  const resolveMfgDate = (seqs: any[]): string => {
+    const dates = seqs
+      .map((s) => s?.measured?.mfg_date || (s?.measured?.updated_at ? String(s.measured.updated_at).slice(0, 10) : ""))
+      .map((x) => String(x || "").slice(0, 10))
+      .filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x))
+      .sort();
+    if (dates.length > 0) return d(dates[dates.length - 1]);
+    if (o.created_at) {
+      const ca = String(o.created_at).slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(ca)) return d(ca);
+    }
+    return todayDmy;
+  };
+
   const quarantineBanner = c.quarantine_watermark
-    ? `<div style="border:2px solid #d97706;background:#fffbeb;color:#b45309;padding:5pt 10pt;margin-bottom:8pt;text-align:center;font-weight:bold;">⛔ BẢN NHÁP / BIỆT TRỮ — CHƯA HOÀN TẤT PHÊ DUYỆT QC ĐẦY ĐỦ</div>`
+    ? `<div class="draft-banner">⛔ BẢN NHÁP / BIỆT TRỮ — CHƯA HOÀN TẤT PHÊ DUYỆT QC ĐẦY ĐỦ</div>`
     : "";
-  const orderMetaHtml = `
+
+  const renderOligoXHeader = (coaCode: string, mfgDateStr: string, totalSamples: number, subtitleEn = "OLIGONUCLEOTIDE CERTIFICATE OF ANALYSIS") => `
+    <div class="ox-header">
+      <img class="ox-logo" src="${esc(logoUrl)}" alt="OligoX" />
+      <div class="ox-title-wrap">
+        <div class="ox-title">PHIẾU PHÂN TÍCH CHẤT LƯỢNG SẢN PHẨM</div>
+        <div class="ox-subtitle">${esc(subtitleEn)}</div>
+      </div>
+    </div>
     ${quarantineBanner}
-    <table class="meta" style="width:100%;border:0.5pt solid #94a3b8;background:#f8fafc;margin-bottom:8pt;">
-      <tr>
-        <td style="width:1%;white-space:nowrap;font-weight:bold;padding-right:6pt;vertical-align:middle;">Mã Đơn Oligo:</td>
-        <td style="width:49%;font-weight:bold;color:#0f172a;vertical-align:middle;">
-          <div style="display:flex;align-items:center;gap:8pt;flex-wrap:nowrap;">
-            <span style="white-space:nowrap;">${esc(o.code)}</span>
-            <span>${barcode128SvgMarkup(String(o.code ?? ""), 22)}</span>
-          </div>
-        </td>
-        <td style="width:1%;white-space:nowrap;font-weight:bold;padding-right:6pt;vertical-align:middle;">Hạn giao / Ngày cấp:</td>
-        <td style="width:49%;white-space:nowrap;vertical-align:middle;">${d(o.due_date) || "—"} (Cấp ngày: ${esc(issueDateStr)})</td>
-      </tr>
-      <tr>
-        <td style="width:1%;white-space:nowrap;font-weight:bold;padding-right:6pt;vertical-align:middle;">Khách hàng / Đơn vị:</td>
-        <td colspan="3" style="vertical-align:middle;"><b>${esc(cleanUnitOrCustomer)}</b></td>
-      </tr>
-      ${
-        o.notes
-          ? `<tr>
-               <td style="width:1%;white-space:nowrap;font-weight:bold;padding-right:6pt;vertical-align:top;">Ghi chú đơn hàng:</td>
-               <td colspan="3" style="vertical-align:top;">${esc(o.notes)}</td>
-             </tr>`
-          : ""
-      }
-    </table>
+    <div class="ox-meta">
+      <div class="ox-meta-left">
+        <div class="ox-meta-line">Mã đơn hàng: <b>${esc(o.code)}</b></div>
+        <div class="ox-meta-barcode-row">
+          <span>Mã COA: <b>${esc(coaCode)}</b></span>
+          <span class="ox-barcode">${barcode128SvgMarkup(coaCode, 20)}</span>
+        </div>
+      </div>
+      <div class="ox-meta-right">
+        <div class="ox-meta-line">Ngày sản xuất: <b>${esc(mfgDateStr)}</b></div>
+        <div class="ox-meta-line">Tổng số mẫu giao: <b>${totalSamples} mẫu</b></div>
+      </div>
+    </div>
   `;
 
   // Ảnh chữ ký chỉ chèn khi mọi trình tự đã hoàn tất duyệt QC (bản nháp để trống)
   const signatureSpace = (url: string | null | undefined) =>
     url && !c.quarantine_watermark
-      ? `<br><img src="${esc(url)}" alt="Chữ ký" style="height:46pt;max-width:130pt;object-fit:contain;" /><br>`
-      : "<br><br><br>";
+      ? `<div style="margin:4pt 0;"><img src="${esc(url)}" alt="Chữ ký" style="height:44pt;max-width:130pt;object-fit:contain;" /></div>`
+      : "<div style=\"height:36pt;\"></div>";
   const signerImage = (name: string | null | undefined) => {
     if (!name) return null;
     const found = resolveQcSignature(name, "MANAGER", c.qc_forms_config);
-    // đúng người đã ký điện tử mới chèn, không dùng chữ ký mặc định của người khác
     return stripVnAccents(name).includes(stripVnAccents(found.displayName)) ? found.signatureUrl : null;
   };
   const oligoHead = c.quarantine_watermark ? null : resolveOligoHeadSignature(c.qc_forms_config);
@@ -1674,62 +1682,40 @@ export async function printOrderCoa(
   const sections: string[] = [];
 
   // =========================================================================
-  // PHẦN 1: MỘT BẢN COA CHUNG CHO TẤT CẢ PRIMER & PROBE TRONG ĐƠN HÀNG
+  // PHẦN 1: MỘT BẢN COA CHUNG CHO TẤT CẢ PRIMER & PROBE TRONG ĐƠN HÀNG (MẪU OLIGOX)
   // =========================================================================
   if ((mode === "ALL" || mode === "PRIMER_PROBE_ONLY") && !singleAmpliconId && primerProbeSeqs.length > 0) {
+    const ppCoaCode = `COA-${String(o.code ?? "")}`;
+    const ppMfgDate = resolveMfgDate(primerProbeSeqs);
+    const ppTotalSamples = primerProbeSeqs.reduce((sum, s) => sum + Math.max(1, Number(s?.measured?.tube_count) || 1), 0);
     const hasLyoSeq = primerProbeSeqs.some((s: any) => s.format !== "LIQUID");
     const hasLiquidSeq = primerProbeSeqs.some((s: any) => s.format === "LIQUID");
-    const volColHeader = !hasLyoSeq && hasLiquidSeq ? "TT 100 µM" : hasLyoSeq && hasLiquidSeq ? "Pha / TT 100 µM" : "Pha 100 µM";
+
     const storageGuideHtml =
       !hasLyoSeq && hasLiquidSeq
-        ? `<div>• <b>Hướng dẫn bảo quản &amp; sử dụng:</b> Bảo quản ở -20°C. Sản phẩm ở dạng <b>dung dịch gốc 100 µM (100 pmol/µL)</b> (thể tích ghi tại cột <b>&ldquo;${volColHeader}&rdquo;</b>); rã đông hoàn toàn, trộn đều nhẹ và ly tâm nhanh (spin-down) ống trước khi mở nắp sử dụng.</div>`
+        ? `<div>• <b>Bảo quản &amp; sử dụng:</b> Bảo quản ở -20°C. Sản phẩm ở dạng <b>lỏng 100 µM (100 pmol/µL)</b>; rã đông hoàn toàn, trộn đều nhẹ và ly tâm nhanh (spin-down) ống trước khi mở nắp.</div>`
         : hasLyoSeq && hasLiquidSeq
-          ? `<div>• <b>Hướng dẫn bảo quản &amp; sử dụng:</b> Bảo quản ở -20°C; ly tâm nhẹ (spin-down) ống trước khi mở nắp. Với ống <b>Đông khô</b>: thêm đệm TE (pH 8.0) hoặc nước Nuclease-free theo cột <b>&ldquo;${volColHeader}&rdquo;</b> để thu dung dịch gốc <b>100 µM (100 pmol/µL)</b>. Với ống <b>Dung dịch</b>: sản phẩm đã pha sẵn ở nồng độ <b>100 µM</b>.</div>`
-          : `<div>• <b>Hướng dẫn bảo quản &amp; hoàn nguyên:</b> Bảo quản ở -20°C. Ly tâm nhẹ (spin-down) ống trước khi mở nắp; thêm thể tích đệm TE (pH 8.0) hoặc nước Nuclease-free theo cột <b>&ldquo;Pha 100 µM&rdquo;</b> để thu được dung dịch gốc <b>100 µM (100 pmol/µL)</b>.</div>`;
+          ? `<div>• <b>Bảo quản &amp; sử dụng:</b> Bảo quản ở -20°C; ly tâm nhẹ (spin-down) ống trước khi mở nắp. Với ống <b>Đông khô</b>: hoàn nguyên bằng đệm TE (pH 8.0) hoặc nước Nuclease-free theo thể tích <b>10 × Số nmol (µL)</b> để thu dung dịch gốc <b>100 µM</b>. Với ống <b>Dạng lỏng</b>: đã pha sẵn ở nồng độ <b>100 µM</b>.</div>`
+          : `<div>• <b>Bảo quản &amp; hoàn nguyên:</b> Bảo quản ở -20°C. Ly tâm nhẹ (spin-down) ống trước khi mở nắp; thêm đệm TE (pH 8.0) hoặc nước Nuclease-free theo thể tích <b>10 × Số nmol (µL)</b> để thu dung dịch gốc <b>100 µM (100 pmol/µL)</b>.</div>`;
 
     const ppRowsHtml = primerProbeSeqs
       .map((s: any, idx: number) => {
-        const roleLabel =
-          s.product_type === "PROBE" || (s.modifications && s.modifications.length > 0)
-            ? "Probe"
-            : "Primer";
-        const modsText =
-          Array.isArray(s.modifications) && s.modifications.length > 0 ? s.modifications.join(", ") : "";
-        const tubeCount = s.measured?.tube_count || 1;
-        const formatLabel = s.format === "LIQUID" ? "Dung dịch" : "Đông khô";
-        const yieldHtml = s.measured
-          ? `<div>${num(s.measured.nmol)} nmol (${num(s.measured.od_total)} OD)</div><div>${num(s.measured.ug)} µg</div>`
-          : `Chưa đo`;
-        const liquidVol =
-          s.format === "LIQUID" && Number(s.measured?.resuspend_volume_ul) > 0
-            ? Number(s.measured.resuspend_volume_ul)
-            : s.measured && Number(s.measured.nmol) > 0
-              ? Math.round(Number(s.measured.nmol) * 10 * 10) / 10
-              : 0;
-        const vol100umText = liquidVol > 0 ? `${num(liquidVol)} µL` : "—";
+        const tubeCount = Math.max(1, Number(s.measured?.tube_count) || 1);
+        const formatLabel = s.format === "LIQUID" ? "Dạng lỏng" : "Đông khô";
+        const odText = s.measured && s.measured.od_total != null ? oligoDotNum(s.measured.od_total, 2) : "—";
+        const nmolText = s.measured && s.measured.nmol != null ? oligoDotNum(s.measured.nmol, 2) : "—";
 
         return `<tr>
-          <td style="text-align:center;">${idx + 1}</td>
-          <td>
-            <div>${esc(s.code)} (${esc(roleLabel)})</div>
-            <div>${esc(s.name)}</div>
-          </td>
-          <td class="seq" style="font-size:9pt;">
-            <div>${esc(s.normalized_sequence)}</div>
-            <div style="font-family:Arial,sans-serif;margin-top:1.5pt;">
-              Dài: ${esc(s.base_count)} nt${modsText ? ` · Mod: ${esc(modsText)}` : ""}
-            </div>
-          </td>
-          <td>
-            <div>MW: ${num(s.mw)} Da</div>
-            <div>Tm: ${num(s.tm)} °C · GC: ${num(s.gc_percent)}%</div>
-          </td>
-          <td>
-            <div>${esc(s.scale_code)} · ${esc(s.purification)}</div>
-            <div>${formatLabel} (${tubeCount} ống)</div>
-          </td>
-          <td>${yieldHtml}</td>
-          <td class="r">${vol100umText}</td>
+          <td class="c-stt">${idx + 1}</td>
+          <td class="c-code">${esc(s.code)}</td>
+          <td class="c-name">${esc(s.name)}</td>
+          <td class="c-seq">${esc(s.normalized_sequence)}</td>
+          <td class="c-len">${esc(s.base_count)} nt</td>
+          <td class="c-mw">${oligoDotNum(s.mw, 2)}</td>
+          <td class="c-tm">${oligoDotNum(s.tm, 1)} °C</td>
+          <td class="c-od">${esc(odText)}</td>
+          <td class="c-nmol">${esc(nmolText)}</td>
+          <td class="c-spec">${formatLabel}${tubeCount > 1 ? ` (${tubeCount} ống)` : ""}</td>
         </tr>`;
       })
       .join("");
@@ -1738,23 +1724,20 @@ export async function printOrderCoa(
 
     const primerProbeCoaHtml = `
       <div class="coa-sheet">
-        <h1>PHIẾU PHÂN TÍCH CHẤT LƯỢNG SẢN PHẨM (COA)</h1>
-        <div class="sub">
-          <b>CHỨNG CHỈ PHÂN TÍCH CHẤT LƯỢNG ĐƠN HÀNG — PRIMER &amp; TAQMAN PROBE</b><br>
-          Số chứng chỉ: <b>COA-${esc(o.code)}-PP</b> · Tiêu chuẩn áp dụng: ISO 13485:2016 / TCCS-ABT-OLIGO
-        </div>
-        ${orderMetaHtml}
-        <div style="font-weight:bold;margin:6pt 0 3pt;">BẢNG THÔNG SỐ LÝ HÓA &amp; ĐỊNH LƯỢNG PRIMER / PROBE (${primerProbeSeqs.length} TRÌNH TỰ):</div>
-        <table>
+        ${renderOligoXHeader(ppCoaCode, ppMfgDate, ppTotalSamples)}
+        <table class="ox-table">
           <thead>
             <tr>
-              <th style="width:4%;text-align:center;">#</th>
-              <th style="width:17%;">Mã &amp; Tên Oligo</th>
-              <th style="width:31%;">Trình tự (5' → 3') &amp; Biến đổi</th>
-              <th style="width:15%;">Thông số Lý hóa</th>
-              <th style="width:12%;">Quy cách Tổng hợp</th>
-              <th style="width:12%;">Lượng thu được</th>
-              <th style="width:9%;text-align:right;">${volColHeader}</th>
+              <th class="c-stt">STT</th>
+              <th class="c-code">MÃ CHUỖI</th>
+              <th class="c-name">TÊN CHUỖI</th>
+              <th class="c-seq">TRÌNH TỰ (5' → 3')</th>
+              <th class="c-len">DÀI (NT)</th>
+              <th class="c-mw">MW (G/MOL)</th>
+              <th class="c-tm">TM (°C)</th>
+              <th class="c-od">OD<sub>260</sub></th>
+              <th class="c-nmol">SỐ NMOL</th>
+              <th class="c-spec">QUY CÁCH</th>
             </tr>
           </thead>
           <tbody>
@@ -1762,39 +1745,41 @@ export async function printOrderCoa(
           </tbody>
         </table>
 
-        <div style="font-size:8.5pt;color:#334155;margin-top:6pt;line-height:1.45;">
-          <div>• <b>Cam kết hiệu suất thu hồi đối với Primer (&gt; 30% thang tổng hợp):</b> Thang 50 nmol (<b>&gt; 15 nmol</b>) · Thang 100 nmol (<b>&gt; 30 nmol</b>) · Thang 200 nmol (<b>&gt; 60 nmol</b>) · Thang 500 nmol (<b>&gt; 150 nmol</b>) · Thang 1000 nmol (<b>&gt; 300 nmol</b>).</div>
-          <div>• <b>Cam kết hiệu suất thu hồi đối với Probe (&gt; 15% thang tổng hợp):</b> Thang 50 nmol (<b>&gt; 7,5 nmol</b>) · Thang 100 nmol (<b>&gt; 15 nmol</b>) · Thang 200 nmol (<b>&gt; 30 nmol</b>) · Thang 500 nmol (<b>&gt; 75 nmol</b>) · Thang 1000 nmol (<b>&gt; 150 nmol</b>).</div>
+        <div class="ox-notes">
+          <div>• <b>Cam kết hiệu suất thu hồi Primer (&gt; 30% thang tổng hợp):</b> 50 nmol (&gt; 15 nmol) · 100 nmol (&gt; 30 nmol) · 200 nmol (&gt; 60 nmol) · 500 nmol (&gt; 150 nmol) · 1000 nmol (&gt; 300 nmol). <b>Probe (&gt; 15%):</b> 50 nmol (&gt; 7.5 nmol) · 100 nmol (&gt; 15 nmol) · 200 nmol (&gt; 30 nmol).</div>
           ${storageGuideHtml}
         </div>
 
-        <table class="meta" style="margin-top:12pt;width:100%;">
-          <tr>
-            <td style="width:50%;text-align:center;">
-              <b>BỘ PHẬN HẬU TỔNG HỢP &amp; QC OLIGO</b><br>
-              <span style="font-size:8.5pt;color:#475569;">(Đã kiểm tra định lượng OD260, hiệu suất thu hồi &amp; tinh sạch)</span>${signatureSpace(ppReviewerSig ? signerImage(ppReviewerSig.signer_name) : OLIGO_LEAD_SIGNATURE_URL)}
-              <b>${ppReviewerSig ? esc(ppReviewerSig.signer_name) : "Tổ trưởng Tổng hợp Oligo"}</b>
-            </td>
-            <td style="width:50%;text-align:center;">
-              <b>PHÒNG TỔNG HỢP OLIGO PHÊ DUYỆT</b><br>
-              <span style="font-size:8.5pt;color:#475569;">(Xác nhận xuất xưởng đạt cam kết thang tổng hợp)</span>${signatureSpace(oligoHead ? oligoHead.signature_url : OLIGO_HEAD_SIGNATURE_URL)}
-              <b>${oligoHead ? esc(oligoHead.full_name) : "Trưởng phòng Tổng hợp Oligo"}</b>
-            </td>
-          </tr>
-        </table>
+        <div class="ox-signatures">
+          <div class="ox-sig-col">
+            <div class="ox-sig-title">BỘ PHẬN HẬU TỔNG HỢP &amp; QC OLIGO</div>
+            <div class="ox-sig-sub">(Đã kiểm tra định lượng OD<sub>260</sub>, hiệu suất thu hồi &amp; tinh sạch)</div>
+            ${signatureSpace(ppReviewerSig ? signerImage(ppReviewerSig.signer_name) : OLIGO_LEAD_SIGNATURE_URL)}
+            <div class="ox-sig-name">${ppReviewerSig ? esc(ppReviewerSig.signer_name) : "Tổ trưởng Tổng hợp Oligo"}</div>
+          </div>
+          <div class="ox-sig-col">
+            <div class="ox-sig-title">PHÒNG TỔNG HỢP OLIGO PHÊ DUYỆT</div>
+            <div class="ox-sig-sub">(Xác nhận xuất xưởng đạt tiêu chuẩn chất lượng)</div>
+            ${signatureSpace(oligoHead ? oligoHead.signature_url : OLIGO_HEAD_SIGNATURE_URL)}
+            <div class="ox-sig-name">${oligoHead ? esc(oligoHead.full_name) : "Trưởng phòng Tổng hợp Oligo"}</div>
+          </div>
+        </div>
       </div>
     `;
     sections.push(primerProbeCoaHtml);
   }
 
   // =========================================================================
-  // PHẦN 2: COA RIÊNG BIỆT CHO TỪNG TRÌNH TỰ AMPLICON (MỖI AMPLICON 1 TRANG ĐỘC LẬP)
+  // PHẦN 2: COA RIÊNG BIỆT CHO TỪNG TRÌNH TỰ AMPLICON (MẪU OLIGOX)
   // =========================================================================
   if ((mode === "ALL" || mode === "AMPLICONS_ONLY") && ampliconSeqs.length > 0) {
     ampliconSeqs.forEach((amp: any, idx: number) => {
       const needPageBreak = sections.length > 0 || idx > 0;
+      const ampCoaCode = `COA-${String(o.code ?? "")}-AMP-${idx + 1}`;
+      const ampMfgDate = resolveMfgDate([amp]);
+      const ampTubes = Math.max(1, Number(amp?.measured?.tube_count) || 1);
       const yieldStr = amp.measured
-        ? `${num(amp.measured.od_total)} OD260 · ${num(amp.measured.nmol)} nmol · ${num(amp.measured.ug)} µg (${amp.measured.tube_count} ống)`
+        ? `${oligoDotNum(amp.measured.od_total, 2)} OD260 · ${oligoDotNum(amp.measured.nmol, 2)} nmol · ${oligoDotNum(amp.measured.ug, 2)} µg (${ampTubes} ống)`
         : "Chưa đo OD";
       const allHaveQc = Boolean(amp.qc && Array.isArray(amp.qc.results) && amp.qc.results.length > 0);
       const allPassed = allHaveQc && amp.qc.results.every((r: any) => r.passed === true);
@@ -1819,55 +1804,50 @@ export async function printOrderCoa(
 
       const singleAmpliconHtml = `
         <div class="coa-sheet" style="${needPageBreak ? "page-break-before: always; padding-top: 4pt;" : ""}">
-          <h1>PHIẾU PHÂN TÍCH CHẤT LƯỢNG SẢN PHẨM (COA)</h1>
-          <div class="sub">
-            <b>CHỨNG CHỈ PHÂN TÍCH CHẤT LƯỢNG AMPLICON / CHỨNG DƯƠNG</b><br>
-            Số chứng chỉ: <b>COA-${esc(o.code)}-AMP-${idx + 1} (${esc(amp.code)})</b> · Tiêu chuẩn: ISO 13485:2016
-          </div>
-          ${orderMetaHtml}
+          ${renderOligoXHeader(ampCoaCode, ampMfgDate, ampTubes, "AMPLICON / POSITIVE CONTROL CERTIFICATE OF ANALYSIS")}
 
-          <div style="font-weight:bold;margin:6pt 0 3pt;">I. THÔNG TIN ĐỊNH DANH &amp; ĐẶC TÍNH PHÂN TỬ CỦA AMPLICON:</div>
-          <table>
+          <div style="font-weight:700;color:#1e3a8a;margin:8pt 0 4pt;font-size:9.5pt;">I. THÔNG TIN ĐỊNH DANH &amp; ĐẶC TÍNH PHÂN TỬ:</div>
+          <table class="ox-detail-table">
             <tbody>
               <tr>
-                <th style="width:22%;">Mã quản lý Amplicon</th>
+                <th style="width:22%;">Mã chuỗi</th>
                 <td style="width:28%;"><b>${esc(amp.code)}</b></td>
-                <th style="width:22%;">Tên Amplicon / Đích tác nhân</th>
+                <th style="width:22%;">Tên chuỗi</th>
                 <td style="width:28%;"><b>${esc(amp.name)}</b> ${amp.target_pathogen ? `(${esc(amp.target_pathogen)})` : ""}</td>
               </tr>
               <tr>
-                <th>Phân loại sản phẩm</th>
-                <td>${esc(amp.product_type === "AMPLICON_PLASMID" ? "Plasmid DNA Amplicon" : "Linear DNA Amplicon (Chuỗi chuẩn)")}</td>
+                <th>Phân loại</th>
+                <td>${esc(amp.product_type === "AMPLICON_PLASMID" ? "Plasmid DNA Amplicon" : "Linear DNA / Long Oligo")}</td>
                 <th>Chiều dài trình tự</th>
-                <td><b>${esc(amp.base_count)} bp (nt)</b> · Phân tử: ${esc(amp.molecule_type)}</td>
+                <td><b>${esc(amp.base_count)} nt</b> · Phân tử: ${esc(amp.molecule_type)}</td>
               </tr>
               <tr>
-                <th>Khối lượng phân tử (MW)</th>
-                <td>${num(amp.mw)} Da (g/mol)</td>
-                <th>Nhiệt độ nóng chảy (Tm) &amp; %GC</th>
-                <td>Tm: ${num(amp.tm)} °C · GC: ${num(amp.gc_percent)} %</td>
+                <th>MW (g/mol)</th>
+                <td>${oligoDotNum(amp.mw, 2)}</td>
+                <th>Tm (°C) &amp; %GC</th>
+                <td>Tm: ${oligoDotNum(amp.tm, 1)} °C · GC: ${oligoDotNum(amp.gc_percent, 1)}%</td>
               </tr>
               <tr>
                 <th>Hệ số tắt mol (ε260)</th>
-                <td>${num(amp.ext_coeff_260)} L/(mol·cm)</td>
-                <th>Quy đổi đơn vị chuẩn</th>
-                <td>${num(amp.nmol_per_od)} nmol/OD260 · ${num(amp.ug_per_od)} µg/OD260</td>
+                <td>${oligoDotNum(amp.ext_coeff_260, 0)} L/(mol·cm)</td>
+                <th>Quy đổi đơn vị</th>
+                <td>${oligoDotNum(amp.nmol_per_od, 2)} nmol/OD<sub>260</sub> · ${oligoDotNum(amp.ug_per_od, 2)} µg/OD<sub>260</sub></td>
               </tr>
               <tr>
-                <th>Thang &amp; Tinh sạch</th>
-                <td>${esc(amp.scale_code)} · Tinh sạch <b>${esc(amp.purification)}</b> · ${amp.format === "LIQUID" ? "Dung dịch" : "Đông khô"}</td>
-                <th>Tổng lượng thu được</th>
+                <th>Thang &amp; Quy cách</th>
+                <td>${esc(amp.scale_code)} · <b>${esc(amp.purification)}</b> · ${amp.format === "LIQUID" ? "Dạng lỏng" : "Đông khô"}</td>
+                <th>Lượng thu được</th>
                 <td><b>${yieldStr}</b></td>
               </tr>
               <tr>
-                <th>Trình tự chuẩn (5' → 3')</th>
-                <td colspan="3" class="seq">${esc(amp.normalized_sequence)}</td>
+                <th>Trình tự (5' → 3')</th>
+                <td colspan="3" class="c-seq">${esc(amp.normalized_sequence)}</td>
               </tr>
             </tbody>
           </table>
 
-          <div style="font-weight:bold;margin:8pt 0 3pt;">II. KẾT QUẢ KIỂM NGHIỆM CHẤT LƯỢNG AMPLICON (${esc(amp.code)}):</div>
-          <table>
+          <div style="font-weight:700;color:#1e3a8a;margin:10pt 0 4pt;font-size:9.5pt;">II. KẾT QUẢ KIỂM NGHIỆM CHẤT LƯỢNG (${esc(amp.code)}):</div>
+          <table class="ox-detail-table">
             <thead>
               <tr>
                 <th style="width:28%;">Chỉ tiêu kiểm nghiệm</th>
@@ -1882,40 +1862,119 @@ export async function printOrderCoa(
             </tbody>
           </table>
 
-          <p style="margin-top:6pt;">
-            <b>KẾT LUẬN CHO AMPLICON ${esc(amp.code)} (${esc(amp.name)}): ${ampConclusion}.</b>
+          <p style="margin-top:7pt;font-size:9pt;">
+            <b>KẾT LUẬN (${esc(amp.code)} — ${esc(amp.name)}): ${ampConclusion}.</b>
           </p>
-          <div style="font-size:8.5pt;color:#334155;margin-bottom:8pt;">
-            Hướng dẫn bảo quản: Bảo quản ở nhiệt độ -20°C tránh ánh sáng trực tiếp. Ly tâm nhẹ (spin-down) ống trước khi mở nắp pha hoàn nguyên bằng đệm TE (pH 8.0) hoặc nước Nuclease-free.
+          <div class="ox-notes">
+            Bảo quản ở nhiệt độ -20°C tránh ánh sáng trực tiếp. Ly tâm nhẹ (spin-down) ống trước khi mở nắp sử dụng hoặc hoàn nguyên bằng đệm TE (pH 8.0) / nước Nuclease-free.
           </div>
 
-          <table class="meta" style="margin-top:10pt;width:100%;">
-            <tr>
-              <td style="width:50%;text-align:center;">
-                <b>CHUYÊN VIÊN KIỂM NGHIỆM QC</b><br>
-                <span style="font-size:8.5pt;color:#475569;">(Kiểm tra độ tinh khiết &amp; hoạt tính Amplicon)</span><br><br><br>
-                <b>Bộ phận QC Oligo</b>
-              </td>
-              <td style="width:50%;text-align:center;">
-                <b>TRƯỞNG BỘ PHẬN QA/QC PHÊ DUYỆT</b><br>
-                <span style="font-size:8.5pt;color:#475569;">${
-                  amp.qc?.signature ? sig(amp.qc.signature) : "Chưa có chữ ký phê duyệt QC"
-                }</span>${signatureSpace(signerImage(amp.qc?.signature?.signer_name))}
-                <b>${amp.qc?.signature ? esc(amp.qc.signature.signer_name) : "Phòng Đảm Bảo Chất Lượng (QA/QC)"}</b>
-              </td>
-            </tr>
-          </table>
+          <div class="ox-signatures">
+            <div class="ox-sig-col">
+              <div class="ox-sig-title">CHUYÊN VIÊN KIỂM NGHIỆM QC</div>
+              <div class="ox-sig-sub">(Kiểm tra độ tinh khiết &amp; chất lượng chuỗi)</div>
+              <div style="height:36pt;"></div>
+              <div class="ox-sig-name">Bộ phận QC Oligo</div>
+            </div>
+            <div class="ox-sig-col">
+              <div class="ox-sig-title">TRƯỞNG BỘ PHẬN QA/QC PHÊ DUYỆT</div>
+              <div class="ox-sig-sub">${amp.qc?.signature ? sig(amp.qc.signature) : "Chưa có chữ ký phê duyệt QC"}</div>
+              ${signatureSpace(signerImage(amp.qc?.signature?.signer_name))}
+              <div class="ox-sig-name">${amp.qc?.signature ? esc(amp.qc.signature.signer_name) : "Phòng Đảm Bảo Chất Lượng (QA/QC)"}</div>
+            </div>
+          </div>
         </div>
       `;
       sections.push(singleAmpliconHtml);
     });
   }
 
-  if (sections.length === 0) {
+  if (sections.length === 0) return null;
+
+  const baseTag = origin ? `<base href="${esc(origin)}/">` : safeOriginBase();
+  const docTitle = `COA ${o.code ?? ""}`.trim();
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8">${baseTag}<title>${esc(docTitle)}</title><style>
+@page { size: A4 portrait; margin: 12mm 11mm }
+* { box-sizing: border-box }
+body { font: 9pt/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #1e293b; margin: 0; padding: 16px; background: #f1f5f9 }
+.print-sheet { max-width: 210mm; margin: 0 auto; background: #fff; padding: 12mm 11mm; box-shadow: 0 4px 16px rgba(15,23,42,0.08); border-radius: 8px }
+.no-print { max-width: 210mm; margin: 0 auto 12px; display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 10px 14px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 12px }
+.no-print-btn { background: #1d4ed8; color: #fff; border: none; padding: 7px 14px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px }
+.ox-header { display: flex; justify-content: space-between; align-items: center; gap: 12pt; padding-bottom: 8pt; border-bottom: 2pt solid #1d4ed8; margin-bottom: 8pt }
+.ox-logo { height: 34pt; width: auto; object-fit: contain; display: block }
+.ox-title-wrap { text-align: right }
+.ox-title { font-size: 15pt; font-weight: 800; color: #1e3a8a; letter-spacing: 0.2pt; line-height: 1.2 }
+.ox-subtitle { font-size: 8.2pt; font-weight: 700; color: #64748b; letter-spacing: 0.6pt; margin-top: 2pt }
+.draft-banner { border: 1.5pt solid #d97706; background: #fffbeb; color: #b45309; padding: 4pt 8pt; margin-bottom: 8pt; text-align: center; font-weight: 700; font-size: 8.5pt; border-radius: 4pt }
+.ox-meta { display: flex; justify-content: space-between; align-items: flex-start; gap: 12pt; padding: 3pt 0 8pt; font-size: 9pt; color: #334155 }
+.ox-meta-left { display: flex; flex-direction: column; gap: 3pt }
+.ox-meta-right { text-align: right; display: flex; flex-direction: column; gap: 3pt }
+.ox-meta-line b { color: #0f172a }
+.ox-meta-barcode-row { display: flex; align-items: center; gap: 8pt; flex-wrap: nowrap }
+.ox-barcode svg { display: block }
+.ox-table { width: 100%; border-collapse: collapse; margin: 2pt 0 8pt }
+.ox-table thead { display: table-header-group }
+.ox-table tr { page-break-inside: avoid }
+.ox-table th { background: #f8fafc; color: #475569; font-size: 7.6pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.2pt; padding: 6pt 4pt; border-top: 0.8pt solid #e2e8f0; border-bottom: 1.1pt solid #cbd5e1; text-align: left; vertical-align: middle }
+.ox-table td { padding: 5.5pt 4pt; border-bottom: 0.6pt solid #e2e8f0; font-size: 8.4pt; vertical-align: middle }
+.c-stt { width: 4%; text-align: center !important; color: #475569; font-weight: 700 }
+.c-code { width: 11%; font-weight: 700; color: #0f172a; word-break: break-word }
+.c-name { width: 11%; font-weight: 700; color: #0f172a; word-break: break-word }
+.c-seq { width: 28%; font-family: "Courier New", Consolas, monospace; font-size: 8pt !important; color: #334155; word-break: break-all; line-height: 1.3 }
+.c-len { width: 7%; text-align: center !important; font-family: "Courier New", Consolas, monospace; color: #334155; white-space: nowrap }
+.c-mw { width: 9%; text-align: right !important; font-family: "Courier New", Consolas, monospace; color: #334155; white-space: nowrap }
+.c-tm { width: 8%; text-align: center !important; font-family: "Courier New", Consolas, monospace; color: #334155; white-space: nowrap }
+.c-od { width: 7%; text-align: right !important; font-family: "Courier New", Consolas, monospace; font-weight: 700; color: #0d9488; white-space: nowrap }
+.c-nmol { width: 7%; text-align: right !important; font-family: "Courier New", Consolas, monospace; font-weight: 700; color: #2563eb; white-space: nowrap }
+.c-spec { width: 8%; color: #475569; font-size: 8pt !important }
+.ox-detail-table { width: 100%; border-collapse: collapse; margin: 4pt 0 8pt; font-size: 8.5pt }
+.ox-detail-table th, .ox-detail-table td { border: 0.6pt solid #cbd5e1; padding: 4pt 6pt; text-align: left; vertical-align: top }
+.ox-detail-table th { background: #f8fafc; color: #334155; font-weight: 700 }
+.ox-notes { font-size: 8pt; color: #475569; margin-top: 6pt; line-height: 1.45 }
+.ox-signatures { display: flex; justify-content: space-between; gap: 16pt; margin-top: 14pt; page-break-inside: avoid }
+.ox-sig-col { width: 50%; text-align: center }
+.ox-sig-title { font-weight: 800; font-size: 8.8pt; color: #0f172a }
+.ox-sig-sub { font-size: 7.8pt; color: #64748b; margin-top: 1pt }
+.ox-sig-name { font-weight: 700; font-size: 9pt; color: #0f172a }
+@media print {
+  body { background: #fff; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+  .no-print { display: none !important }
+  .print-sheet { max-width: none; margin: 0; padding: 0; box-shadow: none; border-radius: 0 }
+}
+</style></head><body>
+<div class="no-print">
+  <div><b>📄 ${esc(docTitle)}</b> — Mẫu chuẩn OligoX (A4)</div>
+  <div style="display:flex;gap:8px">
+    <button class="no-print-btn" onclick="window.print()">🖨️ In / Lưu PDF (A4)</button>
+    <button class="no-print-btn" style="background:#475569" onclick="window.close()">Đóng</button>
+  </div>
+</div>
+<div class="print-sheet">
+  ${sections.join("\n")}
+</div>
+</body></html>`;
+}
+
+export async function printOrderCoa(
+  orderId: string,
+  mode: OrderCoaMode = "ALL",
+  singleAmpliconId?: string
+) {
+  const win = openPrintWindowSync("Đang chuẩn bị bản in COA Đơn Oligo...");
+  let c: any;
+  try {
+    c = await api<any>(`/api/factory/oligo/orders/${orderId}/coa`);
+  } catch (err) {
+    win?.close();
+    throw err;
+  }
+
+  const html = buildOligoOrderCoaHtml(c, mode, singleAmpliconId);
+  if (!html) {
     win?.close();
     window.alert("Đơn hàng chưa có trình tự phù hợp với chế độ xuất COA đã chọn.");
     return;
   }
 
-  renderHtmlToPrintWindow(page(`COA ${o.code}`, c.header, sections.join("\n"), c.footer), win);
+  renderHtmlToPrintWindow(html, win);
 }
