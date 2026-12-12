@@ -9,8 +9,11 @@ import {
   getSupplyChainOverview,
   updateSupplierAsl,
 } from "@/factory/purchase/supplyChainOps";
+import { issueInternalSupply, listInternalSupply, receiveInternalSupply } from "@/factory/purchase/internalSupply";
 
-export const GET = factoryRoute((tx, { actor }) => getSupplyChainOverview(tx, actor));
+export const GET = factoryRoute((tx, { actor, url }) =>
+  url.searchParams.get("view") === "internal_supply" ? listInternalSupply(tx, actor) : getSupplyChainOverview(tx, actor)
+);
 
 export const POST = factoryRoute(async (tx, { actor, body: rawBody }) => {
   const body = (rawBody ?? {}) as Record<string, any>;
@@ -28,6 +31,10 @@ export const POST = factoryRoute(async (tx, { actor, body: rawBody }) => {
       return fastTrackApprovePr(tx, actor, body);
     case "create_direct_replenish_po":
       return createDirectReplenishmentPo(tx, actor, body);
+    case "receive_internal_supply":
+      return receiveInternalSupply(tx, actor, body);
+    case "issue_internal_supply":
+      return issueInternalSupply(tx, actor, body);
     case "update_supplier_asl":
       return updateSupplierAsl(tx, actor, body);
     default:

@@ -11,6 +11,7 @@ import { runTransition } from "../core/stateMachine";
 import { createStockDocument, stockDocumentMachine } from "../inv/documents";
 import { createLot } from "../inv/lots";
 import { syncOrderStatus } from "../intake/shipments";
+import { stageOligoForSupply } from "../purchase/internalSupply";
 import { isDeptInternalOrder } from "@/frontend/utils/internalOrder";
 import { registerNcrSubject, type Ncr } from "../qms/ncr";
 import { analyze, pyRound } from "./analyzer";
@@ -273,7 +274,7 @@ async function settleDeptOrder(tx: Tx, actor: AuthzActor, internalOrderId: strin
 const deliverySchema = z.object({
   order_id: z.string().uuid(),
   sequence_ids: z.array(z.string().uuid()).min(1, "chọn ít nhất một trình tự").max(500),
-  delivery_mode: z.enum(["TO_KD", "TO_WAREHOUSE", "INTERNAL_HANDOVER"]).optional(),
+  delivery_mode: z.enum(["TO_KD", "TO_WAREHOUSE", "INTERNAL_HANDOVER", "TO_SUPPLY"]).optional(),
   warehouse_id: z.string().uuid().optional().nullable(),
   lines: z.array(z.object({ order_line_id: z.string().uuid(), qty: z.coerce.number().positive("số lượng phải lớn hơn 0") })).max(50).default([]),
   recipient: z.string().trim().max(200).optional().nullable(),
@@ -286,6 +287,8 @@ const deliverySchema = z.object({
  *   released `inv.lot` (`LOT-<seq_code>`) and posts a `RECEIPT` stock document into the chosen warehouse.
  * - Mode 2 (`TO_KD`): Synthesized Oligo for commercial customer -> creates shipment to Kinh doanh (`intake.shipment`).
  * - Mode 3 (`INTERNAL_HANDOVER`): Direct handover to a named recipient.
+ * - Mode 4 (`TO_SUPPLY`, mặc định cho đơn phòng ban): phiếu nhập Kho Tổng chờ Cung ứng nhập, rồi QC, rồi cấp phát
+ *   sang phòng đề nghị (`purchase/internalSupply.ts`).
  * An order placed by a department (`isDeptInternalOrder`) uses modes 1 / 3: Kinh doanh has no PO for it, so a shipment
  * is recorded for the printed delivery note and the internal order's status, without any message to Kinh doanh.
  */
@@ -315,7 +318,8 @@ export async function createDelivery(tx: Tx, actor: AuthzActor, input: unknown) 
 
   const mode =
     data.delivery_mode ??
-    (data.warehouse_id ? "TO_WAREHOUSE" : o.internal_order_id ? "TO_KD" : "INTERNAL_HANDOVER");
+    (data.warehouse_id ? "TO_WAREHOUSE" : deptOrder ? "TO_SUPPLY" : o.internal_order_id ? "TO_KD" : "INTERNAL_HANDOVER");
+  if (mode === "TO_SUPPLY" && !deptOrder) throw invalid("Chỉ đơn do phòng ban đề nghị (PR) mới giao về Cung ứng.");
 
   if (mode === "TO_KD" && deptOrder) {
     throw invalid("Đơn do phòng ban đặt nội bộ: chọn Bàn giao phòng ban hoặc Nhập kho, không giao về Kinh doanh.");
@@ -505,6 +509,14 @@ export async function createDelivery(tx: Tx, actor: AuthzActor, input: unknown) 
       },
       "KD"
     );
+  } else if (mode === "TO_SUPPLY") {
+    const staged = await stageOligoForSupply(tx, actor, {
+      order: o,
+      internalOrder: ioHead,
+      sequences: picked.map((s) => s!),
+      notes: data.notes,
+    });
+    recipientLabel = `Chờ Cung ứng nhập Kho Tổng · Phiếu ${staged.code}`;
   } else if (!recipientLabel) {
     throw invalid("Vui lòng nhập người / bộ phận nhận (hoặc chọn chế độ Nhập kho / Giao Kinh doanh).");
   }

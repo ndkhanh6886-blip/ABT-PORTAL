@@ -25,6 +25,7 @@ import {
 } from "../../frontend/factory/qcSignatures";
 import "./permissions";
 import { internalQcPrepLotSql } from "../prep/internalQc";
+import { awaitingSupplyReceiptLotSql } from "../purchase/internalSupply";
 
 const QC_FORMS_SETTING_KEY = "qms.qc_forms_config";
 
@@ -238,6 +239,7 @@ export async function getQaOpsDashboard(tx: Tx, actor: AuthzActor) {
          JOIN master.item i ON i.id = l.item_id
         WHERE l.status IN ('QUARANTINE', 'PENDING_QC')
           AND NOT ${internalQcPrepLotSql("l")}
+          AND NOT ${awaitingSupplyReceiptLotSql("l")}
           AND NOT EXISTS (
             SELECT 1 FROM kit.production_order po
              WHERE po.lot_id = l.id
@@ -411,6 +413,7 @@ export async function getQaOpsDashboard(tx: Tx, actor: AuthzActor) {
          JOIN master.item i ON i.id = l.item_id
         WHERE l.status IN ('QUARANTINE', 'PENDING_QC', 'RELEASED')
           AND NOT ${internalQcPrepLotSql("l")}
+          AND NOT ${awaitingSupplyReceiptLotSql("l")}
           AND NOT EXISTS (
             SELECT 1 FROM kit.production_order po
              WHERE po.lot_id = l.id
