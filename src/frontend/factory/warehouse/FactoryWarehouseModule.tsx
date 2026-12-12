@@ -2,17 +2,18 @@
 
 import React, { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Boxes, FileStack, ListTree, Network, Warehouse } from "lucide-react";
+import { BarChart3, Boxes, FileStack, ListTree, Network, Warehouse } from "lucide-react";
 import { api, useFactoryMe } from "../api";
 import { Empty, ErrorNote, SubTabBar } from "../ui";
 import { DocumentsView } from "./DocumentsView";
 import { ItemsView } from "./ItemsView";
+import { StockReportView } from "./StockReportView";
 import { StockView } from "./StockView";
 import { WarehouseHubView } from "./WarehouseHubView";
 import { WarehousesView, type WarehouseRow } from "./WarehousesView";
 import { DepartmentWorkTasksBar } from "@/frontend/components/DepartmentWorkTasksBar";
 
-type SubTab = "hub" | "stock" | "documents" | "items" | "warehouses";
+type SubTab = "hub" | "stock" | "documents" | "report" | "items" | "warehouses";
 
 /** "Kho Nhà Máy": stock of the factory warehouses, fully separate from the Kinh doanh warehouse. */
 export function FactoryWarehouseModule() {
@@ -27,6 +28,7 @@ export function FactoryWarehouseModule() {
     { key: "hub", label: "Điều phối 6 Kho & FEFO", icon: Network, show: perms.has("inv.stock.view") },
     { key: "stock", label: "Tồn kho theo lô", icon: Boxes, show: perms.has("inv.stock.view") },
     { key: "documents", label: "Phiếu Nhập / Xuất / Chuyển", icon: FileStack, show: perms.has("inv.stock.view") },
+    { key: "report", label: "Báo cáo Nhập – Xuất – Tồn", icon: BarChart3, show: perms.has("inv.stock.view") },
     { key: "items", label: "Danh mục vật tư", icon: ListTree, show: perms.has("master.data.view") || perms.has("master.item.manage") },
     { key: "warehouses", label: "Kho & Vị trí", icon: Warehouse, show: perms.has("inv.stock.view") || perms.has("master.warehouse.manage") },
   ];
@@ -39,7 +41,7 @@ export function FactoryWarehouseModule() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const validSubTabs: SubTab[] = ["hub", "stock", "documents", "items", "warehouses"];
+    const validSubTabs: SubTab[] = ["hub", "stock", "documents", "report", "items", "warehouses"];
     const applyPayload = (payload: any) => {
       if (!payload || (payload.tab && payload.tab !== "factory-warehouse")) return;
       let nextSub = String(payload.subTab || "").trim() as SubTab;
@@ -101,6 +103,7 @@ export function FactoryWarehouseModule() {
         />
       )}
       {active === "documents" && <DocumentsView warehouses={warehouses.data ?? []} canCreate={perms.has("inv.document.create") && perms.has("inv.document.post")} />}
+      {active === "report" && <StockReportView warehouses={warehouses.data ?? []} />}
       {active === "items" && <ItemsView canManage={perms.has("master.item.manage")} />}
       {active === "warehouses" && <WarehousesView warehouses={warehouses.data ?? []} canManage={perms.has("master.warehouse.manage")} error={warehouses.error} />}
     </div>
